@@ -127,8 +127,8 @@ BAI_GIANG = {
 }
 
 
-def ma_nguon(ham_chay):
-    """Mã Python của các thuật toán mà hàm chạy dùng, kèm hàm phụ của chúng.
+def cac_ham(ham_chay):
+    """Các hàm và lớp thuật toán mà hàm chạy dùng, kèm hàm phụ của chúng.
     Hàm phụ do chính hàm chạy gọi (đọc tham số, định dạng, tên bắt đầu bằng _) bị bỏ qua."""
     thu_tu = []
 
@@ -158,4 +158,9 @@ def ma_nguon(ham_chay):
             them(o.cell_contents)
 
     quet(ham_chay, bo_ham_phu=True)
-    return "\n\n".join(inspect.getsource(o).rstrip() for o in thu_tu)
+    return thu_tu
+
+
+def ma_nguon(ham_chay):
+    """Mã Python của cac_ham(ham_chay)."""
+    return "\n\n".join(inspect.getsource(o).rstrip() for o in cac_ham(ham_chay))

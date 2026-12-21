@@ -262,6 +262,28 @@
     @apply pointer-events-none opacity-40;
   }
 
+  /* ---------- Mô phỏng từng dòng ---------- */
+  .ma-dong {
+    counter-reset: dong;
+  }
+  .ma-dong code > span {
+    @apply block border-l-4 border-transparent pr-4;
+    counter-increment: dong;
+  }
+  .ma-dong code > span::before {
+    content: counter(dong);
+    @apply mr-4 inline-block w-9 text-right text-slate-500 select-none;
+  }
+  .ma-dong code > .dang-chay {
+    @apply border-amber-400 bg-amber-400/25 text-white;
+  }
+  .ma-dong code > .dang-chay::before {
+    @apply font-bold text-amber-300;
+  }
+  .tbl .vua-doi td {
+    @apply bg-amber-100 font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-100;
+  }
+
   /* ---------- Trang thư viện thuật toán ---------- */
   .algo-link {
     @apply block rounded-lg px-3 py-1.5 text-[13px] leading-snug text-slate-600 transition

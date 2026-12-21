@@ -1,4 +1,5 @@
 """Kiểm thử danh mục thuật toán (mọi chương) và các route web / API."""
+import sys
 import re
 
 import pytest
@@ -6,6 +7,7 @@ import pytest
 from thuat_toan import CHUONG, DANH_MUC, chay_thuat_toan
 from thuat_toan.bai_giang import BAI_GIANG, ma_nguon
 from thuat_toan.cau_hoi import TINH_TAY, tao_cau_hoi
+from thuat_toan.mo_phong import SO_BUOC_TOI_DA, mo_phong
 from thuat_toan.kiem_tra import KIEM_TRA, kiem_tra
 from thuat_toan.ma_gia import MA_GIA
 
@@ -49,6 +51,35 @@ def test_cau_hoi_ngau_nhien(khoa):
             assert sach(dong) == sach(MA_GIA[khoa])
     assert len({q["question"] + str(q["code"]) for q in ds}) > 5
     assert tao_cau_hoi(khoa, 7) == tao_cau_hoi(khoa, 7)
+
+
+@pytest.mark.parametrize("khoa", list(DANH_MUC))
+def test_mo_phong_tung_dong(khoa):
+    kq, ma = mo_phong(khoa, {}), ma_nguon(DANH_MUC[khoa][4]).split("\n")
+    assert 5 < len(kq["steps"]) <= SO_BUOC_TOI_DA
+    for b in kq["steps"]:
+        assert ma[b["line"]].strip(), (khoa, b)          # không trỏ vào dòng trống
+        assert f"def {b['func'].split('.')[-1]}(" in "\n".join(ma[: b["line"] + 1])
+        assert " at 0x" not in str(b["vars"])
+
+
+def test_mo_phong_dung_dong_va_bien():
+    truoc = sys.gettrace()
+    kq = mo_phong("euclid", {"a": "12", "b": "18"})
+    ma = ma_nguon(DANH_MUC["euclid"][4]).split("\n")
+    bien = {}
+    vong = [dict(bien) for b in kq["steps"] if bien.update(b["vars"]) or ma[b["line"]].strip() == "a, b = b, a % b"]
+    assert [(v["a"], v["b"]) for v in vong] == [("12", "18"), ("18", "12"), ("12", "6")]
+    assert kq["steps"][-1]["ret"].startswith("Trả về (6, 3") and not kq["truncated"]
+    assert sys.gettrace() is truoc
+    chon = mo_phong("hau_csp", {}, "giai_csp")["steps"]
+    assert chon[0]["func"] == "giai_csp"
+
+
+def test_api_mo_phong(client):
+    assert client.get("/api/algorithms/euclid/trace?a=x").status_code == 400
+    assert client.get("/api/algorithms/abc/trace").status_code == 404
+    assert client.get("/api/algorithms/euclid/trace?ham=khong_co").get_json()["steps"] == []
 
 
 def test_api_cau_hoi(client):

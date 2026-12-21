@@ -17,10 +17,11 @@ from logic import (so_chinh_hop, liet_ke_chinh_hop,
                    kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
                    lay_phan_tu_cua_trang)
 from thuat_toan import CHUONG, DANH_MUC, chay_thuat_toan
-from thuat_toan.bai_giang import BAI_GIANG, ma_nguon
+from thuat_toan.bai_giang import BAI_GIANG, cac_ham, ma_nguon
 from thuat_toan.cau_hoi import tao_cau_hoi
 from thuat_toan.kiem_tra import kiem_tra
 from thuat_toan.ma_gia import MA_GIA
+from thuat_toan.mo_phong import mo_phong
 from thuat_toan.ch2_sap_xep import tron_hai_day
 
 app = Flask(__name__)
@@ -387,7 +388,8 @@ def thuat_toan_khac():
         except ValueError as e:
             error = str(e)
     return render_template("thuat_toan.html", **ngu_canh_danh_muc(khoa),
-                           bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=ma_nguon(DANH_MUC[khoa][4]), so_bai=vi_tri + 1,
+                           bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=ma_nguon(DANH_MUC[khoa][4]),
+                           ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])], so_bai=vi_tri + 1,
                            bai_truoc=thu_tu[vi_tri - 1] if vi_tri else None,
                            bai_sau=thu_tu[vi_tri + 1] if vi_tri + 1 < len(thu_tu) else None,
                            params=request.args, ket_qua=ket_qua, error=error,
@@ -425,6 +427,16 @@ def api_quiz(khoa):
     if khoa not in DANH_MUC:
         return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
     return jsonify(tao_cau_hoi(khoa, request.args.get('seed', type=int)))
+
+@app.route('/api/algorithms/<khoa>/trace', methods=['GET'])
+def api_trace(khoa):
+    """Các bước chạy từng dòng mã Python; ?ham= để chỉ ghi từ khi hàm đó được gọi."""
+    if khoa not in DANH_MUC:
+        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
+    try:
+        return jsonify(mo_phong(khoa, request.args, request.args.get('ham')))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))

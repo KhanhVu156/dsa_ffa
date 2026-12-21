@@ -26,7 +26,7 @@
           </div>
 
           <nav class="flex flex-wrap gap-x-5 gap-y-1 px-6 pt-4 text-sm font-semibold" aria-label="Trong bài này">
-            {% for id, ten in [('ma-gia', 'Mã giả'), ('chay-thu', 'Chạy thử'), ('kiem-tra', 'Kiểm tra tính đúng'), ('ma-python', 'Mã Python'), ('luyen-tap', 'Luyện tập')] %}
+            {% for id, ten in [('ma-gia', 'Mã giả'), ('chay-thu', 'Chạy thử'), ('ma-python', 'Mã Python và mô phỏng'), ('kiem-tra', 'Kiểm tra tính đúng'), ('luyen-tap', 'Luyện tập')] %}
             <a href="#{{ id }}" class="py-1 text-brand-700 hover:underline dark:text-brand-300">{{ ten }}</a>
             {% endfor %}
           </nav>
@@ -213,6 +213,44 @@
 
         {% endif %}
 
+        <section id="ma-python" class="card p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Mã Python và mô phỏng</h2>
+              <p class="mt-1 max-w-[68ch] text-sm text-slate-500 dark:text-slate-400">Chạy từng dòng mã với dữ liệu ở phần Chạy thử. Dòng được tô là dòng sắp chạy.</p>
+            </div>
+            <button type="button" id="nut-mo-phong" class="btn-control btn-primary" data-url="{{ url_for('api_trace', khoa=khoa) }}">Chạy mô phỏng</button>
+          </div>
+          {% if ham|length > 1 %}
+          <div class="mt-4 max-w-sm">
+            <label class="label" for="mp-ham">Theo dõi từ</label>
+            <select id="mp-ham" class="field">
+              <option value="">Đầu chương trình</option>
+              {% for t in ham %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <div id="mp-dieu-khien" class="mt-4 flex flex-wrap items-center gap-2" hidden>
+            <button type="button" id="mp-chay" class="btn-control">Tự chạy</button>
+            <button type="button" id="mp-lui" class="btn-control">Bước trước</button>
+            <button type="button" id="mp-toi" class="btn-control">Bước sau</button>
+            <select id="mp-toc-do" class="field w-auto" aria-label="Tốc độ tự chạy">
+              <option value="1200">Chậm</option>
+              <option value="600" selected>Vừa</option>
+              <option value="150">Nhanh</option>
+            </select>
+            <input type="range" id="mp-thanh" min="0" value="0" class="min-w-40 flex-1 accent-brand-600" aria-label="Chọn bước" />
+          </div>
+          <p id="mp-trang-thai" role="status" class="mt-3 text-sm font-medium text-slate-700 dark:text-slate-300"></p>
+          <div id="mp-khung" class="mt-3 grid gap-4">
+            <pre id="mp-ma" tabindex="0" aria-label="Mã Python" class="ma-dong relative max-h-[36rem] min-w-0 overflow-auto rounded-xl bg-slate-900 py-4 font-mono text-[13px] leading-relaxed text-slate-100 dark:bg-slate-950"><code class="block w-max min-w-full">{% for d in ma.split('\n') %}<span>{{ d }}
+</span>{% endfor %}</code></pre>
+            <div id="mp-bien" class="max-h-[36rem] min-w-0 overflow-auto" hidden>
+              <table class="tbl"><thead><tr><th>Biến</th><th>Giá trị</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </section>
+
         <section id="kiem-tra" class="card p-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -222,12 +260,6 @@
             <button type="button" id="nut-kiem-tra" class="btn-control btn-primary" data-url="{{ url_for('api_verify_algorithm', khoa=khoa) }}">Chạy kiểm tra</button>
           </div>
           <div id="ket-qua-kiem-tra" role="status" aria-live="polite"></div>
-        </section>
-
-        <section id="ma-python" class="card p-6">
-          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Mã Python</h2>
-          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Đây là đoạn mã đang chạy ở phần Chạy thử.</p>
-          <pre tabindex="0" class="mt-4 max-h-[36rem] overflow-auto rounded-xl bg-slate-900 p-4 font-mono text-[13px] leading-relaxed text-slate-100 dark:bg-slate-950"><code>{{ ma }}</code></pre>
         </section>
 
         <section id="luyen-tap" class="card p-6">
@@ -250,6 +282,85 @@
     </div>
 
     <script>
+      // Mô phỏng: tô dòng mã sắp chạy và hiện giá trị các biến ở từng bước
+      (function () {
+        const $ = (id) => document.getElementById(id);
+        const nut = $("nut-mo-phong"), thanh = $("mp-thanh"), ma = $("mp-ma"), tt = $("mp-trang-thai");
+        const dong = ma.querySelectorAll("code > span");
+        let buoc = [], cat = false, i = 0, hen = null;
+        function dayDu(ds) {   // API chỉ gửi biến vừa đổi: ghép lại thành toàn bộ biến ở mỗi bước
+          const cu = {};
+          for (const b of ds) {
+            b.doi = b.frame in cu ? b.vars : {};
+            b.vars = cu[b.frame] = Object.fromEntries(Object.entries({ ...cu[b.frame], ...b.vars }).filter(([, v]) => v !== null));
+          }
+          return ds;
+        }
+        function hien() {
+          const b = buoc[i], d = dong[b.line];
+          ma.querySelector(".dang-chay")?.classList.remove("dang-chay");
+          d.classList.add("dang-chay");
+          if (d.offsetTop < ma.scrollTop + 20 || d.offsetTop + d.offsetHeight > ma.scrollTop + ma.clientHeight - 20) ma.scrollTop = d.offsetTop - ma.clientHeight / 3;
+          tt.textContent = `Bước ${i + 1}/${buoc.length}, dòng ${b.line + 1}, hàm ${b.func}` + (b.depth > 1 ? ` (lời gọi lồng mức ${b.depth})` : "")
+            + (b.ret ? `. ${b.ret}` : "") + (cat && i === buoc.length - 1 ? `. Chỉ ghi ${buoc.length} bước đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác ở ô Theo dõi từ (nếu có).` : "");
+          $("mp-bien").querySelector("tbody").replaceChildren(...Object.entries(b.vars).map(([ten, gt]) => {
+            const tr = document.createElement("tr");
+            if (ten in b.doi) tr.className = "vua-doi";
+            for (const [chu, lop] of [[ten, "whitespace-nowrap"], [gt, "break-all"]]) { const td = document.createElement("td"); td.className = "font-mono text-[13px] " + lop; td.textContent = chu; tr.append(td); }
+            return tr;
+          }));
+          thanh.value = i;
+          $("mp-lui").disabled = i === 0;
+          $("mp-toi").disabled = i === buoc.length - 1;
+        }
+        function dung() { clearTimeout(hen); hen = null; $("mp-chay").textContent = "Tự chạy"; tt.setAttribute("aria-live", "polite"); }
+        function toi(k) { dung(); i = Math.max(0, Math.min(buoc.length - 1, k)); hien(); }
+        function nhip() {
+          hen = setTimeout(() => { if (i >= buoc.length - 1) return dung(); i++; hien(); nhip(); }, +$("mp-toc-do").value);
+        }
+        function chay() {
+          if (i >= buoc.length - 1) { i = 0; hien(); }
+          $("mp-chay").textContent = "Tạm dừng";
+          tt.setAttribute("aria-live", "off");
+          nhip();
+        }
+        $("mp-chay").addEventListener("click", () => (hen ? dung() : chay()));
+        $("mp-lui").addEventListener("click", () => toi(i - 1));
+        $("mp-toi").addEventListener("click", () => toi(i + 1));
+        thanh.addEventListener("input", () => toi(+thanh.value));
+        function loi(chu) {
+          buoc = [];
+          ma.querySelector(".dang-chay")?.classList.remove("dang-chay");
+          $("mp-dieu-khien").hidden = $("mp-bien").hidden = true;
+          $("mp-khung").classList.remove("lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]");
+          tt.textContent = chu;
+        }
+        nut.addEventListener("click", async () => {
+          dung();
+          nut.disabled = true;
+          const q = new URLSearchParams(new FormData(document.querySelector("#chay-thu form")));
+          if ($("mp-ham")?.value) q.set("ham", $("mp-ham").value);
+          try {
+            const r = await fetch(nut.dataset.url + "?" + q);
+            const kq = await r.json();
+            if (!r.ok) loi("Lỗi: " + kq.error);
+            else if (!kq.steps.length) loi(kq.truncated ? "Chờ quá lâu mà hàm này chưa được gọi. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác." : "Hàm này không được gọi với dữ liệu hiện tại. Hãy chọn hàm khác.");
+            else {
+              buoc = dayDu(kq.steps); cat = kq.truncated; i = 0;
+              thanh.max = buoc.length - 1;
+              $("mp-dieu-khien").hidden = $("mp-bien").hidden = false;
+              $("mp-khung").classList.add("lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]");
+              nut.textContent = "Chạy lại từ đầu";
+              hien();
+              chay();
+            }
+          } catch {
+            loi("Không tải được mô phỏng. Hãy thử lại.");
+          }
+          nut.disabled = false;
+        });
+      })();
+
       // Luyện tập: lấy câu hỏi từ API, chấm ngay khi chọn và hiện lời giải
       (function () {
         const $ = (id) => document.getElementById(id);

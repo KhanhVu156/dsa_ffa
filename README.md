@@ -156,6 +156,7 @@ chinh_hop_app/
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
 │   ├── ma_gia.py               # Mã giả của từng bài
+│   ├── mo_phong.py             # Mô phỏng từng dòng mã đang chạy và giá trị biến
 │   ├── cau_hoi.py              # Tạo câu hỏi luyện tập ngẫu nhiên cho từng bài
 │   ├── kiem_tra.py             # Kiểm tra tính đúng: đối chiếu với vét cạn / thư viện chuẩn
 │   ├── _chung.py               # Đọc & kiểm tra tham số từ web
@@ -267,6 +268,7 @@ python benchmark.py
 ### 4. Thuật toán bổ sung
 
 - `GET /api/algorithms`: danh sách thuật toán và tham số.
+- `GET /api/algorithms/<khoa>/trace`: các bước chạy từng dòng mã Python kèm giá trị biến (tối đa 1000 bước); `?ham=` để chỉ theo dõi từ một hàm.
 - `GET /api/algorithms/<khoa>/quiz`: một câu hỏi trắc nghiệm ngẫu nhiên của bài, kèm đáp án và lời giải.
 - `GET /api/algorithms/<khoa>/verify`: kiểm tra tính đúng của một thuật toán; thêm `?seed=<số>` để chạy lại đúng bộ dữ liệu cũ.
 - `GET /api/algorithms/<khoa>?<tham số>`: chạy một thuật toán, ví dụ `/api/algorithms/hau?n=8`, `/api/algorithms/dijkstra`, `/api/algorithms/caro`, `/api/algorithms/tim_xau?van_ban=abcabd&mau=abd`. Tham số sai trả về `400`, khoá không tồn tại trả về `404`.
