@@ -1,8 +1,8 @@
-﻿# 🎯 Chinh Hop Visualizer App (DT035)
+﻿# 🎯 Thuật toán & Cấu trúc dữ liệu: web học thuật toán cho sinh viên
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Được thiết kế và mở rộng thành ứng dụng Web trực quan hoá thuật toán (Algorithm Visualizer) chuẩn Production, tích hợp kiến trúc **Distributed Caching**.
+> Gồm **112 bài học** bám theo giáo trình INT1306 và Algorithms Notes for Professionals. Mỗi bài có mã giả, mã Python, **mô phỏng từng dòng mã**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -12,17 +12,16 @@
 
 ---
 
-## 📑 THÔNG TIN ĐỒ ÁN & HƯỚNG DẪN ĐỐI CHIẾU (Theo Rubric)
+## 📑 THÔNG TIN DỰ ÁN & HƯỚNG DẪN ĐỐI CHIẾU
 
 ### 1. Nhận diện
 
 - **Họ và tên:** Vũ Duy Khánh
 - **MSSV:** N24DCDT039
 - **Lớp:** D24CQDT01-N
-- **Mã đề:** DT035
-- **Tên đề:** Liệt kê chỉnh hợp không lặp chập k của n phần tử
-- **Đường dẫn phiếu:** `05_Minh_chung_cu_the_91_de_tai.docx` (Mục DT035)
-- **Căn cứ giáo trình:** Chương 3, Bài tập chương 3, câu 22; vận dụng mục 3.2 (Thuật toán sinh kế tiếp) và 3.3 (Liệt kê bằng đệ quy); trang in 64, 71–72, 86; trang PDF 76, 83–84, 98.
+- **Tên dự án:** Web học Thuật toán & Cấu trúc dữ liệu
+- **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3.
+- **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Mỗi bài đều ghi rõ mục tham chiếu trong sách.
 
 ### 2. Môi trường
 
@@ -33,76 +32,73 @@
 
 ### 3. Lệnh
 
-- **Chạy Ví dụ 1 (n=3, k=2):**
-  `python -c "from logic import liet_ke_chinh_hop; print(liet_ke_chinh_hop(3, 2))"`
-- **Chạy Ví dụ 2 (n=2, k=2):**
-  `python -c "from logic import liet_ke_chinh_hop; print(liet_ke_chinh_hop(2, 2))"`
-- **Lệnh nhập dữ liệu mới (Giao diện Web):**
-  `python app.py` (Truy cập `http://localhost:5000/chinh-hop`).
-- **Lệnh chạy toàn bộ kiểm thử (hiển thị chi tiết):**
-  `pytest tests/test_logic.py -v -s`
-- **Lệnh chạy đo đạc hiệu năng (Benchmark):**
+- **Chạy web:**
+  `python app.py` (Truy cập `http://localhost:5000`).
+- **Chạy một bài từ dòng lệnh, ví dụ 1 (Euclid, UCLN của 48 và 36):**
+  `python -c "from thuat_toan import chay_thuat_toan; print(chay_thuat_toan('euclid', {'a': 48, 'b': 36})['so_luong'])"`
+- **Ví dụ 2 (8 quân hậu, 92 nghiệm):**
+  `python -c "from thuat_toan import chay_thuat_toan; print(chay_thuat_toan('hau', {'n': 8})['so_luong'])"`
+- **Lệnh chạy toàn bộ kiểm thử:**
+  `python -m pytest tests/ -q`
+- **Lệnh chạy đo đạc hiệu năng phần chỉnh hợp (Benchmark):**
   `python benchmark.py`
 
 ### 4. Quy ước
 
-- **Input:** Hai số nguyên `n`, `k` thoả mãn `0 <= k <= n`. (Theo phiếu giới hạn `n <= 8`, hệ thống mở rộng giới hạn `n` động từ 8 đến 12 tuỳ chế độ để bảo vệ RAM).
-- **Thứ tự chỉ số:** Thuật toán lõi sử dụng chỉ số 1-based (bắt đầu từ 1) để đồng bộ với giả mã trong giáo trình. Mảng `x` kích thước `k+1`, mảng `used` kích thước `n+1`.
-- **Output:** Danh sách các mảng chỉnh hợp (VD: `[[1, 2], [1, 3]...]`), sắp xếp theo đúng thứ tự từ điển. Với trường hợp biên `k=0`, trả về danh sách chứa mảng rỗng `[[]]`.
-- **Xử lý lỗi:** Nếu nhập `n < 0`, `k < 0`, `k > n` hoặc nhập chữ cái, Validator sẽ chặn không chạy thuật toán và hiển thị thông báo lỗi màu đỏ trên giao diện.
+- **Input:** Mỗi bài có ô nhập riêng với giá trị mặc định chạy được ngay. Dãy số cách nhau bởi dấu cách hoặc dấu phẩy (`8 3 5 1`); cạnh đồ thị viết `đỉnh-đỉnh` hoặc `đỉnh-đỉnh:trọng số` (`0-1:4, 1-2:3`).
+- **Khoá bài học:** Mỗi bài có một khoá ngắn (`euclid`, `dijkstra`, `avl`…), dùng chung cho địa chỉ trang `/thuat-toan?algo=<khoá>` và API.
+- **Output:** Kết quả chính, công thức hoặc nhận xét, danh sách chi tiết; tuỳ bài có thêm bảng lần vết và hình minh hoạ.
+- **Xử lý lỗi:** Tham số sai kiểu hoặc vượt giới hạn sẽ không được chạy. Trang hiện thông báo lỗi màu đỏ, API trả về mã `400`.
 
 ### 5. Minh chứng
 
-- **Thư mục ảnh:** `docs/anh_ket_qua/` (Chứa đủ 11 ảnh minh chứng từ A01 đến A11).
-- **Mã ca kiểm thử & Kết quả:** Chi tiết tại Chương 4 (Bảng 4.1, 4.2) trong file `BaoCao.docx`.
-- **SHA chạy C (Commit tạo ra kết quả test):** `[c717343accf4aa32cec2dd37c2b1a3bf6a01c3b7]`
-- **SHA nộp S (Commit cuối cùng):** Ghi chú chi tiết trong tệp `ThongTinNop.txt` nộp kèm trên Classroom.
+- **Kiểm thử tự động:** 802 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
+- **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
+- **Phiên bản nộp của đồ án gốc:** commit `735da82`.
 
 ---
 
 ## 📖 Giới thiệu
 
-Ứng dụng web trực quan hoá bài toán **Liệt kê chỉnh hợp không lặp chập k của n phần tử**, được xây dựng bằng Flask. Ứng dụng không chỉ dừng ở việc hiển thị kết quả mà còn mô phỏng **từng bước chạy của thuật toán đệ quy quay lui (Backtracking)** thông qua hệ thống trace chi tiết.
+Đây là ứng dụng web giúp sinh viên **học thuật toán bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học đi từ ý tưởng, mã giả đến mã Python. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã đang chạy** cùng giá trị các biến.
 
-Điểm nhấn kiến trúc của dự án là việc tích hợp **Redis Distributed Caching (Bộ nhớ đệm phân tán)** giúp giảm tải CPU cho Server khi có nhiều request trùng lặp. Kết hợp cùng **Kỹ thuật Unranking (Phân trang siêu tốc)**, **Xuất dữ liệu CSV theo luồng**, và khả năng **tự động Fallback** nếu mất kết nối Cloud.
+Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 112 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
 
 ---
 
 ## 🚀 Tính năng nổi bật
 
-### 1. Kiến trúc Phân tán & Tối ưu hoá (System Architecture)
+### 1. Bài học (trang `/thuat-toan`)
 
-- **Redis Cloud Caching:** Sử dụng Upstash Redis để lưu đệm (cache) kết quả các phép toán nặng. Hỗ trợ đa tiến trình (Gunicorn Multi-workers) chia sẻ chung bộ nhớ đệm, giảm 90% thời gian phản hồi cho các request lặp lại.
-- **Cơ chế Fallback thông minh:** Nếu biến môi trường `REDIS_URL` không tồn tại hoặc mất kết nối, hệ thống tự động chuyển sang dùng `SimpleCache` (RAM nội bộ) để đảm bảo ứng dụng không bao giờ bị sập.
-- **Tối ưu I/O:** Kỹ thuật Streaming CSV (Generator) giúp xuất file hàng triệu dòng mà RAM tiêu thụ luôn ở mức $O(1)$.
+- **Nội dung:** Ý tưởng, độ phức tạp, điểm cần nhớ, mã giả và mã Python.
+- **Chạy thử:** Nhập dữ liệu của bạn hoặc dùng giá trị mặc định, phần lớn lấy từ ví dụ trong sách.
+- **Kết quả trực quan:** Bảng lần vết và hình minh hoạ (bàn cờ, Sudoku, bản đồ A sao, cây nhị phân, bảng quy hoạch động).
 
-### 2. Tối ưu hoá thuật toán lõi
+### 2. Mô phỏng từng dòng mã
 
-- **Đệ quy quay lui (Backtracking):** Liệt kê chỉnh hợp không lặp chập k.
-- **Sinh kế tiếp (Next Permutation):** Phương pháp không đệ quy dùng cho chế độ liệt kê hiệu năng cao.
-- **Kỹ thuật Unranking:** Loại bỏ hoàn toàn chi phí duyệt `O(index)` cấu hình trước đó, giúp nhảy thẳng trực tiếp đến trang cần xem với độ phức tạp `O(k*n)`.
-- **Kỹ thuật cắt nhánh (Branch and Bound):** Áp dụng khi có ràng buộc, kèm đo hiệu năng so sánh trực quan với phương pháp "Sinh rồi lọc".
+- Tô sáng dòng Python sắp chạy, hiện giá trị các biến và làm nổi biến vừa thay đổi.
+- **Điều khiển linh hoạt:** Tự chạy / Tạm dừng / Bước trước / Bước sau, ba mức tốc độ và thanh kéo tới bước bất kỳ.
+- **Theo dõi từ một hàm:** Với bài có nhiều hàm, chọn hàm cần xem để bỏ qua phần chạy trước đó.
 
-### 3. Trực quan hoá (Visualizer) & Giới hạn động
+### 3. Luyện tập với câu hỏi ngẫu nhiên
 
-- Mô phỏng từng bước chạy của thuật toán: `CALL`, `LOOP`, `SELECT`, `SKIP`, `SAVE`, `BACKTRACK`.
-- **Điều khiển linh hoạt:** Bước trước / Bước tiếp / Tự động chạy / Đến cuối / Reset. Tốc độ (100ms – 2000ms).
-- **Giới hạn `n` động thông minh:** Ràng buộc `n ≤ 8`; Chỉ liệt kê `n ≤ 10`; Học từng bước `n ≤ 11`; Chỉ đếm `n ≤ 12`.
+- Ba dạng câu hỏi: tính tay trên số liệu ngẫu nhiên, điền dòng còn thiếu trong mã giả, nhận diện ý tưởng thuật toán.
+- Phản hồi trực quan: Tô xanh đáp án đúng, tô đỏ đáp án sai kèm lời giải, đếm số câu trả lời đúng.
 
-### 4. Gia sư ảo - Quiz Động (Dynamic Quiz Generator)
+### 4. Kiểm tra tính đúng đắn (Validation)
 
-- Tự động phân tích trạng thái của trace tại một bước ngẫu nhiên để sinh câu hỏi trắc nghiệm.
-- Phản hồi trực quan: Tô xanh đáp án đúng, tô đỏ đáp án sai kèm giải thích chi tiết.
+- Mỗi bài chạy trên nhiều bộ dữ liệu ngẫu nhiên rồi đối chiếu với vét cạn, thư viện chuẩn hoặc một cách tính khác.
+- Mỗi lần kiểm tra có mã `seed` để chạy lại đúng bộ dữ liệu cũ.
 
-### 5. Kiểm tra tính đúng đắn (Validation)
+### 5. Giao diện & bộ nhớ đệm
 
-- Chạy bộ test tự động đối chiếu với thư viện chuẩn `itertools`.
-- **Thuật toán so sánh song song (zip_longest):** Tiêu tốn O(1) RAM.
-- **Giới hạn `n ≤ 8` cho Validation:** Để đảm bảo không bị Timeout trên server Render Free.
+- Chế độ sáng/tối, dùng được trên điện thoại và máy tính, có danh mục bài theo chương.
+- **Redis Cloud Caching (tuỳ chọn):** Lưu đệm kết quả API trong 10 phút. Nếu lúc khởi động không có `REDIS_URL` hoặc không kết nối được, ứng dụng dùng `SimpleCache` (RAM nội bộ).
 
-### 6. Thư viện thuật toán (trang `/thuat-toan`)
+### 6. Danh sách bài học
 
-Gói `thuat_toan/` cài đặt **112 thuật toán** bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN) không có trong giáo trình. Mỗi thuật toán là một bài học gồm ý tưởng, độ phức tạp, điểm cần nhớ, mã giả, mã Python, nút kiểm tra tính đúng trên dữ liệu ngẫu nhiên và phần chạy thử (tham số mặc định lấy đúng ví dụ trong sách), bảng lần vết, hình minh hoạ (bàn cờ, Sudoku, bản đồ A sao, cây nhị phân, bảng quy hoạch động) và API JSON. Bộ kiểm thử đối chiếu với số liệu in trong sách.
+Gói `thuat_toan/` cài đặt **112 bài** bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN) không có trong giáo trình.
 
 | Phần | Mô-đun | Nội dung chính | Số liệu đối chiếu (đã kiểm thử) |
 | --- | --- | --- | --- |
@@ -129,10 +125,10 @@ Ghi chú khi đối chiếu sách:
 | **Backend** | Python 3.11, Flask, SQLite3 |
 | **Caching** | Redis (Upstash Cloud), Flask-Caching |
 | **Frontend** | HTML5, Tailwind CSS v4 (Tailwind CLI), JavaScript thuần, chế độ sáng/tối |
-| **Database** | SQLite (Local) |
-| **Testing** | Pytest |
+| **Database** | SQLite (lịch sử của trang chỉnh hợp) |
+| **Testing** | Pytest, GitHub Actions |
 | **Deployment** | Docker, Docker Compose, Render |
-| **Thuật toán** | Backtracking, Next Permutation, Branch & Bound, Generator, Unranking |
+| **Mô phỏng** | `sys.settrace` của Python, không cần thư viện ngoài |
 
 ---
 
@@ -140,6 +136,7 @@ Ghi chú khi đối chiếu sách:
 
 ```text
 chinh_hop_app/
+├── .github/workflows/          # CI: chạy pytest khi đẩy lên main
 ├── assets/
 │   └── tailwind.css            # Nguồn Tailwind CSS v4 (bảng màu @theme, các lớp @apply)
 ├── static/
@@ -150,9 +147,9 @@ chinh_hop_app/
 │   ├── _dau_trang.html         # Thanh điều hướng dùng chung
 │   ├── _danh_muc.html          # Danh mục thuật toán dùng chung (thanh bên)
 │   ├── index.html              # Trang giới thiệu (landing page)
-│   ├── chinh_hop.html          # Trang chỉnh hợp không lặp (visualizer, quiz)
-│   └── thuat_toan.html         # Trang bài học
-├── thuat_toan/                 # Gói 112 thuật toán
+│   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
+│   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
+├── thuat_toan/                 # Gói 112 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
 │   ├── ma_gia.py               # Mã giả của từng bài
@@ -163,15 +160,16 @@ chinh_hop_app/
 │   ├── ch1_co_ban.py … ch7_cay.py
 │   └── an_bo_sung.py           # Phần bổ sung từ Algorithms Notes
 ├── docs/
-│   └── anh_ket_qua/            # Chứa 11 ảnh minh chứng A01 - A11
+│   └── anh_ket_qua/            # 14 ảnh của đồ án gốc
 ├── tests/
-│   ├── test_logic.py           # Bộ unit test chỉnh hợp (21 ca)
+│   ├── test_logic.py           # Phần chỉnh hợp (logic.py)
 │   ├── test_ch1_co_ban.py … test_ch7_cay.py, test_an_bo_sung.py
-│   └── test_danh_muc.py        # Mọi thuật toán chạy được với tham số mặc định, trang & API không lỗi
-├── .env                        # Chứa biến môi trường REDIS_URL (Không push lên Git)
-├── app.py                      # Flask server & APIs (Tích hợp Cache)
-├── logic.py                    # Thuật toán lõi, trace, generator, unranking
-├── benchmark.py                # Script đo đạc hiệu năng và test biên (assert)
+│   ├── test_trang_chinh.py     # Trang chủ và trang chỉnh hợp
+│   └── test_danh_muc.py        # Mọi bài: chạy được, mô phỏng, câu hỏi, kiểm tra, trang & API
+├── .env                        # Tự tạo nếu dùng Redis: REDIS_URL (Không push lên Git)
+├── app.py                      # Flask server & APIs
+├── logic.py                    # Thuật toán chỉnh hợp của đồ án gốc
+├── benchmark.py                # Đo hiệu năng phần chỉnh hợp và test biên (assert)
 ├── environment.yml             # Môi trường conda (Python 3.11 + Node.js 22)
 ├── package.json                # Tailwind CLI (chỉ dùng khi sửa giao diện)
 ├── requirements.txt            # Danh sách thư viện Python
@@ -192,7 +190,7 @@ conda activate chinh_hop
 
 *(Không dùng conda: tạo môi trường Python 3.11 rồi `pip install -r requirements.txt`.)*
 
-### Bước 2: Cấu hình biến môi trường (Redis)
+### Bước 2 (tuỳ chọn): Cấu hình biến môi trường (Redis)
 
 Tạo một file `.env` nằm ở thư mục gốc (ngang hàng với `app.py`) với nội dung:
 
@@ -209,7 +207,15 @@ REDIS_URL="rediss://default:mat_khau_cua_ban@singapore-xxx.upstash.io:6379"
 python app.py
 ```
 
-Truy cập giao diện tại: **<http://localhost:5000>** (mô phỏng chỉnh hợp: **<http://localhost:5000/chinh-hop>**, thư viện thuật toán: **<http://localhost:5000/thuat-toan>**).
+Truy cập giao diện tại: **<http://localhost:5000>** (danh sách bài học: **<http://localhost:5000/thuat-toan>**).
+
+Hoặc chạy bằng Docker:
+
+```bash
+docker compose up -d --build
+```
+
+Sau khi sửa mã Python hoặc `templates/`, chạy `docker compose restart` để web nhận thay đổi.
 
 ### Bước 4 (chỉ khi sửa giao diện): Biên dịch Tailwind CSS
 
@@ -227,21 +233,19 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy Unit Test (hiển thị log Input/Expected/Actual):**
+**1. Chạy toàn bộ kiểm thử (112 bài, đối chiếu số liệu giáo trình):**
 
 ```bash
-pytest tests/test_logic.py -v -s
+python -m pytest tests/ -q
 ```
 
-**Chạy toàn bộ kiểm thử (112 thuật toán, gồm chỉnh hợp, đối chiếu số liệu giáo trình):**
+**Chạy riêng một phần (ví dụ Chương 6):**
 
 ```bash
-pytest tests/ -q
-# hoặc không cần kích hoạt môi trường:
-conda run -n chinh_hop python -m pytest tests/ -q
+python -m pytest tests/test_ch6_do_thi.py -v
 ```
 
-**2. Chạy đo đạc hiệu năng (Benchmark & Assert biên):**
+**2. Chạy đo đạc hiệu năng phần chỉnh hợp (Benchmark & Assert biên):**
 
 ```bash
 python benchmark.py
@@ -251,36 +255,40 @@ python benchmark.py
 
 ## 🌐 RESTful API
 
-### 1. Liệt kê chỉnh hợp (Có Cache)
+### 1. Danh sách và chạy bài học
 
-`GET /api/permutations?n=3&k=2` (Giới hạn `n ≤ 8`).
+- `GET /api/algorithms`: danh sách bài học và tham số.
+- `GET /api/algorithms/<khoa>?<tham số>`: chạy một thuật toán (Có Cache), ví dụ `/api/algorithms/hau?n=8`, `/api/algorithms/dijkstra`, `/api/algorithms/tim_xau?van_ban=abcabd&mau=abd`.
 
-### 2. Kiểm tra tính đúng đắn (Có Cache)
+### 2. Mô phỏng từng dòng
 
-`GET /api/verify?n=4&k=2` (Giới hạn `n ≤ 8`).
+`GET /api/algorithms/<khoa>/trace?<tham số>`
 
-### 3. Xuất dữ liệu CSV (Stream)
+- Trả về các bước chạy kèm những biến mới hoặc vừa đổi ở mỗi bước, tối đa 1000 bước (`truncated` là `true` nếu bị cắt). Thêm `ham=<tên hàm>` để chỉ theo dõi từ khi hàm đó được gọi.
 
-`GET /api/export?n=10&k=2&co_rang_buoc=0`
+### 3. Luyện tập và kiểm tra tính đúng
 
-- **Điều kiện:** `n ≤ 12` (hoặc `n ≤ 8` nếu `co_rang_buoc=1`). Tổng số dòng ≤ 2.000.000. Nếu vi phạm trả về mã `400`.
-
-### 4. Thuật toán bổ sung
-
-- `GET /api/algorithms`: danh sách thuật toán và tham số.
-- `GET /api/algorithms/<khoa>/trace`: các bước chạy từng dòng mã Python kèm giá trị biến (tối đa 1000 bước); `?ham=` để chỉ theo dõi từ một hàm.
 - `GET /api/algorithms/<khoa>/quiz`: một câu hỏi trắc nghiệm ngẫu nhiên của bài, kèm đáp án và lời giải.
-- `GET /api/algorithms/<khoa>/verify`: kiểm tra tính đúng của một thuật toán; thêm `?seed=<số>` để chạy lại đúng bộ dữ liệu cũ.
-- `GET /api/algorithms/<khoa>?<tham số>`: chạy một thuật toán, ví dụ `/api/algorithms/hau?n=8`, `/api/algorithms/dijkstra`, `/api/algorithms/caro`, `/api/algorithms/tim_xau?van_ban=abcabd&mau=abd`. Tham số sai trả về `400`, khoá không tồn tại trả về `404`.
+- `GET /api/algorithms/<khoa>/verify`: kiểm tra tính đúng của một thuật toán.
+- Cả hai nhận `?seed=<số>` để lặp lại đúng câu hỏi hoặc bộ dữ liệu cũ.
+
+Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham số sai của thuật toán trả về `400`.
+
+### 4. Chỉnh hợp (đồ án gốc)
+
+- `GET /api/permutations?n=3&k=2`: liệt kê chỉnh hợp (Có Cache, giới hạn `n ≤ 8`).
+- `GET /api/verify?n=4&k=2`: kiểm tra tính đúng (Có Cache, giới hạn `n ≤ 8`).
+- `GET /api/export?n=10&k=2&co_rang_buoc=0`: xuất CSV theo luồng. **Điều kiện:** `n ≤ 12` (hoặc `n ≤ 8` nếu `co_rang_buoc=1`), tổng số dòng ≤ 2.000.000. Nếu vi phạm trả về mã `400`.
 
 ---
 
 ## ⚠️ Giới hạn & Lưu ý kỹ thuật
 
-- **Giới hạn `n` linh hoạt**: Hệ thống tự động điều chỉnh giới hạn nhập `n` (từ 8 đến 12) tuỳ chế độ để bảo vệ RAM server Render. Render sẽ tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức".
-- **Kỹ thuật Unranking**: Giúp thời gian tải bất kỳ trang nào đều rất nhanh, loại bỏ điểm yếu của `itertools.islice`.
-- **Giới hạn xuất file CSV**: Hệ thống chặn không cho tải file nếu vượt quá 2.000.000 dòng (khoảng 50MB) để tránh tràn RAM (OOM) server 512MB.
-- **Ràng buộc mặc định**: `not_first: 1` (A không đầu), `not_adjacent: (2, 3)` (B-C không cạnh).
+- **Giới hạn dữ liệu nhập**: Mỗi bài tự giới hạn kích thước dữ liệu để không làm quá tải máy chủ.
+- **Mô phỏng tối đa 1000 bước**: Bài chạy dài (n quân hậu, TSP, Sudoku) chỉ ghi phần đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm ở ô "Theo dõi từ".
+- **Bài đa luồng**: Mô phỏng chỉ thấy phần mã chạy ở luồng chính.
+- **Điểm luyện tập**: Không được lưu, tải lại trang sẽ đếm lại từ đầu.
+- **Máy chủ Render**: Tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức".
 
 ---
 
