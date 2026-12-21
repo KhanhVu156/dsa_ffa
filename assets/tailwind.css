@@ -280,6 +280,15 @@
   .ma-dong code > .dang-chay::before {
     @apply font-bold text-amber-300;
   }
+  .toc-do {
+    @apply inline-flex min-h-10 rounded-lg border border-slate-300 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-950;
+  }
+  .toc-do label {
+    @apply relative inline-flex cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-slate-600 transition
+           hover:text-brand-700 has-checked:bg-brand-600 has-checked:text-white has-checked:shadow-sm
+           has-focus-visible:ring-4 has-focus-visible:ring-brand-500/40
+           dark:text-slate-300 dark:hover:text-brand-200 dark:has-checked:bg-brand-500 dark:has-checked:text-white;
+  }
   .tbl .vua-doi td {
     @apply bg-amber-100 font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-100;
   }

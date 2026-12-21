@@ -234,11 +234,11 @@
             <button type="button" id="mp-chay" class="btn-control">Tự chạy</button>
             <button type="button" id="mp-lui" class="btn-control">Bước trước</button>
             <button type="button" id="mp-toi" class="btn-control">Bước sau</button>
-            <select id="mp-toc-do" class="field w-auto" aria-label="Tốc độ tự chạy">
-              <option value="1200">Chậm</option>
-              <option value="600" selected>Vừa</option>
-              <option value="150">Nhanh</option>
-            </select>
+            <div class="toc-do" role="radiogroup" aria-label="Tốc độ tự chạy">
+              {% for ms, ten in [(1200, 'Chậm'), (600, 'Vừa'), (150, 'Nhanh')] %}
+              <label><input type="radio" name="mp-toc-do" value="{{ ms }}" class="sr-only"{% if ms == 600 %} checked{% endif %} />{{ ten }}</label>
+              {% endfor %}
+            </div>
             <input type="range" id="mp-thanh" min="0" value="0" class="min-w-40 flex-1 accent-brand-600" aria-label="Chọn bước" />
           </div>
           <p id="mp-trang-thai" role="status" class="mt-3 text-sm font-medium text-slate-700 dark:text-slate-300"></p>
@@ -316,7 +316,7 @@
         function dung() { clearTimeout(hen); hen = null; $("mp-chay").textContent = "Tự chạy"; tt.setAttribute("aria-live", "polite"); }
         function toi(k) { dung(); i = Math.max(0, Math.min(buoc.length - 1, k)); hien(); }
         function nhip() {
-          hen = setTimeout(() => { if (i >= buoc.length - 1) return dung(); i++; hien(); nhip(); }, +$("mp-toc-do").value);
+          hen = setTimeout(() => { if (i >= buoc.length - 1) return dung(); i++; hien(); nhip(); }, +document.querySelector("[name=mp-toc-do]:checked").value);
         }
         function chay() {
           if (i >= buoc.length - 1) { i = 0; hien(); }
