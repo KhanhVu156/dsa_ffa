@@ -18,6 +18,7 @@ from logic import (so_chinh_hop, liet_ke_chinh_hop,
                    lay_phan_tu_cua_trang)
 from thuat_toan import CHUONG, DANH_MUC, chay_thuat_toan
 from thuat_toan.bai_giang import BAI_GIANG, ma_nguon
+from thuat_toan.cau_hoi import tao_cau_hoi
 from thuat_toan.kiem_tra import kiem_tra
 from thuat_toan.ma_gia import MA_GIA
 from thuat_toan.ch2_sap_xep import tron_hai_day
@@ -417,6 +418,13 @@ def api_verify_algorithm(khoa):
         return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
     dat, seed, ket_qua = kiem_tra(khoa, request.args.get('seed', type=int))
     return jsonify({"all_passed": dat, "seed": seed, "results": ket_qua})
+
+@app.route('/api/algorithms/<khoa>/quiz', methods=['GET'])
+def api_quiz(khoa):
+    """Một câu hỏi trắc nghiệm ngẫu nhiên của bài (không cache)."""
+    if khoa not in DANH_MUC:
+        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
+    return jsonify(tao_cau_hoi(khoa, request.args.get('seed', type=int)))
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))

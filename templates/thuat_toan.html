@@ -26,7 +26,7 @@
           </div>
 
           <nav class="flex flex-wrap gap-x-5 gap-y-1 px-6 pt-4 text-sm font-semibold" aria-label="Trong bài này">
-            {% for id, ten in [('ma-gia', 'Mã giả'), ('chay-thu', 'Chạy thử'), ('kiem-tra', 'Kiểm tra tính đúng'), ('ma-python', 'Mã Python')] %}
+            {% for id, ten in [('ma-gia', 'Mã giả'), ('chay-thu', 'Chạy thử'), ('kiem-tra', 'Kiểm tra tính đúng'), ('ma-python', 'Mã Python'), ('luyen-tap', 'Luyện tập')] %}
             <a href="#{{ id }}" class="py-1 text-brand-700 hover:underline dark:text-brand-300">{{ ten }}</a>
             {% endfor %}
           </nav>
@@ -230,6 +230,18 @@
           <pre tabindex="0" class="mt-4 max-h-[36rem] overflow-auto rounded-xl bg-slate-900 p-4 font-mono text-[13px] leading-relaxed text-slate-100 dark:bg-slate-950"><code>{{ ma }}</code></pre>
         </section>
 
+        <section id="luyen-tap" class="card p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Luyện tập</h2>
+              <p id="diem-luyen-tap" class="mt-1 text-sm text-slate-500 dark:text-slate-400">Trả lời câu hỏi ngẫu nhiên về bài này. Mỗi câu có lời giải.</p>
+            </div>
+            <button type="button" id="nut-cau-hoi" class="btn-control btn-primary" data-url="{{ url_for('api_quiz', khoa=khoa) }}">Tạo câu hỏi ngẫu nhiên</button>
+          </div>
+          <div id="cau-hoi"></div>
+          <div id="phan-hoi" role="status" aria-live="polite"></div>
+        </section>
+
         <nav class="flex flex-wrap justify-between gap-3" aria-label="Chuyển bài">
           {% if bai_truoc %}<a href="{{ url_for('thuat_toan_khac', algo=bai_truoc) }}" class="btn-control">← {{ danh_muc[bai_truoc][0] }}</a>{% endif %}
           {% if bai_sau %}<a href="{{ url_for('thuat_toan_khac', algo=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ danh_muc[bai_sau][0] }} →</a>{% endif %}
@@ -238,6 +250,53 @@
     </div>
 
     <script>
+      // Luyện tập: lấy câu hỏi từ API, chấm ngay khi chọn và hiện lời giải
+      (function () {
+        const $ = (id) => document.getElementById(id);
+        const nut = $("nut-cau-hoi");
+        const tao = (the, lop, chu) => { const e = document.createElement(the); e.className = lop; e.textContent = chu; return e; };
+        const xanh = "text-emerald-700 dark:text-emerald-400", do_ = "text-rose-700 dark:text-rose-400";
+        const to = { dung: "border-emerald-500 bg-emerald-50 font-bold dark:bg-emerald-950", sai: "border-rose-500 bg-rose-50 dark:bg-rose-950" };
+        let dung = 0, tong = 0;
+        function hien(q) {
+          const khung = [tao("p", "mt-5 max-w-[75ch] font-semibold leading-relaxed text-slate-900 dark:text-white", q.question)];
+          if (q.code) khung.push(tao("pre", "mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-[13px] leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200", q.code));
+          const ds = tao("div", "mt-4", "");
+          const lua = q.options.map((chu, i) => {
+            const b = tao("button", "quiz-option block w-full text-left whitespace-pre-wrap" + (q.code ? " font-mono" : ""), chu);
+            b.type = "button";
+            b.addEventListener("click", () => {
+              if (lua[0].disabled) return;
+              lua.forEach((x) => (x.disabled = true));
+              const d = i === q.answer;
+              tong++; dung += d;
+              if (!d) b.classList.add(...to.sai.split(" "));
+              lua[q.answer].classList.add(...to.dung.split(" "));
+              $("phan-hoi").replaceChildren(
+                tao("p", "mt-2 font-bold " + (d ? xanh : do_), d ? "Chính xác" : `Chưa đúng. Đáp án: ${q.options[q.answer]}`),
+                tao("p", "mt-1 max-w-[75ch] text-sm leading-relaxed text-slate-700 dark:text-slate-300", q.explain));
+              $("diem-luyen-tap").textContent = `Bạn trả lời đúng ${dung}/${tong} câu.`;
+            });
+            return b;
+          });
+          ds.append(...lua);
+          $("cau-hoi").replaceChildren(...khung, ds);
+          $("phan-hoi").replaceChildren();
+        }
+        nut.addEventListener("click", async () => {
+          nut.disabled = true;
+          try {
+            const r = await fetch(nut.dataset.url);
+            if (!r.ok) throw new Error();
+            hien(await r.json());
+            nut.textContent = "Câu hỏi khác";
+          } catch {
+            $("phan-hoi").replaceChildren(tao("p", "mt-5 font-bold " + do_, "Không tải được câu hỏi. Hãy thử lại."));
+          }
+          nut.disabled = false;
+        });
+      })();
+
       // Kiểm tra tính đúng: gọi API rồi liệt kê từng phép đối chiếu
       (function () {
         const nut = document.getElementById("nut-kiem-tra");

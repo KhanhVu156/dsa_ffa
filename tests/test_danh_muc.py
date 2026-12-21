@@ -5,6 +5,7 @@ import pytest
 
 from thuat_toan import CHUONG, DANH_MUC, chay_thuat_toan
 from thuat_toan.bai_giang import BAI_GIANG, ma_nguon
+from thuat_toan.cau_hoi import TINH_TAY, tao_cau_hoi
 from thuat_toan.kiem_tra import KIEM_TRA, kiem_tra
 from thuat_toan.ma_gia import MA_GIA
 
@@ -33,6 +34,27 @@ def test_kiem_tra_tinh_dung(khoa):
     for seed in range(3):
         dat, _, kq = kiem_tra(khoa, seed)
         assert dat, kq
+
+
+@pytest.mark.parametrize("khoa", list(DANH_MUC))
+def test_cau_hoi_ngau_nhien(khoa):
+    assert khoa in TINH_TAY
+    ds = [tao_cau_hoi(khoa, s) for s in range(40)]
+    for q in ds:
+        assert 2 <= len(q["options"]) == len(set(q["options"])) <= 4 and 0 <= q["answer"] < len(q["options"])
+        assert q["question"] and q["explain"]
+        if q["code"]:                    # điền lại đúng dòng thì được mã giả gốc (không kể chú thích)
+            dong = q["code"].replace("▢▢▢▢▢▢", q["options"][q["answer"]])
+            sach = lambda s: [d.split("//")[0].rstrip() for d in s.split("\n")]
+            assert sach(dong) == sach(MA_GIA[khoa])
+    assert len({q["question"] + str(q["code"]) for q in ds}) > 5
+    assert tao_cau_hoi(khoa, 7) == tao_cau_hoi(khoa, 7)
+
+
+def test_api_cau_hoi(client):
+    q = client.get("/api/algorithms/dijkstra/quiz?seed=3").get_json()
+    assert q == tao_cau_hoi("dijkstra", 3)
+    assert client.get("/api/algorithms/abc/quiz").status_code == 404
 
 
 def test_kiem_tra_bat_duoc_loi(client, monkeypatch):

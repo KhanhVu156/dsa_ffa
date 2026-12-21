@@ -4,7 +4,7 @@
   function apply(dark) {
     root.classList.toggle("dark", dark);
     document.querySelectorAll("[data-theme-icon]").forEach((el) => {
-      el.textContent = dark ? "☀️" : "🌙";
+      el.textContent = dark ? "🌙" : "☀️";
     });
   }
   apply(root.classList.contains("dark"));
