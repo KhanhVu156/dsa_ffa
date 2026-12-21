@@ -1,0 +1,74 @@
+{# Danh mục thuật toán dùng chung. Biến: chuong, danh_muc, khoa, ten_chuong #}
+      <!-- ============ DANH MỤC ============ -->
+      <aside class="card relative max-h-80 self-start overflow-y-auto overscroll-contain p-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
+        <div class="mb-3 flex items-baseline justify-between">
+          <h2 class="card-title mb-0">Bài học</h2>
+          <span class="text-xs text-slate-500 dark:text-slate-400">{{ danh_muc|length }} bài</span>
+        </div>
+        <label class="relative mb-3 block">
+          <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">⌕</span>
+          <input id="tim-thuat-toan" type="search" placeholder="Tìm bài học…" class="field pl-8" autocomplete="off" />
+        </label>
+        <nav id="danh-muc" class="space-y-1.5">
+          {% for ten, dm in chuong %}
+          <details class="group" {% if ten == ten_chuong %}open{% endif %}>
+            <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[13px] font-bold text-slate-800 select-none hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800/70">
+              <span>{{ ten }}</span>
+              <span class="flex items-center gap-2">
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ dm|length }}</span>
+                <span class="text-slate-400 transition-transform group-open:rotate-90">›</span>
+              </span>
+            </summary>
+            {% set nn = namespace(nhom='') %}
+            <div class="mt-1 mb-2 ml-1 border-l border-slate-200 pl-2 dark:border-slate-800">
+              {% for k, v in dm.items() %}
+                {% if v[1] != nn.nhom %}
+                  {% set nn.nhom = v[1] %}
+                  <div class="nhom-thuat-toan mt-2 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">{{ v[1] }}</div>
+                {% endif %}
+                <a href="{{ url_for('thuat_toan_khac', algo=k) }}" class="algo-link {% if k == khoa %}active{% endif %}" data-tim="{{ (v[0] ~ ' ' ~ v[1] ~ ' ' ~ v[2])|lower }}">{{ v[0] }}</a>
+              {% endfor %}
+            </div>
+          </details>
+          {% endfor %}
+        </nav>
+        <p class="mt-4 border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <b>GT</b>: Giáo trình CTDL &amp; GT INT1306 · <b>AN</b>: Algorithms Notes for Professionals.
+        </p>
+      </aside>
+    <script>
+      // Lọc danh mục theo ô tìm kiếm
+      (function () {
+        const o = document.getElementById("tim-thuat-toan");
+        const nav = document.getElementById("danh-muc");
+        if (!o || !nav) return;
+        const chon = nav.querySelector(".algo-link.active");
+        const khung = nav.closest("aside");
+        // Giữ nguyên chỗ đang cuộn của danh mục khi sang bài khác; chỉ trượt tới bài đang mở nếu nó bị khuất
+        const cu = sessionStorage.getItem("cuon-danh-muc");
+        khung.scrollTop = cu || 0;
+        if (chon) {
+          const a = chon.getBoundingClientRect(), b = khung.getBoundingClientRect();
+          if (a.top < b.top + 8 || a.bottom > b.bottom - 8) {
+            khung.scrollTo({ top: khung.scrollTop + a.top - b.top - khung.clientHeight / 2,
+                             behavior: cu && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+          }
+        }
+        addEventListener("pagehide", () => sessionStorage.setItem("cuon-danh-muc", khung.scrollTop));
+        const boDau = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
+        o.addEventListener("input", () => {
+          const q = boDau(o.value.trim());
+          nav.querySelectorAll("details").forEach((d) => {
+            let con = 0;
+            d.querySelectorAll(".algo-link").forEach((a) => {
+              const hien = !q || boDau(a.dataset.tim).includes(q);
+              a.classList.toggle("hidden", !hien);
+              con += hien;
+            });
+            d.querySelectorAll(".nhom-thuat-toan").forEach((g) => g.classList.toggle("hidden", !!q));
+            d.classList.toggle("hidden", con === 0);
+            if (q) d.open = con > 0;
+          });
+        });
+      })();
+    </script>

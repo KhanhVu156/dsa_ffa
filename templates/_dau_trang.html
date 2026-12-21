@@ -1,0 +1,18 @@
+{# Phần đầu dùng chung. Biến: trang = 'trang_chu' | 'thu_vien' #}
+<header class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/75 backdrop-blur-lg dark:border-slate-800/80 dark:bg-slate-950/70">
+  <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+    <a href="{{ url_for('index') }}" class="flex items-center gap-3">
+      <span class="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-brand-500 via-brand-600 to-accent-500 text-sm font-black tracking-tight text-white shadow-lg shadow-brand-600/30">{ }</span>
+      <span class="leading-tight">
+        <span class="block text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white">Thuật toán &amp; Cấu trúc dữ liệu</span>
+      </span>
+    </a>
+    <nav class="flex items-center gap-1">
+      <a href="{{ url_for('index') }}" class="nav-link {% if trang == 'trang_chu' %}active{% endif %}">Trang chủ</a>
+      <a href="{{ url_for('thuat_toan_khac') }}" class="nav-link {% if trang == 'thu_vien' %}active{% endif %}">Bài học</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-4">
+      <button type="button" class="theme-btn" data-theme-toggle title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối"><span data-theme-icon>🌙</span></button>
+    </div>
+  </div>
+</header>

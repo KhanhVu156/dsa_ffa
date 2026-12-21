@@ -1,0 +1,13 @@
+{
+  "name": "chinh-hop-app-ui",
+  "private": true,
+  "description": "Biên dịch giao diện Tailwind CSS cho web thuật toán (Flask phục vụ tệp CSS đã build).",
+  "scripts": {
+    "build:css": "tailwindcss -i ./assets/tailwind.css -o ./static/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./assets/tailwind.css -o ./static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

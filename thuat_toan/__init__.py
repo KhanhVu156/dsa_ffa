@@ -1,0 +1,46 @@
+"""
+Thư viện thuật toán bổ sung cho ứng dụng DT035.
+
+Mỗi module ứng với một chương của Giáo trình CTDL&GT INT1306 (GT), bổ sung
+thêm từ Algorithms Notes for Professionals (AN). Mỗi module khai báo DANH_MUC:
+    khoá -> (tên hiển thị, nhóm, nguồn, [(tham số, nhãn, mặc định)], hàm chạy)
+Hàm chạy nhận dict tham số (chuỗi) và trả về dict kết quả với các khoá:
+    so_luong, cong_thuc, ket_qua, và tuỳ chọn ghi_chu, bang, luoi.
+"""
+
+import importlib
+
+# (tên chương hiển thị, tên module) theo thứ tự trong giáo trình
+_CAC_CHUONG = [
+    ("Chương 1 · Thuật toán cơ bản", "ch1_co_ban"),
+    ("Chương 2 · Sắp xếp và tìm kiếm", "ch2_sap_xep"),
+    ("Chương 3 · Liệt kê, quay lui, nhánh cận", "ch3_liet_ke"),
+    ("Chương 4 · Các mô hình thuật toán", "ch4_mo_hinh"),
+    ("Chương 5 · Danh sách, ngăn xếp, hàng đợi", "ch5_cau_truc"),
+    ("Chương 6 · Đồ thị", "ch6_do_thi"),
+    ("Chương 7 · Cây", "ch7_cay"),
+    ("Bổ sung · Algorithms Notes", "an_bo_sung"),
+]
+
+CHUONG = []        # [(tên chương, {khoá: mục})]
+DANH_MUC = {}      # khoá -> mục (gộp mọi chương)
+
+for _ten, _mod in _CAC_CHUONG:
+    try:
+        _m = importlib.import_module(f".{_mod}", __name__)
+    except ModuleNotFoundError as _e:
+        if _e.name != f"{__name__}.{_mod}":
+            raise
+        continue
+    CHUONG.append((_ten, _m.DANH_MUC))
+    for _k, _v in _m.DANH_MUC.items():
+        if _k in DANH_MUC:
+            raise RuntimeError(f"Trùng khoá thuật toán: {_k}")
+        DANH_MUC[_k] = _v
+
+
+def chay_thuat_toan(khoa, params):
+    """Chạy thuật toán theo khoá. Ném ValueError nếu khoá hoặc tham số sai."""
+    if khoa not in DANH_MUC:
+        raise ValueError(f"Không có thuật toán '{khoa}'.")
+    return DANH_MUC[khoa][4](params)

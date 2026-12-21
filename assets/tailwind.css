@@ -1,0 +1,284 @@
+/*
+  Nguồn Tailwind CSS v4 của giao diện.
+  Biên dịch:  npm run build:css   (ra static/css/app.css, đã nén, được commit cùng mã nguồn)
+  Khi sửa:    npm run watch:css
+*/
+@import "tailwindcss" source(none);
+
+/* Chỉ quét các tệp có dùng lớp Tailwind */
+@source "../templates";
+@source "../static/js";
+
+/* Chế độ tối bật bằng lớp .dark trên <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Be Vietnam Pro", "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Màu chủ đạo: chàm – tím */
+  --color-brand-50: oklch(0.97 0.02 277);
+  --color-brand-100: oklch(0.94 0.04 277);
+  --color-brand-200: oklch(0.87 0.08 277);
+  --color-brand-300: oklch(0.78 0.13 277);
+  --color-brand-400: oklch(0.68 0.18 277);
+  --color-brand-500: oklch(0.59 0.22 277);
+  --color-brand-600: oklch(0.52 0.24 277);
+  --color-brand-700: oklch(0.45 0.22 277);
+  --color-brand-800: oklch(0.38 0.18 277);
+  --color-brand-900: oklch(0.32 0.14 277);
+  --color-brand-950: oklch(0.22 0.09 277);
+
+  /* Màu nhấn: hồng san hô cho điểm nổi bật */
+  --color-accent-400: oklch(0.75 0.17 12);
+  --color-accent-500: oklch(0.66 0.21 12);
+  --color-accent-600: oklch(0.58 0.22 12);
+}
+
+/* Biến màu dùng trong mã JavaScript (style inline) */
+:root {
+  --ok: var(--color-emerald-600);
+  --bad: var(--color-rose-600);
+  --warn: var(--color-amber-600);
+  --text: var(--color-slate-800);
+  --muted: var(--color-slate-500);
+}
+.dark {
+  --ok: var(--color-emerald-400);
+  --bad: var(--color-rose-400);
+  --warn: var(--color-amber-400);
+  --text: var(--color-slate-100);
+  --muted: var(--color-slate-400);
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    @apply antialiased;
+    scrollbar-gutter: stable;
+    scroll-padding-top: 6rem;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      @apply scroll-smooth;
+    }
+  }
+  body {
+    @apply min-h-screen bg-slate-50 font-sans text-slate-800 dark:bg-slate-950 dark:text-slate-100;
+  }
+  /* Nền nằm ở lớp cố định riêng: background-attachment: fixed bắt vẽ lại cả trang khi cuộn nên gây giật */
+  body::before {
+    content: "";
+    @apply pointer-events-none fixed inset-0 -z-10;
+    background-image:
+      radial-gradient(60rem 30rem at 0% -10%, --alpha(var(--color-brand-200) / 45%), transparent 70%),
+      radial-gradient(50rem 25rem at 110% 0%, --alpha(var(--color-accent-400) / 18%), transparent 70%);
+  }
+  .dark body::before {
+    background-image:
+      radial-gradient(60rem 30rem at 0% -10%, --alpha(var(--color-brand-800) / 35%), transparent 70%),
+      radial-gradient(50rem 25rem at 110% 0%, --alpha(var(--color-accent-600) / 12%), transparent 70%);
+  }
+  ::selection {
+    @apply bg-brand-200 text-brand-950 dark:bg-brand-700 dark:text-white;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+  :is(aside, pre, ol, div):hover {
+    scrollbar-color: var(--color-brand-400) transparent;
+  }
+  .dark * {
+    scrollbar-color: var(--color-slate-700) transparent;
+  }
+  .dark :is(aside, pre, ol, div):hover {
+    scrollbar-color: var(--color-brand-500) transparent;
+  }
+}
+
+/* Vạch tiến độ đọc trên cùng, chạy theo thanh cuộn bằng CSS thuần (trình duyệt cũ bỏ qua) */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    body::after {
+      content: "";
+      @apply fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-brand-500;
+      animation: tien-do linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@keyframes tien-do {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Chuyển trang mờ dần thay vì chớp trắng */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+@layer components {
+  /* ---------- Khung chung ---------- */
+  .card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/5
+           dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/20;
+  }
+  .card-title {
+    @apply mb-4 flex items-center gap-2 text-xs font-bold tracking-[0.14em] text-brand-700 uppercase dark:text-brand-300;
+  }
+  .card-title::before {
+    content: "";
+    @apply h-4 w-1 rounded-full bg-gradient-to-b from-brand-500 to-accent-500;
+  }
+  .sub-card {
+    @apply rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/50;
+  }
+  .sub-title {
+    @apply mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200;
+  }
+
+  /* ---------- Biểu mẫu ---------- */
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300;
+  }
+  .field {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs
+           transition outline-none placeholder:text-slate-400
+           focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15
+           dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-brand-400 dark:focus:ring-brand-400/20;
+  }
+  textarea.field {
+    @apply min-h-24 font-mono text-[13px] leading-relaxed;
+  }
+  .checkbox {
+    @apply size-4 rounded border-slate-300 accent-brand-600 dark:border-slate-600;
+  }
+
+  /* ---------- Nút ---------- */
+  .btn-control {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2
+           text-sm font-semibold text-slate-700 shadow-xs transition
+           hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700
+           focus-visible:ring-4 focus-visible:ring-brand-500/25 focus-visible:outline-none
+           disabled:pointer-events-none disabled:opacity-45
+           dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-brand-500 dark:hover:bg-brand-950 dark:hover:text-brand-200;
+  }
+  .btn-primary {
+    @apply border-transparent bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-md shadow-brand-600/25
+           hover:border-transparent hover:from-brand-700 hover:to-brand-600 hover:text-white
+           dark:border-transparent dark:text-white dark:hover:border-transparent dark:hover:from-brand-500 dark:hover:to-brand-400 dark:hover:text-white;
+  }
+  .btn-danger {
+    @apply border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800
+           dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/60 dark:hover:text-rose-200;
+  }
+
+  /* ---------- Thanh điều hướng ---------- */
+  .nav-link {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold text-slate-600 transition
+           hover:bg-brand-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-brand-950 dark:hover:text-brand-200;
+  }
+  .nav-link.active {
+    @apply bg-brand-600 text-white shadow-sm shadow-brand-600/30 hover:bg-brand-600 hover:text-white dark:bg-brand-500 dark:hover:bg-brand-500;
+  }
+  .theme-btn {
+    @apply inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-base shadow-xs transition
+           hover:border-brand-300 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-brand-500 dark:hover:bg-brand-950;
+  }
+
+  /* ---------- Bảng ---------- */
+  .tbl {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .tbl th {
+    @apply sticky top-0 z-10 border-b border-slate-200 bg-slate-100/95 px-3 py-2 text-xs font-semibold tracking-wide text-slate-600 uppercase
+           dark:border-slate-700 dark:bg-slate-800/95 dark:text-slate-300;
+  }
+  .tbl td {
+    @apply border-b border-slate-100 px-3 py-2 align-top tabular-nums dark:border-slate-800;
+  }
+  .tbl tbody tr {
+    @apply transition-colors hover:bg-brand-50/60 dark:hover:bg-brand-950/40;
+  }
+
+  /* ---------- Trang chính: mô phỏng chỉnh hợp (các lớp do JavaScript sinh ra) ---------- */
+  .pseudo-line {
+    @apply rounded-md border-l-4 border-transparent px-2 py-1 whitespace-pre-wrap text-slate-600 transition-colors dark:text-slate-400;
+  }
+  .pseudo-active {
+    @apply border-brand-500 bg-brand-100 font-semibold text-brand-900 dark:border-brand-400 dark:bg-brand-900/60 dark:text-brand-100;
+  }
+  .vis-box {
+    @apply flex size-11 items-center justify-center rounded-lg border-2 border-slate-200 bg-white font-mono text-base font-bold text-slate-400 shadow-xs transition
+           dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500;
+  }
+  .box-active {
+    @apply -translate-y-0.5 border-brand-500 bg-brand-50 text-brand-700 shadow-md shadow-brand-500/20 dark:border-brand-400 dark:bg-brand-950 dark:text-brand-200;
+  }
+  .box-used-true {
+    @apply border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-950 dark:text-emerald-300;
+  }
+  .stack-item {
+    @apply rounded-lg border border-brand-200 bg-gradient-to-r from-brand-50 to-white px-3 py-1.5 text-center font-mono text-sm font-semibold text-brand-800
+           dark:border-brand-800 dark:from-brand-950 dark:to-slate-900 dark:text-brand-200;
+  }
+  .log-placeholder {
+    @apply py-6 text-center text-sm text-slate-400 italic;
+  }
+  .log-item {
+    @apply rounded-md border-l-4 px-2.5 py-1.5 font-mono text-xs leading-relaxed;
+  }
+  .log-normal {
+    @apply border-slate-300 bg-slate-50 text-slate-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300;
+  }
+  .log-success {
+    @apply border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300;
+  }
+  .log-warning {
+    @apply border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300;
+  }
+  .log-highlight {
+    @apply border-brand-500 bg-brand-50 font-semibold text-brand-800 dark:bg-brand-950/60 dark:text-brand-200;
+  }
+  .quiz-option {
+    @apply mb-2.5 cursor-pointer rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-sm transition
+           hover:border-brand-300 hover:bg-brand-50/60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-brand-500 dark:hover:bg-brand-950/50;
+  }
+  .quiz-feedback {
+    @apply mt-3 hidden rounded-xl bg-slate-50 p-3 text-sm leading-relaxed dark:bg-slate-950/60;
+  }
+  .page-link {
+    @apply inline-flex min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-600 transition
+           hover:border-brand-300 hover:text-brand-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:text-brand-200;
+  }
+  .page-item.active .page-link {
+    @apply border-brand-600 bg-brand-600 text-white dark:border-brand-500 dark:bg-brand-500;
+  }
+  .page-item.disabled .page-link {
+    @apply pointer-events-none opacity-40;
+  }
+
+  /* ---------- Trang thư viện thuật toán ---------- */
+  .algo-link {
+    @apply block rounded-lg px-3 py-1.5 text-[13px] leading-snug text-slate-600 transition
+           hover:bg-brand-50 hover:text-brand-700 dark:text-slate-400 dark:hover:bg-brand-950/70 dark:hover:text-brand-200;
+  }
+  .algo-link.active {
+    @apply bg-brand-600 font-semibold text-white shadow-sm shadow-brand-600/30 hover:bg-brand-600 hover:text-white
+           dark:bg-brand-500 dark:hover:bg-brand-500;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 ring-inset
+           dark:bg-brand-950 dark:text-brand-200 dark:ring-brand-800;
+  }
+  .grid-cell {
+    @apply flex min-h-9 min-w-9 items-center justify-center border border-slate-200 bg-white px-1 font-mono text-sm dark:border-slate-700 dark:bg-slate-900;
+  }
+  .grid-cell.strong {
+    @apply bg-brand-100 font-bold text-brand-800 dark:bg-brand-900/70 dark:text-brand-100;
+  }
+}

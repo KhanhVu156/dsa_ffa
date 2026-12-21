@@ -1,0 +1,11 @@
+# Không đưa vào image Docker
+.git
+.github
+.venv
+venv
+node_modules
+__pycache__
+*.py[cod]
+.pytest_cache
+*.db
+.env

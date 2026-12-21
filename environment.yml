@@ -1,0 +1,13 @@
+# Môi trường conda cho dự án.
+#   conda env create -f environment.yml
+#   conda activate chinh_hop
+# Node.js chỉ cần khi sửa giao diện (biên dịch Tailwind CSS); chạy web chỉ cần Python.
+name: chinh_hop
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - nodejs=22
+  - pip
+  - pip:
+      - -r requirements.txt

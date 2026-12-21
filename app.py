@@ -1,6 +1,7 @@
-from flask import Flask, render_template, request, jsonify, g, Response
+from flask import Flask, render_template, request, jsonify, g, Response, redirect, url_for
 import sqlite3
 import csv
+import inspect
 import io
 import os
 
@@ -15,6 +16,11 @@ from logic import (so_chinh_hop, liet_ke_chinh_hop,
                    liet_ke_chinh_hop_co_trace, liet_ke_cat_nhanh, do_hieu_qua, 
                    kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
                    lay_phan_tu_cua_trang)
+from thuat_toan import CHUONG, DANH_MUC, chay_thuat_toan
+from thuat_toan.bai_giang import BAI_GIANG, ma_nguon
+from thuat_toan.kiem_tra import kiem_tra
+from thuat_toan.ma_gia import MA_GIA
+from thuat_toan.ch2_sap_xep import tron_hai_day
 
 app = Flask(__name__)
 DATABASE = 'history.db'
@@ -122,8 +128,20 @@ def get_cached_page_data(n, k, page, per_page):
 # ==============================================================================
 # LUỒNG XỬ LÝ CHÍNH (CONTROLLER)
 # ==============================================================================
-@app.route('/', methods=['GET', 'POST'])
+def ngu_canh_danh_muc(khoa):
+    """Biến mà _danh_muc.html cần để vẽ danh mục và đánh dấu mục đang chọn."""
+    return {"chuong": CHUONG, "danh_muc": DANH_MUC, "khoa": khoa,
+            "ten_chuong": next(ten for ten, dm in CHUONG if khoa in dm)}
+
+@app.route('/', methods=['GET'])
 def index():
+    if 'n' in request.args:  # liên kết cũ /?n=..&k=.. từ khi trang chủ là trang chỉnh hợp
+        return redirect(url_for('chinh_hop', **request.args))
+    return render_template('index.html', chuong=CHUONG, danh_muc=DANH_MUC,
+                           bai_mau=BAI_GIANG['tron_day'], ma_mau=inspect.getsource(tron_hai_day))
+
+@app.route('/chinh-hop', methods=['GET', 'POST'])
+def chinh_hop():
     ket_qua_de_quy = []
     trace_data = []
     trace_truncated = False
@@ -166,7 +184,7 @@ def index():
             elif n > max_n:
                 error = f"Chế độ hiện tại chỉ hỗ trợ n trong khoảng 0 đến {max_n}."
             elif k < 0 or k > n:
-                error = "Vui lòng nhập k thỏa mãn 0 <= k <= n."
+                error = "Vui lòng nhập k thoả mãn 0 <= k <= n."
             else:
                 so_luong = so_chinh_hop(n, k)
 
@@ -181,6 +199,7 @@ def index():
                     full_de_quy = [[chars[v-1] for v in day] for day in full_de_quy]
 
                     total_pages = max(1, (len(full_de_quy) + per_page - 1) // per_page)
+                    page = min(max(page, 1), total_pages)
                     start_idx = (page - 1) * per_page
                     end_idx = start_idx + per_page
                     ket_qua_de_quy = full_de_quy[start_idx:end_idx]
@@ -199,6 +218,7 @@ def index():
 
                 else:  # che_do == 'liet_ke'
                     total_pages = max(1, (so_luong + per_page - 1) // per_page)
+                    page = min(max(page, 1), total_pages)
                     # TƯ DUY: Sử dụng hàm đã được bọc Cache thay vì gọi trực tiếp logic
                     ket_qua_de_quy = get_cached_page_data(n, k, page, per_page)
 
@@ -220,7 +240,7 @@ def index():
     except sqlite3.OperationalError:
         lich_su = []
 
-    return render_template('index.html', 
+    return render_template('chinh_hop.html', **ngu_canh_danh_muc('chinh_hop'),
                            n=n, k=k, so_luong=so_luong, 
                            ket_qua_de_quy=ket_qua_de_quy,
                            trace_data=trace_data,
@@ -278,6 +298,8 @@ def api_verify():
             "all_passed": all_passed,
             "results": results
         })
+    except ValueError:
+        return jsonify({"error": "Invalid parameter type."}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -346,6 +368,55 @@ def api_export():
         
     except ValueError:
         return jsonify({"error": "Invalid parameter type."}), 400
+
+# ==============================================================================
+# CÁC THUẬT TOÁN BỔ SUNG (Chương 3 giáo trình + Algorithms Notes)
+# ==============================================================================
+@app.route('/thuat-toan', methods=['GET'])
+def thuat_toan_khac():
+    thu_tu = list(DANH_MUC)
+    khoa = request.args.get('algo')
+    if khoa not in DANH_MUC:
+        khoa = thu_tu[0]
+    vi_tri = thu_tu.index(khoa)
+    ket_qua, error = None, None
+    if request.args.get('chay') == '1':
+        try:
+            ket_qua = chay_thuat_toan(khoa, request.args)
+        except ValueError as e:
+            error = str(e)
+    return render_template("thuat_toan.html", **ngu_canh_danh_muc(khoa),
+                           bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=ma_nguon(DANH_MUC[khoa][4]), so_bai=vi_tri + 1,
+                           bai_truoc=thu_tu[vi_tri - 1] if vi_tri else None,
+                           bai_sau=thu_tu[vi_tri + 1] if vi_tri + 1 < len(thu_tu) else None,
+                           params=request.args, ket_qua=ket_qua, error=error,
+                           gioi_han_hien_thi=500)
+
+@app.route('/api/algorithms', methods=['GET'])
+def api_algorithms():
+    return jsonify([
+        {"key": k, "name": v[0], "group": v[1], "source": v[2],
+         "params": [{"name": t, "label": l, "default": d} for t, l, d in v[3]]}
+        for k, v in DANH_MUC.items()
+    ])
+
+@app.route('/api/algorithms/<khoa>', methods=['GET'])
+@cache.cached(query_string=True, timeout=600)
+def api_run_algorithm(khoa):
+    if khoa not in DANH_MUC:
+        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
+    try:
+        return jsonify({"status": "success", "algorithm": khoa, **chay_thuat_toan(khoa, request.args)})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route('/api/algorithms/<khoa>/verify', methods=['GET'])
+def api_verify_algorithm(khoa):
+    """Đối chiếu thuật toán với cách tính độc lập trên dữ liệu ngẫu nhiên mới (không cache)."""
+    if khoa not in DANH_MUC:
+        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
+    dat, seed, ket_qua = kiem_tra(khoa, request.args.get('seed', type=int))
+    return jsonify({"all_passed": dat, "seed": seed, "results": ket_qua})
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
