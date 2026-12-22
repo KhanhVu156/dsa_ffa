@@ -95,7 +95,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - Trang chủ có nút **Học tiếp bài gần nhất**.
 - **Học thử:** Khách học được cả 112 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
 - **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
-- **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
+- **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Mỗi email và mỗi địa chỉ IP xin được tối đa 5 lần một ngày. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
 
 ### 5. Kiểm tra tính đúng đắn (Validation)
 

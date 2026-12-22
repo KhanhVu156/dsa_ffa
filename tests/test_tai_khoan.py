@@ -13,9 +13,16 @@ from app import app, ky_dat_lai
 MK = "mat-khau-1"
 
 
+def may(ip=None):
+    """Một trình duyệt mới; mỗi máy một IP để giới hạn theo ngày không dính giữa các test."""
+    c = app.test_client()
+    c.environ_base["REMOTE_ADDR"] = ip or uuid.uuid4().hex
+    return c
+
+
 @pytest.fixture
 def c():
-    return app.test_client()
+    return may()
 
 
 @pytest.fixture
@@ -53,7 +60,7 @@ def test_dang_ky_sai(c, e, mk):
 
 def test_quen_va_dat_lai_mat_khau(c, email, capsys):
     gui(c, "/dang-ky", email=email, mat_khau=MK)
-    khach = app.test_client()
+    khach = may()
     co, khong = gui(khach, "/quen-mat-khau", email=email), None
     lien_ket = re.search(r"http://localhost(/dat-lai-mat-khau\S+)", capsys.readouterr().out)[1]
     khong = gui(khach, "/quen-mat-khau", email="la" + email)
@@ -69,6 +76,21 @@ def test_quen_va_dat_lai_mat_khau(c, email, capsys):
     assert gui(khach, lien_ket, mat_khau="mat-khau-3").status_code == 400     # chỉ dùng được một lần
     assert gui(c, "/dang-nhap", email=email, mat_khau=MK).status_code == 400
     assert gui(c, "/dang-nhap", email=email, mat_khau="mat-khau-2").status_code == 302
+
+
+def test_toi_da_5_lan_dat_lai_mot_ngay(email, monkeypatch):
+    xin = lambda c, e: gui(c, "/quen-mat-khau", email=e).status_code
+    assert [xin(may(), email) for _ in range(6)] == [200] * 5 + [429]             # một email, nhiều máy
+    mot_nguoi = [may(f"2001:db8:{email[:4]}:{email[4:8]}::{i}") for i in range(1, 7)]
+    assert [xin(c, f"{i}{email}") for i, c in enumerate(mot_nguoi)] == [200] * 5 + [429]   # một dải IPv6, nhiều email
+    assert "quá 5 lần" in gui(mot_nguoi[0], "/quen-mat-khau", email=email).text
+
+    class NgayMai(tai_khoan.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return super().now(tz) + tai_khoan.timedelta(days=1)
+    monkeypatch.setattr(tai_khoan, "datetime", NgayMai)
+    assert xin(mot_nguoi[0], email) == 200
 
 
 def test_lien_ket_sai_hoac_het_han(c, email, monkeypatch):

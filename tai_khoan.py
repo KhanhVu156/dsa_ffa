@@ -11,6 +11,7 @@ import sqlite3
 import threading
 import urllib.request
 from contextlib import closing, contextmanager
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -21,6 +22,7 @@ DATABASE = os.environ.get('DATABASE', 'history.db')
 DATABASE_URL = os.environ.get('DATABASE_URL')
 BREVO_API_KEY = os.environ.get('BREVO_API_KEY')
 EMAIL_GUI = os.environ.get('EMAIL_GUI')              # địa chỉ người gửi đã xác minh ở Brevo
+MAX_DAT_LAI = 5                                      # số lần xin đặt lại mật khẩu mỗi ngày của một email và của một IP
 
 LOI_DB = (sqlite3.Error,)
 _ho = None
@@ -53,6 +55,7 @@ def _tao_bang():
         c.execute(f"""CREATE TABLE IF NOT EXISTS nguoi_dung
                       (id {ma}, email TEXT NOT NULL UNIQUE, mat_khau TEXT NOT NULL,
                        tien_trinh TEXT NOT NULL DEFAULT '{{}}')""")
+        c.execute('CREATE TABLE IF NOT EXISTS luot_dat_lai (ai TEXT, ngay TEXT, so INTEGER NOT NULL, PRIMARY KEY (ai, ngay))')
 
 
 def _chay(sql, *gia_tri):
@@ -111,6 +114,15 @@ def dang_nhap(email, mat_khau):
 
 def doi_mat_khau(ma, mat_khau):
     return _chay('UPDATE nguoi_dung SET mat_khau = ? WHERE id = ? RETURNING *', _bam(mat_khau), ma)
+
+
+def con_luot_dat_lai(ai):
+    """Đếm thêm một lần xin đặt lại mật khẩu; False nếu hôm nay (giờ Việt Nam) đã quá MAX_DAT_LAI.
+    Đếm trong cơ sở dữ liệu vì bộ nhớ mất mỗi lần Render cho web ngủ."""
+    ngay = datetime.now(timezone(timedelta(hours=7))).date().isoformat()
+    _chay('DELETE FROM luot_dat_lai WHERE ngay < ?', ngay)
+    return _chay('INSERT INTO luot_dat_lai (ai, ngay, so) VALUES (?, ?, 1) '
+                 'ON CONFLICT (ai, ngay) DO UPDATE SET so = luot_dat_lai.so + 1 RETURNING so', ai, ngay)['so'] <= MAX_DAT_LAI
 
 
 def dau(nd):

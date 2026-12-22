@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, jsonify, g, Response, redirect, url_for, session, abort
 import gzip
 import hashlib
+import ipaddress
 import json
 import secrets
 import sqlite3
@@ -157,6 +158,11 @@ IP_HEADER = os.environ.get('IP_HEADER') or ('CF-Connecting-IP' if TREN_RENDER el
 
 def ip_khach():
     return (IP_HEADER and request.headers.get(IP_HEADER)) or request.remote_addr
+
+def mang_khach():
+    """IP của khách; IPv6 lấy cả dải /64 vì một người đổi được địa chỉ tuỳ ý trong dải đó."""
+    ip = ip_khach()
+    return str(ipaddress.ip_network(f'{ip}/64', strict=False)) if ':' in ip else ip
 
 def tinh(ham, *doi_so):
     return tinh_toan.tinh(ip_khach(), ham, *doi_so)
@@ -349,9 +355,11 @@ def quen_mat_khau():
     if request.method == 'POST':
         email = o_email()[:254]
         han_che(ip_khach(), 5)
-        han_che(('quen-mat-khau', email), 30)                   # mỗi hộp thư: 2 email rồi 1 email mỗi phút
         if TREN_RENDER and not gui_duoc:
             loi = 'Trang web chưa cấu hình gửi email. Hãy liên hệ người quản trị.'
+        elif not (tai_khoan.con_luot_dat_lai('ip:' + mang_khach()) and tai_khoan.con_luot_dat_lai('email:' + email)):
+            loi = 'Bạn đã yêu cầu đặt lại mật khẩu quá 5 lần hôm nay. Hãy thử lại vào ngày mai.'
+            return trang_tai_khoan('quen', 'Quên mật khẩu', 'Gửi liên kết đặt lại', loi)[0], 429
         else:
             nd = tai_khoan.tim(email)
             if nd:
