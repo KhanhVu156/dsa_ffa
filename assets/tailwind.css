@@ -310,44 +310,30 @@
     @apply bg-amber-100 font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-100;
   }
 
-  /* ---------- Đăng nhập / Đăng ký: ô nền trượt tới mục đang mở hoặc đang trỏ vào ---------- */
+  /* ---------- Đăng nhập / Đăng ký: ô nền nằm ở mục đang mở, chỉ trượt khi chuyển trang ---------- */
   .muc-tk {
-    --o: 1; /* 0: Đăng nhập, 1: Đăng ký */
-    --chu-nen: var(--color-slate-600);
-    --chu-o: white;
-    @apply relative inline-grid grid-cols-2 rounded-full border border-slate-200 p-1 dark:border-slate-700;
-  }
-  .dark .muc-tk {
-    --chu-nen: var(--color-slate-400);
-    --chu-o: var(--color-slate-950);
-  }
-  .muc-tk.nhap,
-  .muc-tk:has(a:first-of-type:is(:hover, :focus-visible)) {
-    --o: 0;
-  }
-  .muc-tk:has(a:last-of-type:is(:hover, :focus-visible)) {
-    --o: 1;
-  }
-  .o-truot {
-    @apply absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-slate-950 dark:bg-white;
-    transform: translateX(calc(var(--o) * 100%));
-    view-transition-name: o-truot; /* trượt tiếp khi sang trang khác */
+    @apply inline-grid grid-cols-2 rounded-full border border-slate-200 p-1 dark:border-slate-700;
   }
   .muc-tk a {
-    @apply relative rounded-full px-3 py-1 text-center text-sm font-medium whitespace-nowrap outline-none
-           focus-visible:ring-2 focus-visible:ring-brand-500;
-    color: color-mix(in srgb, var(--chu-nen) calc(var(--o) * 100%), var(--chu-o));
+    @apply relative isolate rounded-full px-3 py-1 text-center text-sm font-medium whitespace-nowrap text-slate-600 transition outline-none
+           hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-slate-400 dark:hover:text-white;
+  }
+  .muc-tk a.active {
+    @apply text-white dark:text-slate-950;
+  }
+  .muc-tk a.active::before {
+    content: "";
+    @apply absolute inset-0 -z-10 rounded-full bg-slate-950;
+    view-transition-name: o-truot;
+  }
+  .dark .muc-tk a.active::before { /* dark: của Tailwind không dùng được với ::before trong @apply */
+    @apply bg-white;
+  }
+  .muc-tk a span {
     view-transition-name: muc-dang-nhap; /* chữ có tên riêng để nằm trên ô khi chuyển trang */
   }
-  .muc-tk a:last-of-type {
-    color: color-mix(in srgb, var(--chu-o) calc(var(--o) * 100%), var(--chu-nen));
+  .muc-tk a:last-of-type span {
     view-transition-name: muc-dang-ky;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .o-truot,
-    .muc-tk a {
-      transition: transform 0.3s ease, color 0.3s ease;
-    }
   }
 
   /* ---------- Trang thư viện thuật toán ---------- */

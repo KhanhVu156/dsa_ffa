@@ -14,10 +14,9 @@
       <span class="hidden max-w-40 truncate text-sm sm:inline text-slate-600 dark:text-slate-300" title="{{ nguoi_dung['email'] }}">{{ nguoi_dung['email'] }}</span>
       <form method="POST" action="{{ url_for('dang_xuat') }}"><button type="submit" class="btn-control min-h-9 px-3 py-1.5">{{ t("Đăng xuất") }}</button></form>
       {% elif co_tai_khoan %}
-      <div class="muc-tk {% if trang in ('dang_nhap', 'quen', 'dat_lai') %}nhap{% endif %}">
-        <span class="o-truot"></span>
-        <a href="{{ url_for('dang_nhap') }}"{% if trang == 'dang_nhap' %} aria-current="page"{% endif %}>{{ t("Đăng nhập") }}</a>
-        <a href="{{ url_for('dang_ky') }}"{% if trang == 'dang_ky' %} aria-current="page"{% endif %}>{{ t("Đăng ký") }}</a>
+      <div class="muc-tk">
+        <a href="{{ url_for('dang_nhap') }}"{% if trang in ('dang_nhap', 'quen', 'dat_lai') %} class="active"{% endif %}{% if trang == 'dang_nhap' %} aria-current="page"{% endif %}><span>{{ t("Đăng nhập") }}</span></a>
+        <a href="{{ url_for('dang_ky') }}"{% if trang == 'dang_ky' %} class="active" aria-current="page"{% endif %}><span>{{ t("Đăng ký") }}</span></a>
       </div>
       {% endif %}
       <a href="{{ doi_ngon_ngu() }}" class="btn-control min-h-9 px-3 py-1.5" lang="{{ 'en' if lang == 'vi' else 'vi' }}" hreflang="{{ 'en' if lang == 'vi' else 'vi' }}">{{ "English" if lang == "vi" else "Tiếng Việt" }}</a>
