@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi">
+<html lang="{{ lang }}">
   <head>
     {% include "_dau_html.html" %}
     {% set algo = danh_muc[khoa] %}
-    <title>{{ algo[0] }} · Học thuật toán</title>
+    <title>{{ t(algo[0]) }} · {{ t("Học thuật toán") }}</title>
   </head>
   <body>
     {% set trang = 'thu_vien' %}
@@ -15,46 +15,101 @@
       <!-- ============ NỘI DUNG ============ -->
       <main class="min-w-0 space-y-6">
         <section class="card overflow-hidden">
-          <div class="border-b border-slate-200 bg-gradient-to-r from-brand-50 via-white to-accent-400/10 px-6 py-5 dark:border-slate-800 dark:from-brand-950/60 dark:via-slate-900 dark:to-accent-600/10">
+          <div class="border-b border-slate-200 px-6 py-6 dark:border-slate-800">
             <div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
-              <span class="chip">{{ ten_chuong }}</span>
+              <span class="chip">{{ t(ten_chuong) }}</span>
               <span class="text-slate-400">›</span>
-              <span class="font-medium text-slate-600 dark:text-slate-300">{{ algo[1] }}</span>
+              <span class="font-medium text-slate-600 dark:text-slate-300">{{ t(algo[1]) }}</span>
             </div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{{ algo[0] }}</h1>
-            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Bài {{ so_bai }}/{{ danh_muc|length }} · Nguồn: <span class="font-medium text-slate-700 dark:text-slate-300">{{ algo[2] }}</span></p>
+            <h1 class="text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(algo[0]) }}</h1>
+            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t("Bài") }} {{ so_bai }}/{{ danh_muc|length }} · {{ t("Nguồn") }}: <span class="font-medium text-slate-700 dark:text-slate-300">{{ t(algo[2]) }}</span></p>
           </div>
 
-          <nav class="flex flex-wrap gap-x-5 gap-y-1 px-6 pt-4 text-sm font-semibold" aria-label="Trong bài này">
-            {% for id, ten in [('ma-gia', 'Mã giả'), ('chay-thu', 'Chạy thử'), ('ma-python', 'Mã Python và mô phỏng'), ('kiem-tra', 'Kiểm tra tính đúng'), ('luyen-tap', 'Luyện tập')] %}
+          <nav class="flex flex-wrap gap-x-5 gap-y-1 px-6 pt-4 text-sm font-semibold" aria-label="{{ t('Trong bài này') }}">
+            {% for id, ten in [('mo-phong', t('Mô phỏng 2D')), ('ma-gia', t('Mã giả')), ('chay-thu', t('Chạy thử')), ('kiem-tra', t('Kiểm tra tính đúng')), ('luyen-tap', t('Luyện tập'))] %}
             <a href="#{{ id }}" class="py-1 text-brand-700 hover:underline dark:text-brand-300">{{ ten }}</a>
             {% endfor %}
           </nav>
           <div class="grid gap-x-10 gap-y-6 px-6 py-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <div>
-              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Ý tưởng</h2>
-              <p class="mt-2 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ bai_giang[0] }}</p>
+              <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Ý tưởng") }}</h2>
+              <p class="mt-2 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai_giang[0]) }}</p>
             </div>
             <dl class="space-y-5">
               <div>
-                <dt class="font-bold text-slate-900 dark:text-white">Độ phức tạp</dt>
-                <dd class="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">{{ bai_giang[1] }}</dd>
+                <dt class="font-semibold text-slate-900 dark:text-white">{{ t("Độ phức tạp") }}</dt>
+                <dd class="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai_giang[1]) }}</dd>
               </div>
               <div>
-                <dt class="font-bold text-slate-900 dark:text-white">Cần nhớ</dt>
-                <dd class="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">{{ bai_giang[2] }}</dd>
+                <dt class="font-semibold text-slate-900 dark:text-white">{{ t("Cần nhớ") }}</dt>
+                <dd class="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai_giang[2]) }}</dd>
               </div>
             </dl>
           </div>
         </section>
 
+        <section id="mo-phong" class="card p-6">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Mô phỏng 2D") }}</h2>
+              <p class="mt-1 max-w-[68ch] text-sm text-slate-500 dark:text-slate-400">{{ t("Bấm Chạy mô phỏng để xem thuật toán chuyển động từng bước. Màu vàng là phần vừa đổi, viền xanh là vị trí đang xét, dòng mã đang chạy được tô sáng.") }}</p>
+            </div>
+            <a href="#chay-thu" class="btn-control">{{ t("Đổi dữ liệu") }}</a>
+          </div>
+          {% if ham|length > 1 %}
+          <div class="mt-4 max-w-sm">
+            <label class="label" for="mp-ham">{{ t("Theo dõi từ") }}</label>
+            <select id="mp-ham" class="field">
+              <option value="">{{ t("Đầu chương trình") }}</option>
+              {% for t in ham %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <button type="button" id="mp-chay" class="btn-control btn-primary" data-url="{{ url_for('api_trace', khoa=khoa) }}">{{ t("Chạy mô phỏng") }}</button>
+            <div id="mp-dieu-khien" class="contents" hidden>
+              <button type="button" id="mp-lui" class="btn-control">{{ t("Bước trước") }}</button>
+              <button type="button" id="mp-toi" class="btn-control">{{ t("Bước sau") }}</button>
+              <div class="toc-do" role="radiogroup" aria-label="{{ t('Tốc độ tự chạy') }}">
+                {% for ms, ten in [(1200, t('Chậm')), (600, t('Vừa')), (150, t('Nhanh'))] %}
+                <label><input type="radio" name="mp-toc-do" value="{{ ms }}" class="sr-only"{% if ms == 600 %} checked{% endif %} />{{ ten }}</label>
+                {% endfor %}
+              </div>
+              <input type="range" id="mp-thanh" min="0" value="0" class="min-w-40 flex-1 accent-brand-600" aria-label="{{ t('Chọn bước') }}" />
+            </div>
+          </div>
+          <p id="mp-trang-thai" role="status" class="mt-3 text-sm font-medium text-slate-700 dark:text-slate-300">{{ t("Đang tải mô phỏng…") }}</p>
+          <div class="mt-4 grid items-start gap-5 xl:grid-cols-2">
+            <div class="min-w-0">
+              <div id="mp-hinh" class="mh" aria-hidden="true"></div>
+              <div id="mp-bien" class="mt-4 max-h-64 overflow-auto" hidden>
+                <table class="tbl"><thead><tr><th>{{ t("Biến") }}</th><th>{{ t("Giá trị") }}</th></tr></thead><tbody></tbody></table>
+              </div>
+            </div>
+            <div id="ma-nguon" class="min-w-0">
+              <div class="tab-list" role="tablist" aria-label="{{ t('Ngôn ngữ lập trình') }}">
+                {% for id, ten in [('py', 'Python'), ('cpp', 'C++'), ('rs', 'Rust')] %}
+                <button type="button" role="tab" id="tab-{{ id }}" data-tab="{{ id }}" aria-controls="ma-{{ id }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>{{ ten }}</button>
+                {% endfor %}
+              </div>
+              {% for id, ma_nn in ma_khac.items() %}
+              <pre id="ma-{{ id }}" role="tabpanel" aria-labelledby="tab-{{ id }}" tabindex="0" class="ma-dong max-h-[36rem]" hidden><code class="block w-max min-w-full">{% for d in ma_nn.split('\n') %}<span>{{ d }}
+</span>{% endfor %}</code></pre>
+              {% endfor %}
+              <pre id="ma-py" role="tabpanel" aria-labelledby="tab-py" tabindex="0" class="ma-dong relative max-h-[36rem]"><code class="block w-max min-w-full">{% for d in ma.split('\n') %}<span>{{ d }}
+</span>{% endfor %}</code></pre>
+              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Mô phỏng chạy trên mã Python. Bản C++ và Rust là chương trình đầy đủ để đọc và chạy trên máy của bạn.") }}</p>
+            </div>
+          </div>
+        </section>
+
         <section id="ma-gia" class="card p-6">
-          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Mã giả</h2>
-          <pre tabindex="0" class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-[13px] leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"><code>{{ ma_gia }}</code></pre>
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Mã giả") }}</h2>
+          <pre tabindex="0" class="ma-khoi mt-4"><code>{{ t(ma_gia) }}</code></pre>
         </section>
 
         <section id="chay-thu" class="card">
-          <h2 class="px-6 pt-5 text-lg font-bold text-slate-900 dark:text-white">Chạy thử</h2>
+          <h2 class="px-6 pt-5 text-lg font-semibold text-slate-900 dark:text-white">{{ t("Chạy thử") }}</h2>
           <form method="GET" action="{{ url_for('thuat_toan_khac') }}#chay-thu" class="px-6 pt-3 pb-5">
             <input type="hidden" name="algo" value="{{ khoa }}" />
             <input type="hidden" name="chay" value="1" />
@@ -64,7 +119,7 @@
                 {% set gia_tri = params.get(ten, mac_dinh) %}
                 {% set dai = mac_dinh is string and ('\n' in mac_dinh or mac_dinh|length > 48) %}
                 <div class="{% if dai %}sm:col-span-2 xl:col-span-3{% endif %}">
-                  <label class="label" for="ts-{{ ten }}">{{ nhan }}</label>
+                  <label class="label" for="ts-{{ ten }}">{{ t(nhan) }}</label>
                   {% if dai %}
                     <textarea id="ts-{{ ten }}" name="{{ ten }}" class="field" rows="{{ [[mac_dinh.count('\n') + 2, 3]|max, 14]|min }}" spellcheck="false">{{ gia_tri }}</textarea>
                   {% elif mac_dinh is number %}
@@ -76,13 +131,13 @@
               {% endfor %}
             </div>
             {% else %}
-            <p class="text-sm text-slate-500 dark:text-slate-400">Thuật toán này không cần tham số.</p>
+            <p class="text-sm text-slate-500 dark:text-slate-400">{{ t("Thuật toán này không cần tham số.") }}</p>
             {% endif %}
             <div class="mt-5 flex flex-wrap items-center gap-3">
-              <button type="submit" class="btn-control btn-primary px-6">▶ Chạy thuật toán</button>
-              <a href="?algo={{ khoa }}&chay=1#chay-thu" class="btn-control">↺ Dùng giá trị mặc định</a>
+              <button type="submit" class="btn-control btn-primary px-6">{{ t("Chạy thuật toán") }}</button>
+              <a href="?algo={{ khoa }}&chay=1#chay-thu" class="btn-control">{{ t("Dùng giá trị mặc định") }}</a>
               {% if ket_qua %}
-              <a href="{{ url_for('api_run_algorithm', khoa=khoa) }}?{{ request.query_string.decode() }}" class="ml-auto text-xs font-medium text-brand-600 hover:underline dark:text-brand-300" target="_blank">Xem dạng JSON (API) ↗</a>
+              <a href="{{ url_for('api_run_algorithm', khoa=khoa) }}?{{ request.query_string.decode() }}{% if lang != 'vi' and 'lang' not in request.args %}&lang={{ lang }}{% endif %}" class="ml-auto text-xs font-medium text-brand-700 hover:underline dark:text-brand-300" target="_blank">{{ t("Xem dạng JSON (API)") }} ↗</a>
               {% endif %}
             </div>
           </form>
@@ -90,32 +145,30 @@
 
         {% if error %}
         <div class="card flex items-start gap-3 border-rose-200 bg-rose-50/90 p-5 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
-          <span class="text-xl">⚠️</span>
-          <div><p class="font-semibold">Lỗi: {{ error }}</p><p class="mt-1 text-sm opacity-80">Hãy kiểm tra lại tham số rồi chạy lại.</p></div>
+          <div><p class="font-semibold">{{ t("Lỗi") }}: {{ t(error) }}</p><p class="mt-1 text-sm opacity-80">{{ t("Hãy kiểm tra lại tham số rồi chạy lại.") }}</p></div>
         </div>
         {% endif %}
 
         {% if ket_qua %}
         <!-- Kết quả chính -->
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div class="card relative overflow-hidden p-6">
-            <div class="absolute -top-12 -right-12 size-40 rounded-full bg-gradient-to-br from-brand-400/25 to-accent-400/20 blur-2xl"></div>
-            <h2 class="card-title">Kết quả</h2>
-            <p class="relative font-mono text-4xl font-black tracking-tight break-all text-transparent bg-gradient-to-r from-brand-600 to-accent-500 bg-clip-text dark:from-brand-300 dark:to-accent-400">{{ ket_qua.so_luong }}</p>
-            <p class="relative mt-2 text-sm text-slate-600 dark:text-slate-300">{{ ket_qua.cong_thuc }}</p>
+          <div class="card p-6">
+            <h2 class="card-title">{{ t("Kết quả") }}</h2>
+            <p class="font-mono text-4xl font-semibold tracking-tight break-all text-slate-900 dark:text-white">{{ ket_qua.so_luong }}</p>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ ket_qua.cong_thuc }}</p>
             {% if ket_qua.ghi_chu %}
-            <div class="relative mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200">💡 {{ ket_qua.ghi_chu }}</div>
+            <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200">{{ ket_qua.ghi_chu }}</div>
             {% endif %}
           </div>
 
           {% if ket_qua.ket_qua %}
           <div class="card flex min-h-0 flex-col p-6">
             <div class="mb-3 flex items-baseline justify-between">
-              <h2 class="card-title mb-0">Chi tiết</h2>
-              <span class="text-xs text-slate-500">{{ ket_qua.ket_qua|length }} dòng{% if ket_qua.ket_qua|length > gioi_han_hien_thi %} · hiển thị {{ gioi_han_hien_thi }}{% endif %}</span>
+              <h2 class="card-title mb-0">{{ t("Chi tiết") }}</h2>
+              <span class="text-xs text-slate-500">{{ ket_qua.so_dong }} {{ t("dòng") }}{% if ket_qua.so_dong > ket_qua.ket_qua|length %} · {{ t("hiển thị") }} {{ ket_qua.ket_qua|length }}{% endif %}</span>
             </div>
             <ol class="max-h-96 flex-1 space-y-1 overflow-auto rounded-xl bg-slate-50 p-3 font-mono text-[13px] leading-relaxed dark:bg-slate-950/60">
-              {% for dong in ket_qua.ket_qua[:gioi_han_hien_thi] %}
+              {% for dong in ket_qua.ket_qua %}
               <li class="flex gap-3 rounded px-1 hover:bg-white dark:hover:bg-slate-900"><span class="w-8 shrink-0 text-right text-slate-400 select-none">{{ loop.index }}</span><span class="whitespace-pre-wrap break-words">{{ dong }}</span></li>
               {% endfor %}
             </ol>
@@ -125,18 +178,18 @@
 
         {% if ket_qua.bang %}
         <section class="card p-6">
-          <h2 class="card-title">Bảng</h2>
+          <h2 class="card-title">{{ t("Bảng") }}</h2>
           <div class="max-h-[32rem] overflow-auto rounded-xl border border-slate-200 dark:border-slate-800">
             <table class="tbl">
               <thead><tr>{% for c in ket_qua.bang.cot %}<th>{{ c }}</th>{% endfor %}</tr></thead>
               <tbody>
-                {% for h in ket_qua.bang.hang[:gioi_han_hien_thi] %}
+                {% for h in ket_qua.bang.hang %}
                 <tr>{% for o in h %}<td class="{% if loop.first %}font-medium text-slate-900 dark:text-white{% endif %}">{{ o }}</td>{% endfor %}</tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
-          {% if ket_qua.bang.hang|length > gioi_han_hien_thi %}<p class="mt-2 text-xs text-slate-500">Chỉ hiển thị {{ gioi_han_hien_thi }}/{{ ket_qua.bang.hang|length }} hàng.</p>{% endif %}
+          {% if ket_qua.bang.so_hang > ket_qua.bang.hang|length %}<p class="mt-2 text-xs text-slate-500">{{ t("Chỉ hiển thị") }} {{ ket_qua.bang.hang|length }}/{{ ket_qua.bang.so_hang }} {{ t("hàng") }}.</p>{% endif %}
         </section>
         {% endif %}
 
@@ -144,11 +197,11 @@
         {% set L = ket_qua.luoi %}
         {% set so_cot = L.o[0]|length if L.o else 0 %}
         <section class="card p-6">
-          <h2 class="card-title">Minh hoạ</h2>
+          <h2 class="card-title">{{ t("Minh hoạ") }}</h2>
           {% if L.tieu_de %}<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">{{ L.tieu_de }}</p>{% endif %}
           <div class="overflow-auto pb-2">
             {% if L.kieu == 'sudoku' %}
-            <div class="inline-grid grid-cols-9 overflow-hidden rounded-xl border-2 border-slate-800 shadow-lg dark:border-slate-300">
+            <div class="inline-grid grid-cols-9 overflow-hidden rounded-lg border-2 border-slate-800 dark:border-slate-300">
               {% for hang in L.o %}{% set r = loop.index0 %}
                 {% for v in hang %}{% set c = loop.index0 %}
                 <div class="flex size-10 items-center justify-center border-slate-300 font-mono text-lg sm:size-11 dark:border-slate-700
@@ -160,7 +213,7 @@
             </div>
 
             {% elif L.kieu == 'co' %}
-            <div class="inline-grid overflow-hidden rounded-xl border-4 border-amber-900/80 shadow-lg" style="grid-template-columns: repeat({{ so_cot }}, minmax(0, 1fr));">
+            <div class="inline-grid overflow-hidden rounded-xl border-4 border-amber-900/80" style="grid-template-columns: repeat({{ so_cot }}, minmax(0, 1fr));">
               {% for hang in L.o %}{% set r = loop.index0 %}
                 {% for v in hang %}
                 <div class="flex items-center justify-center font-bold {% if so_cot > 10 %}size-8 text-sm{% else %}size-11 text-2xl{% endif %}
@@ -182,18 +235,18 @@
               {% endfor %}{% endfor %}
             </div>
             <div class="mt-3 flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300">
-              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-emerald-500"></i>Xuất phát</span>
-              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-rose-500"></i>Đích</span>
-              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-amber-400"></i>Đường đi</span>
-              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-brand-200 dark:bg-brand-800"></i>Ô đã xét</span>
-              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-slate-700"></i>Tường</span>
-              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-lime-100 ring-1 ring-lime-300"></i>Địa hình 1–9</span>
+              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-emerald-500"></i>{{ t("Xuất phát") }}</span>
+              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-rose-500"></i>{{ t("Đích") }}</span>
+              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-amber-400"></i>{{ t("Đường đi") }}</span>
+              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-brand-200 dark:bg-brand-800"></i>{{ t("Ô đã xét") }}</span>
+              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-slate-700"></i>{{ t("Tường") }}</span>
+              <span class="flex items-center gap-1.5"><i class="size-3 rounded-sm bg-lime-100 ring-1 ring-lime-300"></i>{{ t("Địa hình 1–9") }}</span>
             </div>
 
             {% elif L.kieu == 'cay' %}
             <div class="inline-grid gap-x-1 gap-y-5" style="grid-template-columns: repeat({{ so_cot }}, minmax(2.75rem, 1fr));">
               {% for hang in L.o %}{% for v in hang %}
-                {% if v %}<div class="mx-auto flex size-11 items-center justify-center rounded-full border-2 border-brand-500 bg-brand-50 font-mono text-sm font-bold text-brand-800 shadow-sm shadow-brand-500/20 dark:border-brand-400 dark:bg-brand-950 dark:text-brand-100">{{ v }}</div>
+                {% if v %}<div class="mx-auto flex size-11 items-center justify-center rounded-full border-2 border-brand-500 bg-brand-50 font-mono text-sm font-bold text-brand-800 dark:border-brand-400 dark:bg-brand-950 dark:text-brand-100">{{ v }}</div>
                 {% else %}<div></div>{% endif %}
               {% endfor %}{% endfor %}
             </div>
@@ -213,51 +266,13 @@
 
         {% endif %}
 
-        <section id="ma-python" class="card p-6">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Mã Python và mô phỏng</h2>
-              <p class="mt-1 max-w-[68ch] text-sm text-slate-500 dark:text-slate-400">Chạy từng dòng mã với dữ liệu ở phần Chạy thử. Dòng được tô là dòng sắp chạy.</p>
-            </div>
-            <button type="button" id="nut-mo-phong" class="btn-control btn-primary" data-url="{{ url_for('api_trace', khoa=khoa) }}">Chạy mô phỏng</button>
-          </div>
-          {% if ham|length > 1 %}
-          <div class="mt-4 max-w-sm">
-            <label class="label" for="mp-ham">Theo dõi từ</label>
-            <select id="mp-ham" class="field">
-              <option value="">Đầu chương trình</option>
-              {% for t in ham %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
-            </select>
-          </div>
-          {% endif %}
-          <div id="mp-dieu-khien" class="mt-4 flex flex-wrap items-center gap-2" hidden>
-            <button type="button" id="mp-chay" class="btn-control">Tự chạy</button>
-            <button type="button" id="mp-lui" class="btn-control">Bước trước</button>
-            <button type="button" id="mp-toi" class="btn-control">Bước sau</button>
-            <div class="toc-do" role="radiogroup" aria-label="Tốc độ tự chạy">
-              {% for ms, ten in [(1200, 'Chậm'), (600, 'Vừa'), (150, 'Nhanh')] %}
-              <label><input type="radio" name="mp-toc-do" value="{{ ms }}" class="sr-only"{% if ms == 600 %} checked{% endif %} />{{ ten }}</label>
-              {% endfor %}
-            </div>
-            <input type="range" id="mp-thanh" min="0" value="0" class="min-w-40 flex-1 accent-brand-600" aria-label="Chọn bước" />
-          </div>
-          <p id="mp-trang-thai" role="status" class="mt-3 text-sm font-medium text-slate-700 dark:text-slate-300"></p>
-          <div id="mp-khung" class="mt-3 grid gap-4">
-            <pre id="mp-ma" tabindex="0" aria-label="Mã Python" class="ma-dong relative max-h-[36rem] min-w-0 overflow-auto rounded-xl bg-slate-900 py-4 font-mono text-[13px] leading-relaxed text-slate-100 dark:bg-slate-950"><code class="block w-max min-w-full">{% for d in ma.split('\n') %}<span>{{ d }}
-</span>{% endfor %}</code></pre>
-            <div id="mp-bien" class="max-h-[36rem] min-w-0 overflow-auto" hidden>
-              <table class="tbl"><thead><tr><th>Biến</th><th>Giá trị</th></tr></thead><tbody></tbody></table>
-            </div>
-          </div>
-        </section>
-
         <section id="kiem-tra" class="card p-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Kiểm tra tính đúng</h2>
-              <p class="mt-1 max-w-[68ch] text-sm text-slate-500 dark:text-slate-400">Chạy thuật toán trên dữ liệu ngẫu nhiên rồi đối chiếu với một cách tính độc lập. Mỗi lần bấm dùng bộ dữ liệu mới.</p>
+              <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Kiểm tra tính đúng") }}</h2>
+              <p class="mt-1 max-w-[68ch] text-sm text-slate-500 dark:text-slate-400">{{ t("Chạy thuật toán trên dữ liệu ngẫu nhiên rồi đối chiếu với một cách tính độc lập. Mỗi lần bấm dùng bộ dữ liệu mới.") }}</p>
             </div>
-            <button type="button" id="nut-kiem-tra" class="btn-control btn-primary" data-url="{{ url_for('api_verify_algorithm', khoa=khoa) }}">Chạy kiểm tra</button>
+            <button type="button" id="nut-kiem-tra" class="btn-control btn-primary" data-url="{{ url_for('api_verify_algorithm', khoa=khoa) }}">{{ t("Chạy kiểm tra") }}</button>
           </div>
           <div id="ket-qua-kiem-tra" role="status" aria-live="polite"></div>
         </section>
@@ -265,44 +280,75 @@
         <section id="luyen-tap" class="card p-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Luyện tập</h2>
-              <p id="diem-luyen-tap" class="mt-1 text-sm text-slate-500 dark:text-slate-400">Trả lời câu hỏi ngẫu nhiên về bài này. Mỗi câu có lời giải.</p>
+              <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Luyện tập") }}</h2>
+              <p id="diem-luyen-tap" class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t("Trả lời câu hỏi ngẫu nhiên về bài này. Mỗi câu có lời giải.") }}</p>
             </div>
-            <button type="button" id="nut-cau-hoi" class="btn-control btn-primary" data-url="{{ url_for('api_quiz', khoa=khoa) }}">Tạo câu hỏi ngẫu nhiên</button>
+            <button type="button" id="nut-cau-hoi" class="btn-control btn-primary" data-url="{{ url_for('api_quiz', khoa=khoa) }}">{{ t("Tạo câu hỏi ngẫu nhiên") }}</button>
           </div>
           <div id="cau-hoi"></div>
           <div id="phan-hoi" role="status" aria-live="polite"></div>
         </section>
 
-        <nav class="flex flex-wrap justify-between gap-3" aria-label="Chuyển bài">
-          {% if bai_truoc %}<a href="{{ url_for('thuat_toan_khac', algo=bai_truoc) }}" class="btn-control">← {{ danh_muc[bai_truoc][0] }}</a>{% endif %}
-          {% if bai_sau %}<a href="{{ url_for('thuat_toan_khac', algo=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ danh_muc[bai_sau][0] }} →</a>{% endif %}
+        <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
+          {% if bai_truoc %}<a href="{{ url_for('thuat_toan_khac', algo=bai_truoc) }}" class="btn-control">← {{ t(danh_muc[bai_truoc][0]) }}</a>{% endif %}
+          {% if bai_sau %}<a href="{{ url_for('thuat_toan_khac', algo=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ t(danh_muc[bai_sau][0]) }} →</a>{% endif %}
         </nav>
       </main>
     </div>
 
-    <script>
-      // Mô phỏng: tô dòng mã sắp chạy và hiện giá trị các biến ở từng bước
+    <script src="{{ url_for('static', filename='js/mo_hinh.js') }}"></script>
+    <script nonce="{{ g.nonce }}">
+      const LANG = {{ lang|tojson }};
+      async function API(url, q = new URLSearchParams()) {
+        if (LANG !== "vi") q.set("lang", LANG);
+        for (let lan = 0; ; lan++) {   // máy chủ bận (503) hoặc gửi quá nhanh (429): tự thử lại hai lần
+          const r = await fetch(url + "?" + q);
+          if (lan === 2 || ![429, 503].includes(r.status)) return r;
+          await new Promise((xong) => setTimeout(xong, 1500 * (lan + 1) + Math.random() * 1000));
+        }
+      }
+
+      // Thẻ chọn ngôn ngữ lập trình: nhớ lựa chọn khi sang bài khác
+      const chonTab = (function () {
+        const tab = [...document.querySelectorAll("[data-tab]")];
+        function chon(id, nho) {
+          if (!tab.some((t) => t.dataset.tab === id)) return;
+          for (const t of tab) {
+            const mo = t.dataset.tab === id;
+            t.setAttribute("aria-selected", mo);
+            t.tabIndex = mo ? 0 : -1;
+            document.getElementById("ma-" + t.dataset.tab).hidden = !mo;
+          }
+          if (nho) localStorage.setItem("ngon-ngu-ma", id);
+        }
+        tab.forEach((t, i) => {
+          t.addEventListener("click", () => chon(t.dataset.tab, true));
+          t.addEventListener("keydown", (e) => {
+            const b = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+            if (!b) return;
+            const k = tab[(i + b + tab.length) % tab.length];
+            k.focus();
+            chon(k.dataset.tab, true);
+          });
+        });
+        chon(localStorage.getItem("ngon-ngu-ma"));
+        return chon;
+      })();
+
+      // Mô phỏng: tô dòng mã sắp chạy và hiện mô hình 2D cùng giá trị các biến ở từng bước
       (function () {
         const $ = (id) => document.getElementById(id);
-        const nut = $("nut-mo-phong"), thanh = $("mp-thanh"), ma = $("mp-ma"), tt = $("mp-trang-thai");
+        const nut = $("mp-chay"), thanh = $("mp-thanh"), ma = $("ma-py"), tt = $("mp-trang-thai");
         const dong = ma.querySelectorAll("code > span");
-        let buoc = [], cat = false, i = 0, hen = null;
-        function dayDu(ds) {   // API chỉ gửi biến vừa đổi: ghép lại thành toàn bộ biến ở mỗi bước
-          const cu = {};
-          for (const b of ds) {
-            b.doi = b.frame in cu ? b.vars : {};
-            b.vars = cu[b.frame] = Object.fromEntries(Object.entries({ ...cu[b.frame], ...b.vars }).filter(([, v]) => v !== null));
-          }
-          return ds;
-        }
+        let buoc = [], chiSo = {}, cat = false, i = 0, hen = null, daTai = null;
         function hien() {
           const b = buoc[i], d = dong[b.line];
           ma.querySelector(".dang-chay")?.classList.remove("dang-chay");
           d.classList.add("dang-chay");
           if (d.offsetTop < ma.scrollTop + 20 || d.offsetTop + d.offsetHeight > ma.scrollTop + ma.clientHeight - 20) ma.scrollTop = d.offsetTop - ma.clientHeight / 3;
-          tt.textContent = `Bước ${i + 1}/${buoc.length}, dòng ${b.line + 1}, hàm ${b.func}` + (b.depth > 1 ? ` (lời gọi lồng mức ${b.depth})` : "")
-            + (b.ret ? `. ${b.ret}` : "") + (cat && i === buoc.length - 1 ? `. Chỉ ghi ${buoc.length} bước đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác ở ô Theo dõi từ (nếu có).` : "");
+          moHinh.ve($("mp-hinh"), b, chiSo, {{ khoa|tojson }}, hen ? nhipMs() : 600);
+          tt.textContent = {{ t("Bước {i}/{n}, dòng {d}, hàm {h}")|tojson }}.replace("{i}", i + 1).replace("{n}", buoc.length).replace("{d}", b.line + 1).replace("{h}", b.func) + (b.depth > 1 ? {{ t(" (lời gọi lồng mức {m})")|tojson }}.replace("{m}", b.depth) : "")
+            + (b.ret ? `. ${b.ret}` : "") + (cat && i === buoc.length - 1 ? {{ t(". Chỉ ghi {n} bước đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác ở ô Theo dõi từ (nếu có).")|tojson }}.replace("{n}", buoc.length) : "");
           $("mp-bien").querySelector("tbody").replaceChildren(...Object.entries(b.vars).map(([ten, gt]) => {
             const tr = document.createElement("tr");
             if (ten in b.doi) tr.className = "vua-doi";
@@ -313,52 +359,64 @@
           $("mp-lui").disabled = i === 0;
           $("mp-toi").disabled = i === buoc.length - 1;
         }
-        function dung() { clearTimeout(hen); hen = null; $("mp-chay").textContent = "Tự chạy"; tt.setAttribute("aria-live", "polite"); }
-        function toi(k) { dung(); i = Math.max(0, Math.min(buoc.length - 1, k)); hien(); }
+        const nhipMs = () => +document.querySelector("[name=mp-toc-do]:checked").value;
+        function dung() { clearTimeout(hen); hen = null; nut.textContent = i && i >= buoc.length - 1 ? {{ t("Chạy lại từ đầu")|tojson }} : {{ t("Chạy mô phỏng")|tojson }}; tt.setAttribute("aria-live", "polite"); }
+        function toi(k) { chonTab("py"); i = Math.max(0, Math.min(buoc.length - 1, k)); dung(); hien(); }
         function nhip() {
-          hen = setTimeout(() => { if (i >= buoc.length - 1) return dung(); i++; hien(); nhip(); }, +document.querySelector("[name=mp-toc-do]:checked").value);
+          hen = setTimeout(() => { if (i >= buoc.length - 1) return dung(); i++; hien(); nhip(); }, nhipMs());
         }
         function chay() {
           if (i >= buoc.length - 1) { i = 0; hien(); }
-          $("mp-chay").textContent = "Tạm dừng";
+          nut.textContent = {{ t("Tạm dừng")|tojson }};
           tt.setAttribute("aria-live", "off");
           nhip();
         }
-        $("mp-chay").addEventListener("click", () => (hen ? dung() : chay()));
         $("mp-lui").addEventListener("click", () => toi(i - 1));
         $("mp-toi").addEventListener("click", () => toi(i + 1));
         thanh.addEventListener("input", () => toi(+thanh.value));
         function loi(chu) {
           buoc = [];
+          daTai = null;
           ma.querySelector(".dang-chay")?.classList.remove("dang-chay");
-          $("mp-dieu-khien").hidden = $("mp-bien").hidden = true;
-          $("mp-khung").classList.remove("lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]");
+          $("mp-dieu-khien").hidden = $("mp-bien").hidden = $("mp-hinh").hidden = true;
           tt.textContent = chu;
         }
-        nut.addEventListener("click", async () => {
+        function duLieu() {
+          const q = new URLSearchParams(new FormData(document.querySelector("#chay-thu form")));
+          q.delete("algo"); q.delete("chay");
+          if ($("mp-ham")?.value) q.set("ham", $("mp-ham").value);
+          return q;
+        }
+        async function tai() {   // lấy các bước với dữ liệu đang có ở phần Chạy thử, dừng ở bước đầu tiên có hình
           dung();
           nut.disabled = true;
-          const q = new URLSearchParams(new FormData(document.querySelector("#chay-thu form")));
-          if ($("mp-ham")?.value) q.set("ham", $("mp-ham").value);
+          const q = duLieu(), khoaTai = q.toString();
           try {
-            const r = await fetch(nut.dataset.url + "?" + q);
+            const r = await API(nut.dataset.url, q);
             const kq = await r.json();
-            if (!r.ok) loi("Lỗi: " + kq.error);
-            else if (!kq.steps.length) loi(kq.truncated ? "Chờ quá lâu mà hàm này chưa được gọi. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác." : "Hàm này không được gọi với dữ liệu hiện tại. Hãy chọn hàm khác.");
+            if (!r.ok) loi({{ t("Lỗi")|tojson }} + ": " + kq.error);
+            else if (!kq.steps.length) loi(kq.truncated ? {{ t("Chờ quá lâu mà hàm này chưa được gọi. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác.")|tojson }} : {{ t("Hàm này không được gọi với dữ liệu hiện tại. Hãy chọn hàm khác.")|tojson }});
             else {
-              buoc = dayDu(kq.steps); cat = kq.truncated; i = 0;
+              daTai = khoaTai; chiSo = kq.index; buoc = moHinh.ghep(kq.steps); cat = kq.truncated;
+              i = Math.max(0, buoc.findIndex((b) => Object.values(b.hinh).some((h) => h[1] !== undefined)));
               thanh.max = buoc.length - 1;
-              $("mp-dieu-khien").hidden = $("mp-bien").hidden = false;
-              $("mp-khung").classList.add("lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]");
-              nut.textContent = "Chạy lại từ đầu";
+              $("mp-dieu-khien").hidden = $("mp-bien").hidden = $("mp-hinh").hidden = false;
               hien();
-              chay();
             }
           } catch {
-            loi("Không tải được mô phỏng. Hãy thử lại.");
+            loi({{ t("Không tải được mô phỏng. Hãy thử lại.")|tojson }});
           }
           nut.disabled = false;
+        }
+        nut.addEventListener("click", async () => {
+          if (hen) return dung();
+          if (daTai !== duLieu().toString()) await tai();
+          if (!buoc.length) return;
+          chonTab("py");
+          chay();
         });
+        $("mp-ham")?.addEventListener("change", tai);
+        tai();
       })();
 
       // Luyện tập: lấy câu hỏi từ API, chấm ngay khi chọn và hiện lời giải
@@ -371,7 +429,7 @@
         let dung = 0, tong = 0;
         function hien(q) {
           const khung = [tao("p", "mt-5 max-w-[75ch] font-semibold leading-relaxed text-slate-900 dark:text-white", q.question)];
-          if (q.code) khung.push(tao("pre", "mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-[13px] leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200", q.code));
+          if (q.code) khung.push(tao("pre", "ma-khoi mt-3", q.code));
           const ds = tao("div", "mt-4", "");
           const lua = q.options.map((chu, i) => {
             const b = tao("button", "quiz-option block w-full text-left whitespace-pre-wrap" + (q.code ? " font-mono" : ""), chu);
@@ -384,9 +442,9 @@
               if (!d) b.classList.add(...to.sai.split(" "));
               lua[q.answer].classList.add(...to.dung.split(" "));
               $("phan-hoi").replaceChildren(
-                tao("p", "mt-2 font-bold " + (d ? xanh : do_), d ? "Chính xác" : `Chưa đúng. Đáp án: ${q.options[q.answer]}`),
+                tao("p", "mt-2 font-bold " + (d ? xanh : do_), d ? {{ t("Chính xác")|tojson }} : {{ t("Chưa đúng. Đáp án")|tojson }} + ": " + q.options[q.answer]),
                 tao("p", "mt-1 max-w-[75ch] text-sm leading-relaxed text-slate-700 dark:text-slate-300", q.explain));
-              $("diem-luyen-tap").textContent = `Bạn trả lời đúng ${dung}/${tong} câu.`;
+              $("diem-luyen-tap").textContent = {{ t("Số câu trả lời đúng")|tojson }} + `: ${dung}/${tong}`;
             });
             return b;
           });
@@ -397,12 +455,12 @@
         nut.addEventListener("click", async () => {
           nut.disabled = true;
           try {
-            const r = await fetch(nut.dataset.url);
+            const r = await API(nut.dataset.url);
             if (!r.ok) throw new Error();
             hien(await r.json());
-            nut.textContent = "Câu hỏi khác";
+            nut.textContent = {{ t("Câu hỏi khác")|tojson }};
           } catch {
-            $("phan-hoi").replaceChildren(tao("p", "mt-5 font-bold " + do_, "Không tải được câu hỏi. Hãy thử lại."));
+            $("phan-hoi").replaceChildren(tao("p", "mt-5 font-bold " + do_, {{ t("Không tải được câu hỏi. Hãy thử lại.")|tojson }}));
           }
           nut.disabled = false;
         });
@@ -416,26 +474,26 @@
         const xanh = "text-emerald-700 dark:text-emerald-400", do_ = "text-rose-700 dark:text-rose-400";
         nut.addEventListener("click", async () => {
           nut.disabled = true;
-          nut.textContent = "Đang kiểm tra…";
+          nut.textContent = {{ t("Đang kiểm tra…")|tojson }};
           try {
-            const r = await fetch(nut.dataset.url);
+            const r = await API(nut.dataset.url);
             if (!r.ok) throw new Error();
             const kq = await r.json();
             const ds = tao("ul", "mt-3 space-y-2 text-sm", "");
             kq.results.forEach((k) => {
               const li = tao("li", "flex gap-3", "");
-              li.append(tao("span", "font-bold " + (k.status ? xanh : do_), k.status ? "Đạt" : "Sai"),
-                        tao("span", "text-slate-700 dark:text-slate-300", `${k.name} (${k.trials} lần thử)${k.msg ? ". " + k.msg : ""}`));
+              li.append(tao("span", "font-bold " + (k.status ? xanh : do_), k.status ? {{ t("Đạt")|tojson }} : {{ t("Sai")|tojson }}),
+                        tao("span", "text-slate-700 dark:text-slate-300", `${k.name} (${k.trials} ${ {{ t("lần thử")|tojson }} })${k.msg ? ". " + k.msg : ""}`));
               ds.append(li);
             });
             khung.replaceChildren(
-              tao("p", "mt-5 font-bold " + (kq.all_passed ? xanh : do_), kq.all_passed ? "Tất cả đều đạt" : "Phát hiện kết quả sai"),
-              ds, tao("p", "mt-3 text-xs text-slate-500 dark:text-slate-400", `Mã bộ dữ liệu (seed): ${kq.seed}`));
+              tao("p", "mt-5 font-bold " + (kq.all_passed ? xanh : do_), kq.all_passed ? {{ t("Tất cả đều đạt")|tojson }} : {{ t("Phát hiện kết quả sai")|tojson }}),
+              ds, tao("p", "mt-3 text-xs text-slate-500 dark:text-slate-400", {{ t("Mã bộ dữ liệu (seed)")|tojson }} + `: ${kq.seed}`));
           } catch {
-            khung.replaceChildren(tao("p", "mt-5 font-bold " + do_, "Không kết nối được máy chủ. Hãy thử lại."));
+            khung.replaceChildren(tao("p", "mt-5 font-bold " + do_, {{ t("Không kết nối được máy chủ. Hãy thử lại.")|tojson }}));
           }
           nut.disabled = false;
-          nut.textContent = "Kiểm tra lại với dữ liệu mới";
+          nut.textContent = {{ t("Kiểm tra lại với dữ liệu mới")|tojson }};
         });
       })();
     </script>

@@ -1,6 +1,6 @@
 """
 CHƯƠNG 7 — CÂY NHỊ PHÂN  [GT 7.1–7.8]
-Bổ sung đối chiếu: AN Ch.13–15 (Trees, BST, Check BST), Ch.36 (Heap sort),
+Bổ sung đối chiếu: AN Ch.4–8 (Trees, BST, Check BST, Traversals, LCA), Ch.35 (Heap sort),
 Ch.17 (Greedy: Huffman), Ch.49 (LCA).
 """
 
@@ -204,7 +204,7 @@ def la_cay_con(lon, nho):
 
 
 def lca_tong_quat(g, a, b):
-    """[Bài 43, AN Ch.49] Tổ tiên chung gần nhất trong cây nhị phân bất kỳ (a, b có trong cây)."""
+    """[Bài 43, AN Ch.8] Tổ tiên chung gần nhất trong cây nhị phân bất kỳ (a, b có trong cây)."""
     if g is None or g.gt in (a, b):
         return g
     t, p = lca_tong_quat(g.trai, a, b), lca_tong_quat(g.phai, a, b)
@@ -295,7 +295,7 @@ def xoa(g, gt, nhat_ky=None):
 
 
 def la_bst(g, lo=-math.inf, hi=math.inf):
-    """[Bài 30, AN Ch.15] Kiểm tra theo khoảng (lo, hi), O(n): điều kiện áp dụng cho cả cây con."""
+    """[Bài 30, AN Ch.6] Kiểm tra theo khoảng (lo, hi), O(n): điều kiện áp dụng cho cả cây con."""
     if g is None:
         return True
     if not lo < g.gt < hi:
@@ -520,7 +520,7 @@ def _day_xuong(a, i, n, dem):
 
 
 def sap_xep_vun_dong(day):
-    """[Nhận xét 7.4, Bài 40, AN Ch.36] Tại chỗ: xây đống O(n) từ dưới lên, rồi đổi gốc về cuối.
+    """[Nhận xét 7.4, Bài 40, AN Ch.35] Tại chỗ: xây đống O(n) từ dưới lên, rồi đổi gốc về cuối.
     Trả về (dãy tăng dần, số phép so sánh)."""
     a, dem = list(day), [0]
     n = len(a)
@@ -859,7 +859,13 @@ def _cac_hang(k):
 
 
 def thang(b, p, hang=HANG_3):
-    return any(all(b[i] == p for i in h) for h in hang)
+    for h in hang:
+        for i in h:
+            if b[i] != p:
+                break
+        else:                           # không gặp break: cả hàng là quân p
+            return True
+    return False
 
 
 class CoCaro:
@@ -1217,15 +1223,15 @@ def _chay_caro_4(p):
 
 
 DANH_MUC = {
-    "bst":            ("Cây nhị phân tìm kiếm: chèn, tìm, xoá, duyệt", "Cây nhị phân & BST", "GT 7.3–7.4, Bảng 7.2, Ví dụ 7.1, Bài 21–22, 29–34; AN Ch.13–14",
+    "bst":            ("Cây nhị phân tìm kiếm: chèn, tìm, xoá, duyệt", "Cây nhị phân & BST", "GT 7.3–7.4, Bảng 7.2, Ví dụ 7.1, Bài 21–22, 29–34; AN Ch.5, 7",
                        [("day", "Dãy chèn", "50 30 70 20 40 60 80"), ("tim", "Giá trị cần tìm", 40), ("xoa", "Dãy cần xoá", "20 30 70")], _chay_bst),
-    "khoi_phuc_cay":  ("Khôi phục cây từ duyệt trước + giữa, LCA, kiểm tra BST", "Cây nhị phân & BST", "GT Bài 23, 30, 35, 37, 43; AN Ch.15, 49",
+    "khoi_phuc_cay":  ("Khôi phục cây từ duyệt trước + giữa, LCA, kiểm tra BST", "Cây nhị phân & BST", "GT Bài 23, 30, 35, 37, 43; AN Ch.6, 8",
                        [("truoc", "Duyệt trước", "50 30 20 40 70 60 80"), ("giua", "Duyệt giữa", "20 30 40 50 60 70 80"), ("a", "Nút a", 20), ("b", "Nút b", 40)], _chay_khoi_phuc),
     "avl":            ("Cây AVL: chèn, xoá và các phép quay", "Cây cân bằng", "GT 7.5, Bảng 7.4, Bài 24, 38",
                        [("day", "Dãy chèn", "10 20 30 40 50 25"), ("xoa", "Dãy cần xoá", "")], _chay_avl),
     "chieu_cao":      ("Chiều cao BST thường và AVL", "Cây cân bằng", "GT Bảng 7.3, Ví dụ 7.2, Bài 7.1",
                        [("n_max", "n lớn nhất (≤ 20000)", 10000), ("seed", "Seed (dãy ngẫu nhiên)", 1)], _chay_chieu_cao),
-    "dong":           ("Đống cực đại và sắp xếp vun đống", "Đống & cây đoạn", "GT 7.6, Ví dụ 7.3, Bài 25, 40; AN Ch.36",
+    "dong":           ("Đống cực đại và sắp xếp vun đống", "Đống & cây đoạn", "GT 7.6, Ví dụ 7.3, Bài 25, 40; AN Ch.35",
                        [("day", "Dãy thêm vào đống", "3 9 2 15 7 1 20"), ("them", "Thêm tiếp", "18")], _chay_dong),
     "fenwick":        ("Cây Fenwick và cây phân đoạn", "Đống & cây đoạn", "GT Bài 41",
                        [("day", "Mảng", "5 2 9 -3 5 20 10 -7 2 3"), ("l", "l", 2), ("r", "r", 6), ("i", "Vị trí gán i", 4), ("x", "Giá trị mới", 100)], _chay_fenwick),

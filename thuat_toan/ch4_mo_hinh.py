@@ -588,7 +588,10 @@ def _chay_doi_tien(p):
     S = so_nguyen(p, "S", 386000, 0, 2_000_000)
     if any(m <= 0 for m in mg):
         raise ValueError("Mệnh giá phải dương.")
+    mg = list(dict.fromkeys(mg))
     g = math.gcd(*mg)
+    if S // g * len(mg) > 3_000_000:
+        raise ValueError(f"Bảng quy hoạch động cần {S // g * len(mg)} bước, quá nhiều để chạy trên web. Hãy giảm S.")
     tl, du = doi_tien_tham_lam(mg, S)
     # rút gọn theo ước chung để bảng quy hoạch động nhỏ lại
     qhd = doi_tien_qhd([m // g for m in mg], S // g) if S % g == 0 else None

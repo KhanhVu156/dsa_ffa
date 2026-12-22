@@ -6,10 +6,11 @@ import sys
 import time
 
 from . import DANH_MUC, chay_thuat_toan
-from .bai_giang import cac_ham
+from .bai_giang import cac_ham, ma_nguon
+from .hinh import BoVe, chi_so
 
 SO_BUOC_TOI_DA = 1000
-CHO_TOI_DA = 3                       # giây, khi hàm được chọn mãi chưa được gọi
+CHO_TOI_DA = 2                       # giây, khi hàm được chọn mãi chưa được gọi
 
 
 class _DuBuoc(BaseException):
@@ -41,16 +42,17 @@ _VIET = _Viet()
 
 
 def mo_phong(khoa, params, ham=None):
-    """Trả về {"steps", "truncated"}. Mỗi bước: line (dòng trong ma_nguon, từ 0; dòng này SẮP chạy),
+    """Trả về {"steps", "truncated", "index"}. Mỗi bước: line (dòng trong ma_nguon, từ 0; dòng này SẮP chạy),
     func, depth, frame (số hiệu lời gọi), vars (chỉ những biến mới hoặc vừa đổi so với bước trước
-    của cùng frame; None là biến đã bị xoá), và ret khi hàm trả kết quả.
+    của cùng frame; None là biến đã bị xoá), draw (hình của các biến vừa đổi, xem hinh.py), và ret khi hàm trả
+    kết quả. index: biến nào làm chỉ số cho dãy nào.
     ham: chỉ ghi từ lúc hàm / lớp có tên này được gọi."""
     vung, dau = [], 0                    # (tệp, dòng đầu, dòng sau cuối, dòng hiển thị, tên)
     for o in cac_ham(DANH_MUC[khoa][4]):
         dong, so = inspect.getsourcelines(o)
         vung.append((inspect.getsourcefile(o), so, so + len(dong), dau, o.__name__))
         dau += len("".join(dong).rstrip().split("\n")) + 1
-    buoc, ngan_xep, so_hieu, bien_cu = [], [], {}, {}
+    buoc, ngan_xep, so_hieu, bien_cu, ve, khung = [], [], {}, {}, BoVe(), []
     han = time.monotonic() + CHO_TOI_DA
 
     def tim(code):
@@ -71,6 +73,7 @@ def mo_phong(khoa, params, ham=None):
         la_sinh = bool(frame.f_code.co_flags & inspect.CO_GENERATOR)
         so = so_hieu.setdefault(frame, len(so_hieu))
         ngan_xep.append(ten_ham)
+        khung.append(frame)
         nem_loi = False
 
         def trong_ham(frame, su_kien, gia_tri):
@@ -82,9 +85,13 @@ def mo_phong(khoa, params, ham=None):
                 if len(buoc) >= SO_BUOC_TOI_DA:
                     raise _DuBuoc
                 cu = bien_cu.get(so, {})
-                moi = bien_cu[so] = {t: _viet(x) for t, x in frame.f_locals.items() if not callable(x) and not inspect.ismodule(x)}
+                gia_tri_bien = {t: x for t, x in frame.f_locals.items() if not callable(x) and not inspect.ismodule(x)}
+                moi = bien_cu[so] = {t: _viet(x) for t, x in gia_tri_bien.items()}
                 b = {"line": frame.f_lineno - dau_tep + dau_hien, "func": ten_ham, "depth": len(ngan_xep), "frame": so,
                      "vars": {t: moi.get(t) for t in {**cu, **moi} if cu.get(t) != moi.get(t)}}
+                hinh = ve.buoc(so, gia_tri_bien, [f.f_locals for f in khung])
+                if hinh:
+                    b["draw"] = hinh
                 if su_kien == "return":
                     b["ret"] = ("Kết thúc hàm" if gia_tri is None
                                 else ("Sinh ra " if la_sinh else "Trả về ") + _viet(gia_tri))
@@ -93,6 +100,7 @@ def mo_phong(khoa, params, ham=None):
                 nem_loi = False
             elif su_kien == "return":
                 ngan_xep.pop()
+                khung.pop()
             return trong_ham
 
         return trong_ham
@@ -105,4 +113,4 @@ def mo_phong(khoa, params, ham=None):
         cat = True
     finally:
         sys.settrace(cu)
-    return {"steps": buoc, "truncated": cat}
+    return {"steps": buoc, "truncated": cat, "index": chi_so(ma_nguon(DANH_MUC[khoa][4]))}

@@ -1136,7 +1136,7 @@ DANH_MUC = {
                           [("a", "Xâu a", "Listen"), ("b", "Xâu b", "Silent"), ("danh_sach", "Danh sách từ để nhóm", "eat tea tan ate nat bat")], _chay_dao_chu),
     "bam":               ("Hàm băm và bảng băm", "Xâu & băm", "AN 43",
                           [("khoa", "Các khoá", "54 26 93 17 77 31 44 55 20 65"), ("m", "Số ô m", 11)], _chay_bam),
-    "sap_xep_an":        ("Đếm, thùng, chu trình, chẵn–lẻ, Lomuto, trộn dưới lên; tính ổn định", "Sắp xếp bổ sung", "AN 28, 30.6, 32–37",
+    "sap_xep_an":        ("Đếm, thùng, chu trình, chẵn–lẻ, Lomuto, trộn dưới lên; tính ổn định", "Sắp xếp bổ sung", "AN 28, 30.6, 32–34, 36–37",
                           [("day", "Dãy số nguyên", "29 25 3 49 9 37 21 43 3 -4 18 0")], _chay_sap_xep_an),
     "phuong_trinh":      ("Giải phương trình phi tuyến f(x) = 0", "Tính toán số", "AN 46.2",
                           [("f", "f(x)", "x^3 - x - 2"), ("a", "a", "1"), ("b", "b", "2")], _chay_phuong_trinh),

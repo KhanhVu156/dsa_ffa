@@ -9,6 +9,9 @@ Hàm chạy nhận dict tham số (chuỗi) và trả về dict kết quả vớ
 """
 
 import importlib
+import sys
+
+sys.set_int_max_str_digits(40_000)      # 1000^10000 có 30 001 chữ số; mặc định của Python chỉ cho in 4 300
 
 # (tên chương hiển thị, tên module) theo thứ tự trong giáo trình
 _CAC_CHUONG = [

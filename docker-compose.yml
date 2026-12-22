@@ -1,7 +1,25 @@
 services:
   web:
     build: .
-    ports:
-      - "5000:5000"
+    environment:
+      IP_HEADER: X-Real-IP     # nginx ghi địa chỉ thật của khách vào đây
     volumes:
       - .:/app # Mount thư mục hiện tại vào container để code thay đổi là web tự cập nhật (chế độ dev)
+    restart: unless-stopped
+    # Trần tài nguyên: web quá tải thì chỉ container này bị giới hạn, máy vẫn chạy bình thường
+    mem_limit: 1g
+    cpus: 3
+    pids_limit: 300
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  nginx:
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    ports:
+      - "5000:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [web]
+    restart: unless-stopped
+    mem_limit: 128m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

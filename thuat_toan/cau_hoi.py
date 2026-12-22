@@ -10,6 +10,7 @@ from . import DANH_MUC, CHUONG
 from . import an_bo_sung as an, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 from .bai_giang import BAI_GIANG
+from .dich import dich
 from .ma_gia import MA_GIA
 
 TINH_TAY = {}     # khoá -> hàm(rng) -> (câu hỏi, đáp án đúng, [phương án sai], giải thích)
@@ -1007,12 +1008,13 @@ def _(r):
 # ==================== Câu hỏi chung ====================
 _DOI = [(" < ", " > "), (" > ", " < "), (" ≤ ", " ≥ "), (" ≥ ", " ≤ "), (" + ", " − "), (" − ", " + "), ("min", "max"), ("max", "min"),
         ("ĐÚNG", "SAI"), ("SAI", "ĐÚNG"), (" and ", " or "), (" = ", " ≠ "), (" ≠ ", " = "), ("← 0", "← 1"), ("← 1", "← 0"),
-        ("trái", "phải"), ("phải", "trái"), ("tăng dần", "giảm dần"), ("giảm dần", "tăng dần"), ("div 2", "div 3"), ("nhỏ nhất", "lớn nhất"), ("lớn nhất", "nhỏ nhất")]
+        ("trái", "phải"), ("phải", "trái"), ("tăng dần", "giảm dần"), ("giảm dần", "tăng dần"), ("TRUE", "FALSE"), ("FALSE", "TRUE"), ("left", "right"), ("right", "left"),
+        ("smallest", "largest"), ("largest", "smallest"), ("ascending", "descending"), ("div 2", "div 3"), ("nhỏ nhất", "lớn nhất"), ("lớn nhất", "nhỏ nhất")]
 
 
-def _dien_ma_gia(r, khoa):
+def _dien_ma_gia(r, khoa, lang):
     """Che một dòng lệnh của mã giả; phương án sai là chính dòng đó bị sửa một chỗ, hoặc các dòng khác."""
-    dong = MA_GIA[khoa].split("\n")
+    dong = dich(MA_GIA[khoa], lang).split("\n")
     sach = [re.sub(r"\s*//.*", "", d) for d in dong]
     chon = [i for i, d in enumerate(sach) if d.startswith("    ") and re.search(r"←|\b(if|while|for|return)\b", d)]
     i = r.choice(chon or [i for i, d in enumerate(sach) if d.strip()])
@@ -1020,7 +1022,7 @@ def _dien_ma_gia(r, khoa):
     sai = [dung.replace(a, b, 1) for a, b in _DOI if a in dung]
     r.shuffle(sai)
     con = [d.strip() for j, d in enumerate(sach) if j in chon and d.strip() != dung]
-    khac_bai = [d.strip() for k in r.sample(list(MA_GIA), 4) for d in MA_GIA[k].split("\n") if "←" in d and "//" not in d]
+    khac_bai = [d.strip() for k in r.sample(list(MA_GIA), 4) for d in dich(MA_GIA[k], lang).split("\n") if "←" in d and "//" not in d]
     r.shuffle(con)
     thut = len(sach[i]) - len(sach[i].lstrip())
     che = "\n".join(dong[:i] + [" " * thut + "▢▢▢▢▢▢"] + dong[i + 1:])
@@ -1035,7 +1037,7 @@ def _nhan_y_tuong(r, khoa):
     return f"Đoạn nào mô tả đúng ý tưởng của bài “{ten}”?", BAI_GIANG[khoa][0], [BAI_GIANG[k][0] for k in ung[:6]], "Các đoạn còn lại là ý tưởng của những bài khác."
 
 
-def tao_cau_hoi(khoa, seed=None):
+def tao_cau_hoi(khoa, seed=None, lang="vi"):
     """Trả về {question, code, options, answer (chỉ số), explain, seed} cho một bài."""
     seed = random.randrange(10 ** 6) if seed is None else seed
     r = random.Random(f"{khoa}-{seed}")
@@ -1043,7 +1045,7 @@ def tao_cau_hoi(khoa, seed=None):
     if x < 0.65:
         cau, dung, sai, giai = TINH_TAY[khoa](r)
     elif x < 0.9:
-        cau, dung, sai, giai, ma = _dien_ma_gia(r, khoa)
+        cau, dung, sai, giai, ma = _dien_ma_gia(r, khoa, lang)
     else:
         cau, dung, sai, giai = _nhan_y_tuong(r, khoa)
     if isinstance(dung, int):                       # bổ sung các số lân cận làm phương án nhiễu
@@ -1057,4 +1059,8 @@ def tao_cau_hoi(khoa, seed=None):
     lua = khac_nhau[:3] + [dung]
     r.shuffle(lua)
     am = lambda s: re.sub(r"(?<![\w)])-(?=\d)", "−", s)     # số âm viết bằng dấu trừ thật
-    return {"question": am(cau), "code": ma, "options": [am(s) for s in lua], "answer": lua.index(dung), "explain": am(giai), "seed": seed}
+    kq = {"question": am(cau), "code": ma, "options": [am(s) for s in lua], "explain": am(giai)}
+    if lang == "en":            # mã giả đã dịch ở _dien_ma_gia; số thập phân đổi dấu phẩy thành dấu chấm
+        doi = lambda s: re.sub(r"(?<=\d),(?=\d)", ".", dich(s, lang))
+        kq = {**kq, "question": doi(kq["question"]), "options": [doi(s) for s in kq["options"]], "explain": doi(kq["explain"])}
+    return {**kq, "answer": lua.index(dung), "seed": seed}

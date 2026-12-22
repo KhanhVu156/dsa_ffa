@@ -2,6 +2,7 @@
 
 import inspect
 import types
+from pathlib import Path
 
 BAI_GIANG = {
     # ---------- Chương 1 ----------
@@ -23,9 +24,9 @@ BAI_GIANG = {
     "nhanh": ("Chọn một chốt, phân hoạch dãy thành phần không lớn hơn và phần không nhỏ hơn chốt, rồi sắp xếp đệ quy hai phần. Hai phần không cần so sánh với nhau nữa.", "O(n log n) trung bình, O(n²) xấu nhất", "Lưu giá trị của chốt chứ không lưu chỉ số. Lấy chốt ở đầu đoạn sẽ rơi vào trường hợp xấu nhất khi dãy đã sắp."),
     "co_so": ("Không so sánh các số với nhau mà phân phối chúng vào 10 thùng theo từng chữ số, từ hàng đơn vị lên.", "O(d·(n + 10)) với d là số chữ số", "Bước phân phối phải ổn định, nếu không kết quả của các lượt trước bị phá vỡ. Số âm phải xử lý riêng."),
     "tim_kiem": ("Tuyến tính xét lần lượt. Nhị phân so với phần tử giữa để bỏ một nửa. Nội suy ước lượng vị trí theo giá trị, giống cách ta tra từ điển.", "O(n); O(log n); O(log log n) khi dữ liệu phân bố đều", "Nhị phân và nội suy chỉ đúng trên dãy đã sắp. Nội suy xấu nhất vẫn là O(n)."),
-    "bai_tap_ch2": ("Các biến thể của tìm kiếm nhị phân và phân hoạch: vị trí đầu và cuối, đếm số nhỏ hơn x, hai con trỏ tìm tổng S, quickselect tìm phần tử lớn thứ K, tìm nhị phân trên miền giá trị.", "O(log n) mỗi truy vấn; quickselect O(n) trung bình", "Khi có phần tử trùng, tìm thấy x rồi vẫn phải thu hẹp tiếp để có vị trí đầu tiên."),
+    "bai_tap_ch2": ("Các biến thể của tìm kiếm nhị phân và phân hoạch: vị trí đầu và cuối, đếm số nhỏ hơn x, hai con trỏ tìm tổng S, quickselect tìm phần tử lớn thứ K, tìm nhị phân trên miền giá trị.", "Tìm nhị phân O(log n) mỗi truy vấn; hai con trỏ O(n) sau khi sắp; quickselect O(n) trung bình", "Khi có phần tử trùng, tìm thấy x rồi vẫn phải thu hẹp tiếp để có vị trí đầu tiên."),
     "tron_day": ("So sánh hai phần tử đầu của hai dãy đã sắp, lấy phần tử nhỏ hơn và tiến con trỏ của dãy đó. Khi một dãy hết, chép nốt dãy kia.", "O(n + m)", "Dùng <= để ưu tiên dãy bên trái, giữ được tính ổn định. Đây là bước chính của sắp xếp trộn."),
-    "sinh_vien": ("So sánh theo cặp khoá (điểm giảm dần, tên tăng dần): chỉ khi điểm bằng nhau mới xét tới tên.", "O(n log n)", "Chỉ cần sắp xếp một lần với khoá ghép, không phải gọi hàm sắp xếp hai lần."),
+    "sinh_vien": ("So sánh theo cặp khoá (điểm giảm dần, tên tăng dần): chỉ khi điểm bằng nhau mới xét tới tên.", "O(n²) với sắp xếp chèn; O(n log n) nếu dùng sắp xếp trộn", "Chỉ cần sắp xếp một lần với khoá ghép, không phải gọi hàm sắp xếp hai lần."),
     "knn": ("Tính khoảng cách từ mẫu mới tới mọi mẫu, lấy k mẫu gần nhất rồi cho chúng bỏ phiếu. Trước đó phải đưa các đặc trưng về cùng thang đo.", "O(n·d + n log n) cho mỗi mẫu", "Không chuẩn hoá thì đặc trưng có giá trị lớn lấn át các đặc trưng khác. Min và max phải lấy từ tập huấn luyện."),
     "top_k": ("Khi chỉ cần K phần tử lớn nhất, chạy K lượt của sắp xếp lựa chọn thay vì sắp xếp cả mảng.", "O(n·K) so với O(n log n)", "Lựa chọn có lợi khi K nhỏ hơn log₂ n. Dùng đống thì đạt O(n log K)."),
     # ---------- Chương 3 ----------
@@ -62,7 +63,7 @@ BAI_GIANG = {
     "lis": ("f[i] là độ dài dãy con tăng dài nhất kết thúc đúng tại a[i]. Bản nhanh giữ phần tử cuối nhỏ nhất cho mỗi độ dài và cập nhật bằng tìm nhị phân.", "O(n²) hoặc O(n log n)", "Đáp số là max của f, không phải f tại phần tử cuối."),
     "cai_tui_qhd": ("f[i][j] là giá trị lớn nhất khi dùng i đồ vật đầu với sức chứa j: hoặc bỏ đồ vật i, hoặc lấy nó và cộng vào f[i−1][j−w].", "O(n·W), giả đa thức", "Bản mảng một chiều phải duyệt j giảm dần, nếu không một đồ vật bị lấy nhiều lần."),
     "chia_hai": ("Đưa về cái túi: tìm tổng con lớn nhất không vượt quá nửa tổng mảng.", "O(n·S) với S là tổng các phần tử", "Chênh lệch nhỏ nhất là S − 2 × tổng con tìm được."),
-    "lcs": ("f[i][j] là độ dài xâu con chung của i ký tự đầu và j ký tự đầu. Ký tự bằng nhau thì lấy đường chéo cộng 1, khác nhau thì lấy max của ô trên và ô trái.", "O(m·n)", "Ở đây các ký tự không cần liên tiếp. Muốn liên tiếp, xem bài “Xâu con chung dài nhất”."),
+    "lcs": ("f[i][j] là độ dài xâu con chung của i ký tự đầu và j ký tự đầu. Ký tự bằng nhau thì lấy đường chéo cộng 1, khác nhau thì lấy max của ô trên và ô trái.", "O(m·n)", "Ở đây các ký tự không cần liên tiếp. Muốn liên tiếp, xem bài “Xâu con chung dài nhất (liên tiếp)”."),
     "luoi": ("Chỉ vào được một ô từ bên trái hoặc bên trên, nên f[i][j] = min(f trên, f trái) + chi phí ô đó.", "O(m·n)", "Hàng đầu và cột đầu chỉ có một hướng vào, phải tính riêng. Nếu được đi bốn hướng thì phải dùng Dijkstra."),
     "nhan_ma_tran": ("Thử mọi vị trí k của phép nhân cuối cùng trong đoạn i..j, cộng chi phí hai phần con đã tính trước.", "O(n³)", "Tính theo độ dài đoạn tăng dần để các đoạn con luôn có sẵn."),
     "edit": ("f[i][j] là số phép ít nhất để biến i ký tự đầu của xâu này thành j ký tự đầu của xâu kia, chọn tốt nhất giữa chèn, xoá và thay.", "O(m·n)", "Hàng 0 và cột 0 không bằng 0 mà bằng số ký tự phải chèn hoặc xoá."),
@@ -90,7 +91,7 @@ BAI_GIANG = {
     "topo": ("Xếp thứ tự sao cho mọi cung đi từ trước ra sau: lấy dần đỉnh có bậc vào bằng 0, hoặc đảo thứ tự kết thúc của DFS. Kosaraju và Tarjan gom các đỉnh đi được tới nhau.", "O(n + m)", "Chỉ đồ thị không có chu trình mới có thứ tự tô-pô."),
     "luong": ("Tìm đường từ nguồn tới đích còn dư khả năng, đẩy thêm luồng theo cạnh hẹp nhất, lặp lại tới khi hết đường.", "O(n·m²) khi tìm đường bằng BFS", "Phải có cạnh ngược để thuật toán rút lại được lựa chọn trước đó."),
     "euler": ("Đi theo các cạnh chưa dùng tới khi quay về, rồi ghép thêm các vòng con vào những đỉnh còn cạnh.", "O(n + m)", "Chu trình Euler tồn tại khi đồ thị liên thông và mọi đỉnh có bậc chẵn."),
-    "a_sao": ("Giống Dijkstra nhưng chọn ô có f = g + h nhỏ nhất, trong đó h ước lượng quãng đường còn lại. Nhờ vậy tìm kiếm hướng về phía đích.", "Xấu nhất như Dijkstra; thực tế phụ thuộc chất lượng của h", "h không được lớn hơn chi phí thật. Đi tám hướng mà dùng khoảng cách Manhattan thì mất tối ưu."),
+    "a_sao": ("Giống Dijkstra nhưng chọn ô có f = g + h nhỏ nhất, trong đó h ước lượng quãng đường còn lại. Nhờ vậy tìm kiếm hướng về phía đích.", "Xấu nhất như Dijkstra; thực tế phụ thuộc chất lượng của h", "h không được lớn hơn chi phí thật. Đi tám hướng mà dùng khoảng cách Manhattan thì mất tối ưu. Vì mỗi ô chỉ xét một lần, h còn phải nhất quán: h(u) ≤ chi phí(u, v) + h(v)."),
     "a_sao_ngau_nhien": ("Chạy các thuật toán tìm đường trên cùng một bản đồ ngẫu nhiên và so sánh số ô phải xét.", "O(số ô · log số ô) xấu nhất", "Hãy đổi tỉ lệ tường: càng nhiều vật cản, ước lượng càng kém chính xác và A sao càng ít lợi thế."),
     # ---------- Chương 7 ----------
     "bst": ("Mọi giá trị ở cây con trái nhỏ hơn gốc, ở cây con phải lớn hơn gốc. Mỗi bước so sánh bỏ được một cây con.", "O(h) với h là chiều cao; xấu nhất h = n", "Xoá nút có hai con: thay bằng nút nhỏ nhất của cây con phải rồi xoá nút đó."),
@@ -164,3 +165,8 @@ def cac_ham(ham_chay):
 def ma_nguon(ham_chay):
     """Mã Python của cac_ham(ham_chay)."""
     return "\n\n".join(inspect.getsource(o).rstrip() for o in cac_ham(ham_chay))
+
+
+def ma_khac(khoa):
+    """Bản C++ và Rust của bài: {"cpp": mã, "rs": mã}."""
+    return {duoi: (Path(__file__).parent / "ma_khac" / f"{khoa}.{duoi}").read_text(encoding="utf-8").rstrip() for duoi in ("cpp", "rs")}

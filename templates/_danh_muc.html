@@ -2,18 +2,18 @@
       <!-- ============ DANH MỤC ============ -->
       <aside class="card relative max-h-80 self-start overflow-y-auto overscroll-contain p-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
         <div class="mb-3 flex items-baseline justify-between">
-          <h2 class="card-title mb-0">Bài học</h2>
-          <span class="text-xs text-slate-500 dark:text-slate-400">{{ danh_muc|length }} bài</span>
+          <h2 class="card-title mb-0">{{ t("Bài học") }}</h2>
+          <span class="text-xs text-slate-500 dark:text-slate-400">{{ danh_muc|length }} {{ t("bài") }}</span>
         </div>
         <label class="relative mb-3 block">
           <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">⌕</span>
-          <input id="tim-thuat-toan" type="search" placeholder="Tìm bài học…" class="field pl-8" autocomplete="off" />
+          <input id="tim-thuat-toan" type="search" placeholder="{{ t('Tìm bài học…') }}" aria-label="{{ t('Tìm bài học…') }}" class="field pl-8" autocomplete="off" />
         </label>
         <nav id="danh-muc" class="space-y-1.5">
           {% for ten, dm in chuong %}
           <details class="group" {% if ten == ten_chuong %}open{% endif %}>
-            <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[13px] font-bold text-slate-800 select-none hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800/70">
-              <span>{{ ten }}</span>
+            <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[13px] font-semibold text-slate-900 select-none hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800/70">
+              <span>{{ t(ten) }}</span>
               <span class="flex items-center gap-2">
                 <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ dm|length }}</span>
                 <span class="text-slate-400 transition-transform group-open:rotate-90">›</span>
@@ -24,19 +24,19 @@
               {% for k, v in dm.items() %}
                 {% if v[1] != nn.nhom %}
                   {% set nn.nhom = v[1] %}
-                  <div class="nhom-thuat-toan mt-2 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">{{ v[1] }}</div>
+                  <div class="nhom-thuat-toan mt-2 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">{{ t(v[1]) }}</div>
                 {% endif %}
-                <a href="{{ url_for('thuat_toan_khac', algo=k) }}" class="algo-link {% if k == khoa %}active{% endif %}" data-tim="{{ (v[0] ~ ' ' ~ v[1] ~ ' ' ~ v[2])|lower }}">{{ v[0] }}</a>
+                <a href="{{ url_for('thuat_toan_khac', algo=k) }}" class="algo-link {% if k == khoa %}active{% endif %}" data-tim="{{ (v[0] ~ ' ' ~ v[1] ~ ' ' ~ v[2] ~ (' ' ~ t(v[0]) ~ ' ' ~ t(v[1]) if lang != 'vi' else ''))|lower }}">{{ t(v[0]) }}</a>
               {% endfor %}
             </div>
           </details>
           {% endfor %}
         </nav>
         <p class="mt-4 border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <b>GT</b>: Giáo trình CTDL &amp; GT INT1306 · <b>AN</b>: Algorithms Notes for Professionals.
+          <b>GT</b>: {{ t("Giáo trình CTDL & GT INT1306") }} · <b>AN</b>: Algorithms Notes for Professionals.
         </p>
       </aside>
-    <script>
+    <script nonce="{{ g.nonce }}">
       // Lọc danh mục theo ô tìm kiếm
       (function () {
         const o = document.getElementById("tim-thuat-toan");

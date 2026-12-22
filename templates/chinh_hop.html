@@ -51,7 +51,7 @@
         {% endif %}
 
         {% if da_chay and not error %}
-        <div class="relative mt-5 overflow-hidden rounded-xl bg-gradient-to-br from-brand-600 to-brand-500 p-5 text-white shadow-lg shadow-brand-600/25">
+        <div class="relative mt-5 overflow-hidden rounded-xl bg-slate-900 p-5 text-white">
           <div class="absolute -top-8 -right-8 size-28 rounded-full bg-white/10"></div>
           <h3 class="text-xs font-semibold tracking-widest text-brand-100 uppercase">Tổng số lượng A(n,k)</h3>
           <p class="mt-1 font-mono text-4xl font-black tracking-tight break-all">{{ so_luong }}</p>
@@ -97,7 +97,7 @@
             {% endfor %}
           </div>
           {% set so_dong_csv = so_sanh.cat_nhanh.so_nghiem if co_rang_buoc and so_sanh else so_luong %}
-          <button type="button" onclick="taiCSV({{ n }}, {{ k }}, {{ so_dong_csv }}, {{ 'true' if co_rang_buoc else 'false' }})" class="btn-control btn-primary mt-4 w-full">
+          <button type="button" id="btn-csv" data-csv="{{ n }},{{ k }},{{ so_dong_csv }},{{ 1 if co_rang_buoc else 0 }}" class="btn-control btn-primary mt-4 w-full">
             ⬇ Tải CSV (toàn bộ {{ so_dong_csv }} kết quả)
           </button>
         </div>
@@ -191,7 +191,7 @@
         </div>
         {% else %}
         <div class="flex flex-col items-center justify-center gap-3 py-20 text-center">
-          <span class="grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-100 to-accent-400/20 text-3xl dark:from-brand-900 dark:to-accent-600/20">🔢</span>
+          <span class="grid size-16 place-items-center rounded-2xl bg-slate-100 text-3xl dark:from-brand-900 dark:to-accent-600/20">🔢</span>
           <p class="text-lg font-semibold">Chưa có dữ liệu</p>
           <p class="text-sm text-slate-500 dark:text-slate-400">Vui lòng nhập n và k ở cột bên trái.</p>
         </div>
@@ -253,13 +253,13 @@
         <h3 class="mb-3 text-lg font-bold" id="csv-modal-title" style="color: var(--warn)">Cảnh báo tải file lớn</h3>
         <p class="mb-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300" id="csv-modal-msg"></p>
         <div class="flex flex-wrap justify-center gap-3">
-          <button type="button" class="btn-control min-w-32 flex-1" onclick="closeCSVModal()">Đóng</button>
-          <button type="button" id="btn-confirm-csv" class="btn-control btn-primary min-w-32 flex-1" onclick="confirmCSVDownload()">Vẫn tải xuống</button>
+          <button type="button" class="btn-control min-w-32 flex-1" id="btn-close-csv">Đóng</button>
+          <button type="button" id="btn-confirm-csv" class="btn-control btn-primary min-w-32 flex-1">Vẫn tải xuống</button>
         </div>
       </div>
     </div>
 
-    <script>
+    <script nonce="{{ g.nonce }}">
       const traceData = {{ trace_data | tojson | safe }};
       let currentStep = -1;
       let playInterval = null;
@@ -314,6 +314,10 @@
               window.location.href = csvDownloadUrl;
           }
       }
+
+      document.getElementById("btn-csv")?.addEventListener("click", (e) => taiCSV(...e.currentTarget.dataset.csv.split(",").map(Number)));
+      document.getElementById("btn-close-csv").addEventListener("click", closeCSVModal);
+      document.getElementById("btn-confirm-csv").addEventListener("click", confirmCSVDownload);
 
       function closeCSVModal() {
           document.getElementById('csv-modal-overlay').style.display = 'none';

@@ -2,7 +2,7 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Gồm **112 bài học** bám theo giáo trình INT1306 và Algorithms Notes for Professionals. Mỗi bài có mã giả, mã Python, **mô phỏng từng dòng mã**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập.
+> Gồm **112 bài học** bám theo giáo trình INT1306 và Algorithms Notes for Professionals. Mỗi bài có mã giả, mã **Python, C++ và Rust**, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -26,7 +26,7 @@
 ### 2. Môi trường
 
 - **Ngôn ngữ:** Python 3.11
-- **Thư viện sử dụng:** `Flask==3.0.0` (Web Server), `Flask-Caching` & `redis` (Distributed Caching), `python-dotenv` (Quản lý biến môi trường), `pytest==7.4.0` (Kiểm thử), `gunicorn==21.2.0` (Triển khai).
+- **Thư viện sử dụng:** `Flask==3.0.0` (Web Server), `Flask-Caching` & `redis` (Distributed Caching), `python-dotenv` (Quản lý biến môi trường), `pytest==7.4.0` (Kiểm thử), `gunicorn==27.0.1` (Triển khai).
 - **Lệnh cài đặt (conda):** `conda env create -f environment.yml && conda activate chinh_hop` (hoặc `pip install -r requirements.txt` trong một môi trường Python 3.11 bất kỳ).
 - **Giao diện:** Tailwind CSS v4 biên dịch bằng Tailwind CLI (Node.js 22 cài qua conda). Tệp CSS đã biên dịch `static/css/app.css` được commit sẵn nên chạy web **không cần** Node.js.
 
@@ -52,7 +52,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 802 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 1269 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust được biên dịch, chạy và so kết quả với mã Python. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -61,7 +61,7 @@
 
 ## 📖 Giới thiệu
 
-Đây là ứng dụng web giúp sinh viên **học thuật toán bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học đi từ ý tưởng, mã giả đến mã Python. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã đang chạy** cùng giá trị các biến.
+Đây là ứng dụng web giúp sinh viên **học thuật toán bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học đi từ ý tưởng, mã giả đến mã Python, C++ và Rust. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã Python đang chạy** cùng giá trị các biến và mô hình 2D của dữ liệu.
 
 Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 112 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
 
@@ -71,14 +71,17 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 ### 1. Bài học (trang `/thuat-toan`)
 
-- **Nội dung:** Ý tưởng, độ phức tạp, điểm cần nhớ, mã giả và mã Python.
+- **Nội dung:** Ý tưởng, độ phức tạp, điểm cần nhớ, mã giả và mã nguồn.
+- **Ba ngôn ngữ lập trình:** Chọn Python, C++ hoặc Rust ở phần mã nguồn; trang nhớ lựa chọn khi sang bài khác. Bản C++ và Rust là chương trình đầy đủ, chép về là chạy được với dữ liệu mẫu.
 - **Chạy thử:** Nhập dữ liệu của bạn hoặc dùng giá trị mặc định, phần lớn lấy từ ví dụ trong sách.
 - **Kết quả trực quan:** Bảng lần vết và hình minh hoạ (bàn cờ, Sudoku, bản đồ A sao, cây nhị phân, bảng quy hoạch động).
 
-### 2. Mô phỏng từng dòng mã
+### 2. Mô phỏng 2D và từng dòng mã
 
+- Nằm ngay đầu mỗi bài học và tự tải sẵn; bấm **Chạy mô phỏng** để xem. Trang chủ có một bài mẫu tự chạy.
 - Tô sáng dòng Python sắp chạy, hiện giá trị các biến và làm nổi biến vừa thay đổi.
-- **Điều khiển linh hoạt:** Tự chạy / Tạm dừng / Bước trước / Bước sau, ba mức tốc độ và thanh kéo tới bước bất kỳ.
+- **Mô hình 2D:** Vẽ lại dữ liệu ở từng bước: cột và ô của mảng (kèm vị trí các biến chỉ số), bảng quy hoạch động, đồ thị, cây, danh sách liên kết, bàn cờ, tháp Hà Nội, bản đồ. Phần vừa thay đổi được tô màu, cột của mảng trượt từ chỗ cũ sang chỗ mới.
+- **Điều khiển linh hoạt:** Chạy / Tạm dừng / Bước trước / Bước sau, ba mức tốc độ và thanh kéo tới bước bất kỳ.
 - **Theo dõi từ một hàm:** Với bài có nhiều hàm, chọn hàm cần xem để bỏ qua phần chạy trước đó.
 
 ### 3. Luyện tập với câu hỏi ngẫu nhiên
@@ -94,9 +97,20 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 ### 5. Giao diện & bộ nhớ đệm
 
 - Chế độ sáng/tối, dùng được trên điện thoại và máy tính, có danh mục bài theo chương.
-- **Redis Cloud Caching (tuỳ chọn):** Lưu đệm kết quả API trong 10 phút. Nếu lúc khởi động không có `REDIS_URL` hoặc không kết nối được, ứng dụng dùng `SimpleCache` (RAM nội bộ).
+- **Song ngữ:** Nút **English / Tiếng Việt** ở đầu trang đổi toàn bộ nội dung bài học, câu hỏi, kết quả và chú thích trong mã Python. Tên biến và dữ liệu mẫu giữ nguyên tiếng Việt.
+- **Phong cách thiết kế:** Theo `DESIGN.md` (bản mô tả phong cách Mintlify trong [awesome-design-md](https://github.com/VoltAgent/awesome-design-md), giấy phép MIT), phông Inter và Geist Mono đặt sẵn trong `static/fonts/` (giấy phép OFL).
+- **Redis Cloud Caching (tuỳ chọn):** Lưu đệm kết quả tới 24 giờ. Nếu lúc khởi động không có `REDIS_URL` hoặc không kết nối được, ứng dụng dùng `SimpleCache` (RAM nội bộ).
 
-### 6. Danh sách bài học
+### 6. Chịu tải và bảo mật
+
+- **Tính toán tách khỏi web:** `tinh_toan.py` chạy thuật toán trong các tiến trình con, mỗi việc tối đa 3 giây CPU và 384 MB bộ nhớ. Dữ liệu quá nặng thì báo lỗi, web vẫn phục vụ người khác.
+- **Không tính lại:** Kết quả được lưu đệm; nhiều người mở cùng một dữ liệu thì chỉ tính một lần. Kết quả dài chỉ gửi 500 dòng đầu.
+- **Giới hạn theo IP:** Mỗi IP có 60 giây CPU, hồi lại 0,5 giây sau mỗi giây. Vượt mức trả về `429`, máy chủ hết chỗ trả về `503`.
+- **nginx phía trước (Docker):** Chặn kết nối gửi nhỏ giọt và gửi dồn dập trước khi tới ứng dụng.
+- **Chống chèn mã:** SQL dùng tham số `?`, HTML tự thoát ký tự, Content-Security-Policy chỉ cho chạy mã của trang.
+- **Bí mật:** `REDIS_URL` chỉ đọc từ biến môi trường; `.env` không nằm trong Git và trong image.
+
+### 7. Danh sách bài học
 
 Gói `thuat_toan/` cài đặt **112 bài** bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN) không có trong giáo trình.
 
@@ -124,10 +138,10 @@ Ghi chú khi đối chiếu sách:
 | ------------ | ----------- |
 | **Backend** | Python 3.11, Flask, SQLite3 |
 | **Caching** | Redis (Upstash Cloud), Flask-Caching |
-| **Frontend** | HTML5, Tailwind CSS v4 (Tailwind CLI), JavaScript thuần, chế độ sáng/tối |
+| **Frontend** | HTML5, Tailwind CSS v4 (Tailwind CLI), JavaScript thuần (mô hình 2D bằng SVG), chế độ sáng/tối |
 | **Database** | SQLite (lịch sử của trang chỉnh hợp) |
 | **Testing** | Pytest, GitHub Actions |
-| **Deployment** | Docker, Docker Compose, Render |
+| **Deployment** | Docker, Docker Compose, nginx, gunicorn, Render |
 | **Mô phỏng** | `sys.settrace` của Python, không cần thư viện ngoài |
 
 ---
@@ -141,7 +155,10 @@ chinh_hop_app/
 │   └── tailwind.css            # Nguồn Tailwind CSS v4 (bảng màu @theme, các lớp @apply)
 ├── static/
 │   ├── css/app.css             # CSS đã biên dịch & nén (npm run build:css) — được commit
-│   └── js/theme.js             # Bật/tắt chế độ tối
+│   ├── fonts/                  # Phông Inter, Geist Mono (kèm giấy phép OFL)
+│   └── js/
+│       ├── theme.js            # Bật/tắt chế độ tối
+│       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
 ├── templates/
 │   ├── _dau_html.html          # <head> dùng chung
 │   ├── _dau_trang.html         # Thanh điều hướng dùng chung
@@ -154,6 +171,10 @@ chinh_hop_app/
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
 │   ├── ma_gia.py               # Mã giả của từng bài
 │   ├── mo_phong.py             # Mô phỏng từng dòng mã đang chạy và giá trị biến
+│   ├── hinh.py                 # Dữ liệu hình 2D của các biến cho mô phỏng
+│   ├── ma_khac/                # Bản C++ và Rust: <khoá>.cpp, <khoá>.rs
+│   ├── dich.py                 # Dịch sang tiếng Anh theo từ điển
+│   ├── tieng_anh.json          # Từ điển Việt – Anh
 │   ├── cau_hoi.py              # Tạo câu hỏi luyện tập ngẫu nhiên cho từng bài
 │   ├── kiem_tra.py             # Kiểm tra tính đúng: đối chiếu với vét cạn / thư viện chuẩn
 │   ├── _chung.py               # Đọc & kiểm tra tham số từ web
@@ -164,12 +185,19 @@ chinh_hop_app/
 ├── tests/
 │   ├── test_logic.py           # Phần chỉnh hợp (logic.py)
 │   ├── test_ch1_co_ban.py … test_ch7_cay.py, test_an_bo_sung.py
+│   ├── test_ma_khac.py         # Biên dịch, chạy bản C++ và Rust rồi so với Python
+│   ├── test_tieng_anh_va_hinh.py  # Bản tiếng Anh và dữ liệu mô hình 2D
 │   ├── test_trang_chinh.py     # Trang chủ và trang chỉnh hợp
+│   ├── test_chiu_tai.py        # Trần CPU/RAM, hàng đợi, giới hạn theo IP, SQL injection, XSS
 │   └── test_danh_muc.py        # Mọi bài: chạy được, mô phỏng, câu hỏi, kiểm tra, trang & API
 ├── .env                        # Tự tạo nếu dùng Redis: REDIS_URL (Không push lên Git)
 ├── app.py                      # Flask server & APIs
+├── tinh_toan.py                # Chạy phần nặng trong tiến trình con, giới hạn theo IP
+├── gunicorn.conf.py            # Số luồng, thời gian chờ (gunicorn tự đọc)
+├── nginx.conf                  # Cửa trước của bản Docker
 ├── logic.py                    # Thuật toán chỉnh hợp của đồ án gốc
 ├── benchmark.py                # Đo hiệu năng phần chỉnh hợp và test biên (assert)
+├── DESIGN.md                   # Quy tắc thiết kế giao diện
 ├── environment.yml             # Môi trường conda (Python 3.11 + Node.js 22)
 ├── package.json                # Tailwind CLI (chỉ dùng khi sửa giao diện)
 ├── requirements.txt            # Danh sách thư viện Python
@@ -239,6 +267,8 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 python -m pytest tests/ -q
 ```
 
+*(Phần C++ / Rust cần `g++` và `rustc`; máy không có thì các ca đó được bỏ qua.)*
+
 **Chạy riêng một phần (ví dụ Chương 6):**
 
 ```bash
@@ -258,13 +288,14 @@ python benchmark.py
 ### 1. Danh sách và chạy bài học
 
 - `GET /api/algorithms`: danh sách bài học và tham số.
-- `GET /api/algorithms/<khoa>?<tham số>`: chạy một thuật toán (Có Cache), ví dụ `/api/algorithms/hau?n=8`, `/api/algorithms/dijkstra`, `/api/algorithms/tim_xau?van_ban=abcabd&mau=abd`.
+- `GET /api/algorithms/<khoa>?<tham số>`: chạy một thuật toán (Có Cache). Trả về tối đa 500 dòng, số dòng thật nằm ở `so_dong`. Ví dụ `/api/algorithms/hau?n=8`, `/api/algorithms/dijkstra`, `/api/algorithms/tim_xau?van_ban=abcabd&mau=abd`.
 
 ### 2. Mô phỏng từng dòng
 
 `GET /api/algorithms/<khoa>/trace?<tham số>`
 
 - Trả về các bước chạy kèm những biến mới hoặc vừa đổi ở mỗi bước, tối đa 1000 bước (`truncated` là `true` nếu bị cắt). Thêm `ham=<tên hàm>` để chỉ theo dõi từ khi hàm đó được gọi.
+- `draw` ở mỗi bước là phần hình 2D vừa đổi, `index` cho biết biến nào là chỉ số của mảng nào.
 
 ### 3. Luyện tập và kiểm tra tính đúng
 
@@ -272,7 +303,9 @@ python benchmark.py
 - `GET /api/algorithms/<khoa>/verify`: kiểm tra tính đúng của một thuật toán.
 - Cả hai nhận `?seed=<số>` để lặp lại đúng câu hỏi hoặc bộ dữ liệu cũ.
 
-Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham số sai của thuật toán trả về `400`.
+Các API ở mục 1–3 nhận thêm `lang=en` để trả về tiếng Anh (mặc định tiếng Việt).
+
+Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham số sai hoặc dữ liệu quá nặng trả về `400`, gửi quá nhiều trả về `429`, máy chủ bận trả về `503`.
 
 ### 4. Chỉnh hợp (đồ án gốc)
 
@@ -284,8 +317,13 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 
 ## ⚠️ Giới hạn & Lưu ý kỹ thuật
 
-- **Giới hạn dữ liệu nhập**: Mỗi bài tự giới hạn kích thước dữ liệu để không làm quá tải máy chủ.
+- **Giới hạn dữ liệu nhập**: Mỗi bài tự giới hạn kích thước dữ liệu; phép tính quá 3 giây CPU bị dừng.
+- **Tấn công DDoS lớn**: Ứng dụng chặn được một số ít IP gửi dồn dập. Tấn công từ hàng nghìn IP phải chặn ở tầng mạng (Cloudflare, nhà cung cấp máy chủ).
+- **Chỉnh giới hạn**: Biến môi trường `SO_TIEN_TRINH`, `HAN_CPU`, `RAM_MB`. Chạy sau proxy khác thì đặt `IP_HEADER` là tiêu đề mà proxy ghi địa chỉ khách.
 - **Mô phỏng tối đa 1000 bước**: Bài chạy dài (n quân hậu, TSP, Sudoku) chỉ ghi phần đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm ở ô "Theo dõi từ".
+- **Mô phỏng chỉ có ở Python**: Bản C++ và Rust để đọc và chạy trên máy của bạn.
+- **Thêm nội dung mới**: Câu tiếng Việt mới cần thêm bản dịch vào `thuat_toan/tieng_anh.json`, nếu không trang tiếng Anh sẽ hiện nguyên tiếng Việt.
+- **Trang `/chinh-hop` cũ**: Chỉ có tiếng Việt.
 - **Bài đa luồng**: Mô phỏng chỉ thấy phần mã chạy ở luồng chính.
 - **Điểm luyện tập**: Không được lưu, tải lại trang sẽ đếm lại từ đầu.
 - **Máy chủ Render**: Tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức".

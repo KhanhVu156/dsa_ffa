@@ -162,7 +162,7 @@ QUICKSELECT(a, l, r, k)
     phân hoạch a[l..r] như sắp xếp nhanh, được i và j
     if k ≤ j: return QUICKSELECT(a, l, j, k)
     if k ≥ i: return QUICKSELECT(a, i, r, k)
-    return a[k]
+    return a[k]                         // nhỏ thứ k; lớn thứ K thì lấy k = n − K + 1
 ## tron_day
 TRỘN(a, n, b, m)
     i ← 1;  j ← 1;  kq ← rỗng
@@ -290,7 +290,7 @@ THỬ(s, mở, đóng)
 ## tsp
 NGƯỜI-DU-LỊCH(k, f)                     // đã đi k thành phố, chi phí f
     if k = n
-        kỷ_lục ← min(kỷ_lục, f + C[x[n]][0]);  return
+        kỷ_lục ← min(kỷ_lục, f + C[x[n]][x[1]]);  return
     for mỗi thành phố j chưa thăm
         g ← f + C[x[k]][j]
         if g + (n − k) · c_min < kỷ_lục     // cận dưới
@@ -574,7 +574,7 @@ REDO: đẩy văn_bản vào HOÀN-TÁC;  văn_bản ← lấy đỉnh LÀM-LẠ
 ## cau_truc_khac
 MINSTACK-ĐẨY(x)
     đẩy x vào S
-    đẩy min(x, đỉnh M) vào M            // M giữ giá trị nhỏ nhất
+    đẩy min(x, đỉnh M) vào M            // M giữ giá trị nhỏ nhất; M rỗng thì đẩy x
 
 HÀNG-ĐỢI-LẤY()
     if RA rỗng
@@ -595,7 +595,7 @@ LẤY()
 MAX-CỬA-SỔ(a, n, k)
     Q ← hàng đợi hai đầu chứa chỉ số
     for i ← 1 to n
-        if đầu Q ≤ i − k: bỏ đầu Q          // ra khỏi cửa sổ
+        if Q khác rỗng and đầu Q ≤ i − k: bỏ đầu Q      // ra khỏi cửa sổ
         while Q khác rỗng and a[cuối Q] ≤ a[i]: bỏ cuối Q
         thêm i vào cuối Q
         if i ≥ k: in a[đầu Q]
@@ -754,6 +754,7 @@ KHÔI-PHỤC(trước, giữa)
     k ← vị trí của gốc trong giữa
     trái ← KHÔI-PHỤC(trước[2..k], giữa[1..k − 1])
     phải ← KHÔI-PHỤC(trước[k + 1..n], giữa[k + 1..n])
+    return nút(gốc, trái, phải)
 
 LÀ-BST(g, lo, hi)
     if g = null: return ĐÚNG
@@ -928,7 +929,7 @@ THÊM(k)                                 // nối chuỗi
 
 THÊM(k)                                 // dò tuyến tính
     i ← h(k)
-    while ô[i] đã có khoá: i ← (i + 1) mod m
+    while ô[i] đã có khoá: i ← (i + 1) mod m     // bảng phải còn ô trống
     ô[i] ← k
 ## sap_xep_an
 SẮP-XẾP-ĐẾM(a)

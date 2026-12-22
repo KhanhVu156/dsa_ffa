@@ -933,9 +933,14 @@ def _chay_hau(p):
 def _chay_tap_con(p):
     n = so_nguyen(p, "n", 10, 0, 30)
     s = so_nguyen(p, "s", 15, 0, 500)
+    # mỗi nút là một tập con có tổng ≤ s nên đếm trước được số nút, O(n·s)
+    dem = [1] + [0] * s
+    for v in range(1, n + 1):
+        for t in range(s, v - 1, -1):
+            dem[t] += dem[t - v]
+    if sum(dem) > 1_000_000:
+        raise ValueError(f"Phải duyệt {sum(dem)} nút, quá nhiều để chạy trên web. Hãy giảm n hoặc S.")
     kq, so_nut = tap_con_tong_s(n, s)
-    if len(kq) > 200000:
-        raise ValueError("Quá nhiều lời giải để hiển thị.")
     return {"so_luong": len(kq), "cong_thuc": f"Tập con của {{1..{n}}} có tổng {s}",
             "ghi_chu": f"Số nút đã duyệt: {so_nut} (so với 2^{n} = {2 ** n} tập con).", "ket_qua": kq}
 
@@ -1016,9 +1021,9 @@ def _chay_ma_di_tuan(p):
     n = so_nguyen(p, "n", 6, 1, 12)
     r0 = so_nguyen(p, "r", 0, 0, n - 1)
     c0 = so_nguyen(p, "c", 0, 0, n - 1)
-    wd = ma_di_tuan(n, warnsdorff=True, xuat_phat=(r0, c0), gioi_han_nut=1_000_000)
-    bt = ma_di_tuan(n, warnsdorff=False, xuat_phat=(r0, c0), gioi_han_nut=1_000_000)
-    mo_ta = lambda k: (f"{k['so_nut']} nút" + (" (vượt giới hạn 1 000 000, dừng)" if k["vuot_gioi_han"] else "")
+    wd = ma_di_tuan(n, warnsdorff=True, xuat_phat=(r0, c0), gioi_han_nut=300_000)
+    bt = ma_di_tuan(n, warnsdorff=False, xuat_phat=(r0, c0), gioi_han_nut=300_000)
+    mo_ta = lambda k: (f"{k['so_nut']} nút" + (" (vượt giới hạn 300 000, dừng)" if k["vuot_gioi_han"] else "")
                        + ("" if k["thanh_cong"] or k["vuot_gioi_han"] else ", không có hành trình"))
     ban = wd["ban_co"] or bt["ban_co"]
     return {"so_luong": wd["so_nut"], "cong_thuc": f"Số nút với Warnsdorff, bàn {n}×{n}",

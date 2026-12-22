@@ -1,9 +1,13 @@
 from flask import Flask, render_template, request, jsonify, g, Response, redirect, url_for
+import gzip
+import hashlib
+import secrets
 import sqlite3
+import threading
 import csv
-import inspect
 import io
 import os
+from urllib.parse import urlencode
 
 # NÂNG CẤP: Thư viện Cache phân tán và Quản lý biến môi trường
 from flask_caching import Cache
@@ -12,20 +16,22 @@ from dotenv import load_dotenv
 # Tự động nạp các biến từ file .env (chứa link Redis Upstash)
 load_dotenv()
 
+import tinh_toan
 from logic import (so_chinh_hop, liet_ke_chinh_hop, 
-                   liet_ke_chinh_hop_co_trace, liet_ke_cat_nhanh, do_hieu_qua, 
+                   liet_ke_chinh_hop_co_trace,
                    kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
                    lay_phan_tu_cua_trang)
-from thuat_toan import CHUONG, DANH_MUC, chay_thuat_toan
-from thuat_toan.bai_giang import BAI_GIANG, cac_ham, ma_nguon
+from thuat_toan import CHUONG, DANH_MUC
+from thuat_toan.bai_giang import BAI_GIANG, cac_ham, ma_khac, ma_nguon
 from thuat_toan.cau_hoi import tao_cau_hoi
-from thuat_toan.kiem_tra import kiem_tra
+from thuat_toan.dich import dich, dich_ma
 from thuat_toan.ma_gia import MA_GIA
-from thuat_toan.mo_phong import mo_phong
-from thuat_toan.ch2_sap_xep import tron_hai_day
 
 app = Flask(__name__)
-DATABASE = 'history.db'
+app.config['MAX_CONTENT_LENGTH'] = 64 * 1024        # không trang nào cần gửi lên nhiều hơn
+app.config['CACHE_THRESHOLD'] = 300                # số mục tối đa của SimpleCache, để RAM không phình theo số địa chỉ lạ
+DATABASE = os.environ.get('DATABASE', 'history.db')
+LUU_KET_QUA = 24 * 3600                             # kết quả chỉ phụ thuộc dữ liệu nhập nên giữ được lâu
 
 # ==============================================================================
 # TƯ DUY KIẾN TRÚC: PHÂN TÁN BỘ NHỚ ĐỆM (DISTRIBUTED CACHING)
@@ -92,6 +98,7 @@ def luu_lich_su(n, k, so_luong, co_rang_buoc, che_do):
         
     db.execute('INSERT INTO history (n, k, so_luong, co_rang_buoc, che_do) VALUES (?, ?, ?, ?, ?)', 
                (n, k, so_luong, 1 if co_rang_buoc else 0, che_do))
+    db.execute('DELETE FROM history WHERE id <= (SELECT MAX(id) FROM history) - 1000')   # tệp không lớn mãi
     db.commit()
 
 # ==============================================================================
@@ -128,8 +135,103 @@ def get_cached_page_data(n, k, page, per_page):
     return lay_phan_tu_cua_trang(n, k, page, per_page)
 
 # ==============================================================================
+# TẢI VÀ BẢO MẬT
+# ==============================================================================
+# Tiêu đề mang địa chỉ thật của khách, chỉ đặt khi có proxy phía trước tự ghi nó: Render đứng sau Cloudflare
+# (CF-Connecting-IP), Docker đứng sau nginx (X-Real-IP). Không dùng X-Forwarded-For vì khách giả được phần đầu.
+IP_HEADER = os.environ.get('IP_HEADER') or ('CF-Connecting-IP' if 'RENDER' in os.environ else None)
+
+def ip_khach():
+    return (IP_HEADER and request.headers.get(IP_HEADER)) or request.remote_addr
+
+def tinh(ham, *doi_so):
+    return tinh_toan.tinh(ip_khach(), ham, *doi_so)
+
+def tinh_co_luu(ham, *doi_so):
+    """Như tinh() nhưng lưu đệm cả kết quả lẫn lỗi do dữ liệu nhập. Khoá chỉ gồm các đối số thật sự được dùng."""
+    if not tinh_toan.BAT:
+        return ham(*doi_so)
+    khoa = 'tinh:' + hashlib.sha256(repr((ham.__name__, doi_so)).encode()).hexdigest()
+    try:
+        co = cache.get(khoa)
+    except Exception:                               # Redis mất kết nối: tính lại, không làm hỏng trang
+        app.logger.warning('Không đọc được bộ nhớ đệm')
+        co = None
+    if co is None:
+        try:
+            co = tinh(ham, *doi_so), None
+        except ValueError as e:
+            co = None, str(e)
+        try:
+            cache.set(khoa, co, timeout=LUU_KET_QUA)
+        except Exception:
+            app.logger.warning('Không ghi được bộ nhớ đệm')
+    if co[1] is not None:
+        raise ValueError(co[1])
+    return co[0]
+
+def tham_so(khoa):
+    """Chỉ lấy các tham số bài này khai báo, để địa chỉ thêm tham số rác vẫn trúng bộ nhớ đệm."""
+    return tuple((ten, request.args[ten]) for ten, _, _ in DANH_MUC[khoa][3] if ten in request.args)
+
+@app.before_request
+def chan_gui_don_dap():
+    g.nonce = secrets.token_urlsafe(16)
+    if tinh_toan.BAT and request.endpoint != 'static':
+        tinh_toan.tru(ip_khach(), tinh_toan.GIA_YEU_CAU)
+
+@app.after_request
+def tieu_de_bao_mat(tra_loi):
+    tra_loi.headers['Content-Security-Policy'] = (
+        f"default-src 'self'; script-src 'self' 'nonce-{g.get('nonce', '')}'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    tra_loi.headers['X-Content-Type-Options'] = 'nosniff'
+    tra_loi.headers['Referrer-Policy'] = 'same-origin'
+    return tra_loi
+
+@app.errorhandler(tinh_toan.QuaTai)
+def qua_tai(e):
+    chu = dich({429: 'Bạn gửi quá nhiều yêu cầu. Hãy chờ vài giây rồi thử lại.',
+                503: 'Máy chủ đang bận. Hãy thử lại sau vài giây.'}[e.ma], ngon_ngu())
+    tra_loi = jsonify({'error': chu}) if request.path.startswith('/api/') else Response(chu, mimetype='text/plain')
+    return tra_loi, e.ma, {'Retry-After': '5'}
+
+@app.url_defaults
+def phien_ban_tep_tinh(endpoint, gia_tri):
+    """Thêm ?v=<lần sửa cuối> vào tệp tĩnh để trình duyệt giữ được một năm mà vẫn nhận bản mới."""
+    if endpoint == 'static' and 'v' not in gia_tri:
+        try:
+            gia_tri['v'] = int(os.stat(os.path.join(app.static_folder, gia_tri['filename'])).st_mtime)
+        except OSError:
+            pass
+
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 365 * 24 * 3600
+
+# ==============================================================================
 # LUỒNG XỬ LÝ CHÍNH (CONTROLLER)
 # ==============================================================================
+def ngon_ngu():
+    """Ngôn ngữ của trang: ?lang= trước, rồi tới cookie. API chỉ xem ?lang= vì kết quả được cache theo query string."""
+    chon = request.args.get('lang')
+    if chon is None and not request.path.startswith('/api/'):
+        chon = request.cookies.get('lang')
+    return 'en' if chon == 'en' else 'vi'
+
+@app.after_request
+def nho_ngon_ngu(tra_loi):
+    if request.args.get('lang') in ('vi', 'en') and tra_loi.mimetype == 'text/html':
+        tra_loi.set_cookie('lang', request.args['lang'], max_age=365 * 24 * 3600, samesite='Lax')
+    return tra_loi
+
+@app.context_processor
+def ngu_canh_ngon_ngu():
+    lang = ngon_ngu()
+    doi = urlencode({**request.args, 'lang': 'vi' if lang == 'en' else 'en'})
+    return {'lang': lang, 't': lambda s: dich(s, lang), 'doi_ngon_ngu': lambda: f"{request.path}?{doi}"}
+
+def loi_khong_co_bai(khoa):
+    return jsonify({"error": dich(f"Không có thuật toán '{khoa}'.", ngon_ngu())}), 404
+
 def ngu_canh_danh_muc(khoa):
     """Biến mà _danh_muc.html cần để vẽ danh mục và đánh dấu mục đang chọn."""
     return {"chuong": CHUONG, "danh_muc": DANH_MUC, "khoa": khoa,
@@ -138,9 +240,9 @@ def ngu_canh_danh_muc(khoa):
 @app.route('/', methods=['GET'])
 def index():
     if 'n' in request.args:  # liên kết cũ /?n=..&k=.. từ khi trang chủ là trang chỉnh hợp
-        return redirect(url_for('chinh_hop', **request.args))
+        return redirect(url_for('chinh_hop') + '?' + urlencode(list(request.args.items())))   # không đưa tham số lạ vào url_for
     return render_template('index.html', chuong=CHUONG, danh_muc=DANH_MUC,
-                           bai_mau=BAI_GIANG['tron_day'], ma_mau=inspect.getsource(tron_hai_day))
+                           bai_mau=BAI_GIANG['noi_bot'])
 
 @app.route('/chinh-hop', methods=['GET', 'POST'])
 def chinh_hop():
@@ -191,9 +293,7 @@ def chinh_hop():
                 so_luong = so_chinh_hop(n, k)
 
                 if co_rang_buoc:
-                    rang_buoc = {'not_first': 1, 'not_adjacent': (2, 3)}
-                    full_de_quy, _ = liet_ke_cat_nhanh(n, k, rang_buoc)
-                    so_sanh = do_hieu_qua(n, k, rang_buoc)
+                    full_de_quy, so_sanh = tinh_co_luu(tinh_toan.chinh_hop_rang_buoc, n, k)
                     trace_data = []
                     
                     # Chuyển đổi index sang ký tự (A, B, C...) để dễ nhìn
@@ -225,7 +325,7 @@ def chinh_hop():
                     ket_qua_de_quy = get_cached_page_data(n, k, page, per_page)
 
                 if request.method == 'POST':
-                    luu_lich_su(n, k, so_luong, co_rang_buoc, che_do)
+                    luu_lich_su(n, k, so_luong, co_rang_buoc, che_do if che_do in ('hoc', 'dem') else 'liet_ke')
                     
         except ValueError:
             error = "Dữ liệu nhập vào không hợp lệ."
@@ -257,11 +357,9 @@ def chinh_hop():
 # ==============================================================================
 # RESTFUL API (TÍCH HỢP REDIS CACHE)
 # ==============================================================================
-# TƯ DUY: @cache.cached(query_string=True) sẽ lưu nguyên cục JSON trả về.
-# Lần sau nếu gọi đúng URL đó, lấy thẳng từ Redis trả ra luôn (tốc độ < 2ms).
+# TƯ DUY: tinh_co_luu() lưu kết quả theo (hàm, đối số) và chạy phần tính trong tiến trình con.
 
 @app.route('/api/permutations', methods=['GET'])
-@cache.cached(query_string=True, timeout=600)
 def api_permutations():
     try:
         n = int(request.args.get('n', 0))
@@ -271,7 +369,7 @@ def api_permutations():
             return jsonify({"error": "Invalid input. Require 0 <= k <= n <= 8."}), 400
             
         so_luong = so_chinh_hop(n, k)
-        ket_qua = liet_ke_chinh_hop(n, k)
+        ket_qua = tinh_co_luu(liet_ke_chinh_hop, n, k)
         
         return jsonify({
             "status": "success",
@@ -284,7 +382,6 @@ def api_permutations():
         return jsonify({"error": "Invalid parameter type."}), 400
 
 @app.route('/api/verify', methods=['GET'])
-@cache.cached(query_string=True, timeout=600)
 def api_verify():
     try:
         n = int(request.args.get('n', 0))
@@ -293,7 +390,7 @@ def api_verify():
         if n < 0 or n > 8 or k < 0 or k > n:
             return jsonify({"error": "Tính năng kiểm tra tự động chỉ hỗ trợ n <= 8 để đảm bảo không bị Timeout."}), 400
             
-        results = kiem_tra_tinh_dung(n, k)
+        results = tinh_co_luu(kiem_tra_tinh_dung, n, k)
         all_passed = all(r["status"] for r in results)
         
         return jsonify({
@@ -302,14 +399,14 @@ def api_verify():
         })
     except ValueError:
         return jsonify({"error": "Invalid parameter type."}), 400
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
 
 # ==============================================================================
 # XUẤT CSV BẰNG STREAM (STREAMING RESPONSE)
 # ==============================================================================
 # TƯ DUY: Không thể cache API này vì file có thể lên tới hàng triệu dòng.
 # Sử dụng Generator (yield) để gửi từng dòng CSV về client, giảm RAM tối đa.
+
+_luot_xuat = threading.BoundedSemaphore(3)          # mỗi lượt tải giữ một luồng cho tới khi xong
 
 @app.route('/api/export', methods=['GET'])
 def api_export():
@@ -329,8 +426,7 @@ def api_export():
         MAX_ROWS = 2000000
         
         if co_rang_buoc:
-            rang_buoc = {'not_first': 1, 'not_adjacent': (2, 3)}
-            full_res, _ = liet_ke_cat_nhanh(n, k, rang_buoc)
+            full_res, _ = tinh_co_luu(tinh_toan.chinh_hop_rang_buoc, n, k)
             so_luong = len(full_res)
             chars = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
             data_source = ([chars[v-1] for v in day] for day in full_res)
@@ -362,11 +458,15 @@ def api_export():
                 data.truncate(0)
                 count += 1
                 
-        return Response(
+        if not _luot_xuat.acquire(blocking=False):
+            raise tinh_toan.QuaTai(503)
+        tra_loi = Response(
             generate_csv(), 
             mimetype='text/csv', 
             headers={'Content-Disposition': f'attachment; filename=chinh_hop_n{n}_k{k}.csv'}
         )
+        tra_loi.call_on_close(_luot_xuat.release)
+        return tra_loi
         
     except ValueError:
         return jsonify({"error": "Invalid parameter type."}), 400
@@ -380,63 +480,69 @@ def thuat_toan_khac():
     khoa = request.args.get('algo')
     if khoa not in DANH_MUC:
         khoa = thu_tu[0]
-    vi_tri = thu_tu.index(khoa)
+    vi_tri, lang = thu_tu.index(khoa), ngon_ngu()
     ket_qua, error = None, None
     if request.args.get('chay') == '1':
         try:
-            ket_qua = chay_thuat_toan(khoa, request.args)
+            ket_qua = tinh_co_luu(tinh_toan.chay_bai, khoa, tham_so(khoa), lang)
         except ValueError as e:
-            error = str(e)
+            error = dich(str(e), lang)
     return render_template("thuat_toan.html", **ngu_canh_danh_muc(khoa),
-                           bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=ma_nguon(DANH_MUC[khoa][4]),
+                           bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=dich_ma(ma_nguon(DANH_MUC[khoa][4]), lang),
+                           ma_khac=ma_khac(khoa),
                            ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])], so_bai=vi_tri + 1,
                            bai_truoc=thu_tu[vi_tri - 1] if vi_tri else None,
                            bai_sau=thu_tu[vi_tri + 1] if vi_tri + 1 < len(thu_tu) else None,
-                           params=request.args, ket_qua=ket_qua, error=error,
-                           gioi_han_hien_thi=500)
+                           params=request.args, ket_qua=ket_qua, error=error)
 
 @app.route('/api/algorithms', methods=['GET'])
 def api_algorithms():
+    lang = ngon_ngu()
     return jsonify([
-        {"key": k, "name": v[0], "group": v[1], "source": v[2],
-         "params": [{"name": t, "label": l, "default": d} for t, l, d in v[3]]}
+        {"key": k, "name": dich(v[0], lang), "group": dich(v[1], lang), "source": dich(v[2], lang),
+         "params": [{"name": t, "label": dich(l, lang), "default": d} for t, l, d in v[3]]}
         for k, v in DANH_MUC.items()
     ])
 
 @app.route('/api/algorithms/<khoa>', methods=['GET'])
-@cache.cached(query_string=True, timeout=600)
 def api_run_algorithm(khoa):
     if khoa not in DANH_MUC:
-        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
+        return loi_khong_co_bai(khoa)
     try:
-        return jsonify({"status": "success", "algorithm": khoa, **chay_thuat_toan(khoa, request.args)})
+        return jsonify({"status": "success", "algorithm": khoa, **tinh_co_luu(tinh_toan.chay_bai, khoa, tham_so(khoa), ngon_ngu())})
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": dich(str(e), ngon_ngu())}), 400
 
 @app.route('/api/algorithms/<khoa>/verify', methods=['GET'])
 def api_verify_algorithm(khoa):
     """Đối chiếu thuật toán với cách tính độc lập trên dữ liệu ngẫu nhiên mới (không cache)."""
     if khoa not in DANH_MUC:
-        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
-    dat, seed, ket_qua = kiem_tra(khoa, request.args.get('seed', type=int))
-    return jsonify({"all_passed": dat, "seed": seed, "results": ket_qua})
+        return loi_khong_co_bai(khoa)
+    return jsonify(tinh(tinh_toan.kiem_tra_bai, khoa, request.args.get('seed', type=int), ngon_ngu()))
 
 @app.route('/api/algorithms/<khoa>/quiz', methods=['GET'])
 def api_quiz(khoa):
     """Một câu hỏi trắc nghiệm ngẫu nhiên của bài (không cache)."""
     if khoa not in DANH_MUC:
-        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
-    return jsonify(tao_cau_hoi(khoa, request.args.get('seed', type=int)))
+        return loi_khong_co_bai(khoa)
+    return jsonify(tao_cau_hoi(khoa, request.args.get('seed', type=int), ngon_ngu()))
 
 @app.route('/api/algorithms/<khoa>/trace', methods=['GET'])
 def api_trace(khoa):
     """Các bước chạy từng dòng mã Python; ?ham= để chỉ ghi từ khi hàm đó được gọi."""
     if khoa not in DANH_MUC:
-        return jsonify({"error": f"Không có thuật toán '{khoa}'."}), 404
+        return loi_khong_co_bai(khoa)
     try:
-        return jsonify(mo_phong(khoa, request.args, request.args.get('ham')))
+        nen = tinh_co_luu(tinh_toan.mo_phong_nen, khoa, tham_so(khoa), request.args.get('ham') or None, ngon_ngu())
+        tra_loi = Response(mimetype='application/json')
+        tra_loi.vary.add('Accept-Encoding')
+        if 'gzip' in request.accept_encodings:
+            tra_loi.data, tra_loi.content_encoding = nen, 'gzip'
+        else:
+            tra_loi.data = gzip.decompress(nen)
+        return tra_loi
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": dich(str(e), ngon_ngu())}), 400
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
