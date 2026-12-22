@@ -87,14 +87,22 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 ### 3. Luyện tập với câu hỏi ngẫu nhiên
 
 - Ba dạng câu hỏi: tính tay trên số liệu ngẫu nhiên, điền dòng còn thiếu trong mã giả, nhận diện ý tưởng thuật toán.
-- Phản hồi trực quan: Tô xanh đáp án đúng, tô đỏ đáp án sai kèm lời giải, đếm số câu trả lời đúng.
+- Phản hồi trực quan: Tô xanh đáp án đúng, tô đỏ đáp án sai kèm lời giải, đếm và lưu số câu trả lời đúng của từng bài.
 
-### 4. Kiểm tra tính đúng đắn (Validation)
+### 4. Lưu tiến trình học
+
+- Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
+- Trang chủ có nút **Học tiếp bài gần nhất**.
+- **Học thử:** Khách học được cả 112 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
+- **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
+- **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
+
+### 5. Kiểm tra tính đúng đắn (Validation)
 
 - Mỗi bài chạy trên nhiều bộ dữ liệu ngẫu nhiên rồi đối chiếu với vét cạn, thư viện chuẩn hoặc một cách tính khác.
 - Mỗi lần kiểm tra có mã `seed` để chạy lại đúng bộ dữ liệu cũ.
 
-### 5. Giao diện & bộ nhớ đệm
+### 6. Giao diện & bộ nhớ đệm
 
 - Chế độ sáng/tối, dùng được trên điện thoại và máy tính, có danh mục bài theo chương.
 - **Song ngữ:** Nút **English / Tiếng Việt** ở đầu trang đổi toàn bộ nội dung bài học, câu hỏi, kết quả và chú thích trong mã Python. Tên biến và dữ liệu mẫu giữ nguyên tiếng Việt.
@@ -108,7 +116,8 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Giới hạn theo IP:** Mỗi IP có 60 giây CPU, hồi lại 0,5 giây sau mỗi giây. Vượt mức trả về `429`, máy chủ hết chỗ trả về `503`.
 - **nginx phía trước (Docker):** Chặn kết nối gửi nhỏ giọt và gửi dồn dập trước khi tới ứng dụng.
 - **Chống chèn mã:** SQL dùng tham số `?`, HTML tự thoát ký tự, Content-Security-Policy chỉ cho chạy mã của trang.
-- **Bí mật:** `REDIS_URL` chỉ đọc từ biến môi trường; `.env` không nằm trong Git và trong image.
+- **Tài khoản:** Mật khẩu băm bằng scrypt, giới hạn số lần thử theo IP và email, chặn yêu cầu gửi từ trang khác (CSRF).
+- **Bí mật:** `REDIS_URL`, `DATABASE_URL`, `SECRET_KEY`, `BREVO_API_KEY` chỉ đọc từ biến môi trường; `.env` không nằm trong Git và trong image.
 
 ### 7. Danh sách bài học
 
@@ -139,7 +148,7 @@ Ghi chú khi đối chiếu sách:
 | **Backend** | Python 3.11, Flask, SQLite3 |
 | **Caching** | Redis (Upstash Cloud), Flask-Caching |
 | **Frontend** | HTML5, Tailwind CSS v4 (Tailwind CLI), JavaScript thuần (mô hình 2D bằng SVG), chế độ sáng/tối |
-| **Database** | SQLite (lịch sử của trang chỉnh hợp) |
+| **Database** | PostgreSQL (tài khoản, khi có `DATABASE_URL`) hoặc SQLite; SQLite cho lịch sử trang chỉnh hợp |
 | **Testing** | Pytest, GitHub Actions |
 | **Deployment** | Docker, Docker Compose, nginx, gunicorn, Render |
 | **Mô phỏng** | `sys.settrace` của Python, không cần thư viện ngoài |
@@ -158,6 +167,7 @@ chinh_hop_app/
 │   ├── fonts/                  # Phông Inter, Geist Mono (kèm giấy phép OFL)
 │   └── js/
 │       ├── theme.js            # Bật/tắt chế độ tối
+│       ├── tien_trinh.js       # Lưu tiến trình học trong trình duyệt
 │       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
 ├── templates/
 │   ├── _dau_html.html          # <head> dùng chung
@@ -165,6 +175,7 @@ chinh_hop_app/
 │   ├── _danh_muc.html          # Danh mục thuật toán dùng chung (thanh bên)
 │   ├── index.html              # Trang giới thiệu (landing page)
 │   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
+│   ├── tai_khoan.html          # Đăng ký, đăng nhập, quên và đặt lại mật khẩu
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
 ├── thuat_toan/                 # Gói 112 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
@@ -188,10 +199,13 @@ chinh_hop_app/
 │   ├── test_ma_khac.py         # Biên dịch, chạy bản C++ và Rust rồi so với Python
 │   ├── test_tieng_anh_va_hinh.py  # Bản tiếng Anh và dữ liệu mô hình 2D
 │   ├── test_trang_chinh.py     # Trang chủ và trang chỉnh hợp
+│   ├── test_tien_trinh.py      # Lưu tiến trình học (cần Node.js)
+│   ├── test_tai_khoan.py       # Đăng ký, đăng nhập, đặt lại mật khẩu, đồng bộ
 │   ├── test_chiu_tai.py        # Trần CPU/RAM, hàng đợi, giới hạn theo IP, SQL injection, XSS
 │   └── test_danh_muc.py        # Mọi bài: chạy được, mô phỏng, câu hỏi, kiểm tra, trang & API
-├── .env                        # Tự tạo nếu dùng Redis: REDIS_URL (Không push lên Git)
+├── .env                        # Tự tạo khi cần: các biến môi trường ở Bước 2 (Không push lên Git)
 ├── app.py                      # Flask server & APIs
+├── tai_khoan.py                # Tài khoản, tiến trình học trên máy chủ, email đặt lại mật khẩu
 ├── tinh_toan.py                # Chạy phần nặng trong tiến trình con, giới hạn theo IP
 ├── gunicorn.conf.py            # Số luồng, thời gian chờ (gunicorn tự đọc)
 ├── nginx.conf                  # Cửa trước của bản Docker
@@ -226,6 +240,8 @@ Tạo một file `.env` nằm ở thư mục gốc (ngang hàng với `app.py`) 
 # Dùng link Upstash Cloud (Bắt buộc dùng rediss:// để bảo mật TLS)
 REDIS_URL="rediss://default:mat_khau_cua_ban@singapore-xxx.upstash.io:6379"
 ```
+
+Phần tài khoản không cần cấu hình khi chạy trên máy: dữ liệu nằm trong `history.db`, liên kết đặt lại mật khẩu in ra cửa sổ dòng lệnh. Đặt thêm `SECRET_KEY` nếu không muốn phải đăng nhập lại mỗi lần khởi động.
 
 *(Nếu không có Redis, hệ thống sẽ tự động chạy bằng RAM nội bộ `SimpleCache`).*
 
@@ -325,7 +341,8 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 - **Thêm nội dung mới**: Câu tiếng Việt mới cần thêm bản dịch vào `thuat_toan/tieng_anh.json`, nếu không trang tiếng Anh sẽ hiện nguyên tiếng Việt.
 - **Trang `/chinh-hop` cũ**: Chỉ có tiếng Việt.
 - **Bài đa luồng**: Mô phỏng chỉ thấy phần mã chạy ở luồng chính.
-- **Điểm luyện tập**: Không được lưu, tải lại trang sẽ đếm lại từ đầu.
+- **Tiến trình học thử**: Chỉ có trên trình duyệt đang dùng; đổi máy hoặc xoá dữ liệu trang web là mất. Đăng nhập thì không mất.
+- **Email chưa được xác minh khi đăng ký**: Gõ sai email thì không nhận được liên kết đặt lại mật khẩu.
 - **Máy chủ Render**: Tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức".
 
 ---
@@ -333,6 +350,23 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 ## 🚢 Triển khai Online (Live Demo)
 
 👉 **<https://chinh-hop-app.onrender.com/>**
+
+### Bật tài khoản trên Render miễn phí
+
+Render miễn phí xoá ổ đĩa mỗi lần web ngủ và chặn cổng SMTP, nên tài khoản nằm ở PostgreSQL bên ngoài và email gửi qua API HTTPS. Thiếu `DATABASE_URL` hoặc `SECRET_KEY` thì web vẫn chạy, chỉ ẩn phần đăng ký / đăng nhập.
+
+1. Tạo cơ sở dữ liệu miễn phí ở [Neon](https://neon.com), chọn vùng gần máy chủ Render nhất, chép chuỗi kết nối loại **pooled**. Không dùng Postgres miễn phí của Render vì bị xoá sau 30 ngày.
+2. Tạo tài khoản [Brevo](https://www.brevo.com) (miễn phí 300 email/ngày), xác minh địa chỉ người gửi, tạo API key.
+3. Trên Render, mở web service → **Environment**, thêm:
+
+| Biến | Giá trị |
+| --- | --- |
+| `DATABASE_URL` | Chuỗi kết nối của Neon |
+| `SECRET_KEY` | Chuỗi ngẫu nhiên: `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `BREVO_API_KEY` | API key của Brevo |
+| `EMAIL_GUI` | Địa chỉ người gửi đã xác minh ở Brevo |
+
+Bảng dữ liệu tự tạo ở lần dùng đầu tiên. Triển khai ngoài Render thì đặt thêm `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
 
 ## 👨‍💻 Tác giả
 

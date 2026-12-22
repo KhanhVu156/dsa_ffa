@@ -289,6 +289,13 @@
           <div id="phan-hoi" role="status" aria-live="polite"></div>
         </section>
 
+        <div class="text-center">
+          <button type="button" id="nut-da-hoc" class="btn-control"><span data-chua="{{ khoa }}">{{ t("Đánh dấu đã học") }}</span><span data-xong="{{ khoa }}" hidden>✓ {{ t("Đã học") }} · {{ t("Bỏ đánh dấu") }}</span></button>
+          {% if co_tai_khoan and not nguoi_dung %}
+          <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{{ t("Bạn đang học thử: tiến trình chỉ lưu trên trình duyệt này.") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('dang_ky') }}">{{ t("Đăng ký để giữ lại") }}</a></p>
+          {% endif %}
+        </div>
+
         <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
           {% if bai_truoc %}<a href="{{ url_for('thuat_toan_khac', algo=bai_truoc) }}" class="btn-control">← {{ t(danh_muc[bai_truoc][0]) }}</a>{% endif %}
           {% if bai_sau %}<a href="{{ url_for('thuat_toan_khac', algo=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ t(danh_muc[bai_sau][0]) }} →</a>{% endif %}
@@ -296,9 +303,14 @@
       </main>
     </div>
 
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
     <script src="{{ url_for('static', filename='js/mo_hinh.js') }}"></script>
     <script nonce="{{ g.nonce }}">
-      const LANG = {{ lang|tojson }};
+      const LANG = {{ lang|tojson }}, KHOA = {{ khoa|tojson }};
+      // Mục "Bài học" trên đầu trang mở bài 1 không kèm ?algo=, không tính là bài đang học
+      if (new URLSearchParams(location.search).has("algo")) localStorage.setItem("bai-gan-nhat", KHOA);
+      document.getElementById("nut-da-hoc").addEventListener("click", () => tienTrinh.sua(KHOA, { xong: !tienTrinh.doc()[KHOA]?.xong }));
+
       async function API(url, q = new URLSearchParams()) {
         if (LANG !== "vi") q.set("lang", LANG);
         for (let lan = 0; ; lan++) {   // máy chủ bận (503) hoặc gửi quá nhanh (429): tự thử lại hai lần
@@ -426,7 +438,9 @@
         const tao = (the, lop, chu) => { const e = document.createElement(the); e.className = lop; e.textContent = chu; return e; };
         const xanh = "text-emerald-700 dark:text-emerald-400", do_ = "text-rose-700 dark:text-rose-400";
         const to = { dung: "border-emerald-500 bg-emerald-50 font-bold dark:bg-emerald-950", sai: "border-rose-500 bg-rose-50 dark:bg-rose-950" };
-        let dung = 0, tong = 0;
+        let { dung = 0, tong = 0 } = tienTrinh.doc()[KHOA] ?? {};
+        const hienDiem = () => ($("diem-luyen-tap").textContent = {{ t("Số câu trả lời đúng")|tojson }} + `: ${dung}/${tong}`);
+        if (tong) hienDiem();
         function hien(q) {
           const khung = [tao("p", "mt-5 max-w-[75ch] font-semibold leading-relaxed text-slate-900 dark:text-white", q.question)];
           if (q.code) khung.push(tao("pre", "ma-khoi mt-3", q.code));
@@ -438,13 +452,15 @@
               if (lua[0].disabled) return;
               lua.forEach((x) => (x.disabled = true));
               const d = i === q.answer;
+              ({ dung = 0, tong = 0 } = tienTrinh.doc()[KHOA] ?? {});   // có thể vừa làm thêm ở thẻ khác
               tong++; dung += d;
+              tienTrinh.sua(KHOA, { dung, tong });
               if (!d) b.classList.add(...to.sai.split(" "));
               lua[q.answer].classList.add(...to.dung.split(" "));
               $("phan-hoi").replaceChildren(
                 tao("p", "mt-2 font-bold " + (d ? xanh : do_), d ? {{ t("Chính xác")|tojson }} : {{ t("Chưa đúng. Đáp án")|tojson }} + ": " + q.options[q.answer]),
                 tao("p", "mt-1 max-w-[75ch] text-sm leading-relaxed text-slate-700 dark:text-slate-300", q.explain));
-              $("diem-luyen-tap").textContent = {{ t("Số câu trả lời đúng")|tojson }} + `: ${dung}/${tong}`;
+              hienDiem();
             });
             return b;
           });

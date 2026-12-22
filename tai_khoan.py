@@ -1,0 +1,149 @@
+"""Tài khoản người học: cơ sở dữ liệu, mật khẩu, tiến trình học và email đặt lại mật khẩu.
+
+Có DATABASE_URL thì dùng PostgreSQL (Render miễn phí xoá ổ đĩa mỗi lần web ngủ), không có thì dùng tệp SQLite.
+"""
+import hashlib
+import html
+import json
+import os
+import re
+import sqlite3
+import threading
+import urllib.request
+from contextlib import closing, contextmanager
+from functools import lru_cache
+
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from thuat_toan import DANH_MUC
+
+DATABASE = os.environ.get('DATABASE', 'history.db')
+DATABASE_URL = os.environ.get('DATABASE_URL')
+BREVO_API_KEY = os.environ.get('BREVO_API_KEY')
+EMAIL_GUI = os.environ.get('EMAIL_GUI')              # địa chỉ người gửi đã xác minh ở Brevo
+
+LOI_DB = (sqlite3.Error,)
+_ho = None
+if DATABASE_URL:
+    import psycopg
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+    LOI_DB += (psycopg.Error,)
+    # min_size=0: không giữ kết nối khi vắng khách để Neon được ngủ; check: bỏ kết nối đã chết sau khi Neon ngủ
+    _ho = ConnectionPool(DATABASE_URL, min_size=0, max_size=5, max_idle=120, timeout=10, open=True,
+                         check=ConnectionPool.check_connection,
+                         kwargs={'row_factory': dict_row, 'prepare_threshold': None})
+
+
+@contextmanager
+def _ket_noi():
+    if _ho:
+        with _ho.connection() as c:
+            yield c
+    else:
+        with closing(sqlite3.connect(DATABASE)) as c, c:
+            c.row_factory = sqlite3.Row
+            yield c
+
+
+@lru_cache(maxsize=1)
+def _tao_bang():
+    ma = 'SERIAL PRIMARY KEY' if _ho else 'INTEGER PRIMARY KEY AUTOINCREMENT'
+    with _ket_noi() as c:
+        c.execute(f"""CREATE TABLE IF NOT EXISTS nguoi_dung
+                      (id {ma}, email TEXT NOT NULL UNIQUE, mat_khau TEXT NOT NULL,
+                       tien_trinh TEXT NOT NULL DEFAULT '{{}}')""")
+
+
+def _chay(sql, *gia_tri):
+    """Chạy một câu SQL, trả về dòng đầu tiên hoặc None."""
+    _tao_bang()
+    with _ket_noi() as c:
+        cur = c.execute(sql.replace('?', '%s') if _ho else sql, gia_tri)
+        dong = cur.fetchall() if cur.description else []
+        return dong[0] if dong else None
+
+
+# ---------- Mật khẩu ----------
+_luot_bam = threading.Semaphore(2)                   # mỗi lần băm scrypt tốn 32 MB, Render miễn phí chỉ có 512 MB
+
+
+def _bam(mat_khau):
+    with _luot_bam:
+        return generate_password_hash(mat_khau, 'scrypt')
+
+
+_khong_co = lru_cache(maxsize=1)(lambda: _bam('khong co tai khoan nay'))
+
+
+def kiem_nhap(email, mat_khau):
+    """Thông báo lỗi của email và mật khẩu mới, hoặc None."""
+    if len(email) > 254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
+        return 'Email không hợp lệ.'
+    return kiem_mat_khau(mat_khau)
+
+
+def kiem_mat_khau(mat_khau):
+    return None if 8 <= len(mat_khau) <= 128 else 'Mật khẩu phải dài từ 8 đến 128 ký tự.'
+
+
+def lay(ma):
+    return _chay('SELECT * FROM nguoi_dung WHERE id = ?', ma)
+
+
+def tim(email):
+    return _chay('SELECT * FROM nguoi_dung WHERE email = ?', email)
+
+
+def tao(email, mat_khau):
+    """Tài khoản mới, hoặc None nếu email đã được dùng."""
+    return _chay('INSERT INTO nguoi_dung (email, mat_khau) VALUES (?, ?) ON CONFLICT (email) DO NOTHING RETURNING *',
+                 email, _bam(mat_khau))
+
+
+def dang_nhap(email, mat_khau):
+    nd = tim(email)
+    bam = nd['mat_khau'] if nd else _khong_co()      # vẫn băm để thời gian trả lời không lộ email nào có tài khoản
+    with _luot_bam:
+        dung = check_password_hash(bam, mat_khau)
+    return nd if nd and dung else None
+
+
+def doi_mat_khau(ma, mat_khau):
+    return _chay('UPDATE nguoi_dung SET mat_khau = ? WHERE id = ? RETURNING *', _bam(mat_khau), ma)
+
+
+def dau(nd):
+    """Dấu của mật khẩu hiện tại: đổi mật khẩu là mọi phiên và liên kết đặt lại cũ hết hiệu lực."""
+    return hashlib.sha256(nd['mat_khau'].encode()).hexdigest()[:16]
+
+
+# ---------- Tiến trình học: {khoá bài: {xong, luc, dung, tong}} ----------
+def _so(x):
+    return x if type(x) is int and 0 <= x < 2 ** 53 else 0
+
+
+def luu_tien_trinh(nd, moi):
+    """Gộp như dongBo() trong static/js/tien_trinh.js: dấu đã học lấy lần bấm sau, điểm lấy bên làm nhiều câu hơn."""
+    tt = json.loads(nd['tien_trinh'])
+    for khoa, m in moi.items():
+        if khoa not in DANH_MUC or not isinstance(m, dict):
+            continue
+        c = tt.setdefault(khoa, {})
+        if _so(m.get('luc')) > c.get('luc', 0):
+            c.update(xong=m.get('xong') is True, luc=m['luc'])
+        if _so(m.get('tong')) > c.get('tong', 0):
+            c.update(dung=min(_so(m.get('dung')), m['tong']), tong=m['tong'])
+    # Hai yêu cầu cùng lúc có thể đè nhau; trình duyệt vẫn giữ phần thiếu và gửi lại ở lần mở trang sau
+    _chay('UPDATE nguoi_dung SET tien_trinh = ? WHERE id = ?', json.dumps(tt), nd['id'])
+
+
+# ---------- Email ----------
+def gui_email(den, tieu_de, loi_dan, lien_ket):
+    """Gửi qua API HTTPS của Brevo vì Render miễn phí chặn các cổng SMTP."""
+    url = html.escape(lien_ket)
+    than = {'sender': {'email': EMAIL_GUI, 'name': 'DSA'}, 'to': [{'email': den}], 'subject': tieu_de,
+            'htmlContent': f'<p>{html.escape(loi_dan)}</p><p><a href="{url}">{url}</a></p>'}
+    yc = urllib.request.Request('https://api.brevo.com/v3/smtp/email', json.dumps(than).encode(),
+                                {'api-key': BREVO_API_KEY, 'content-type': 'application/json', 'accept': 'application/json'})
+    urllib.request.urlopen(yc, timeout=15).close()

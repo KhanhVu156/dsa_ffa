@@ -3,7 +3,7 @@
       <aside class="card relative max-h-80 self-start overflow-y-auto overscroll-contain p-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
         <div class="mb-3 flex items-baseline justify-between">
           <h2 class="card-title mb-0">{{ t("Bài học") }}</h2>
-          <span class="text-xs text-slate-500 dark:text-slate-400">{{ danh_muc|length }} {{ t("bài") }}</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400"><span data-bai="{{ danh_muc|join(' ') }}">{{ danh_muc|length }}</span> {{ t("bài") }}</span>
         </div>
         <label class="relative mb-3 block">
           <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">⌕</span>
@@ -15,7 +15,7 @@
             <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[13px] font-semibold text-slate-900 select-none hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800/70">
               <span>{{ t(ten) }}</span>
               <span class="flex items-center gap-2">
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ dm|length }}</span>
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400" data-bai="{{ dm|join(' ') }}">{{ dm|length }}</span>
                 <span class="text-slate-400 transition-transform group-open:rotate-90">›</span>
               </span>
             </summary>
@@ -26,7 +26,7 @@
                   {% set nn.nhom = v[1] %}
                   <div class="nhom-thuat-toan mt-2 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">{{ t(v[1]) }}</div>
                 {% endif %}
-                <a href="{{ url_for('thuat_toan_khac', algo=k) }}" class="algo-link {% if k == khoa %}active{% endif %}" data-tim="{{ (v[0] ~ ' ' ~ v[1] ~ ' ' ~ v[2] ~ (' ' ~ t(v[0]) ~ ' ' ~ t(v[1]) if lang != 'vi' else ''))|lower }}">{{ t(v[0]) }}</a>
+                <a href="{{ url_for('thuat_toan_khac', algo=k) }}" class="algo-link {% if k == khoa %}active{% endif %}" data-tim="{{ (v[0] ~ ' ' ~ v[1] ~ ' ' ~ v[2] ~ (' ' ~ t(v[0]) ~ ' ' ~ t(v[1]) if lang != 'vi' else ''))|lower }}">{{ t(v[0]) }}<span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã học") }}</span></span></a>
               {% endfor %}
             </div>
           </details>

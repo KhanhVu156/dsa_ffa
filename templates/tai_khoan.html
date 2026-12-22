@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t(tieu_de) }} · {{ t("Học thuật toán") }}</title>
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-md px-4 py-12">
+      <section class="card p-6">
+        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t(tieu_de) }}</h1>
+        {% if loi %}<p role="alert" class="mt-3 text-sm font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% endif %}
+        {% if thong_bao %}
+        <p role="status" class="mt-3 leading-relaxed text-slate-700 dark:text-slate-300">{{ t(thong_bao) }}</p>
+        {% else %}
+        <form method="POST"{% if trang == 'quen' %} action="{{ url_for('quen_mat_khau') }}"{% endif %} class="mt-5 space-y-4">
+          {% if trang != 'dat_lai' %}
+          <div>
+            <label class="label" for="email">Email</label>
+            <input id="email" name="email" type="email" value="{{ email }}" maxlength="254" autocomplete="username" required class="field" />
+          </div>
+          {% endif %}
+          {% if trang != 'quen' %}
+          <div>
+            <label class="label" for="mat-khau">{{ t("Mật khẩu mới") if trang == 'dat_lai' else t("Mật khẩu") }}</label>
+            <input id="mat-khau" name="mat_khau" type="password" maxlength="128" required class="field"
+                   {% if trang == 'dang_nhap' %}autocomplete="current-password"{% else %}autocomplete="new-password" minlength="8" aria-describedby="goi-y"{% endif %} />
+            {% if trang != 'dang_nhap' %}<p id="goi-y" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ t("Ít nhất 8 ký tự.") }}</p>{% endif %}
+          </div>
+          {% endif %}
+          <button type="submit" class="btn-control btn-primary w-full">{{ t(nut) }}</button>
+        </form>
+        {% endif %}
+        <div class="mt-5 flex flex-wrap justify-between gap-3 text-sm font-semibold text-brand-700 dark:text-brand-300">
+          {% if trang == 'dang_nhap' %}
+          <a class="hover:underline" href="{{ url_for('quen_mat_khau') }}">{{ t("Quên mật khẩu?") }}</a>
+          <a class="hover:underline" href="{{ url_for('dang_ky') }}">{{ t("Tạo tài khoản mới") }}</a>
+          {% else %}
+          <a class="hover:underline" href="{{ url_for('dang_nhap') }}">{{ t("Đăng nhập") }}</a>
+          {% endif %}
+          <a class="hover:underline" href="{{ url_for('thuat_toan_khac') }}">{{ t("Học thử không cần tài khoản") }}</a>
+        </div>
+      </section>
+    </main>
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>

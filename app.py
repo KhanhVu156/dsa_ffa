@@ -1,21 +1,25 @@
-from flask import Flask, render_template, request, jsonify, g, Response, redirect, url_for
+from flask import Flask, render_template, request, jsonify, g, Response, redirect, url_for, session, abort
 import gzip
 import hashlib
+import json
 import secrets
 import sqlite3
 import threading
 import csv
 import io
 import os
+from datetime import timedelta
 from urllib.parse import urlencode
 
 # NÂNG CẤP: Thư viện Cache phân tán và Quản lý biến môi trường
 from flask_caching import Cache
 from dotenv import load_dotenv
+from itsdangerous import BadData, URLSafeTimedSerializer
 
 # Tự động nạp các biến từ file .env (chứa link Redis Upstash)
 load_dotenv()
 
+import tai_khoan
 import tinh_toan
 from logic import (so_chinh_hop, liet_ke_chinh_hop, 
                    liet_ke_chinh_hop_co_trace,
@@ -31,6 +35,16 @@ app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 64 * 1024        # không trang nào cần gửi lên nhiều hơn
 app.config['CACHE_THRESHOLD'] = 300                # số mục tối đa của SimpleCache, để RAM không phình theo số địa chỉ lạ
 DATABASE = os.environ.get('DATABASE', 'history.db')
+TREN_RENDER = 'RENDER' in os.environ
+
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)      # không đặt: khởi động lại là phải đăng nhập lại
+app.config.update(SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=TREN_RENDER,
+                  PERMANENT_SESSION_LIFETIME=timedelta(days=30))
+# Render thiếu một trong hai biến này thì tài khoản hoặc phiên sẽ mất mỗi lần web ngủ, nên ẩn hẳn phần tài khoản
+_THIEU = [ten for ten in ('DATABASE_URL', 'SECRET_KEY') if TREN_RENDER and not os.environ.get(ten)]
+app.config['TAI_KHOAN'] = not _THIEU
+if _THIEU:
+    print(f"⚠️ Tắt đăng ký / đăng nhập: chưa đặt {', '.join(_THIEU)}.")
 LUU_KET_QUA = 24 * 3600                             # kết quả chỉ phụ thuộc dữ liệu nhập nên giữ được lâu
 
 # ==============================================================================
@@ -139,7 +153,7 @@ def get_cached_page_data(n, k, page, per_page):
 # ==============================================================================
 # Tiêu đề mang địa chỉ thật của khách, chỉ đặt khi có proxy phía trước tự ghi nó: Render đứng sau Cloudflare
 # (CF-Connecting-IP), Docker đứng sau nginx (X-Real-IP). Không dùng X-Forwarded-For vì khách giả được phần đầu.
-IP_HEADER = os.environ.get('IP_HEADER') or ('CF-Connecting-IP' if 'RENDER' in os.environ else None)
+IP_HEADER = os.environ.get('IP_HEADER') or ('CF-Connecting-IP' if TREN_RENDER else None)
 
 def ip_khach():
     return (IP_HEADER and request.headers.get(IP_HEADER)) or request.remote_addr
@@ -179,6 +193,11 @@ def chan_gui_don_dap():
     g.nonce = secrets.token_urlsafe(16)
     if tinh_toan.BAT and request.endpoint != 'static':
         tinh_toan.tru(ip_khach(), tinh_toan.GIA_YEU_CAU)
+    # Chống giả mạo yêu cầu (CSRF): trình duyệt tự ghi tiêu đề này, trang khác không sửa được
+    if request.method == 'POST' and request.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
+        abort(403)
+    if request.endpoint in TRANG_TAI_KHOAN and not app.config['TAI_KHOAN']:
+        abort(404)
 
 @app.after_request
 def tieu_de_bao_mat(tra_loi):
@@ -187,6 +206,8 @@ def tieu_de_bao_mat(tra_loi):
         "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     tra_loi.headers['X-Content-Type-Options'] = 'nosniff'
     tra_loi.headers['Referrer-Policy'] = 'same-origin'
+    if tra_loi.mimetype == 'text/html' and session.get('uid'):
+        tra_loi.headers['Cache-Control'] = 'no-store'                       # trang có email và tiến trình của một người
     return tra_loi
 
 @app.errorhandler(tinh_toan.QuaTai)
@@ -195,6 +216,13 @@ def qua_tai(e):
                 503: 'Máy chủ đang bận. Hãy thử lại sau vài giây.'}[e.ma], ngon_ngu())
     tra_loi = jsonify({'error': chu}) if request.path.startswith('/api/') else Response(chu, mimetype='text/plain')
     return tra_loi, e.ma, {'Retry-After': '5'}
+
+def loi_co_so_du_lieu(e):
+    app.logger.exception('Lỗi cơ sở dữ liệu')
+    return qua_tai(tinh_toan.QuaTai(503))
+
+for _loi in tai_khoan.LOI_DB:
+    app.register_error_handler(_loi, loi_co_so_du_lieu)
 
 @app.url_defaults
 def phien_ban_tep_tinh(endpoint, gia_tri):
@@ -228,6 +256,140 @@ def ngu_canh_ngon_ngu():
     lang = ngon_ngu()
     doi = urlencode({**request.args, 'lang': 'vi' if lang == 'en' else 'en'})
     return {'lang': lang, 't': lambda s: dich(s, lang), 'doi_ngon_ngu': lambda: f"{request.path}?{doi}"}
+
+# ==============================================================================
+# TÀI KHOẢN
+# ==============================================================================
+TRANG_TAI_KHOAN = {'dang_ky', 'dang_nhap', 'dang_xuat', 'quen_mat_khau', 'dat_lai_mat_khau', 'api_tien_trinh'}
+HAN_DAT_LAI = 3600                                  # giây hiệu lực của liên kết đặt lại mật khẩu
+ky_dat_lai = URLSafeTimedSerializer(app.secret_key, salt='dat-lai-mat-khau')
+
+def nguoi_dung():
+    """Người đang đăng nhập hoặc None."""
+    if 'nguoi_dung' not in g:
+        nd = tai_khoan.lay(session['uid']) if session.get('uid') else None
+        g.nguoi_dung = nd if nd and tai_khoan.dau(nd) == session.get('dau') else None
+    return g.nguoi_dung
+
+@app.context_processor
+def ngu_canh_tai_khoan():
+    bien = {'co_tai_khoan': app.config['TAI_KHOAN'], 'nguoi_dung': None, 'dong_bo': None}
+    if app.config['TAI_KHOAN']:
+        try:
+            nd = bien['nguoi_dung'] = nguoi_dung()
+            bien['dong_bo'] = {'id': nd['id'], 'tien_trinh': json.loads(nd['tien_trinh']),
+                               'url': url_for('api_tien_trinh')} if nd else {'id': None}
+        except tai_khoan.LOI_DB:                    # vẫn cho học như khách; không có dong_bo nên trình duyệt giữ nguyên tiến trình
+            app.logger.exception('Không đọc được tài khoản')
+    return bien
+
+def vao_tai_khoan(nd):
+    session.clear()
+    session.permanent = True
+    session.update(uid=nd['id'], dau=tai_khoan.dau(nd))
+    return redirect(url_for('index'))
+
+def han_che(ten, gia):
+    if tinh_toan.BAT:
+        tinh_toan.tru(ten, gia)
+
+def o_email():
+    return request.form.get('email', '').strip().lower()
+
+def trang_tai_khoan(trang, tieu_de, nut, loi=None, thong_bao=None):
+    return render_template('tai_khoan.html', trang=trang, tieu_de=tieu_de, nut=nut, loi=loi, thong_bao=thong_bao,
+                           email=o_email()), 400 if loi else 200
+
+@app.route('/dang-ky', methods=['GET', 'POST'])
+def dang_ky():
+    loi = None
+    if request.method == 'POST':
+        han_che(ip_khach(), 1)
+        email, mat_khau = o_email(), request.form.get('mat_khau', '')
+        loi = tai_khoan.kiem_nhap(email, mat_khau)
+        if not loi:
+            nd = tai_khoan.tao(email, mat_khau)
+            if nd:
+                return vao_tai_khoan(nd)
+            loi = 'Email này đã có tài khoản. Hãy đăng nhập.'
+    return trang_tai_khoan('dang_ky', 'Đăng ký', 'Tạo tài khoản', loi)
+
+@app.route('/dang-nhap', methods=['GET', 'POST'])
+def dang_nhap():
+    loi = None
+    if request.method == 'POST':
+        email, mat_khau = o_email()[:254], request.form.get('mat_khau', '')[:129]
+        han_che(ip_khach(), 1)
+        han_che(('dang-nhap', ip_khach(), email), 6)            # dò mật khẩu một tài khoản: 10 lần rồi 5 lần mỗi phút
+        nd = tai_khoan.dang_nhap(email, mat_khau)
+        if nd:
+            return vao_tai_khoan(nd)
+        loi = 'Email hoặc mật khẩu không đúng.'
+    return trang_tai_khoan('dang_nhap', 'Đăng nhập', 'Đăng nhập', loi)
+
+@app.route('/dang-xuat', methods=['POST'])
+def dang_xuat():
+    session.clear()
+    return redirect(url_for('index'))
+
+def gui_lien_ket(email, lien_ket, lang):
+    try:
+        tai_khoan.gui_email(email, dich('Đặt lại mật khẩu', lang), dich(
+            'Mở liên kết dưới đây để đặt mật khẩu mới. Liên kết có hiệu lực trong 1 giờ. '
+            'Nếu bạn không yêu cầu, hãy bỏ qua email này.', lang), lien_ket)
+    except Exception:
+        app.logger.exception('Không gửi được email đặt lại mật khẩu')
+
+@app.route('/quen-mat-khau', methods=['GET', 'POST'])
+def quen_mat_khau():
+    loi = thong_bao = None
+    # Không lấy tên miền từ tiêu đề Host khi gửi email: kẻ gian giả Host sẽ khiến liên kết trỏ về trang của chúng
+    goc = os.environ.get('DIA_CHI_WEB') or os.environ.get('RENDER_EXTERNAL_URL')
+    gui_duoc = bool(goc and tai_khoan.BREVO_API_KEY and tai_khoan.EMAIL_GUI)
+    if request.method == 'POST':
+        email = o_email()[:254]
+        han_che(ip_khach(), 5)
+        han_che(('quen-mat-khau', email), 30)                   # mỗi hộp thư: 2 email rồi 1 email mỗi phút
+        if TREN_RENDER and not gui_duoc:
+            loi = 'Trang web chưa cấu hình gửi email. Hãy liên hệ người quản trị.'
+        else:
+            nd = tai_khoan.tim(email)
+            if nd:
+                duong_dan = url_for('dat_lai_mat_khau', ma=ky_dat_lai.dumps([nd['id'], tai_khoan.dau(nd)]))
+                if gui_duoc:                                    # gửi ở luồng riêng: thời gian trả lời không lộ email có tài khoản
+                    threading.Thread(target=gui_lien_ket, args=(email, goc.rstrip('/') + duong_dan, ngon_ngu())).start()
+                else:
+                    print(f"Chưa cấu hình email. Liên kết đặt lại mật khẩu: {request.host_url.rstrip('/')}{duong_dan}", flush=True)
+            thong_bao = 'Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu trong vài phút. Hãy xem cả mục thư rác.'
+    return trang_tai_khoan('quen', 'Quên mật khẩu', 'Gửi liên kết đặt lại', loi, thong_bao)
+
+@app.route('/dat-lai-mat-khau', methods=['GET', 'POST'])
+def dat_lai_mat_khau():
+    try:
+        uid, dau = ky_dat_lai.loads(request.args.get('ma', ''), max_age=HAN_DAT_LAI)
+        nd = tai_khoan.lay(uid)
+    except BadData:
+        nd = None
+    if not nd or tai_khoan.dau(nd) != dau:
+        return trang_tai_khoan('quen', 'Quên mật khẩu', 'Gửi liên kết đặt lại', 'Liên kết đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.')
+    loi = None
+    if request.method == 'POST':
+        han_che(ip_khach(), 1)
+        mat_khau = request.form.get('mat_khau', '')
+        loi = tai_khoan.kiem_mat_khau(mat_khau)
+        if not loi:
+            return vao_tai_khoan(tai_khoan.doi_mat_khau(uid, mat_khau))
+    return trang_tai_khoan('dat_lai', 'Đặt lại mật khẩu', 'Lưu mật khẩu mới', loi)
+
+@app.route('/api/tien-trinh', methods=['POST'])
+def api_tien_trinh():
+    nd, moi = nguoi_dung(), request.get_json()
+    if not nd:
+        return jsonify({'error': 'Unauthorized'}), 401
+    if not isinstance(moi, dict):
+        return jsonify({'error': 'Invalid input.'}), 400
+    tai_khoan.luu_tien_trinh(nd, moi)
+    return '', 204
 
 def loi_khong_co_bai(khoa):
     return jsonify({"error": dich(f"Không có thuật toán '{khoa}'.", ngon_ngu())}), 404

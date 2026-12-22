@@ -1,0 +1,142 @@
+"""Đăng ký, đăng nhập, quên và đặt lại mật khẩu, đồng bộ tiến trình.
+Chạy với PostgreSQL thật: TEST_DATABASE_URL=postgresql://... pytest tests/test_tai_khoan.py"""
+import json
+import re
+import uuid
+
+import pytest
+
+import tai_khoan
+import tinh_toan
+from app import app, ky_dat_lai
+
+MK = "mat-khau-1"
+
+
+@pytest.fixture
+def c():
+    return app.test_client()
+
+
+@pytest.fixture
+def email():
+    return f"{uuid.uuid4().hex}@example.com"
+
+
+def gui(c, url, **o):
+    return c.post(url, data=o)
+
+
+def dong_bo(c):
+    return json.loads(re.search(r'id="tai-khoan">(.*?)</script>', c.get("/").text)[1])
+
+
+def test_dang_ky_dang_xuat_dang_nhap(c, email):
+    assert dong_bo(c) == {"id": None}
+    assert gui(c, "/dang-ky", email=f" {email.upper()} ", mat_khau=MK).status_code == 302
+    assert email in c.get("/").text and c.get("/").headers["Cache-Control"] == "no-store"
+    assert MK not in tai_khoan.tim(email)["mat_khau"]
+    gui(c, "/dang-xuat")
+    assert dong_bo(c) == {"id": None}
+    assert gui(c, "/dang-ky", email=email, mat_khau=MK).status_code == 400
+    assert gui(c, "/dang-nhap", email=email, mat_khau="sai-mat-khau").status_code == 400
+    assert gui(c, "/dang-nhap", email="la" + email, mat_khau=MK).status_code == 400
+    assert gui(c, "/dang-nhap", email=email, mat_khau=MK).status_code == 302
+    assert dong_bo(c)["id"]
+
+
+@pytest.mark.parametrize("e,mk", [("khong-phai-email", MK), ("a@b.c", "ngan"), ("a@b.c", "x" * 129), ("a@b.c" + "c" * 250, MK)])
+def test_dang_ky_sai(c, e, mk):
+    assert gui(c, "/dang-ky", email=e, mat_khau=mk).status_code == 400
+    assert dong_bo(c) == {"id": None}
+
+
+def test_quen_va_dat_lai_mat_khau(c, email, capsys):
+    gui(c, "/dang-ky", email=email, mat_khau=MK)
+    khach = app.test_client()
+    co, khong = gui(khach, "/quen-mat-khau", email=email), None
+    lien_ket = re.search(r"http://localhost(/dat-lai-mat-khau\S+)", capsys.readouterr().out)[1]
+    khong = gui(khach, "/quen-mat-khau", email="la" + email)
+    assert "dat-lai" not in capsys.readouterr().out
+    bo_nonce = lambda r: re.sub(r'nonce="[^"]+"', "", r.text)
+    assert co.status_code == khong.status_code == 200 and bo_nonce(co) == bo_nonce(khong)     # không lộ email nào có tài khoản
+
+    assert khach.get(lien_ket).status_code == 200
+    assert gui(khach, lien_ket, mat_khau="ngan").status_code == 400
+    assert gui(khach, lien_ket, mat_khau="mat-khau-2").status_code == 302
+    assert dong_bo(khach)["id"]
+    assert dong_bo(c) == {"id": None}                                   # phiên cũ bị đăng xuất
+    assert gui(khach, lien_ket, mat_khau="mat-khau-3").status_code == 400     # chỉ dùng được một lần
+    assert gui(c, "/dang-nhap", email=email, mat_khau=MK).status_code == 400
+    assert gui(c, "/dang-nhap", email=email, mat_khau="mat-khau-2").status_code == 302
+
+
+def test_lien_ket_sai_hoac_het_han(c, email, monkeypatch):
+    gui(c, "/dang-ky", email=email, mat_khau=MK)
+    nd = tai_khoan.tim(email)
+    ma = ky_dat_lai.dumps([nd["id"], tai_khoan.dau(nd)])
+    assert c.get("/dat-lai-mat-khau?ma=" + ma).status_code == 200
+    monkeypatch.setattr("app.HAN_DAT_LAI", -1)
+    for m in (ma, ma + "x", ""):
+        assert c.get("/dat-lai-mat-khau?ma=" + m).status_code == 400
+
+
+def test_email_khong_dung_ten_mien_tu_host(c, email, monkeypatch):
+    da_gui = []
+    monkeypatch.setattr(tai_khoan, "BREVO_API_KEY", "x")
+    monkeypatch.setattr(tai_khoan, "EMAIL_GUI", "a@b.c")
+    monkeypatch.setattr(tai_khoan, "gui_email", lambda *a: da_gui.append(a))
+    monkeypatch.setattr("app.threading.Thread", lambda target, args: type("T", (), {"start": lambda _: target(*args)})())
+    monkeypatch.setenv("DIA_CHI_WEB", "https://that.example/")
+    gui(c, "/dang-ky", email=email, mat_khau=MK)
+    c.post("/quen-mat-khau", data={"email": email}, headers={"Host": "ke-gian.example"})
+    assert da_gui[0][0] == email and da_gui[0][3].startswith("https://that.example/dat-lai-mat-khau?ma=")
+
+
+def test_dong_bo_tien_trinh(c, email):
+    api = lambda o: c.post("/api/tien-trinh", json=o).status_code
+    assert api({}) == 401
+    gui(c, "/dang-ky", email=email, mat_khau=MK)
+    assert api({"noi_bot": {"xong": True, "luc": 5, "dung": 9, "tong": 2}, "la": {"xong": True, "luc": 5}, "lcs": 1}) == 204
+    assert api([]) == 400
+    api({"noi_bot": {"xong": False, "luc": 4, "dung": 0, "tong": 1}})        # máy khác gửi bản cũ
+    assert dong_bo(c)["tien_trinh"] == {"noi_bot": {"xong": True, "luc": 5, "dung": 2, "tong": 2}}
+    api({"noi_bot": {"xong": False, "luc": 6, "tong": "x"}})
+    assert dong_bo(c)["tien_trinh"]["noi_bot"] == {"xong": False, "luc": 6, "dung": 2, "tong": 2}
+
+
+def test_chan_trang_khac_gui_ho(c, email):
+    r = c.post("/dang-ky", data={"email": email, "mat_khau": MK}, headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 403 and tai_khoan.tim(email) is None
+
+
+def test_do_mat_khau_bi_chan(c, email, monkeypatch):
+    monkeypatch.setattr(tinh_toan, "BAT", True)
+    tinh_toan._thung.clear()
+    ma = [gui(c, "/dang-nhap", email=email, mat_khau="sai").status_code for _ in range(12)]
+    assert ma[:10] == [400] * 10 and ma[-1] == 429
+
+
+def test_mat_co_so_du_lieu_van_hoc_duoc(c, email, monkeypatch):
+    gui(c, "/dang-ky", email=email, mat_khau=MK)
+
+    def hong(*_):
+        raise tai_khoan.LOI_DB[-1]("mất kết nối")
+    monkeypatch.setattr(tai_khoan, "_chay", hong)
+    r = c.get("/thuat-toan")
+    assert r.status_code == 200 and 'id="tai-khoan"' not in r.text         # trình duyệt không xoá tiến trình đang có
+    assert c.post("/api/tien-trinh", json={}).status_code == 503
+
+
+def test_tat_phan_tai_khoan(c, monkeypatch):
+    monkeypatch.setitem(app.config, "TAI_KHOAN", False)
+    assert c.get("/dang-ky").status_code == 404
+    assert "/dang-ky" not in c.get("/").text and c.get("/thuat-toan").status_code == 200
+
+
+@pytest.mark.parametrize("url", ["/dang-ky", "/dang-nhap", "/quen-mat-khau", "/dat-lai-mat-khau", "/"])
+def test_tieng_anh(url):
+    from tests.test_tieng_anh_va_hinh import con_viet
+    trang = app.test_client().get(url + "?lang=en").text
+    trang = re.sub(r"(?s)<(?:script|a [^>]*hreflang|footer).*?</(?:script|a|footer)>", "", trang)
+    assert con_viet(re.sub(r"<[^>]+>", "\n", trang)) == []
