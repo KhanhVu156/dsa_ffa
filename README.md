@@ -2,7 +2,7 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Gồm **150 bài học**: 38 bài nhập môn lập trình **Python** và **C**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **137 bài tập** tự viết mã, chấm ngay trên trình duyệt. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Gồm **182 bài học**: 38 bài nhập môn lập trình **Python** và **C**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 32 bài **Hacking** (Linux, mạng và bảo mật — mô phỏng, không công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **137 bài tập** tự viết mã, chấm ngay trên trình duyệt. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -52,7 +52,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 1980 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C và 19 chương trình Python của phần nhập môn được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 2268 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C và 19 chương trình Python của phần nhập môn được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -63,7 +63,7 @@
 
 Đây là ứng dụng web giúp sinh viên **học thuật toán bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học đi từ ý tưởng, mã giả đến mã nguồn. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã Python đang chạy** cùng giá trị các biến và mô hình 2D của dữ liệu.
 
-Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 150 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
+Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 182 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
 
 ---
 
@@ -99,7 +99,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 - Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
 - Trang chủ có nút **Học tiếp bài gần nhất**.
-- **Học thử:** Khách học được cả 150 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
+- **Học thử:** Khách học được cả 182 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
 - **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
 - **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Mỗi email và mỗi địa chỉ IP xin được tối đa 5 lần một ngày. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
 
@@ -127,7 +127,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 ### 9. Danh sách bài học
 
-Gói `thuat_toan/` cài đặt **150 bài**: 38 bài nhập môn và 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN) không có trong giáo trình.
+Gói `thuat_toan/` cài đặt **182 bài**: 38 bài nhập môn, 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN), và 32 bài **Hacking** về Linux, mạng và bảo mật (hoàn toàn mô phỏng trong bộ nhớ, không có mã tấn công chạy thật).
 
 | Phần | Mô-đun | Nội dung chính | Số liệu đối chiếu (đã kiểm thử) |
 | --- | --- | --- | --- |
@@ -141,6 +141,7 @@ Gói `thuat_toan/` cài đặt **150 bài**: 38 bài nhập môn và 112 bài b�
 | Chương 6 · Đồ thị (11) | `ch6_do_thi.py` | Biểu diễn, DFS/BFS, liên thông, hai phía, Dijkstra, Bellman–Ford, Floyd–Warshall, Prim, Kruskal, tô-pô, TPLT mạnh, luồng cực đại, Euler, A sao (8 hướng, địa hình, có trọng số, tham lam) | Ví dụ 6.1–6.3 (cây khung 28), Bảng 6.6: A sao 75 ô so với Dijkstra 114 ô |
 | Chương 7 · Cây (12) | `ch7_cay.py` | BST (chèn/tìm/xoá 3 trường hợp), khôi phục cây, LCA, AVL (chèn, xoá), đống, vun đống, Fenwick, cây phân đoạn, cây quyết định (Gini/entropy, thuộc tính liên tục, rừng ngẫu nhiên), minimax, alpha-beta, cờ ca-rô | Bảng 7.2, Ví dụ 7.1–7.4, Bài 24 (gốc 30, cao 3), cờ ca-rô 549 946 → 18 297 nút |
 | Bổ sung · Algorithms Notes (18) | `an_bo_sung.py` | Lập lịch có trọng số, xâu con chung, bộ nhớ đệm (FIFO/LIFO/LRU/LFU/LFD/FWF), giảm độ trễ, KMP, Rabin–Karp, băm, các thuật toán sắp xếp khác, giải phương trình, Jacobi/Gauss–Seidel, truy hồi tuyến tính, FFT, DTW, Bresenham, xoắn ốc, phủ đỉnh, đa luồng | AN 14.2 (lợi nhuận 17), AN 18.1 (FIFO 13, LFD 8 lần trượt), AN 54 (DTW = 1) |
+| Hacking · Linux, mạng và bảo mật (32) | `hacking.py` | Kế hoạch kiểm thử có phép, lệnh Linux (grep/cut/sort/uniq), path traversal, quyền rwx & umask, tiến trình & tín hiệu kill, biến Bash, soát passwd/shadow, mạng con IP, bắt tay TCP, header IP, quét cổng, ARP spoofing, tường lửa, băm mật khẩu & từ điển, độ mạnh mật khẩu, WEP dùng lại IV, RSA & mã hoá lai, chống phát lại, SQL injection, URL lừa đảo, dò mật khẩu từ log, toàn vẹn tệp (rpm -V), SELinux, leo thang đặc quyền, beacon mã độc, tiến trình ẩn; mạng không dây: phát hiện deauth, lỗ hổng PIN WPS, dò từ điển bắt tay WPA2, giả mạo DNS, XSS, tiêm lệnh hệ thống — **toàn bộ mô phỏng trong bộ nhớ, không tác động mạng/hệ thống thật** | Black Hat Python 2e (BH), Linux Bible 11e (LB), Hacking: Beginner to Expert Guide (HK) |
 
 Ghi chú khi đối chiếu sách:
 
@@ -192,7 +193,7 @@ chinh_hop_app/
 │   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
 │   ├── tai_khoan.html          # Đăng ký, đăng nhập, quên và đặt lại mật khẩu
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
-├── thuat_toan/                 # Gói 150 bài học
+├── thuat_toan/                 # Gói 182 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
 │   ├── ma_gia.py               # Mã giả của từng bài
@@ -207,7 +208,8 @@ chinh_hop_app/
 │   ├── bai_tap.py              # 137 bài tập: đề, lời giải mẫu, bộ sinh test
 │   ├── ch0_python.py, ch0_nhap_mon.py  # Nhập môn Python và C
 │   ├── ch1_co_ban.py … ch7_cay.py
-│   └── an_bo_sung.py           # Phần bổ sung từ Algorithms Notes
+│   ├── an_bo_sung.py           # Phần bổ sung từ Algorithms Notes
+│   └── hacking.py              # Hacking: Linux, mạng và bảo mật (mô phỏng)
 ├── docs/
 │   └── anh_ket_qua/            # 14 ảnh của đồ án gốc
 ├── tests/
@@ -295,7 +297,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (150 bài học, 137 bài tập, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (182 bài học, 137 bài tập, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q

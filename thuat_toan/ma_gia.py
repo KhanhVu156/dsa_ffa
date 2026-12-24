@@ -1330,6 +1330,214 @@ NHÂN-MA-TRẬN-SONG-SONG(A, B, p)
     chờ mọi luồng xong;  return C
 
 SẮP-XẾP-TRỘN-SONG-SONG: hai nửa chạy trên hai luồng, chờ xong rồi trộn
+
+## hk_ke_hoach
+LẬP-KẾ-HOẠCH(hệ thống, phạm vi, giờ)
+    bỏ các hệ thống không nằm trong phạm vi được phép
+    xếp phần còn lại theo rủi ro = thiệt hại × khả năng, giảm dần
+    for mỗi hệ thống theo thứ tự đó
+        if số giờ cần ≤ giờ còn lại
+            chọn nó;  giờ ← giờ − số giờ cần
+    return các hệ thống đã chọn
+## hk_lenh
+CHẠY-ỐNG(dòng, dãy lệnh)
+    for mỗi lệnh ngăn bởi dấu |
+        dòng ← kết quả chạy lệnh trên dòng
+    return dòng
+## hk_duong_dan
+CHUẨN-HOÁ(gốc, xin)
+    if xin không bắt đầu bằng /: xin ← gốc + "/" + xin
+    for mỗi phần của đường dẫn
+        if phần = "..": bỏ phần cuối của ngăn xếp
+        else if phần ∉ {"", "."}: thêm phần vào ngăn xếp
+    thật ← ghép ngăn xếp lại
+    return thật, thật nằm trong gốc
+## hk_quyen
+ĐƯỢC-PHÉP(quyền, chủ, nhóm, ai, cần)
+    if ai = chủ: bit ← ba bit đầu
+    else if nhóm của ai khớp: bit ← ba bit giữa
+    else: bit ← ba bit cuối
+    return (bit and cần) ≠ 0
+## hk_tien_trinh
+GỬI-TÍN-HIỆU(tiến trình, pid, tín hiệu)
+    if tín hiệu = STOP: trạng thái ← dừng;  return
+    if tín hiệu = TERM and tiến trình chặn: return bỏ qua
+    xoá pid;  for mỗi con của pid: cha ← 1
+    return kết thúc
+## hk_bien_shell
+MỞ-RỘNG(chữ, biến)
+    for mỗi $X hoặc ${X…} trong chữ
+        giá trị ← biến[X]
+        if dạng :- và giá trị rỗng: giá trị ← mặc định
+        if dạng # hoặc %: giá trị ← cắt bớt theo mẫu
+    return chữ sau khi thay
+## hk_tai_khoan
+SOÁT-TÀI-KHOẢN(passwd, shadow, hôm nay)
+    for mỗi dòng passwd
+        if UID = 0 and tên ≠ root: báo có quyền root
+        if không có dòng shadow: báo thiếu shadow
+        if băm rỗng: báo không có mật khẩu
+        if ngày đổi + hạn < hôm nay: báo mật khẩu quá hạn
+    return các vấn đề
+## hk_mang_con
+MẠNG-CON(ip, k)
+    phần máy ← 2^(32 − k) − 1
+    mặt nạ ← toàn bộ 32 bit 1 trừ đi phần máy
+    mạng ← ip and mặt nạ
+    quảng bá ← mạng or phần máy
+    return mặt nạ, mạng, quảng bá
+## hk_tcp
+PHIÊN-TCP(cổng nghe, cổng, dữ liệu)
+    gửi SYN
+    if cổng không nghe: nhận RST;  return
+    nhận SYN+ACK;  gửi ACK
+    for mỗi khúc dữ liệu: gửi PSH+ACK;  nhận ACK
+    gửi FIN;  nhận FIN;  gửi ACK
+    return các gói
+## hk_goi_ip
+GIẢI-MÃ-IP(gói)
+    phiên bản ← nửa cao của byte đầu
+    độ dài header ← nửa thấp của byte đầu × 4
+    tổng độ dài ← ghép byte 2 và 3, byte lớn trước
+    giao thức ← byte thứ 9
+    nguồn, đích ← bốn byte mỗi bên
+    return các trường
+## hk_quet_cong
+QUÉT-CỔNG(máy, các cổng)
+    for mỗi cổng
+        if trả lời SYN+ACK: trạng thái ← open
+        else if trả lời RST hoặc ICMP: trạng thái ← closed
+        else: trạng thái ← filtered
+    return trạng thái từng cổng
+## hk_arp
+THEO-DÕI-ARP(bản tin, mục tĩnh)
+    for mỗi bản tin "ip ở mac"
+        if ip đã gắn mac khác: ghi nhận một lần đổi
+        if ip không phải mục tĩnh: cập nhật bảng
+    if một mac nhận nhiều ip: nghi giả mạo
+    return bảng, các lần đổi
+## hk_tuong_lua
+LỌC-GÓI(luật, gói)
+    for mỗi luật từ trên xuống
+        if khớp giao thức, cổng and dải mạng: return quyết định của luật
+    return từ chối
+## hk_bam
+SOÁT-MẬT-KHẨU(kho, từ điển)
+    for mỗi từ trong từ điển and biến thể của nó
+        bảng[băm(từ, muối)] ← từ
+    for mỗi tài khoản
+        if giá trị băm có trong bảng: báo mật khẩu yếu
+    return các tài khoản yếu
+## hk_do_manh
+ĐỘ-MẠNH(mật khẩu, tốc độ)
+    bảng chữ ← cộng cỡ mỗi loại ký tự có dùng (thường, hoa, số, dấu)
+    số cách ← bảng chữ ^ độ dài
+    giây ← số cách / (2 × tốc độ)
+    if có trong từ điển: return yếu
+    return số cách, giây
+## hk_wep
+DÙNG-LẠI-IV(gói, k, bản rõ của gói k)
+    dòng khoá ← bản mã của gói k xor bản rõ của gói k
+    for mỗi gói cùng IV với gói k
+        bản rõ ← bản mã xor dòng khoá
+    return các gói đọc được mà không cần khoá
+## hk_rsa
+TẠO-KHOÁ(p, q, e)
+    n ← p × q
+    φ ← (p − 1) × (q − 1)
+    d ← nghịch đảo của e theo φ
+    return khoá công khai (n, e), khoá riêng (n, d)
+## hk_phien
+NHẬN(bây giờ, nội dung, số, lúc gửi, chữ ký)
+    if chữ ký không khớp: return sai chữ ký
+    if bây giờ − lúc gửi > hạn: return hết hạn
+    if số đã dùng rồi: return phát lại
+    ghi nhận số;  return nhận
+## hk_sql
+LỌC(bảng, điều kiện)
+    for mỗi phép "cột = giá trị" nối bởi AND hoặc OR
+        AND: nhân dồn kết quả;  OR: cộng dồn kết quả
+    return các dòng thoả điều kiện
+AN-TOÀN: tách câu lệnh trước, rồi mới đặt dữ liệu vào chỗ dấu ?
+## hk_lua_dao
+SOÁT-URL(url, tên tin cậy)
+    máy ← phần tên miền thật, sau dấu @ cuối và trước dấu : hoặc /
+    if url không dùng https: báo
+    if máy không thuộc tên tin cậy: báo tên miền lạ
+    if có @ or là địa chỉ IP or gần giống tên tin cậy: báo thêm
+    return các dấu hiệu
+## hk_nhat_ky
+SOI-ĐĂNG-NHẬP(sự kiện, ngưỡng, cửa sổ)
+    for mỗi lần đăng nhập
+        bỏ các lần sai quá cũ, ngoài cửa sổ thời gian
+        if đăng nhập sai and số lần sai ≥ ngưỡng: báo dò mật khẩu
+    return các cảnh báo
+## hk_toan_ven
+SO-BẢN-CHỤP(gốc, nay)
+    for mỗi tệp trong gốc hoặc nay
+        if mất hoặc mới: ghi nhận
+        else: so kích thước, quyền and giá trị băm
+    return các tệp khác với bản gốc
+## hk_selinux
+SELINUX(yêu cầu, luật, chế độ)
+    if quyền tệp thường chặn: return không được
+    if có luật cho phép: return được
+    if chế độ permissive: return ghi nhật ký rồi cho qua
+    return bị chặn
+## hk_leo_thang
+SOÁT-LEO-THANG(dịch vụ, quyền)
+    for mỗi dịch vụ chạy bằng root
+        if có đường dẫn mà ai cũng ghi được: báo
+    for mỗi tệp SUID lạ: báo
+    return các chỗ yếu
+## hk_beacon
+TÌM-LIÊN-LẠC-ĐỀU(kết nối, ngưỡng)
+    for mỗi cặp máy và đích
+        khoảng ← hiệu giữa các thời điểm liên tiếp
+        if độ lệch của khoảng ≤ ngưỡng: nghi máy tự gọi về
+    return các liên lạc đáng ngờ
+## hk_phap_y
+PHÁP-Y(danh sách, quét được, cha đúng)
+    for mỗi pid quét được mà danh sách không có: báo bị giấu
+    for mỗi tiến trình có cha sai: báo giả mạo
+    return các dấu hiệu
+## hk_deauth
+SOÁT-DEAUTH(khung, ngưỡng, cửa sổ)
+    for mỗi khung deauth theo thứ tự thời gian
+        bỏ các khung quá cũ, ngoài cửa sổ của đích này
+        thêm khung vào cửa sổ của đích
+        if số khung của đích ≥ ngưỡng và chưa báo: báo đích bị dội
+    return các đích bị dội
+## hk_wps
+DÒ-PIN-WPS(pin)
+    for x từ 0000 tới 9999: thử nửa đầu, dừng khi khớp bốn số đầu
+    for y từ 000 tới 999: thử nửa sau, dừng khi khớp ba số giữa
+    số thứ tám là chữ số kiểm, suy ra được nên không phải dò
+    return tổng số lần thử (tối đa 11000)
+## hk_wpa
+DÒ-WPA(bắt tay, từ điển)
+    bắt tay = (ssid, anonce, snonce, mac ap, mac client, MIC bắt được)
+    for mỗi mật khẩu trong từ điển
+        PMK ← PBKDF2(mật khẩu, ssid)
+        PTK ← HMAC(PMK, các nonce và mac)
+        if HMAC(PTK, khung) = MIC bắt được: return mật khẩu
+    return không tìm ra
+## hk_dns
+DUA-DNS(hỏi, giả mạo, thật)
+    hợp lệ ← các câu khớp id, tên và cổng của câu hỏi
+    if không có câu nào hợp lệ: return không nhận
+    return ip của câu tới sớm nhất
+## hk_xss
+CÓ-XSS(nhập, lọc)
+    giá trị ← thoát ký tự của nhập nếu lọc, ngược lại giữ nguyên
+    html ← chèn giá trị vào trang
+    chạy ← trong giá trị có thẻ script, thuộc tính onXXX hoặc javascript:
+    return html, chạy
+## hk_cmd
+LỆNH-TIÊM(host)
+    nếu ghép thẳng host vào lệnh shell
+    cắt host theo các dấu ; | & $( ) và dấu huyền
+    return các lệnh đứng sau dấu đầu tiên (lệnh bị tiêm thêm)
 """
 
 MA_GIA = {}

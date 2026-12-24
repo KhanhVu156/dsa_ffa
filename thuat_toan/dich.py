@@ -9,7 +9,7 @@ from pathlib import Path
 _CHO = re.compile(r"\{(\d+)\}")
 _VIET = re.compile("[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]", re.I)
 _NGUON = [(re.compile(vi), en) for vi, en in (
-    (r"\bBài (?=\d)", "Ex. "), (r"\bBảng (?=\d)", "Table "), (r"\bHình (?=\d)", "Fig. "), (r"\bVí dụ (?=\d)", "Example "),
+    (r"\bBài (?=\d)", "Ex. "), (r"\bChương (?=\d)", "Ch. "), (r"\bBảng (?=\d)", "Table "), (r"\bHình (?=\d)", "Fig. "), (r"\bVí dụ (?=\d)", "Example "),
     (r"\bĐịnh nghĩa (?=\d)", "Definition "), (r"\bNhận xét (?=\d)", "Remark "), (r"\bMở rộng (?=GT|AN)", "Extends "))]
 
 

@@ -26,6 +26,7 @@ _CAC_CHUONG = [
     ("Chương 6 · Đồ thị", "ch6_do_thi"),
     ("Chương 7 · Cây", "ch7_cay"),
     ("Bổ sung · Algorithms Notes", "an_bo_sung"),
+    ("Hacking · Linux, mạng và bảo mật", "hacking"),
 ]
 
 CHUONG = []        # [(tên chương, {khoá: mục})]

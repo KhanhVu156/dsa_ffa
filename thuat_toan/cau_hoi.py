@@ -7,7 +7,7 @@ import re
 
 from logic import so_chinh_hop, liet_ke_chinh_hop
 from . import DANH_MUC, CHUONG
-from . import an_bo_sung as an, ch0_python as p0, ch0_nhap_mon as c0, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3
+from . import an_bo_sung as an, ch0_python as p0, ch0_nhap_mon as c0, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 from .bai_giang import BAI_GIANG
 from .dich import dich
@@ -1418,3 +1418,387 @@ def tao_cau_hoi(khoa, seed=None, lang="vi"):
         doi = lambda s: re.sub(r"(?<=\d),(?=\d)", ".", dich(s, lang))
         kq = {**kq, "question": doi(kq["question"]), "options": [doi(s) for s in kq["options"]], "explain": doi(kq["explain"])}
     return {**kq, "answer": lua.index(dung), "seed": seed}
+
+
+# ==================== Hacking ====================
+@hoi("hk_ke_hoach")
+def _(r):
+    hs = [(f"s{i}", r.randint(1, 5), r.randint(1, 5), r.randint(1, 6)) for i in range(r.randint(3, 6))]
+    pham = [h[0] for h in hs if r.random() < 0.8] or [hs[0][0]]
+    gio = r.randint(3, 15)
+    lich, ngoai, du = hk.lap_ke_hoach(hs, pham, gio)
+    bang = "; ".join(f"{t}(rủi ro {a}×{b}, {c} giờ)" for t, a, b, c in hs)
+    return (f"Có các hệ thống: {bang}. Chỉ được rà soát {', '.join(pham)} trong {gio} giờ, ưu tiên rủi ro cao. Xếp được mấy hệ thống?",
+            len(lich), [len(pham), len(hs)], f"Chọn tham lam theo rủi ro giảm dần trong giới hạn giờ, còn {du} giờ chưa dùng.")
+
+
+@hoi("hk_lenh")
+def _(r):
+    dong = [r.choice(["10.0.0.9 GET", "10.0.0.9 POST", "10.0.0.7 GET", "err here", "10.0.0.7 GET"]) for _ in range(r.randint(4, 9))]
+    kq = hk.chay_ong(dong, "grep 10.0.0 | cut -d' ' -f1 | sort | uniq -c")
+    return (f"Đầu vào {len(dong)} dòng nhật ký. Pipeline grep 10.0.0 | cut -d' ' -f1 | sort | uniq -c cho ra mấy dòng?",
+            len(kq), [len(dong)], "uniq -c gộp các dòng giống nhau liền kề sau khi sort, mỗi IP một dòng kèm số đếm.")
+
+
+@hoi("hk_duong_dan")
+def _(r):
+    goc = "/var/www/html"
+    xin = r.choice(["../etc/passwd", "./img/../../a", "sub/../../secret", "a/b/../c", "../.."])
+    that, duoc = hk.trong_thu_muc(goc, xin)
+    return (f"Thư mục gốc là {goc}. Người dùng xin đường dẫn “{xin}”. Sau khi chuẩn hoá nó trỏ tới đâu?",
+            that, [goc + "/" + xin, goc + "/" + xin.lstrip("./")], f"{'Vẫn nằm trong' if duoc else 'Đã thoát ra ngoài'} thư mục gốc.")
+
+
+@hoi("hk_quyen")
+def _(r):
+    q = r.randint(0, 0o777)
+    ai = r.choice(["chủ sở hữu", "thành viên nhóm", "người khác"])
+    viec, bit = r.choice([("đọc", 4), ("ghi", 2), ("chạy", 1)])
+    a = "joe" if ai == "chủ sở hữu" else "ke_la"
+    g = ["sales"] if ai == "thành viên nhóm" else []
+    ok = hk.duoc_phep(q, "joe", "sales", a, g, bit)
+    return (f"Tệp có quyền {oct(q)[2:].zfill(3)} (chủ joe, nhóm sales). {ai.capitalize()} có {viec} được không?",
+            "được" if ok else "không", ["được", "không"], f"Linux chỉ xét đúng một nhóm bit: {ai}.")
+
+
+@hoi("hk_tien_trinh")
+def _(r):
+    pid = r.randint(2, 9)
+    chan = r.random() < 0.5
+    tt = {1: {"cha": 0, "ten": "init", "trang_thai": "S", "chan": False, "cho_tat": False},
+          pid: {"cha": 1, "ten": "app", "trang_thai": "S", "chan": chan, "cho_tat": False}}
+    th = r.choice([9, 15, 19])
+    kq = hk.gui_tin_hieu(tt, pid, th)
+    ten = {9: "SIGKILL", 15: "SIGTERM", 19: "SIGSTOP"}[th]
+    return (f"Tiến trình đang {'chặn tín hiệu' if chan else 'chạy bình thường'}. Gửi {ten} thì điều gì xảy ra?",
+            kq, ["kết thúc", "chương trình bỏ qua SIGTERM", "tạm dừng"],
+            "SIGKILL luôn giết; SIGTERM bị bỏ qua khi chương trình đang chặn; SIGSTOP làm tạm dừng.")
+
+
+@hoi("hk_bien_shell")
+def _(r):
+    path = r.choice(["/home/digby/report.tar.gz", "/var/log/app.log", "/etc/nginx/nginx.conf", "/srv/data/backup.sql"])
+    op, mo = r.choice([("##*/", "bỏ đường dẫn, lấy tên tệp"), ("%/*", "lấy thư mục chứa"),
+                       ("##*.", "lấy phần mở rộng cuối cùng"), ("#*/", "bỏ phần đầu tới dấu / đầu tiên")])
+    kq = hk.mo_rong("${F" + op + "}", {"F": path})
+    return (f'F="{path}". ${{F{op}}} cho ra gì?', kq,
+            [path, path.rsplit("/", 1)[0], path.rsplit("/", 1)[-1]], f"Đây là cách cắt chuỗi của Bash: {mo}.")
+
+
+@hoi("hk_tai_khoan")
+def _(r):
+    passwd = ["root:x:0:0::/root:/bin/bash", "an:x:1000:1000::/home/an:/bin/bash",
+              "svc:x:0:0::/svc:/bin/bash", "b:x:1001:1001::/home/b:/bin/bash"]
+    shadow = ["root:$y$a:20000:0:99999:7:::", "an::20000:0:99999:7:::",
+              "svc:$6$z:20000:0:99999:7:::", "b:$1$x:20000:0:99999:7:::"]
+    extra = r.randint(0, 3)
+    for i in range(extra):
+        passwd.append(f"u{i}:x:{2000+i}:1000::/home/u{i}:/bin/bash")
+        shadow.append(f"u{i}:$6$ok:20000:0:99999:7:::")
+    loi = hk.soat_tai_khoan(passwd, shadow, 20100)
+    return (f"Soát {len(passwd)} tài khoản: an không có mật khẩu, svc có UID 0 lạ, b băm bằng MD5 (các tài khoản còn lại sạch). Công cụ báo mấy vấn đề?",
+            len(loi), [len(passwd)], "Mỗi tài khoản có thể dính nhiều vấn đề; chỉ ba tài khoản lỗi mới bị báo.")
+
+
+@hoi("hk_mang_con")
+def _(r):
+    ip = ".".join(str(r.randint(1, 254)) for _ in range(4))
+    k = r.choice([8, 16, 24, 25, 26, 27, 28, 30])
+    mat_na, mang, qb = hk.mang_con(ip, k)
+    hoi_gi, ans = r.choice([("địa chỉ mạng", hk.so_ra_ip(mang)), ("địa chỉ quảng bá", hk.so_ra_ip(qb)), ("mặt nạ mạng", hk.so_ra_ip(mat_na))])
+    return (f"Cho {ip}/{k}. {hoi_gi.capitalize()} là gì?", ans,
+            [ip, hk.so_ra_ip(mang), hk.so_ra_ip(qb), hk.so_ra_ip(mat_na)], f"/{k} chia địa chỉ thành phần mạng và phần máy.")
+
+
+@hoi("hk_tcp")
+def _(r):
+    n = r.randint(0, 40)
+    data = bytes(r.randint(0, 255) for _ in range(n))
+    goi = hk.phien_tcp({80}, 80, data, 1000, 5000, r.randint(2, 8))
+    return (f"Một phiên TCP mở tới cổng đang nghe, truyền {n} byte dữ liệu rồi đóng. Tổng số gói (kể cả bắt tay và đóng) là bao nhiêu?",
+            len(goi), [n + 6, 6], "3 gói bắt tay + các gói dữ liệu kèm ACK + 3 gói đóng.")
+
+
+@hoi("hk_goi_ip")
+def _(r):
+    import struct
+    proto = r.choice([1, 6, 17])
+    ttl = r.randint(1, 64)
+    src = bytes(r.randint(1, 254) for _ in range(4))
+    dst = bytes(r.randint(1, 254) for _ in range(4))
+    goi = struct.pack(">BBHHHBBH", 0x45, 0, 40, r.randint(0, 65535), 0, ttl, proto, 0) + src + dst + bytes(20)
+    kq = hk.giai_ma_ip(goi)
+    return (f"Header IP có byte giao thức = {proto}, TTL = {ttl}. Gói này dùng giao thức nào?",
+            kq["giao thức"], ["ICMP", "TCP", "UDP"], "Số 1 là ICMP, 6 là TCP, 17 là UDP.")
+
+
+@hoi("hk_quet_cong")
+def _(r):
+    gt = r.choice(["tcp", "udp"])
+    tt = r.choice(["nghe", "chan", None])
+    cong = 22 if gt == "tcp" else 53
+    may = {} if tt is None else {(gt, cong): tt}
+    row = hk.quet_cong(may, [(gt, cong)], set())[0]
+    mota = {"nghe": "đang nghe", "chan": "bị tường lửa chặn", None: "không có gì nghe"}[tt]
+    return (f"Quét cổng {cong}/{gt}, thực tế cổng {mota}. nmap sẽ báo trạng thái gì?",
+            row[2], ["open", "closed", "filtered", "open|filtered"], "UDP không trả lời thì không chắc (open|filtered); TCP đóng trả RST nên closed.")
+
+
+@hoi("hk_arp")
+def _(r):
+    victim = f"192.168.1.{r.randint(2, 9)}"
+    tin = [(victim, "aa:bb")]
+    n = r.randint(1, 4)
+    for _ in range(n):
+        tin.append((victim, r.choice(["ee:ff", "11:22", "cc:dd"])))
+    _, doi, _ = hk.theo_doi_arp(tin, {})
+    return (f"Bảng ARP học {victim}=aa:bb. Sau đó có {n} gói ARP báo {victim} mang MAC khác. Ghi nhận mấy lần đổi MAC?",
+            len(doi), [n, 0], "Mỗi lần một IP gắn MAC khác với trước là một lần nghi bị đầu độc ARP; MAC lặp liền nhau không tính.")
+
+
+@hoi("hk_tuong_lua")
+def _(r):
+    m24, net24, _ = hk.mang_con("10.0.0.0", 24)
+    m32, evil, _ = hk.mang_con("10.0.0.66", 32)
+    luat = [("deny", "tcp", 22, evil, m32), ("allow", "tcp", 22, net24, m24), ("deny", "tcp", 0, 0, 0)]
+    ip = r.choice(["10.0.0.5", "10.0.0.66", "10.0.0.200"])
+    cong = r.choice([22, 80])
+    viec, idx = hk.loc_goi(luat, ("tcp", cong, ip))
+    return ("Luật tường lửa (khớp đầu tiên): 1) chặn tcp/22 từ 10.0.0.66  2) cho tcp/22 từ 10.0.0.0/24  3) chặn mọi thứ. "
+            f"Gói tcp/{cong} từ {ip} được xử lý thế nào?",
+            viec, ["allow", "deny"], f"Khớp luật số {idx + 1}.")
+
+
+@hoi("hk_bam")
+def _(r):
+    pws = r.sample(["password", "qwerty", "letmein", "dragon", "x9Kp2v", "Qz7mn", "admin"], 5)
+    td = ["password", "qwerty", "letmein", "dragon", "admin"]
+    kho = [(f"u{i}", f"m{i}", hk.bam(p, f"m{i}")) for i, p in enumerate(pws)]
+    yeu, so = hk.soat_mat_khau(kho, td)
+    return (f"Kho {len(pws)} băm mật khẩu, dò bằng từ điển {len(td)} từ (có thử biến thể như o→0, a→@). Bẻ được mấy mật khẩu?",
+            len(yeu), [len(pws), len(td)], "Chỉ mật khẩu nằm trong từ điển hoặc là biến thể của chúng mới bị bẻ.")
+
+
+@hoi("hk_do_manh")
+def _(r):
+    pw = r.choice(["abc", "hello", "P@ssw0rd", "123456", "con-meo-den-leo-cay-cao-vut", "Zx9", "password"])
+    so, giay, nx = hk.do_manh(pw, ["password", "123456"], 10 ** 10)
+    return (f'Đánh giá mật khẩu "{pw}": nhận xét của công cụ là gì?',
+            nx, ["có trong từ điển", "ngắn hơn 15 ký tự", "đạt"], "Có trong từ điển thì yếu nhất; đủ dài (≥15) và không trong từ điển mới đạt.")
+
+
+@hoi("hk_wep")
+def _(r):
+    L = 8
+    ks = bytes(r.randint(0, 255) for _ in range(L))
+    xor = lambda a, b: bytes(x ^ y for x, y in zip(a, b))
+    n = r.randint(1, 4)
+    ro = [bytes(r.randint(0, 255) for _ in range(L)) for _ in range(n + 1)]
+    goi = [("IV1", xor(ro[0], ks))] + [("IV1", xor(ro[i + 1], ks)) for i in range(n)] + [("IV2", b"zzzzzzzz")]
+    doc = hk.dung_lai_iv(goi, 0, ro[0])
+    return (f"Biết bản rõ của 1 gói WEP. Trong luồng có thêm {n} gói dùng lại đúng IV đó và 1 gói dùng IV khác. Đọc thêm được mấy gói?",
+            len(doc), [n + 1, n + 2], "Dùng lại IV làm lộ dòng khoá; mọi gói cùng IV đều giải được, gói IV khác thì không.")
+
+
+@hoi("hk_rsa")
+def _(r):
+    primes = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43]
+    while True:
+        p, q = r.sample(primes, 2)
+        e = r.choice([3, 5, 7])
+        phi = (p - 1) * (q - 1)
+        if math.gcd(e, phi) == 1:
+            break
+    n, d = hk.tao_khoa(p, q, e)
+    return (f"RSA với p={p}, q={q}, e={e} nên φ(n)={phi}. Khoá bí mật d (nghịch đảo của e theo mod φ(n)) bằng bao nhiêu?",
+            d, [phi - d, e, (d + 1) % phi], f"d·e ≡ 1 (mod {phi}); kiểm tra {d}·{e} = {d * e} = {d * e // phi}·{phi} + 1.")
+
+
+@hoi("hk_phien")
+def _(r):
+    khoa = b"secret"
+    may = hk.MayChu(khoa, 60)
+    ky = lambda nd, so, luc: hk.ky(khoa, f"{nd}|{so}|{luc}")
+    may.nhan(100, "gd", "n1", 100, ky("gd", "n1", 100))
+    kieu = r.choice(["moi", "lai", "het", "sai"])
+    bg, lg, so = {"moi": (130, 130, "n2"), "lai": (130, 130, "n1"), "het": (200, 100, "n3"), "sai": (130, 130, "n4")}[kieu]
+    sig = "chu-ky-gia-mao" if kieu == "sai" else ky("gd", so, lg)
+    mo = {"moi": "số n2 mới, trong hạn, chữ ký đúng", "lai": "số n1 đã nhận lúc trước",
+          "het": "gửi lúc 100s nhưng tới lúc 200s (hạn 60s)", "sai": "chữ ký không khớp"}[kieu]
+    kq = may.nhan(bg, "gd", so, lg, sig)
+    return (f"Máy chủ chống phát lại. Yêu cầu: {mo}. Kết quả?",
+            kq, ["nhận", "phát lại", "hết hạn", "sai chữ ký"], "Phải lần lượt: chữ ký đúng → còn trong hạn → số chưa dùng, mới được nhận.")
+
+
+@hoi("hk_sql")
+def _(r):
+    bang = [{"ten": "an", "mat_khau": "x"}, {"ten": "admin", "mat_khau": "y"}]
+    for i in range(r.randint(0, 2)):
+        bang.append({"ten": f"u{i}", "mat_khau": "z"})
+    nhap = "' OR '1'='1"
+    _, noi = hk.tim_noi_chuoi(bang, "an", nhap)
+    _, ts = hk.tim_tham_so(bang, "an", nhap)
+    cach = r.choice(["ghép chuỗi", "câu lệnh tham số ?"])
+    ans = len(noi) if cach == "ghép chuỗi" else len(ts)
+    return (f"Bảng có {len(bang)} người dùng. Kẻ tấn công gõ mật khẩu  ' OR '1'='1  . Nếu đăng nhập dựng câu lệnh bằng {cach}, truy vấn trả về mấy dòng?",
+            ans, [len(bang), 1, 0], "Ghép chuỗi làm điều kiện luôn đúng nên trả mọi dòng; câu lệnh tham số coi cả chuỗi đó là mật khẩu nên không khớp ai.")
+
+
+@hoi("hk_lua_dao")
+def _(r):
+    that = r.choice(["phish-server.ru", "203.0.113.9", "login-secure.co"])
+    brand = r.choice(["vietcombank.com.vn", "paypal.com", "facebook.com"])
+    url = f"https://{brand}@{that}/dang-nhap"
+    return (f"Người dùng thấy đường dẫn {url}. Trình duyệt thực sự kết nối tới máy chủ nào?",
+            hk.may_chu_cua(url), [brand, that + "/dang-nhap", "dang-nhap"],
+            "Phần trước dấu @ chỉ là tên đăng nhập; tên máy thật là phần đứng ngay sau @.")
+
+
+@hoi("hk_nhat_ky")
+def _(r):
+    ip = "198.51.100.7"
+    sai = r.randint(2, 7)
+    sk = [(1000 + i * 5, ip, False) for i in range(sai)]
+    co_vao = r.random() < 0.5
+    if co_vao:
+        sk.append((1000 + sai * 5, ip, True))
+    cb = hk.soi_dang_nhap(sk, 4, 60)
+    return (f"Nhật ký: {sai} lần đăng nhập sai liên tiếp từ {ip} trong 1 phút{', rồi 1 lần thành công' if co_vao else ''}. Hệ thống phát mấy cảnh báo?",
+            len(cb), [sai, 1], "Đủ số lần sai trong cửa sổ là một cảnh báo dò mật khẩu; đăng nhập được ngay sau đó là cảnh báo thứ hai.")
+
+
+@hoi("hk_toan_ven")
+def _(r):
+    mo, goc, nay = r.choice([
+        ("nội dung khác nhưng cùng kích thước", {"/bin/ls": (0o755, "ELF-goc")}, {"/bin/ls": (0o755, "ELF-moi")}),
+        ("quyền khác", {"/bin/ls": (0o755, "ELF-goc")}, {"/bin/ls": (0o4755, "ELF-goc")}),
+        ("cả nội dung lẫn quyền, dài hơn", {"/bin/ls": (0o755, "ELF-goc")}, {"/bin/ls": (0o4755, "ELF-goc-chen-them")}),
+        ("y hệt bản chuẩn", {"/bin/ls": (0o755, "ELF-goc")}, {"/bin/ls": (0o755, "ELF-goc")})])
+    ans = dict(hk.so_ban_chup(hk.chup(goc), hk.chup(nay))).get("/bin/ls", "(không đổi)")
+    return (f"So /bin/ls với bản chuẩn, thấy {mo}. Mã kiểm tra toàn vẹn (kiểu rpm -V) là gì?",
+            ans, ["..5", ".M.", "SM5", "(không đổi)"], "S khác kích thước, M khác quyền, 5 khác nội dung, dấu chấm là khớp.")
+
+
+@hoi("hk_selinux")
+def _(r):
+    luat = {("httpd_t", "html_t"): {"read"}}
+    dac = r.random() < 0.8
+    dich = r.choice(["html_t", "shadow_t"])
+    che = r.choice(["enforcing", "permissive", "disabled"])
+    ok, ly = hk.selinux(("httpd_t", dich, "read", dac), luat, che)
+    return (f"Tiến trình nhãn httpd_t đọc tệp nhãn {dich}. Quyền tệp thường {'cho phép' if dac else 'CHẶN'}, SELinux ở chế độ {che}. Được đọc không?",
+            "được" if ok else "không", ["được", "không"], f"Quyền tệp thường xét trước, rồi mới tới luật SELinux. Lý do: {ly}.")
+
+
+@hoi("hk_leo_thang")
+def _(r):
+    quyen = {"/opt": 0o755, "/opt/app": 0o777, "/srv": 0o755, "/srv/run.sh": 0o755, "/usr/bin/sudo": 0o4755}
+    dv = [("backup", "root", "/opt/app/job.sh"), ("web", "root", "/srv/run.sh")]
+    extra = r.randint(0, 2)
+    for i in range(extra):
+        quyen[f"/tmp/x{i}"] = 0o4755
+    loi = hk.soat_leo_thang(dv, quyen, ["/usr/bin/sudo"])
+    return (f"Soát leo thang đặc quyền: /opt/app là thư mục ai cũng ghi (0777) mà dịch vụ root chạy script trong đó, cùng {extra} tệp SUID lạ. Công cụ báo mấy vấn đề?",
+            len(loi), [extra, extra + 2], "Thư mục ai cũng ghi mà dịch vụ root dùng là 1 vấn đề; mỗi tệp SUID lạ là thêm 1 vấn đề.")
+
+
+@hoi("hk_beacon")
+def _(r):
+    kn = {("m", "c2"): [0, 300, 600, 900, 1200]}
+    noise = r.randint(0, 3)
+    for i in range(noise):
+        kn[("m", f"site{i}")] = sorted(r.sample(range(2000), r.randint(4, 6)))
+    nghi = hk.tim_lien_lac_deu(kn, 4, 10)
+    return (f"Một đích được liên lạc đều đặn mỗi 5 phút; thêm {noise} đích khác với thời điểm lộn xộn. Có mấy đích nghi là beacon của mã độc?",
+            len(nghi), [noise + 1, noise], "Khoảng cách gần như bằng nhau là dấu hiệu của máy tự động, không phải người dùng.")
+
+
+@hoi("hk_phap_y")
+def _(r):
+    full = {700: (600, "services.exe"), 4732: (1, "explorer.exe"), 8800: (4732, "svchost.exe")}
+    an = r.randint(0, 3)
+    for i in range(an):
+        full[9000 + i] = (4732, "mal.exe")
+    ds = {k: v for k, v in full.items() if v[1] != "mal.exe"}
+    hidden = hk.tien_trinh_an(ds, full)
+    return (f"Hệ điều hành liệt kê các tiến trình, nhưng tự quét bộ nhớ thấy thêm {an} tiến trình không có trong danh sách. Có mấy tiến trình bị giấu?",
+            len(hidden), [an + 1, 0], "Chỗ khác nhau giữa danh sách của hệ điều hành và bản quét bộ nhớ chính là tiến trình mà rootkit giấu đi.")
+
+
+@hoi("hk_deauth")
+def _(r):
+    nguong = r.randint(3, 5)
+    cua_so = 20
+    attacked = r.randint(0, 3)
+    khung, t = [], 0
+    for v in range(attacked):
+        for _i in range(nguong):
+            khung.append((t, "deauth", "AP", "May%d" % v))
+            t += 1
+    for v in range(r.randint(0, 2)):
+        khung.append((t, "deauth", "AP", "Ok%d" % v))
+        t += 1
+    bao = hk.soat_deauth(khung, nguong, cua_so)
+    return ("Trong cửa sổ %ds, có %d máy nhận đủ %d khung deauth, vài máy khác chỉ nhận 1 khung. Bộ dò gắn cờ mấy máy bị tấn công?" % (cua_so, attacked, nguong),
+            len(bao), [attacked + 1, attacked + 2],
+            "Chỉ máy có số khung deauth đạt ngưỡng trong cửa sổ trượt mới bị gắn cờ tấn công.")
+
+
+@hoi("hk_wps")
+def _(r):
+    bay = r.randint(0, 9999999)
+    pin = "%07d%d" % (bay, hk.wps_checksum(bay))
+    so = hk.wps_do_pin(pin)
+    return ("WPS tách PIN 8 chữ số thành nửa đầu 4 số và nửa sau 3 số (số cuối là chữ kiểm). Tối đa cần dò bao nhiêu lần để ra PIN %s?" % pin,
+            so, [10 ** 7, int(pin[:4]) + int(pin[4:7])],
+            "Lỗ hổng: chỉ 10^4 + 10^3 lần thay vì 10^7, nên WPS vỡ trong vài giờ.")
+
+
+@hoi("hk_wpa")
+def _(r):
+    words = ["123456", "admin", "thang5nam", "qwerty", "matkhau"]
+    ssid, an, sn, ma, mc = "home", b"A", b"S", b"\x01" * 6, b"\x02" * 6
+    that = words[r.randint(0, len(words) - 1)]
+    mic = hk.wpa_mic(that, ssid, an, sn, ma, mc)
+    tim = hk.wpa_do((ssid, an, sn, ma, mc, mic), words)
+    pos = words.index(tim) + 1
+    wr = [x for x in (pos + 1, pos - 1, pos + 2) if x != pos][:2]
+    return ("Bắt được handshake WPA2, thử lần lượt %d mật khẩu trong từ điển. Mật khẩu đúng nằm ở vị trí thứ mấy thì dừng?" % len(words),
+            pos, wr,
+            "Tấn công từ điển chỉ thử các mật khẩu có sẵn; mật khẩu không nằm trong từ điển sẽ không bao giờ tìm ra.")
+
+
+@hoi("hk_dns")
+def _(r):
+    idq = r.randint(1000, 9999)
+    ten = r.choice(["bank.com", "mail.net", "shop.vn", "tin.org"])
+    cong = r.randint(1024, 65000)
+    hoi = {"id": idq, "ten": ten, "cong": cong}
+    tg_gia = r.randint(0, 4)
+    tg_that = tg_gia + r.randint(1, 5)
+    ip = hk.dns_dua(hoi, (tg_gia, idq, ten, cong, "evil"), (tg_that, idq, ten, cong, "real"))
+    win = 1 if ip == "evil" else 0
+    return ("Câu hỏi DNS id=%d, tên %s, cổng %d. Gói giả (khớp đủ) tới lúc t=%d, gói thật tới lúc t=%d. Trình phân giải lưu IP của ai (1 = kẻ tấn công, 0 = máy chủ thật)?" % (idq, ten, cong, tg_gia, tg_that),
+            win, [1 - win],
+            "Gói trả lời khớp đủ id, tên, cổng và tới sớm nhất sẽ thắng cuộc đua; gói thật tới sau bị bỏ qua.")
+
+
+@hoi("hk_xss")
+def _(r):
+    payloads = ["<script>x</script>", "<img src=y onerror=z>", "hi<svg onload=a>", "Nam", "a&b", "<b>in dam</b>"]
+    k = r.randint(2, 4)
+    chon = r.sample(payloads, k)
+    chay = sum(1 for p in chon if hk.co_xss(p, False)[1])
+    return ("Trang chèn thẳng %d chuỗi người dùng vào HTML mà không thoát ký tự. Có mấy chuỗi làm mã chạy được?" % k,
+            chay, [chay + 1, (chay - 1) if chay > 0 else k],
+            "Chuỗi chứa thẻ <script>, thuộc tính onX= hay javascript: sẽ chạy; thoát ký tự chặn hết.")
+
+
+@hoi("hk_cmd")
+def _(r):
+    host = r.choice(["8.8.8.8", "a.com; rm -rf /; whoami", "x && id", "`id`", "$(id)", "ok|nc|sh"])
+    tiem = hk.lenh_tiem(host)
+    n = len(tiem)
+    return ("Lệnh ping ghép thẳng chuỗi `%s` rồi đưa cho shell. Có mấy lệnh bị tiêm chạy thêm ngoài ping?" % host,
+            n, [n + 1, (n - 1) if n > 0 else 2],
+            "Ký tự ; | & $( ) hay dấu huyền tách dòng lệnh, biến đối số thành lệnh mới; truyền host như đối số riêng thì không bị.")
