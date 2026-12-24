@@ -32,8 +32,8 @@
             <input type="number" name="k" value="{{ k if da_chay else '' }}" min="0" required class="field font-mono" />
           </div>
           <div>
-            <label class="label">Chế độ hiển thị:</label>
-            <select name="che_do" class="field">
+            <label class="label" for="che-do">Chế độ hiển thị:</label>
+            <select id="che-do" name="che_do" class="field">
               <option value="hoc" {% if che_do == 'hoc' %}selected{% endif %}>Học từng bước</option>
               <option value="liet_ke" {% if che_do == 'liet_ke' %}selected{% endif %}>Chỉ liệt kê</option>
               <option value="dem" {% if che_do == 'dem' %}selected{% endif %}>Chỉ đếm số lượng</option>
@@ -670,4 +670,5 @@
       }
     </script>
     <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chon.js') }}"></script>
   </body>

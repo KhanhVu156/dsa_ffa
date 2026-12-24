@@ -1,5 +1,8 @@
 """Kiểm thử trang chỉnh hợp và API: phân trang ngoài phạm vi, tham số sai, số dòng CSV."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 from app import app
@@ -51,3 +54,12 @@ def test_chuyen_bai_truoc_sau(client):
     lay = lambda k: client.get(f"/thuat-toan?algo={k}").get_data(as_text=True).split('aria-label="Chuyển bài"')[1]
     assert "←" not in lay(bai[0]) and f"algo={bai[1]}" in lay(bai[0])
     assert "→" not in lay(bai[-1]) and f"algo={bai[-2]}" in lay(bai[-1])
+
+
+def test_moi_o_chon_deu_dung_dropdown_tu_ve():
+    """static/js/chon.js chỉ thay <select class="field"> và cần id để nối với nhãn."""
+    for tep in (Path(__file__).parent.parent / "templates").glob("*.html"):
+        html = tep.read_text(encoding="utf-8")
+        for the in re.findall(r"<select\b[^>]*>", html):
+            khoa = re.search(r'\bid="([^"]+)"', the)
+            assert khoa and 'class="field"' in the and f'for="{khoa[1]}"' in html and "js/chon.js" in html, (tep.name, the)

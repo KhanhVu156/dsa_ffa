@@ -52,7 +52,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 1979 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C và 19 chương trình Python của phần nhập môn được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 1980 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C và 19 chương trình Python của phần nhập môn được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -174,11 +174,13 @@ chinh_hop_app/
 │   └── tailwind.css            # Nguồn Tailwind CSS v4 (bảng màu @theme, các lớp @apply)
 ├── static/
 │   ├── css/app.css             # CSS đã biên dịch & nén (npm run build:css) — được commit
+│   ├── icon.svg, icon.png      # Biểu tượng trên tab trình duyệt và màn hình chính điện thoại
 │   ├── fonts/                  # Phông Inter, Geist Mono (kèm giấy phép OFL)
 │   └── js/
 │       ├── theme.js            # Bật/tắt chế độ tối
 │       ├── chay_python.js      # Chạy mã Python của người học trong Web Worker (Pyodide)
 │       ├── cham_bai.js         # So output, chấm bài tập
+│       ├── chon.js             # Ô chọn tự vẽ thay cho <select>
 │       ├── tien_trinh.js       # Lưu tiến trình học trong trình duyệt
 │       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
 ├── templates/
