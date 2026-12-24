@@ -1,4 +1,4 @@
-{# Phần đầu dùng chung. Biến: trang = 'trang_chu' | 'thu_vien' #}
+{# Phần đầu dùng chung. Biến: trang = 'trang_chu' | 'thu_vien' | 'bai_tap' #}
 <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
   <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
     <a href="{{ url_for('index') }}" class="flex items-center gap-3">
@@ -8,6 +8,7 @@
     <nav class="flex items-center gap-1">
       <a href="{{ url_for('index') }}" class="nav-link {% if trang == 'trang_chu' %}active{% endif %}">{{ t("Trang chủ") }}</a>
       <a href="{{ url_for('thuat_toan_khac') }}" class="nav-link {% if trang == 'thu_vien' %}active{% endif %}">{{ t("Bài học") }}</a>
+      <a href="{{ url_for('danh_sach_bai_tap') }}" class="nav-link {% if trang == 'bai_tap' %}active{% endif %}">{{ t("Bài tập") }}</a>
     </nav>
     <div class="ml-auto flex flex-wrap items-center gap-3">
       {% if nguoi_dung %}

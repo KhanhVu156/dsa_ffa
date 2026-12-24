@@ -1,16 +1,23 @@
 """Kiểm tra tính đúng của từng bài: chạy trên dữ liệu ngẫu nhiên rồi đối chiếu với một
 cách tính độc lập (vét cạn, thư viện chuẩn) hoặc với tính chất mà lời giải đúng phải có."""
 
+import ast
 import cmath
 import collections
+import ctypes
 import functools
 import heapq
+import html
+import io
 import itertools
 import math
 import random
+import re
+import shlex
+import urllib.parse
 
 from logic import liet_ke_chinh_hop, sinh_ke_tiep_chinh_hop_generator
-from . import an_bo_sung as an, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3
+from . import an_bo_sung as an, ch0_python as p0, ch0_nhap_mon as c0, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 
 KIEM_TRA = collections.defaultdict(list)     # khoá -> [(mô tả, số lần thử, hàm(rng) -> bool)]
@@ -129,6 +136,358 @@ def sudoku_dung(b, de):
     khoi = [{b[r + i][c + j] for i in range(3) for j in range(3)} for r in (0, 3, 6) for c in (0, 3, 6)]
     return (all(set(h) == du for h in b) and all(set(c) == du for c in zip(*b)) and all(k == du for k in khoi)
             and all(de[i][j] in (0, b[i][j]) for i in range(9) for j in range(9)))
+
+
+# ---------- Nhập môn Python ----------
+def _bieu_thuc_py(r, ten=()):
+    """Biểu thức không ngoặc, số chia khác 0."""
+    tu = [r.choice([r.randint(0, 50), *ten])]
+    for _ in range(r.randint(0, 6)):
+        tu += [r.choice(["+", "-", "*", "/", "//", "%"]), r.randint(1, 9)]
+    return tu
+
+
+@kt("py_bieu_thuc", "Khớp với eval của Python")
+def _(r):
+    tu = _bieu_thuc_py(r)
+    v, dung = p0.tinh(tu), eval(" ".join(map(str, tu)))
+    return v == dung and type(v) is type(dung)
+
+
+@kt("py_bien", "Khớp với việc chạy cùng đoạn mã bằng exec của Python")
+def _(r):
+    dong, co, that = [], [], {}
+    for _ in range(r.randint(1, 6)):
+        ten = r.choice("abc")
+        dong.append((ten, _bieu_thuc_py(r, co)[:3]))
+        co.append(ten)
+    exec("\n".join(f"{t} = {' '.join(map(str, v))}" for t, v in dong), {}, that)
+    return p0.chay_phep_gan(dong) == that
+
+
+@kt("py_chuoi", "Khớp với cách Python đọc chuỗi trong mã nguồn")
+def _(r):
+    ma = "".join(r.choice(["a", " ", "\\n", "\\t", "\\\\", "\\\"", "\\'"]) for _ in range(r.randint(0, 12)))
+    return "".join(p0.doc_chuoi(ma)) == ast.literal_eval(f'"{ma}"')
+
+
+@kt("py_khuon", "Khớp với str.format của Python")
+def _(r):
+    bien = {"a": r.randint(-99, 99), "b": round(r.uniform(-9, 9), 4), "c": xau(r, 5, "xyz'")}
+    khuon = "".join(r.choice(["{a}", "{b}", "{c}", "{b:.2f}", "{a:.1f}", "{c!r}", " va ", "x"]) for _ in range(r.randint(0, 8)))
+    return p0.dien_khuon(khuon, bien) == khuon.format(**bien)
+
+
+@kt("py_nhap", "Mở gói khớp với phép gán nhiều tên; đổi số khớp với int và float")
+def _(r):
+    v = [str(r.choice([r.randint(-99, 99), round(r.uniform(-9, 9), 2), "abc", "1e3"])) for _ in range(3)]
+    a, b, c = v
+    so = [p0.doi_ra_so(x) for x in v]
+    return p0.mo_goi(["a", "b", "c"], v) == {"a": a, "b": b, "c": c} and all((x == "abc") if y is None else y == float(x) and isinstance(y, int) == x.lstrip("-").isdecimal() for x, y in zip(v, so))
+
+
+@kt("py_tep", "Khớp với tệp trong bộ nhớ io.StringIO của Python")
+def _(r):
+    nd, che_do = xau(r, 20, "ab\n"), r.choice("rwa")
+    tep, that = p0.Tep(nd, che_do), io.StringIO("" if che_do == "w" else nd)
+    if che_do == "a":
+        that.seek(0, 2)
+    for _ in range(r.randint(1, 8)):
+        lenh = r.choice(["read", "readline", "seek"]) if che_do == "r" else r.choice(["write", "write", "seek"][:3 if che_do == "w" else 2])
+        x = {"seek": r.randint(0, len(tep.chu)), "write": xau(r, 4, "xy\n")}.get(lenh)
+        kq, dung = (getattr(t, lenh)(*[] if x is None else [x]) for t in (tep, that))
+        if lenh in ("read", "readline") and kq != dung or tep.vi_tri != that.tell():
+            return False
+    return tep.chu == that.getvalue()
+
+
+@kt("py_ham", "Khớp với công thức viết liền một dòng")
+def _(r):
+    t, c, n, q = (r.randint(-99, 99) for _ in range(4))
+    return p0.cau_do(t, c, n, q) == t + (c - n * (q / 2))
+
+
+@kt("py_logic", "Khớp với eval của Python trên biểu thức ngẫu nhiên")
+def _(r):
+    def sinh(sau):
+        x = r.random()
+        if sau == 0 or x < 0.3:
+            a, b = r.choice([(r.randint(0, 3), r.randint(0, 3)), (f'"{xau(r, 2, "ab")}"', f'"{xau(r, 2, "ab")}"')])
+            return r.choice([[True], [False], [a, r.choice(["==", "!=", "<", ">", "<=", ">="]), b]])
+        if x < 0.5:
+            return ["not"] + sinh(sau - 1)
+        t = sinh(sau - 1) + [r.choice(["and", "or"])] + sinh(sau - 1)
+        return ["(", *t, ")"] if r.random() < 0.6 else t
+    tu = sinh(4)
+    return p0.rut_gon(tu)[-1][0] is eval(" ".join(map(str, tu)))
+
+
+@kt("py_if", "Khớp với bảng tra theo dấu của hiệu; cửa khớp với từ điển")
+def _(r):
+    n, x, b = (r.randint(0, 5) for _ in range(3))
+    dau = lambda v: (v > 0) - (v < 0)
+    dung = [{1: "Nên đi xe con.", -1: "Không nên đi xe con.", 0: "Chưa quyết được."}[dau(x - n)],
+            {1: "Nhiều xe buýt quá.", -1: "Có lẽ đi xe buýt được.", 0: "Vẫn chưa quyết được."}[dau(b - x)], "Vậy thì đi xe buýt." if n > b else "Thôi, ở nhà."]
+    cua, chon = r.choice("123"), r.choice("123")
+    ket = {"11": "Rồng tỉnh giấc khi bạn lấy trứng.", "12": "Bạn rón rén đi qua và thoát ra ngoài.", "13": "Bạn đứng yên. Rồng vẫn ngủ.", "23": "Bạn lạc trong mê cung."}
+    return p0.chon_xe(n, x, b) == dung and p0.hai_canh_cua(cua, chon) == ket.get(cua + chon, "Bạn đụng đầu vào tường." if cua == "3" else "Bạn tìm thấy cây đèn và quay lại.")
+
+
+@kt("py_lap", "while, for và range cho cùng một dãy; tổng khớp sum()")
+def _(r):
+    g, b = r.randint(0, 60), r.randint(1, 9)
+    a = p0.day_bang_while(g, b)
+    return a == p0.day_bang_for(g, b) == list(range(0, g, b)) and p0.cong_don(a) == sum(a)
+
+
+@kt("py_danh_sach", "Khớp với chỉ số, cắt lát và join có sẵn; không làm mất món nào")
+def _(r):
+    a, kho = [xau(r, 3, "xyz", 1) for _ in range(r.randint(1, 8))], [xau(r, 3, "pqr", 1) for _ in range(r.randint(0, 5))]
+    can, tat_ca = r.randint(0, 12), a + kho[::-1]
+    i, d, c = r.randrange(-len(a), len(a)), r.randint(0, 9), r.randint(0, 9)
+    dung = p0.lay_mot(a, i) == a[i] and p0.cat_lat(a, d, c) == a[d:c] and p0.noi_chuoi("#", a) == "#".join(a)
+    n = max(len(a), min(can, len(tat_ca)))
+    return dung and p0.them_cho_du(a, kho, can) == tat_ca[:n] and kho[::-1] == tat_ca[n:]
+
+
+@kt("py_tu_dien", "Khớp với cách tìm trong danh sách các cặp và collections.Counter")
+def _(r):
+    ma, mon = ({r.choice(k): r.choice(v) for _ in range(4)} for k, v in (("abcde", "XYZT"), ("XYZT", "pqrs")))
+    t, tu = r.choice("abcdeg"), xau(r, 20, "abc")
+    dung = [b for x, y in ma.items() for z, b in mon.items() if x == t and y == z]
+    return p0.tra_hai_buoc(ma, mon, t, None) == (dung[0] if dung else None) and p0.dem_tu(tu) == collections.Counter(tu)
+
+
+@kt("py_lop", "Người thắng và số lượt khớp với công thức chia làm tròn lên")
+def _(r):
+    m1, s1, m2, s2 = (r.randint(1, 60) for _ in range(4))
+    a, b = p0.NhanVat("A", m1, s1), p0.NhanVat("B", m2, s2)
+    ca, cb = -(-m2 // s1), -(-m1 // s2)             # số đòn mỗi bên cần
+    return p0.dau(a, b) == ((a, 2 * ca - 1) if ca <= cb else (b, 2 * cb))
+
+
+@kt("py_ke_thua", "Lớp tìm được khớp với cách Python tra phương thức trên lớp thật")
+def _(r):
+    cha, co, that = {}, {}, {}
+    for t in "ABCDE":
+        cha[t], co[t] = r.choice([None, *that]), r.sample("xyz", r.randint(0, 2))
+        that[t] = type(t, (that[cha[t]],) if cha[t] else (), {m: t for m in co[t]})
+    t, m = r.choice("ABCDE"), r.choice("xyz")
+    lop, duong = p0.tim_phuong_thuc(t, cha, co, m)
+    mro = [k.__name__ for k in that[t].__mro__[:-1]]
+    return lop == getattr(that[t], m, None) and duong == (mro[:mro.index(lop) + 1] if lop else mro)
+
+
+@kt("py_tro_choi", "Đường đi khớp với việc tra bảng chuyển trạng thái")
+def _(r):
+    bang = {("sanh", "noi_dua"): "kho", ("sanh", "chay"): "thua", ("sanh", "danh"): "thua", ("kho", "417"): "hanh_lang", ("hanh_lang", "dat_nhe"): "cua_thoat", ("hanh_lang", "nem"): "thua"}
+    dung, hd = ["sanh"], [r.choice(["noi_dua", "417", "dat_nhe", "3", "chay", "nem", "9"][:r.randint(1, 7)]) for _ in range(r.randint(0, 12))]
+    for h in hd:
+        if dung[-1] not in ("thang", "thua"):
+            dung.append(("thang" if h == "3" else "thua") if dung[-1] == "cua_thoat" else bang.get((dung[-1], h), dung[-1]))
+    return p0.DongCo(p0.tao_ban_do(), "sanh").choi(hd) == dung
+
+
+@kt("py_kiem_thu", "Phòng đi đúng theo bản đồ ngẫu nhiên; bộ chạy test đếm đúng test hỏng")
+def _(r):
+    phong, ke = [p0.Phong(str(i)) for i in range(5)], [{h: r.randrange(5) for h in "NSEW" if r.random() < 0.6} for _ in range(5)]
+    for p, k in zip(phong, ke):
+        p.them_loi_di({h: phong[v] for h, v in k.items()})
+    i, h = r.randrange(5), r.choice("NSEW")
+    toi = phong[i].di(h)
+
+    def hong():
+        assert False
+    chon = [r.random() < 0.5 for _ in range(6)]
+    kq = [k for _, k in p0.chay_kiem_thu([(hong, int)[c] for c in chon])]
+    return (toi is None if h not in ke[i] else toi is phong[ke[i][h]]) and kq == [("failed", "passed")[c] for c in chon]
+
+
+@kt("py_tu_vung", "Các câu mẫu của sách cho đúng danh sách cặp; số và từ lạ được nhận ra")
+def _(r):
+    mau = {"go north": "verb direction", "kill the princess": "verb stop noun", "eat the bear": "verb stop noun", "bear IAS princess": "noun error noun",
+           "open the door and smack the bear in the nose": "error stop noun error error stop noun stop stop error"}
+    cau, loai = r.choice(list(mau.items()))
+    n = r.randint(0, 99999)
+    k = p0.quet(f"{cau} {n}")
+    return " ".join(x for x, _ in k) == loai + " number" and " ".join(str(x) for _, x in k) == f"{cau} {n}"
+
+
+@kt("py_cau", "Câu ghép từ ngữ pháp được phân tích đúng; câu thiếu phần thì báo lỗi")
+def _(r):
+    dem = lambda: r.choice(["", "the ", "in the ", "of "])
+    cn, dt, bn = r.choice(["", "bear", "princess"]), r.choice(["go", "eat", "kill"]), r.choice(["door", "north", "cabinet"])
+    phan = [dem() + x for x in (cn, dt, bn) if x]
+    c = p0.phan_tich(p0.quet(" ".join(phan)))
+    if (c.chu_ngu, c.dong_tu, c.bo_ngu) != (cn or "player", dt, bn):
+        return False
+    try:
+        p0.phan_tich(p0.quet(" ".join(phan[:-1])))
+        return False
+    except p0.LoiCuPhap:
+        return True
+
+
+@kt("py_web", "Giải mã khớp với urllib.parse; chữ người dùng không tạo được thẻ HTML")
+def _(r):
+    s = xau(r, 10, "a +%4<é&=")
+    d = {x: xau(r, 6, "ab <>&é+%") for x in ("name", "greet")}
+    trang = p0.phuc_vu("POST", "/hello", urllib.parse.urlencode(d))[1]
+    return p0.giai_ma_url(s) == urllib.parse.unquote_plus(s) and p0.tach_tham_so(urllib.parse.urlencode(d)) == d and trang == f"<h1>{html.escape(d['greet'], False)}, {html.escape(d['name'], False)}</h1>"
+
+
+# ---------- Nhập môn C ----------
+@kt("c_printf", "Khớp với phép định dạng % có sẵn của Python")
+def _(r):
+    gia_tri = {"d": lambda: r.randint(-999, 999), "f": lambda: round(r.uniform(-9, 9), 3), "s": lambda: xau(r, 5, "abc", 1), "c": lambda: r.choice("xyz")}
+    ma = [r.choice("dfsc%") for _ in range(r.randint(0, 6))]
+    khuon, ds = "".join(xau(r, 4, "ab ") + "%" + m for m in ma), [gia_tri[m]() for m in ma if m != "%"]
+    return c0.in_dinh_dang(khuon, [str(x) for x in ds]) == khuon % tuple(ds)
+
+
+@kt("c_kieu", "Khớp với các kiểu int8, uint8, int16, int32 thật của C (ctypes)")
+def _(r):
+    x = r.randint(-2 ** 40, 2 ** 40)
+    return all(c0.luu_vao_kieu(x, so_bit, dau)[0] == kieu(x).value for kieu, so_bit, dau in
+               ((ctypes.c_int8, 8, True), (ctypes.c_uint8, 8, False), (ctypes.c_int16, 16, True), (ctypes.c_int32, 32, True)))
+
+
+@kt("c_toan_tu", "Thương khớp cách cắt phần lẻ, dư khớp math.fmod, bit khớp &, |, ^")
+def _(r):
+    a, b = r.randint(-128, 127), r.choice([-1, 1]) * r.randint(1, 127)
+    bit = [int("".join(map(str, v)), 2) for v in c0.toan_tu_bit(a, b)]
+    return c0.chia_kieu_c(a, b) == (math.trunc(a / b), math.fmod(a, b)) and bit == [(a & b) % 256, (a | b) % 256, (a ^ b) % 256]
+
+
+@kt("c_if", "Khớp với cách tra khoảng điểm trong bảng mốc")
+def _(r):
+    d = r.choice([0, 5, 6.5, 8, 10, r.uniform(-2, 12)])
+    ten = ["Loại yếu", "Loại trung bình", "Loại khá", "Loại giỏi"][sum(d >= m for m in (5, 6.5, 8))] if 0 <= d <= 10 else "Điểm sai"
+    return c0.xep_loai(d) == ten
+
+
+@kt("c_switch", "Khớp với đoạn lệnh tính từ case khớp tới break đầu tiên")
+def _(r):
+    chon, br = r.randint(0, 5), [r.random() < 0.5 for _ in range(3)] + [True]
+    dau = chon - 1 if 1 <= chon <= 3 else 3
+    return c0.chay_switch(chon, [1, 2, 3], list("ABCD"), br) == list("ABCD")[dau:br.index(True, dau) + 1]
+
+
+@kt("c_while", "Khớp với cách xử lý số như chuỗi ký tự")
+def _(r):
+    n = r.randint(1, 10 ** r.randint(1, 18))
+    return c0.tach_chu_so(n) == (sum(map(int, str(n))), int(str(n)[::-1]), len(str(n)))
+
+
+@kt("c_for", "Tổng bảng nhân và số dấu sao khớp công thức", 40)
+def _(r):
+    h, c = r.randint(1, 15), r.randint(1, 15)
+    return sum(map(sum, c0.bang_nhan(h, c))) == h * (h + 1) * c * (c + 1) // 4 and "".join(c0.tam_giac_sao(h)) == "*" * (h * (h + 1) // 2)
+
+
+@kt("c_mang", "Khớp với list.insert của Python")
+def _(r):
+    a, x, du = day(r), r.randint(-20, 20), r.randint(1, 5)
+    vt, o = r.randint(0, len(a)), a + [0] * du
+    n = c0.chen_vao_mang(o, len(a), vt, x)
+    a.insert(vt, x)
+    return o == a + [0] * (du - 1) and n == len(a)
+
+
+@kt("c_chuoi", "Vùng đích là phần đầu của chuỗi nguồn và luôn có ký tự kết thúc")
+def _(r):
+    s, k = xau(r), r.randint(1, 15)
+    v = c0.chep_chuoi([*s, "\\0"], k)
+    n = c0.do_dai_chuoi(v)
+    return len(v) == k and "".join(v[:n]) == s[:k - 1]
+
+
+@kt("c_doi_so", "Khớp với shlex.split của Python")
+def _(r):
+    s = xau(r, 20, 'ab "')
+    s += '"' * (s.count('"') % 2)
+    return c0.tach_doi_so(s) == shlex.split(s)
+
+
+@kt("c_ham", "Bản sao không làm đổi biến gốc; con trỏ đổi chỗ được")
+def _(r):
+    a, b = r.randint(-99, 99), r.randint(-99, 99)
+    return c0.thu_hai_cach_doi_cho(a, b) == ([a, b], [b, a])
+
+
+@kt("c_pham_vi", "Khớp với math.factorial; biến static đếm đủ mọi lời gọi")
+def _(r):
+    ds, tinh = day(r, 5, 0, 20), {"so_lan_goi": 0}
+    return [c0.giai_thua(n, tinh) for n in ds] == [math.factorial(n) for n in ds] and tinh["so_lan_goi"] == sum(max(n, 1) for n in ds)
+
+
+@kt("c_con_tro", "Tổng khớp sum(), đảo khớp cách cắt dãy; các ô bên ngoài giữ nguyên")
+def _(r):
+    a = day(r, 20, it_nhat=1)
+    o = [7, 7] + a + [7]
+    return c0.tong_bang_con_tro(o, 2, len(a)) == sum(a) and c0.dao_bang_con_tro(o, 2, len(a) + 1) is None and o == [7, 7] + a[::-1] + [7]
+
+
+@kt("c_con_tro_ham", "Khớp với sorted() dùng khoá tương ứng")
+def _(r):
+    a = day(r, 20, 0, 99)
+    return (c0.sap_xep_theo(a, c0.tang) == sorted(a) and c0.sap_xep_theo(a, c0.giam) == sorted(a, reverse=True)
+            and c0.sap_xep_theo(a, c0.theo_hang_don_vi) == sorted(a, key=lambda x: x % 10))
+
+
+@kt("c_struct", "Vị trí trường và sizeof khớp với struct thật của C (ctypes)")
+def _(r):
+    kieu = {1: ctypes.c_int8, 2: ctypes.c_int16, 4: ctypes.c_int32, 8: ctypes.c_double}
+    co = [r.choice([1, 2, 4, 8]) for _ in range(r.randint(1, 8))]
+    S = type("S", (ctypes.Structure,), {"_fields_": [(f"f{i}", kieu[c]) for i, c in enumerate(co)]})
+    vi_tri, byte = c0.bo_cuc_struct(co)
+    return vi_tri == [getattr(S, f"f{i}").offset for i in range(len(co))] and len(byte) == ctypes.sizeof(S)
+
+
+@kt("c_heap", "Khối mới nằm ở đoạn trống đầu tiên đủ dài; các khối không đè lên nhau")
+def _(r):
+    lenh, giu, mau = [], {}, "." * 20
+    for ten in "abcdefgh":
+        if giu and r.random() < 0.4:
+            t = r.choice(sorted(giu))
+            mau = mau.replace(t, ".")
+            giu.pop(t)
+            lenh.append((t, 0))
+        so = r.randint(1, 8)
+        lenh.append((ten, so))
+        p = mau.find("." * so)
+        if p >= 0:
+            mau, giu[ten] = mau[:p] + ten * so + mau[p + so:], (p, so)
+    heap, con_giu, _ = c0.chay_lenh_bo_nho(lenh, 20)
+    return "".join(heap) == mau and con_giu == giu
+
+
+@kt("c_mang_dong", "Đủ phần tử đúng thứ tự; số lần chép khớp tổng các sức chứa cũ", 40)
+def _(r):
+    n = r.randint(1, 200)
+    for mo_rong in (c0.gap_doi, c0.them_bon_o):
+        o, so, chep = c0.them_lien_tiep(n, mo_rong)
+        cu, tong = 1, 0
+        while cu < n:
+            cu, tong = mo_rong(cu), tong + cu
+        if o[:so] != list(range(1, n + 1)) or (len(o), chep) != (cu, tong):
+            return False
+    return True
+
+
+@kt("c_nhap", "Khớp với biểu thức chính quy và int() của Python", 300)
+def _(r):
+    d = r.choice([xau(r, 6, "12 -+a"), str(r.randint(-2 ** 33, 2 ** 33)), str(r.choice([-1, 1]) * 2 ** 31)])
+    loi, so = c0.doc_so_nguyen(d)
+    dung = re.fullmatch(r" *[+-]?[0-9]+", d) is not None and -2 ** 31 <= int(d) < 2 ** 31
+    return (loi == "") == dung and (not dung or so == int(d))
+
+
+@kt("c_phong_thu", "Báo lỗi đúng khi một tổng dồn vượt giới hạn của int")
+def _(r):
+    a = [r.choice([r.randint(-9, 9), r.randint(-2 ** 31, 2 ** 31 - 1)]) for _ in range(r.randint(0, 6))]
+    tran = any(not -2 ** 31 <= t < 2 ** 31 for t in itertools.accumulate(a))
+    return c0.trung_binh(a) == ((-2, 0) if not a else (-1, 0) if tran else (0, sum(a) / len(a)))
 
 
 # ==================== Chương 1 ====================

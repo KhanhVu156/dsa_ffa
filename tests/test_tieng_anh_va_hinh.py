@@ -42,7 +42,7 @@ def test_trang_tieng_anh(c, khoa):
     assert r.status_code == 200 and '<html lang="en">' in r.text
     if khoa in DU_LIEU:
         return
-    trang = re.sub(r'(?s)<(?:script|style|a [^>]*hreflang|pre id="ma-(?:cpp|rs)").*?</(?:script|style|a|pre)>', "", r.text)
+    trang = re.sub(r'(?s)<(?:script|style|a [^>]*hreflang|pre id="ma-(?:bai|c|cpp|rs)").*?</(?:script|style|a|pre)>', "", r.text)
     assert con_viet(html.unescape(re.sub(r"<[^>]+>", "\n", trang))) == []
 
 

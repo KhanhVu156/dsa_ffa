@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import ipaddress
 import json
+import random
 import secrets
 import sqlite3
 import threading
@@ -27,6 +28,7 @@ from logic import (so_chinh_hop, liet_ke_chinh_hop,
                    kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
                    lay_phan_tu_cua_trang)
 from thuat_toan import CHUONG, DANH_MUC
+from thuat_toan.bai_tap import BAI_TAP, BAI_THEO_NHOM, bo_test
 from thuat_toan.bai_giang import BAI_GIANG, cac_ham, ma_khac, ma_nguon
 from thuat_toan.cau_hoi import tao_cau_hoi
 from thuat_toan.dich import dich, dich_ma
@@ -210,6 +212,9 @@ def tieu_de_bao_mat(tra_loi):
     tra_loi.headers['Content-Security-Policy'] = (
         f"default-src 'self'; script-src 'self' 'nonce-{g.get('nonce', '')}'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    if request.path == '/static/js/chay_python.js':     # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của Pyodide
+        cdn = 'https://cdn.jsdelivr.net/pyodide/'
+        tra_loi.headers['Content-Security-Policy'] = f"default-src 'none'; script-src {cdn} 'wasm-unsafe-eval'; connect-src {cdn}"
     tra_loi.headers['X-Content-Type-Options'] = 'nosniff'
     tra_loi.headers['Referrer-Policy'] = 'same-origin'
     if tra_loi.mimetype == 'text/html' and session.get('uid'):
@@ -411,8 +416,8 @@ def ngu_canh_danh_muc(khoa):
 def index():
     if 'n' in request.args:  # liên kết cũ /?n=..&k=.. từ khi trang chủ là trang chỉnh hợp
         return redirect(url_for('chinh_hop') + '?' + urlencode(list(request.args.items())))   # không đưa tham số lạ vào url_for
-    return render_template('index.html', chuong=CHUONG, danh_muc=DANH_MUC,
-                           bai_mau=BAI_GIANG['noi_bot'])
+    khoa_mau = random.choice(list(DANH_MUC))
+    return render_template('index.html', chuong=CHUONG, danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP))
 
 @app.route('/chinh-hop', methods=['GET', 'POST'])
 def chinh_hop():
@@ -713,6 +718,31 @@ def api_trace(khoa):
         return tra_loi
     except ValueError as e:
         return jsonify({"error": dich(str(e), ngon_ngu())}), 400
+
+# ==============================================================================
+# BÀI TẬP TỰ CHẤM
+# ==============================================================================
+@app.route('/bai-tap')
+def danh_sach_bai_tap():
+    return render_template('bai_tap.html', bai_tap=BAI_TAP, bai_theo_nhom=BAI_THEO_NHOM)
+
+@app.route('/bai-tap/<khoa>')
+def trang_bai_tap(khoa):
+    if khoa not in BAI_TAP:
+        abort(404)
+    thu_tu = list(BAI_TAP)
+    i, bai = thu_tu.index(khoa), BAI_TAP[khoa]
+    return render_template('bai_tap_chi_tiet.html', khoa=khoa, bai=bai, bai_tap=BAI_TAP,
+                           ten_nhom=next(ten for ten, ds in BAI_THEO_NHOM if khoa in ds),
+                           loi_giai=dich_ma(bai['loi_giai'], ngon_ngu()),
+                           bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
+
+@app.route('/api/exercises/<khoa>/tests')
+def api_bo_test(khoa):
+    """Bộ test ngẫu nhiên kèm output đúng (không cache). Mã của người học không bao giờ được gửi lên đây."""
+    if khoa not in BAI_TAP:
+        return loi_khong_co_bai(khoa)
+    return jsonify(tinh(bo_test, khoa, request.args.get('seed', type=int)))
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))

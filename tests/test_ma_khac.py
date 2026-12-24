@@ -1,20 +1,25 @@
-"""Bản C++ và Rust của mỗi bài phải biên dịch không cảnh báo và in ra đúng kết quả của mã Python."""
+"""Bản C, C++, Rust và chương trình Python đầy đủ của mỗi bài phải chạy không lỗi (biên dịch không cảnh báo) và in ra đúng kết quả của mã Python."""
 import heapq
 import os
 import re
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
 import logic
-from thuat_toan import DANH_MUC, an_bo_sung as an, ch1_co_ban as ch1, ch2_sap_xep as ch2, ch3_liet_ke as ch3
+from thuat_toan import DANH_MUC, an_bo_sung as an, ch0_nhap_mon as ch0, ch0_python as p0, ch1_co_ban as ch1, ch2_sap_xep as ch2, ch3_liet_ke as ch3
 from thuat_toan import ch4_mo_hinh as ch4, ch5_cau_truc as ch5, ch6_do_thi as ch6, ch7_cay as ch7
 
 THU_MUC = Path(__file__).parents[1] / "thuat_toan" / "ma_khac"
-LENH = {"cpp": ["g++", "-std=c++17", "-O1", "-Wall", "-Wextra", "-pthread"], "rs": ["rustc", "--edition", "2021", "-O"]}
+LENH = {"c": ["gcc", "-std=c11", "-O1", "-Wall", "-Wextra"],
+        "cpp": ["g++", "-std=c++17", "-O1", "-Wall", "-Wextra", "-pthread"], "rs": ["rustc", "--edition", "2021", "-O"]}
+DUOI = {k: ("py",) if k in p0.DANH_MUC else ("c",) if k in ch0.DANH_MUC else ("cpp", "rs") for k in DANH_MUC}
+VAO = {"py_nhap": "An\nhai\n", "py_if": "1\n2\n", "py_tro_choi": "noi_dua\n1\n417\n3\n"}      # chương trình có hỏi người dùng
+DOI_SO = {"py_nhap": ["5", "3"]}
 
 
 def hang_doi_chuan(so_may):
@@ -30,6 +35,44 @@ def hang_doi_chuan(so_may):
 
 # khoá -> biểu thức Python cho kết quả mà bản C++ và Rust phải in ra (so theo từng số / từ, bỏ dấu ngoặc và dấu phẩy)
 KY_VONG = {
+    'py_bieu_thuc': '["Bai toan dem ga: Ga mai:", p0.tinh([25, "+", 30, "/", 6]), "Ga trong:", p0.tinh([100, "-", 25, "*", 3, "%", 4]), 7 / 2, 7 // 2, 7 % 2, -7 // 2, 1024, 20, False, True]',
+    'py_bien': '["Co 100 xe va 30 tai xe.", "Hom nay 70 xe nam bai.", "Cho duoc 120 nguoi.", "Moi xe cho 3.0 khach.", 12, "7 3"]',
+    'py_chuoi': '["Nhay kep boc duoc nhay don: It\'s me", "Nhay don can them dau thoat: It\'s me", "Dong 1 Dong 2 Ten Tuoi An 20 Mot dau gach cheo nguoc: \\\\", "Ba dau nhay kep viet duoc nhieu dong * ke ca dau tab", "Python", "-" * 10, len(p0.doc_chuoi("a\\\\nb")), "\'a\\\\nb\'"]',
+    'py_khuon': '[p0.dien_khuon("Toi la {ten}, {tuoi} tuoi, cao {cao:.2f} m.", {"ten": "An", "tuoi": 20, "cao": 1.654}), "Nam sau toi 21 tuoi.", p0.dien_khuon("Dang tho: {ten!r}", {"ten": "An"}), "1 2 3 mot hai ba", "Toi la An, 20 tuoi.", "Pho mai con bo cuoi"]',
+    'py_nhap': '["Noi hai chuoi: 53 Cong hai so: 8 Ten ban la gi? Chao An!", "Tuoi? \'hai\' khong phai la so."]',
+    'py_tep': '(lambda t: [t.readline(), t.readline(), t.seek(0) or len(t.read()), "ky tu 1 dong mot 2 dong hai 3 dong ba", False])(p0.Tep("dong mot\\ndong hai\\ndong ba\\n", "r"))',
+    'py_ham': '[35, 74, 180, 50.0, p0.cau_do(35, 74, 180, 50), "Chao, An! Hello, Binh!", 5000000, 5000, 50]',
+    'py_logic': '["False True False", "True False", True, p0.rut_gon([3, "!=", 4, "and", "not", "(", "a", "!=", "b", "or", 5, "==", 5, ")"])[-1], 2, 5, False]',
+    'py_if': '["Nen di xe con. Phong toi co hai canh cua. Chon 1 hay 2? > Mot con rong dang ngu. 1: lay trung, 2: di vong qua > Ban thoat ra ngoai."]',
+    'py_lap': '["Qua: tao Qua: cam Qua: le", p0.day_bang_for(6, 1), "i cuoi cung: 6 0 tao 1 cam 2 le", [1, 2, 3, 4, 5, 6]]',
+    'py_danh_sach': '(lambda d: ["Them: be_trai Them: be_gai Them: chuoi Them: ngo", d[0], d[1], p0.lay_mot(d, -1), d.pop(), p0.noi_chuoi(" ", d), p0.noi_chuoi("#", p0.cat_lat(d, 3, 5)), [repr(x) for x in sorted(d)[:3]], True, 9])(p0.them_cho_du("tao cam qua dien_thoai den duong".split(), "ngay dem nhac dia ngo chuoi be_gai be_trai".split(), 10))',
+    'py_tu_dien': '["pho", p0.tra_hai_buoc({"Hue": "HUE"}, {"HUE": "bun bo"}, "Hue", None), "Ha Noi -> HN -> pho Hue -> HUE -> bun bo Da Nang -> DN -> mi quang", None, "khong co 2 False", [p0.dem_tu("banana")[c] for c in "ban"]]',
+    'py_lop': '["4.0 30 33", (lambda t: f"{t.ten} thang, con {t.mau} mau")(p0.dau(p0.NhanVat("An", 30, 7), p0.NhanVat("Rong", 40, 5))[0])]',
+    'py_ke_thua': '["Vang dang an Gau Gau nho 3 Gau nho True False"]',
+    'py_tro_choi': '["Bao tang luc nua dem. Bao ve chan duong ban. (noi_dua / chay) > Bao ve cuoi nga nghieng, ban lach vao kho. Cua kho can ma 3 chu so, duoc thu 10 lan. ma> Bip! Sai. ma> Cua mo. Co 5 canh cua. Chon cua nao? cua> Ket qua:", p0.DongCo(p0.tao_ban_do(), "sanh").choi(["noi_dua", "1", "417", "dat_nhe", "3"])[-1]]',
+    'py_kiem_thu': '["3 test, 0 hong"]',
+    'py_tu_vung': 'p0.quet("go THROUGH the door and kill 3 bear")',
+    'py_cau': '(lambda f: [str(f("eat the bear")), str(f("princess go north")), "Loi cu phap: can verb"])(lambda s: (lambda c: (c.chu_ngu, c.dong_tu, c.bo_ngu))(p0.phan_tich(p0.quet(s))))',
+    'py_web': '[p0.phuc_vu(*y) for y in (("GET", "/", ""), ("GET", "/hello?name=An", ""), ("POST", "/hello", "greet=Xin+chao&name=%3Cb%3EAn"), ("GET", "/abc", ""))]',
+    'c_printf': '[ch0.in_dinh_dang("Toi la %s, %d tuoi, cao %f m", ["An", "20", "1.65"]), "1.65 20 20"]',
+    'c_kieu': '[[ch0.luu_vao_kieu(300, b, d)[0] for b, d in ((8, True), (8, False), (16, True), (32, True))], "1 2 4 8 A 65 B"]',
+    'c_toan_tu': '[ch0.chia_kieu_c(-29, 5), "%.1f" % (-29 / 5), -29 & 5, -29 | 5, -29 ^ 5, "1 1 0 0 0 -25 6"]',
+    'c_if': '[ch0.xep_loai(d) for d in (9, 6.5, 4.9, 11, 5)]',
+    'c_switch': '[ch0.chay_switch(i, [1, 2, 3], ["Pha trà", "Pha cà phê", "Rót nước cam", "Báo không có món này"], [1, 0, 1, 1]) for i in (1, 2, 3, 4)]',
+    'c_while': '[ch0.tach_chu_so(2024), 1]',
+    'c_for': '[ch0.bang_nhan(4, 5), ch0.tam_giac_sao(4)]',
+    'c_mang': '(lambda o: [ch0.chen_vao_mang(o, 5, 1, 11), o][::-1] + [32, 8, 12])([10, 12, 13, 14, 20, 0, 0, 0])',
+    'c_chuoi': '(lambda v: [8, 9, "".join(v[:-1]), ch0.do_dai_chuoi(v), "abc 1"])(ch0.chep_chuoi([*"Xin chao", "\\0"], 6))',
+    'c_doi_so': '(lambda v: [len(v), v, 21])(ch0.tach_doi_so(\'./chao An "Tran Binh" 20\'))',
+    'c_ham': '[3, 103, ch0.thu_hai_cach_doi_cho(3, 7)[1]]',
+    'c_pham_vi': '(lambda t: [ch0.giai_thua(5, t), t["so_lan_goi"], ch0.giai_thua(5, t) and t["so_lan_goi"], "3 2 1"])({"so_lan_goi": 0})',
+    'c_con_tro': '(lambda a: [ch0.tong_bang_con_tro(a, 0, 5), a[0], a[2], a[2], ch0.dao_bang_con_tro(a, 0, 4) or a, 4])([23, 43, 12, 89, 2])',
+    'c_con_tro_ham': '[ch0.sap_xep_theo([41, 17, 30, 25, 8, 72], f) for f in (ch0.tang, ch0.giam, ch0.theo_hang_don_vi, ch0.tang)]',
+    'c_struct': '["An 25 20", ch0.bo_cuc_struct([1, 4, 1, 8])[0], len(ch0.bo_cuc_struct([1, 4, 1, 8])[1]), len(ch0.bo_cuc_struct([8, 4, 1, 1])[1])]',
+    'c_heap': '[[i * i for i in range(5)], "bonho"]',
+    'c_mang_dong': '(lambda o, so, _: [so, len(o), o[so - 1]])(*ch0.them_lien_tiep(20, ch0.gap_doi))',
+    'c_nhap': '["sai" if loi else so for loi, so in map(ch0.doc_so_nguyen, ["42", " -7", "12abc", "hello", "99999999999"])]',
+    'c_phong_thu': '[ch0.trung_binh([2000000000, 100000000, 50000000])[0], ch0.trung_binh([])[0], ch0.trung_binh([1, 2, 6])]',
     'euclid': 'ch1.ucln(48, 18)[0]',
     'mang_co_ban': '(lambda a: [ch1.tim_max(a), ch1.tim_min(a), ch1.dem_am(a), ch1.dao_nguoc_tai_cho(a)])([3, -1, 7, 0, -5, 9, 2])',
     'fizzbuzz': 'ch1.fizz_buzz(30)',
@@ -143,7 +186,7 @@ KY_VONG = {
     'phu_dinh': '(lambda e: [an.phu_dinh_an(7, e), an.phu_dinh_xap_xi_2(e), an.phu_dinh_tham_lam_bac(7, e), an.phu_dinh_toi_uu(7, e)])([(0, 1), (0, 2), (1, 3), (2, 3), (3, 4), (4, 5), (4, 6), (5, 6)])',
     'da_luong': '(lambda C: [sum(map(sum, C)), C[59][:5], an.sap_xep_tron_da_luong([i * 7919 % 1009 for i in range(1000)])[::100]])(an.nhan_ma_tran_da_luong([[(i * j + i) % 10 for j in range(60)] for i in range(60)], [[(i + 2 * j) % 10 for j in range(60)] for i in range(60)]))',
 }
-TEN = {"logic": logic, "an": an, "ch1": ch1, "ch2": ch2, "ch3": ch3, "ch4": ch4, "ch5": ch5, "ch6": ch6, "ch7": ch7,
+TEN = {"logic": logic, "an": an, "ch0": ch0, "p0": p0, "ch1": ch1, "ch2": ch2, "ch3": ch3, "ch4": ch4, "ch5": ch5, "ch6": ch6, "ch7": ch7,
        "hang_doi_chuan": hang_doi_chuan}
 
 
@@ -153,8 +196,13 @@ def phang(x):
     return re.sub(r"\binf\b", "1000000000", re.sub(r"[\[\],]", " ", str(x))).split()
 
 
-def test_du_hai_ngon_ngu_cho_moi_bai():
-    assert {f.name for f in THU_MUC.iterdir()} == {f"{k}.{d}" for k in DANH_MUC for d in LENH}
+def so_loi(khoa, chay):
+    dung = phang(eval(KY_VONG[khoa], dict(TEN)))
+    return None if chay.returncode == 0 and phang(chay.stdout) == dung else f"{khoa}: in {chay.stdout[:200]!r}, cần {dung[:40]} {chay.stderr[-300:]}"
+
+
+def test_du_ngon_ngu_cho_moi_bai():
+    assert {f.name for f in THU_MUC.iterdir()} == {f"{k}.{d}" for k in DANH_MUC for d in DUOI[k]}
     assert set(KY_VONG) == set(DANH_MUC)
 
 
@@ -170,9 +218,14 @@ def test_chay_giong_python(duoi, tmp_path):
             return f"{khoa}: {bien_dich.stderr[:500]}"
         chay = subprocess.run([str(tep)], capture_output=True, text=True, timeout=60)
         tep.unlink()
-        dung = phang(eval(KY_VONG[khoa], dict(TEN)))
-        return None if chay.returncode == 0 and phang(chay.stdout) == dung else f"{khoa}: in {chay.stdout[:200]!r}, cần {dung[:40]}"
+        return so_loi(khoa, chay)
 
     with ThreadPoolExecutor(max(2, (os.cpu_count() or 2) - 2)) as ex:
-        loi = [x for x in ex.map(thu, KY_VONG) if x]
+        loi = [x for x in ex.map(thu, [k for k in KY_VONG if duoi in DUOI[k]]) if x]
     assert not loi, "\n".join(loi)
+
+
+@pytest.mark.parametrize("khoa", p0.DANH_MUC)
+def test_chuong_trinh_python(khoa):
+    chay = subprocess.run([sys.executable, "-I", "-W", "error", str(THU_MUC / f"{khoa}.py"), *DOI_SO.get(khoa, [])], input=VAO.get(khoa, ""), capture_output=True, text=True, timeout=30)
+    assert so_loi(khoa, chay) is None

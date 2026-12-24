@@ -3,7 +3,7 @@
   <head>
     {% include "_dau_html.html" %}
     <title>{{ t("Học thuật toán") }}</title>
-    <meta name="description" content="{{ danh_muc|length }} {{ t("bài học thuật toán và cấu trúc dữ liệu cho sinh viên: ý tưởng, mô phỏng 2D, mã Python, C++ và Rust.") }}" />
+    <meta name="description" content="{{ danh_muc|length }} {{ t("bài học Python, C, thuật toán và cấu trúc dữ liệu cho sinh viên: ý tưởng, mô phỏng 2D, mã nguồn và bài tập tự chấm.") }}" />
   </head>
   <body>
     {% set trang = 'trang_chu' %}
@@ -15,7 +15,7 @@
         <div>
           <h1 class="text-4xl leading-tight font-semibold tracking-[-0.03em] text-balance text-slate-900 sm:text-5xl sm:leading-[1.1] dark:text-white">{{ t("Học thuật toán bằng cách tự chạy thử") }}</h1>
           <p class="mt-5 max-w-xl text-lg leading-relaxed text-slate-800 dark:text-slate-200">
-            {{ danh_muc|length }} {{ t("bài học miễn phí cho sinh viên. Mỗi bài có ý tưởng, mã giả, mã Python, C++ và Rust, mô phỏng 2D từng bước với dữ liệu của bạn và câu hỏi luyện tập ngẫu nhiên.") }}
+            {{ danh_muc|length }} {{ t("bài học miễn phí cho sinh viên. Học lập trình Python và C từ đầu, rồi tới thuật toán. Mỗi bài có ý tưởng, mã giả, mã nguồn, mô phỏng 2D từng bước với dữ liệu của bạn và câu hỏi luyện tập ngẫu nhiên.") }}
           </p>
           <div class="mt-8 flex flex-wrap gap-3">
             <a id="hoc-tiep" href="{{ url_for('thuat_toan_khac') }}" data-chu="{{ t('Học tiếp bài gần nhất') }}" class="btn-control btn-primary px-6 py-3">{{ t("Dùng thử miễn phí") if co_tai_khoan and not nguoi_dung else t("Bắt đầu từ bài 1") }}</a>
@@ -27,10 +27,10 @@
         </div>
 
         <article class="card overflow-hidden p-6">
-          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t(danh_muc['noi_bot'][0]) }}</h2>
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t(danh_muc[khoa_mau][0]) }}</h2>
           <p class="mt-2 leading-relaxed text-slate-600 dark:text-slate-300">{{ t(bai_mau[0]) }}</p>
-          <div id="mh-mau" class="mh mt-4" aria-hidden="true" data-url="{{ url_for('api_trace', khoa='noi_bot') }}"></div>
-          <a class="mt-4 inline-block font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('thuat_toan_khac', algo='noi_bot') }}#mo-phong">{{ t("Mở mô phỏng này") }}</a>
+          <div id="mh-mau" class="mh mt-4 h-80 overflow-hidden [&_*]:[scrollbar-width:none]" aria-hidden="true" data-khoa="{{ khoa_mau }}" data-url="{{ url_for('api_trace', khoa=khoa_mau) }}"></div>
+          <a class="mt-4 inline-block font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('thuat_toan_khac', algo=khoa_mau) }}#mo-phong">{{ t("Mở mô phỏng này") }}</a>
         </article>
       </div></section>
 
@@ -51,6 +51,15 @@
           </div>
           {% endfor %}
         </div>
+      </section>
+
+      <!-- ============ BÀI TẬP ============ -->
+      <section class="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-t border-slate-200 py-12 dark:border-slate-800">
+        <div>
+          <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Tự viết mã, máy chấm ngay") }}</h2>
+          <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_bai_tap }} {{ t("bài tập có bộ test ngẫu nhiên. Viết Python ngay trên trang, hoặc dùng ngôn ngữ khác rồi dán output để so.") }}</p>
+        </div>
+        <a href="{{ url_for('danh_sach_bai_tap') }}" class="btn-control px-6 py-3">{{ t("Làm bài tập") }}</a>
       </section>
 
       <!-- ============ SỐ LIỆU ĐỐI CHIẾU ============ -->
@@ -77,21 +86,23 @@
       </section>
 
       <footer class="border-t border-slate-200 py-8 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        {{ t("Nội dung theo giáo trình INT1306 (PTIT) và Algorithms Notes for Professionals. Thực hiện") }}: Vũ Duy Khánh.
+        {{ t("Nội dung theo giáo trình INT1306 (PTIT), Algorithms Notes for Professionals, Learn Python The Hard Way và Learn C the Hard Way; bài tập theo 300 bài code thiếu nhi. Thực hiện") }}: Vũ Duy Khánh.
       </footer>
       </div>
     </main>
     <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
     <script src="{{ url_for('static', filename='js/mo_hinh.js') }}"></script>
     <script nonce="{{ g.nonce }}">
-      // Bài mẫu tự chạy lặp lại; người tắt chuyển động chỉ thấy một hình tĩnh
+      // Bài mẫu (ngẫu nhiên mỗi lần mở trang) tự chạy lặp lại; người tắt chuyển động chỉ thấy một hình tĩnh
       (async () => {
         const khung = document.getElementById("mh-mau");
-        const kq = await (await fetch(khung.dataset.url)).json();
-        const buoc = moHinh.ghep(kq.steps).filter((b) => b.hinh.a);
+        const tra = await fetch(khung.dataset.url);
+        if (!tra.ok) { khung.hidden = true; return; }
+        const kq = await tra.json(), moi = moHinh.ghep(kq.steps), coHinh = moi.filter((b) => b.draw && Object.keys(b.draw).length);
+        const buoc = coHinh.length > 1 ? coHinh : moi;      // bài chỉ có biến số thì vẽ các thanh số
         const tinh = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        let i = 0;
-        const hien = () => { if (!document.hidden) { moHinh.ve(khung, buoc[i], kq.index, "noi_bot"); i = (i + 1) % buoc.length; } };
+        let i = tinh ? buoc.length >> 1 : 0;
+        const hien = () => { if (!document.hidden) { moHinh.ve(khung, buoc[i], kq.index, khung.dataset.khoa); i = (i + 1) % buoc.length; } };
         hien();
         if (!tinh) setInterval(hien, 500);
       })();

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t(bai.ten) }} · {{ t("Bài tập lập trình") }}</title>
+  </head>
+  <body>
+    {% set trang = 'bai_tap' %}
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+      <section class="card p-6">
+        <p class="text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('danh_sach_bai_tap') }}">← {{ t("Tất cả bài tập") }}</a></p>
+        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(bai.ten) }} <span data-xong="{{ khoa }}" class="text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã làm đúng") }}</span></span></h1>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t(ten_nhom) }} · {{ t("Nguồn") }}: {{ t("300 bài code thiếu nhi, bài") }} {{ bai.so }}</p>
+        <p class="mt-5 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai.de) }}</p>
+        <dl class="mt-5 grid gap-5 md:grid-cols-2">
+          <div><dt class="font-semibold text-slate-900 dark:text-white">Input</dt><dd class="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai.vao) }}</dd></div>
+          <div><dt class="font-semibold text-slate-900 dark:text-white">Output</dt><dd class="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai.ra) }}</dd></div>
+        </dl>
+        {% for vao, ra in bai.mau %}
+        <div class="mt-5 grid gap-4 md:grid-cols-2">
+          <div class="min-w-0"><p class="label">{{ t("Ví dụ input") }}{% if bai.mau|length > 1 %} {{ loop.index }}{% endif %}</p><pre tabindex="0" class="ma-khoi max-h-60">{{ "\n" ~ vao }}</pre></div>
+          <div class="min-w-0"><p class="label">{{ t("Ví dụ output") }}{% if bai.mau|length > 1 %} {{ loop.index }}{% endif %}</p><pre tabindex="0" class="ma-khoi max-h-60">{{ "\n" ~ ra }}</pre></div>
+        </div>
+        {% endfor %}
+      </section>
+
+      <section class="card px-6 pt-1 pb-6">
+        <div class="tab-list" role="tablist" aria-label="{{ t('Cách làm bài') }}">
+          <button type="button" role="tab" id="tab-python" data-cach aria-controls="cach-python" aria-selected="true">{{ t("Viết Python tại đây") }}</button>
+          <button type="button" role="tab" id="tab-dan" data-cach aria-controls="cach-dan" aria-selected="false" tabindex="-1">{{ t("Ngôn ngữ khác: dán output") }}</button>
+        </div>
+
+        <div id="cach-python" role="tabpanel" aria-labelledby="tab-python" class="mt-5">
+          <label class="label" for="ma">{{ t("Mã Python của bạn") }}</label>
+          <textarea id="ma" class="field font-mono text-[13px] leading-relaxed" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="ma-ghi-chu"></textarea>
+          <p id="ma-ghi-chu" class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Đọc dữ liệu bằng input(), in kết quả bằng print() và không in thêm lời dẫn. Mã chạy trong trình duyệt của bạn, không gửi lên máy chủ. Lần chạy đầu cần tải khoảng 10 MB. Nhấn Esc rồi Tab để rời ô soạn mã.") }}</p>
+          <details class="mt-4">
+            <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">{{ t("Chạy thử với input tự nhập") }}</summary>
+            <label class="sr-only" for="vao-thu">{{ t("Input tự nhập") }}</label>
+            <textarea id="vao-thu" class="field mt-2 font-mono" rows="4" spellcheck="false">{{ "\n" ~ bai.mau[0][0] }}</textarea>
+            <button type="button" id="chay-thu" class="btn-control mt-2">{{ t("Chạy thử") }}</button>
+          </details>
+          <button type="button" id="cham" class="btn-control btn-primary mt-4 px-6">{{ t("Chấm bài") }}</button>
+          <p id="trang-thai" role="status" class="mt-4 font-medium text-slate-900 dark:text-white"></p>
+          <div id="ket-qua" class="mt-3 text-sm"></div>
+        </div>
+
+        <div id="cach-dan" role="tabpanel" aria-labelledby="tab-dan" class="mt-5" hidden>
+          <p class="max-w-[72ch] text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Viết chương trình bằng C, C++, Rust hoặc ngôn ngữ bất kỳ trên máy của bạn. Chạy nó với từng input dưới đây, dán output vào ô bên cạnh rồi bấm So output.") }}</p>
+          <div id="cac-test" class="mt-4"></div>
+          <div class="flex flex-wrap gap-3">
+            <button type="button" id="so-output" class="btn-control btn-primary px-6">{{ t("So output") }}</button>
+            <button type="button" id="doi-test" class="btn-control">{{ t("Lấy bộ test khác") }}</button>
+          </div>
+          <p id="trang-thai-dan" role="status" class="mt-4 font-medium text-slate-900 dark:text-white"></p>
+        </div>
+      </section>
+
+      <details class="card p-6">
+        <summary class="cursor-pointer font-semibold text-slate-900 dark:text-white">{{ t("Xem lời giải mẫu bằng Python") }}</summary>
+        <pre tabindex="0" class="ma-khoi mt-4"><code>{{ loi_giai }}</code></pre>
+      </details>
+
+      <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
+        {% if bai_truoc %}<a href="{{ url_for('trang_bai_tap', khoa=bai_truoc) }}" class="btn-control">← {{ t(bai_tap[bai_truoc].ten) }}</a>{% endif %}
+        {% if bai_sau %}<a href="{{ url_for('trang_bai_tap', khoa=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ t(bai_tap[bai_sau].ten) }} →</a>{% endif %}
+      </nav>
+    </main>
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/cham_bai.js') }}"></script>
+    <script nonce="{{ g.nonce }}">
+      trangBaiTap({
+        khoa: {{ khoa|tojson }},
+        url: {{ url_for('api_bo_test', khoa=khoa, lang=lang)|tojson }},
+        urlWorker: {{ url_for('static', filename='js/chay_python.js')|tojson }},
+        chu: {{ {
+          'chuaCoMa': t("Hãy viết mã trước khi chạy."), 'dangTai': t("Đang tải Python, lần đầu có thể mất nửa phút…"), 'dangChay': t("Đang chạy…"),
+          'hongTai': t("Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại, hoặc dùng cách dán output."), 'quaLau': t("Chạy quá 5 giây nên đã bị dừng. Hãy xem lại các vòng lặp."),
+          'coLoi': t("chương trình bị lỗi"), 'chayXong': t("Đã chạy xong."), 'loi': t("Lỗi"), 'viDu': t("ví dụ"), 'dung': t("Khớp"),
+          'saiDong': t("Sai từ dòng {1} của output"), 'mong': t("Output đúng"), 'cuaBan': t("Output của bạn"), 'khongCoDong': t("(không có dòng này)"),
+          'datHet': t("Đúng {1}/{2} test. Bài đã được đánh dấu hoàn thành."), 'datMotPhan': t("Đúng {1}/{2} test."),
+          'danOutput': t("Dán output"), 'chuaDan': t("Chưa có output."), 'chep': t("Chép input"), 'daChep': t("Đã chép")
+        }|tojson }},
+      });
+    </script>
+  </body>
+</html>

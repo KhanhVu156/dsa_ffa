@@ -7,7 +7,7 @@ import re
 
 from logic import so_chinh_hop, liet_ke_chinh_hop
 from . import DANH_MUC, CHUONG
-from . import an_bo_sung as an, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3
+from . import an_bo_sung as an, ch0_python as p0, ch0_nhap_mon as c0, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 from .bai_giang import BAI_GIANG
 from .dich import dich
@@ -19,7 +19,9 @@ TINH_TAY = {}     # khoá -> hàm(rng) -> (câu hỏi, đáp án đúng, [phươ
 _GAN_GIONG = [{"huffman", "huffman_dong"}, {"cai_tui", "cai_tui_qhd", "chia_hai"}, {"hau", "hau_csp", "chinh_hop", "tap_con"},
               {"luy_thua", "luy_thua_mod", "fib_ma_tran", "truy_hoi"}, {"sap_xep_tron", "tron_day", "da_luong"},
               {"lcs", "xau_con_chung", "edit", "dtw"}, {"hoat_dong", "lap_lich_trong_so"}, {"doi_tien", "may_ban_ve"},
-              {"dijkstra", "a_sao", "a_sao_ngau_nhien"}, {"min_max", "mang_co_ban"}, {"to_mau", "lich_thi", "tinh_chat"}]
+              {"dijkstra", "a_sao", "a_sao_ngau_nhien"}, {"min_max", "mang_co_ban"}, {"c_con_tro_ham", "noi_bot", "bon_sap_xep"}, {"to_mau", "lich_thi", "tinh_chat"},
+              {"py_khuon", "c_printf"}, {"py_if", "c_if"}, {"py_lap", "c_for", "c_while"}, {"py_ham", "c_ham", "c_pham_vi"}, {"py_nhap", "c_doi_so"},
+              {"py_bieu_thuc", "c_toan_tu"}, {"py_chuoi", "c_chuoi"}]
 
 
 def hoi(khoa):
@@ -69,6 +71,358 @@ def _lien_thong(r, n, them=2, ts=True):
     while len(e) < min(n - 1 + them, n * (n - 1) // 2):
         e.add(tuple(sorted(r.sample(range(n), 2))))
     return [(u, v, r.randint(1, 9)) if ts else (u, v) for u, v in sorted(e)]
+
+
+# ==================== Nhập môn Python ====================
+@hoi("py_bieu_thuc")
+def _(r):
+    a, b, c, d = r.randint(20, 60), r.randint(2, 9), r.randint(2, 9), r.randint(2, 5)
+    if r.random() < 0.4:
+        a, b = r.randint(11, 50), r.randint(3, 9)
+        return f"Trong Python 3, {a} // {b} và {a} % {b} lần lượt bằng bao nhiêu?", f"{a // b}, {a % b}", [f"{a % b}, {a // b}", f"{a / b:.2f}, {a % b}", f"{a // b + 1}, {a % b}"], f"{a} = {b} · {a // b} + {a % b}."
+    v = p0.tinh([a, "-", b, "*", c, "%", d])
+    return f"Trong Python, {a} - {b} * {c} % {d} bằng bao nhiêu?", v, [(a - b) * c % d, a - b * (c % d)], f"Nhân và chia dư cùng mức, làm từ trái sang phải: {b} * {c} = {b * c}, {b * c} % {d} = {b * c % d}, rồi mới trừ."
+
+
+@hoi("py_bien")
+def _(r):
+    a, b = khac(r, 2, 2, 9)
+    dong = r.choice([[("x", [a]), ("y", ["x"]), ("x", ["x", "+", b])], [("x", [a]), ("y", ["x", "+", b]), ("x", ["y", "*", 2])], [("x", [a]), ("y", [b]), ("x", ["y"]), ("y", ["x"])]])
+    k = p0.chay_phep_gan(dong)
+    viet = lambda x, y: f"x = {x}, y = {y}"
+    ma = "; ".join(f"{t} = {' '.join(map(str, v))}" for t, v in dong)
+    return f"Chạy lần lượt: {ma}. Cuối cùng x và y là gì?", viet(k["x"], k["y"]), [viet(k["y"], k["x"]), viet(a, b), viet(k["x"], k["x"]), viet(a + b, a + b), viet(b, a)], "Vế phải được tính với giá trị lúc đó; gán lại x không làm y đổi theo."
+
+
+@hoi("py_chuoi")
+def _(r):
+    ma = "".join(r.choice(["ab", "c", "\\n", "\\t", "\\\\", '\\"']) for _ in range(4)) + "\\n"
+    return f'len("{ma}") bằng bao nhiêu?', len(p0.doc_chuoi(ma)), [len(ma)], "Mỗi cặp gồm dấu gạch chéo ngược và ký tự sau nó chỉ là một ký tự trong chuỗi."
+
+
+@hoi("py_khuon")
+def _(r):
+    ten, x = r.choice(["An", "Binh", "Chi"]), r.randint(100, 999) / 100
+    if r.random() < 0.5:
+        return f'Cho ten = "{ten}". Lệnh print(f"Chao {{ten!r}}") in ra gì?', p0.dien_khuon("Chao {ten!r}", {"ten": ten}), [f"Chao {ten}", "Chao ten", "Chao {ten!r}"], "!r in dạng thô nên có cả dấu nháy."
+    return f'Cho x = {x}. Lệnh print(f"x la {{x:.1f}}") in ra gì?', p0.dien_khuon("x la {x:.1f}", {"x": x}), [f"x la {x}", "x la {x:.1f}", f"x la {int(x)}", f"x la {x:.3f}"], ".1f giữ một chữ số sau dấu chấm."
+
+
+@hoi("py_nhap")
+def _(r):
+    a, b = khac(r, 2, 1, 9)
+    if r.random() < 0.5:
+        return f'Chạy python cong.py {a} {b} với script, a, b = argv. Biểu thức a + b cho kết quả gì?', f'"{a}{b}"', [str(a + b), f'"{a + b}"', "TypeError"], "Đối số dòng lệnh luôn là chuỗi, nên + là nối chuỗi. Muốn cộng số phải dùng int(a) + int(b)."
+    n, m = khac(r, 2, 1, 4)
+    ten = ", ".join(["script"] + list("abcd")[:n])
+    return f"Chương trình có dòng {ten} = argv nhưng chỉ được chạy với {m} đối số sau tên tệp. Điều gì xảy ra?", "ValueError", ["Các tên thừa bằng None", "Các giá trị thừa bị bỏ qua", "NameError"], f"Có {n + 1} tên nhưng argv có {m + 1} giá trị."
+
+
+@hoi("py_tep")
+def _(r):
+    dong = r.sample(["mot", "hai", "ba", "bon", "nam"], 3)
+    nd = "".join(d + "\n" for d in dong)
+    if r.random() < 0.5:
+        k = r.randint(1, 3)
+        t = p0.Tep(nd, "r")
+        for _ in range(k):
+            t.readline()
+        return f"Tệp có ba dòng: {', '.join(dong)}. Sau khi gọi readline {k} lần rồi gọi read, kết quả của read là gì?", repr(t.read()), [repr(nd), repr(dong[-1] + "\n"), repr(""), repr(nd[len(dong[0]) + 1:])], "read đọc từ vị trí hiện tại tới hết tệp."
+    che_do = r.choice("wa")
+    t = p0.Tep(nd, che_do)
+    t.write("moi\n")
+    return f'Tệp có ba dòng: {", ".join(dong)}. Mở bằng chế độ "{che_do}", ghi "moi\\n" rồi đóng. Tệp còn mấy dòng?', t.chu.count("\n"), [1, 4, 3], 'Chế độ "w" xoá sạch nội dung cũ, chế độ "a" ghi tiếp vào cuối.'
+
+
+@hoi("py_ham")
+def _(r):
+    a, b, c, d = r.randint(1, 20), r.randint(20, 50), r.randint(2, 9), 2 * r.randint(1, 9)
+    v = p0.cong(a, p0.tru(b, p0.nhan(c, d // 2)))
+    if r.random() < 0.3:
+        return f"def f(x): print(x + {c}). Sau dòng kq = f({a}), biến kq bằng gì?", "None", [a + c, a, f"f({a})"], "Hàm in ra màn hình nhưng không có return nên trả về None."
+    return f"cong(a, b), tru(a, b), nhan(a, b), chia(a, b) là bốn hàm cộng, trừ, nhân, chia. cong({a}, tru({b}, nhan({c}, chia({d}, 2)))) bằng bao nhiêu?", v, [a + (b - c) * d // 2, a - b + c * d // 2], f"Từ trong ra ngoài: {d // 2}, {c * d // 2}, {b - c * d // 2}, {v}."
+
+
+@hoi("py_logic")
+def _(r):
+    ve = lambda: r.choice([[True], [False], [r.randint(1, 3), r.choice(["==", "!=", "<"]), r.randint(1, 3)], ['"a"', r.choice(["==", "!="]), r.choice(['"a"', '"b"'])]])
+    tu = ve() + [r.choice(["and", "or"]), "not", "("] + ve() + [r.choice(["and", "or"])] + ve() + [")"]
+    b = p0.rut_gon(tu)
+    viet = lambda t: " ".join(map(str, t)).replace("( ", "(").replace(" )", ")")
+    return f"Biểu thức {viet(tu)} cho kết quả gì?", str(b[-1][0]), [str(not b[-1][0])], f"Sau khi tính phép so sánh: {viet(b[0])}. Tính xong ngoặc: {viet(b[1])}."
+
+
+@hoi("py_if")
+def _(r):
+    n, x, b = (r.choice([10, 20, 30]) for _ in range(3))
+    k = p0.chon_xe(n, x, b)
+    if r.random() < 0.5:
+        return f"Hàm chon_xe trong bài trả về câu đầu tiên là gì khi nguoi = {n}, xe_con = {x}, xe_buyt = {b}?", k[0], ["Nên đi xe con.", "Không nên đi xe con.", "Chưa quyết được.", "Thôi, ở nhà."], "Xét từ trên xuống và dừng ở điều kiện đúng đầu tiên."
+    d = r.randint(1, 10)
+    dem = sum(d >= m for m in (3, 5, 8))
+    return f"Cho x = {d}. Ba lệnh viết rời nhau: if x >= 3, if x >= 5, if x >= 8, mỗi lệnh in một dòng. Có mấy dòng được in?", dem, [min(dem, 1), 3], "Các if viết rời nhau được xét độc lập, khác với elif."
+
+
+@hoi("py_lap")
+def _(r):
+    a, b, c = r.randint(0, 4), r.randint(8, 20), r.randint(1, 4)
+    if r.random() < 0.5:
+        k = list(range(a, b, c))
+        return f"list(range({a}, {b}, {c})) có bao nhiêu phần tử?", len(k), [b - a, (b - a) // c], f"Dãy là {ds(k)}; không có {b}."
+    g = p0.day_bang_while(b, c)
+    return f"i = 0; while i < {b}: i = i + {c}. Khi vòng lặp dừng, i bằng bao nhiêu?", g[-1] + c, [b, g[-1]], f"Vòng cuối cùng bắt đầu với i = {g[-1]}, rồi i tăng thêm {c}."
+
+
+@hoi("py_danh_sach")
+def _(r):
+    a = r.sample(["gau", "ho", "meo", "cho", "voi", "khi", "cao"], 6)
+    if r.random() < 0.5:
+        i = r.choice([-3, -2, -1, 1, 2, 3])
+        return f"day = {ds(a)}. day[{i}] là gì?", p0.lay_mot(a, i), [a[i - 1], a[(i + 1) % 6], a[0]], "Chỉ số bắt đầu từ 0; chỉ số âm đếm từ cuối, −1 là phần tử cuối."
+    d, c = r.randint(0, 2), r.randint(3, 5)
+    k = p0.cat_lat(a, d, c)
+    return f"day = {ds(a)}. day[{d}:{c}] là gì?", ds(k), [ds(a[d:c + 1]), ds(a[d + 1:c + 1]), ds(a[d:c - 1])], f"Lấy từ chỉ số {d} tới {c - 1}, không có phần tử ở chỉ số {c}."
+
+
+@hoi("py_tu_dien")
+def _(r):
+    k = r.sample("abcdef", 3)
+    v = khac(r, 3, 1, 9)
+    d, hoi_k = dict(zip(k, v)), r.choice("abcdef")
+    if r.random() < 0.5:
+        s = "".join(r.choice("abc") for _ in range(7))
+        c = s[0]
+        return f"Đếm chữ trong {s!r} bằng dem[c] = dem.get(c, 0) + 1. Cuối cùng dem[{c!r}] bằng bao nhiêu?", p0.dem_tu(s)[c], [], "Mỗi lần gặp chữ đó, số đếm tăng 1; lần đầu tính từ 0."
+    return f"d = {d}. d.get({hoi_k!r}, 0) bằng bao nhiêu?", d.get(hoi_k, 0), [0, *v], "get trả về giá trị của khoá, hoặc giá trị mặc định khi không có khoá."
+
+
+@hoi("py_lop")
+def _(r):
+    m1, s1, m2, s2 = r.randint(10, 30), r.randint(3, 9), r.randint(10, 30), r.randint(3, 9)
+    if r.random() < 0.4:
+        return f"a = NhanVat('A', {m1}, {s1}); b = NhanVat('B', {m2}, {s2}). Sau a.danh(b), a.mau và b.mau lần lượt là gì?", f"{m1}, {m2 - s1}", [f"{m1 - s2}, {m2}", f"{m1 - s2}, {m2 - s1}", f"{m1}, {m2}"], "a.danh(b) chỉ trừ máu của b theo sức đánh của a; mỗi đối tượng có dữ liệu riêng."
+    a = p0.NhanVat("A", m1, s1)
+    thang, luot = p0.dau(a, p0.NhanVat("B", m2, s2))
+    return f"A có máu {m1}, sức đánh {s1}; B có máu {m2}, sức đánh {s2}. A đánh trước rồi thay phiên. Ai thắng và sau mấy lượt?", f"{thang.ten}, {luot}", [f"{'AB'[thang.ten == 'A']}, {luot}", f"{thang.ten}, {luot + 1}", f"{thang.ten}, {luot - 1}"], f"A cần {-(-m2 // s1)} đòn, B cần {-(-m1 // s2)} đòn."
+
+
+@hoi("py_ke_thua")
+def _(r):
+    x = r.randint(1, 3)
+    if x == 1:
+        cap = r.choice([("Con chó", "động vật", True), ("Chiếc xe", "động cơ", False), ("Sinh viên", "người", True), ("Căn nhà", "cửa sổ", False)])
+        return f"{cap[0]} và {cap[1]}: nên dùng kế thừa hay hợp thành?", "Kế thừa" if cap[2] else "Hợp thành", ["Hợp thành" if cap[2] else "Kế thừa"], "“Là một” thì kế thừa, “có một” thì hợp thành."
+    ten = r.choice(["ngam_dinh", "ghi_de", "sua_doi"])
+    k = " · ".join(getattr(p0.Con(), ten)())
+    return f"Lớp Con kế thừa Cha như trong bài. Con().{ten}() trả về gì?", k, ["Cha." + ten, "Con." + ten, f"Con: trước · Cha.{ten} · Con: sau", "AttributeError"], "ngam_dinh không được viết lại nên dùng bản của Cha; ghi_de bị thay; sua_doi gọi thêm bản của Cha qua super()."
+
+
+@hoi("py_tro_choi")
+def _(r):
+    hd = r.choice([["noi_dua", "999"], ["noi_dua", "417"], ["noi_dua", "417", "dat_nhe"], ["chay"], ["noi_dua", "417", "nem"], ["noi_dua", "417", "dat_nhe", r.choice("12345")], ["dung_yen"]])
+    d = p0.DongCo(p0.tao_ban_do(), "sanh").choi(hd)
+    return f"Trong trò chơi của bài, bắt đầu ở sanh rồi làm lần lượt: {', '.join(hd)}. Cuối cùng ở đâu?", d[-1], ["sanh", "kho", "hanh_lang", "cua_thoat", "thua", "thang"], "Đường đi: " + " → ".join(d) + "."
+
+
+@hoi("py_kiem_thu")
+def _(r):
+    if r.random() < 0.5:
+        a, b = r.randint(1, 9), r.randint(1, 9)
+        dung = r.random() < 0.5
+        return f"def test_cong(): assert {a} + {b} == {a + b + (not dung)}. Kết quả của test này là gì?", "passed" if dung else "failed", ["failed" if dung else "passed"], f"{a} + {b} = {a + b}."
+    n, h = r.randint(4, 9), r.randint(1, 3)
+
+    def sai():
+        raise AssertionError
+    k = p0.chay_kiem_thu([sai] * h + [int] * (n - h))
+    return f"Bộ chạy test gọi {n} hàm, trong đó {h} hàm ném AssertionError. Có bao nhiêu test đạt?", sum(v == "passed" for _, v in k), [0, n], "Một test hỏng không làm dừng các test còn lại."
+
+
+@hoi("py_tu_vung")
+def _(r):
+    tu = r.choice(["north", "go", "the", "bear", str(r.randint(1, 99)), "smack", "KILL", "door", "nose"])
+    loai = p0.quet(tu)[0][0]
+    return f"Hàm quet trong bài ghi loại nào cho từ {tu!r}?", loai, ["direction", "verb", "stop", "noun", "number", "error"], "Tra bảng từ vựng trước, rồi thử đổi sang số, cuối cùng mới là error."
+
+
+@hoi("py_cau")
+def _(r):
+    dt, tan, sau = r.choice(["eat", "kill"]), r.choice(["bear", "door"]), r.random() < 0.5
+    cau = ("the princess " if sau else "") + f"{dt} the {tan}"
+    c = p0.phan_tich(p0.quet(cau))
+    viet = lambda *v: ", ".join(v)
+    return f"Phân tích câu {cau!r}. Chủ ngữ, động từ, bổ ngữ lần lượt là gì?", viet(c.chu_ngu, c.dong_tu, c.bo_ngu), [viet("princess" if not sau else "player", dt, tan), viet(tan, dt, "player"), viet("the", dt, tan)], "Từ đệm bị bỏ qua; câu bắt đầu bằng động từ thì chủ ngữ là player."
+
+
+@hoi("py_web")
+def _(r):
+    if r.random() < 0.5:
+        yc = r.choice([("GET", "/"), ("GET", "/hello?name=An"), ("GET", "/xyz"), ("GET", "/hello"), ("POST", "/chao")])
+        return f"Máy chủ trong bài trả về mã trạng thái nào cho yêu cầu {' '.join(yc)}?", str(p0.phuc_vu(*yc, "")[0]), ["200", "404", "500", "302"], "Đường dẫn / và /hello có hàm xử lý; các đường dẫn khác trả về 404."
+    a, b = r.sample(["Hue", "pho", "tra", "sen"], 2)
+    return f"Tham số name={a}+{b}%21 được giải mã thành chuỗi nào?", repr(p0.giai_ma_url(f"{a}+{b}%21")), [repr(f"{a}+{b}!"), repr(f"{a} {b}%21"), repr(f"{a}{b}!")], "Dấu + là dấu cách, %21 là ký tự có mã 0x21, tức dấu chấm than."
+
+
+# ==================== Nhập môn C ====================
+@hoi("c_printf")
+def _(r):
+    a, b = r.randint(2, 99), r.randint(2, 99)
+    return f'Lệnh printf("%d%% cua %d", {a}, {b}); in ra gì?', c0.in_dinh_dang("%d%% cua %d", [a, b]), [f"{b}% cua {a}", f"{a}%% cua {b}", f"%d% cua {a}"], "%d lấy lần lượt từng đối số, còn %% in ra một dấu phần trăm."
+
+
+@hoi("c_kieu")
+def _(r):
+    x, co_dau = r.randint(130, 600), r.random() < 0.5
+    v = c0.luu_vao_kieu(x, 8, co_dau)[0]
+    return f"Cất số {x} vào biến kiểu {'signed' if co_dau else 'unsigned'} char (8 bit) rồi đọc lại thì được số nào?", v, [x % 256 - 256 * (v == x % 256), 127, 255], f"{x} mod 256 = {x % 256}. Kiểu có dấu trừ thêm 256 khi kết quả từ 128 trở lên."
+
+
+@hoi("c_toan_tu")
+def _(r):
+    a, b = r.randint(-30, 30), r.randint(2, 7)
+    q, d = c0.chia_kieu_c(a, b)
+    if r.random() < 0.5:
+        return f"Trong C, {a} / {b} với hai số nguyên bằng bao nhiêu?", q, [q - 1, q + 1], "Phép chia hai số nguyên bỏ phần lẻ, không làm tròn."
+    a, b = r.randint(1, 15), r.randint(1, 15)
+    return f"Trong C, {a} & {b} bằng bao nhiêu?", a & b, [a | b, a ^ b, 1], f"Viết ở hệ 2: {a:04b} và {b:04b}. Mỗi bit kết quả bằng 1 khi cả hai bit bằng 1."
+
+
+@hoi("c_if")
+def _(r):
+    d = r.choice([3, 4.5, 5, 6, 6.5, 7, 7.5, 8, 9, 10, 11])
+    return f"Hàm XẾP-LOẠI trong bài trả về gì khi điểm bằng {d}?", c0.xep_loai(d), ["Loại khá", "Loại giỏi", "Loại trung bình", "Loại yếu", "Điểm sai"], "Xét từ trên xuống và dừng ở điều kiện đúng đầu tiên."
+
+
+@hoi("c_switch")
+def _(r):
+    chon, br = r.randint(1, 4), [r.random() < 0.5 for _ in range(3)]
+    ra = "".join(c0.chay_switch(chon, [1, 2, 3], list("ABCD"), [*br, True]))
+    than = " ".join(f"case {i + 1}: in {c};{' break;' if b else ''}" for i, (c, b) in enumerate(zip("ABC", br)))
+    return f"switch (x) {{ {than} default: in D; }} In ra gì khi x = {chon}?", ra, ["ABCD"[chon - 1:], "ABCD"[chon - 1], "D", "ABCD"], "Nhảy tới case khớp rồi chạy tiếp cho tới khi gặp break."
+
+
+@hoi("c_while")
+def _(r):
+    n = r.randint(100, 99999)
+    tong, _, vong = c0.tach_chu_so(n)
+    if r.random() < 0.5:
+        return f"Vòng lặp while (n > 0) n = n / 10; chạy bao nhiêu vòng khi n = {n}?", vong, [], "Mỗi vòng bỏ đi một chữ số."
+    return f"Hàm TÁCH-CHỮ-SỐ cho tổng bằng bao nhiêu khi n = {n}?", tong, [], "Cộng các chữ số: " + " + ".join(str(n)) + "."
+
+
+@hoi("c_for")
+def _(r):
+    n, m = r.randint(3, 9), r.randint(3, 9)
+    if r.random() < 0.5:
+        return f"for (i = 0; i < {n}; i++) for (j = 0; j < {m}; j++) dem++; làm dem tăng bao nhiêu?", n * m, [n + m, (n + 1) * (m + 1)], f"Vòng trong chạy {m} lần cho mỗi giá trị của i: {n} · {m}."
+    return f"for (i = 1; i <= {n}; i++) for (j = 1; j <= i; j++) dem++; làm dem tăng bao nhiêu?", sum(map(len, c0.tam_giac_sao(n))), [n * n, n * (n - 1) // 2], f"1 + 2 + … + {n}."
+
+
+@hoi("c_mang")
+def _(r):
+    a, cho = khac(r, 5), r.randint(8, 20)
+    if r.random() < 0.5:
+        k = r.randint(1, 4)
+        return f"Mảng int a[{cho}], mỗi int 4 byte. a[{k}] cách đầu mảng bao nhiêu byte?", 4 * k, [k, 4 * (k + 1), 4 * cho], f"{k} · 4 = {4 * k}. Phần tử đầu tiên là a[0], cách 0 byte."
+    vt, x, o = r.randint(0, 3), r.randint(31, 50), a + [0]
+    c0.chen_vao_mang(o, 5, vt, x)
+    return f"Chèn {x} vào chỉ số {vt} của mảng {ds(a)} thì được mảng nào?", ds(o), [ds(a[:vt + 1] + [x] + a[vt + 1:]), ds(a[:vt] + [x] + a[vt + 1:]), ds(a + [x])], "Các phần tử từ chỗ chèn trở đi dời sang phải một ô."
+
+
+@hoi("c_chuoi")
+def _(r):
+    s, k = r.choice(["mang", "chuoi", "con tro", "bo nho", "lap trinh", "thuat toan"]), r.randint(3, 6)
+    if r.random() < 0.5:
+        return f'Khai báo char s[] = "{s}"; thì sizeof(s) bằng bao nhiêu?', len(s) + 1, [len(s)], "Mỗi ký tự một byte, cộng một byte cho ký tự kết thúc."
+    v = c0.chep_chuoi([*s, "\\0"], k)
+    n = c0.do_dai_chuoi(v)
+    return f'Chép an toàn chuỗi "{s}" vào vùng đích có {k} ô char. Chuỗi trong vùng đích là gì?', f'"{"".join(v[:n])}"', [f'"{s[:k]}"', f'"{s[:k - 2]}"', f'"{s}"'], "Phải chừa một ô cho ký tự kết thúc."
+
+
+@hoi("c_doi_so")
+def _(r):
+    tu = r.sample(["an", "binh", "chi", "dung", "20", "-v"], r.randint(2, 4))
+    lenh = "./chao " + (f'"{tu[0]} {tu[1]}" ' + " ".join(tu[2:]) if r.random() < 0.5 else " ".join(tu))
+    lenh = lenh.strip()
+    return f"Chạy lệnh {lenh} thì argc bằng bao nhiêu?", len(c0.tach_doi_so(lenh)), [], "Tên chương trình cũng được tính; phần trong ngoặc kép là một đối số."
+
+
+@hoi("c_ham")
+def _(r):
+    a, b = khac(r, 2)
+    sao, tro = c0.thu_hai_cach_doi_cho(a, b)
+    qua = r.random() < 0.5
+    loi = "void f(int *p, int *q) { int t = *p; *p = *q; *q = t; } được gọi bằng f(&a, &b)" if qua else "void f(int x, int y) { int t = x; x = y; y = t; } được gọi bằng f(a, b)"
+    viet = lambda v: f"a = {v[0]}, b = {v[1]}"
+    return f"Cho a = {a}, b = {b}. Hàm {loi}. Sau đó a và b là gì?", viet(tro if qua else sao), [viet(sao if qua else tro), viet((a, a)), viet((b, b))], "Tham số thường là bản sao; con trỏ cho phép sửa biến của bên gọi."
+
+
+@hoi("c_pham_vi")
+def _(r):
+    n, lan = r.randint(3, 7), r.randint(1, 3)
+    tinh = {"so_lan_goi": 0}
+    for _ in range(lan):
+        c0.giai_thua(n, tinh)
+    return f"Gọi giai_thua({n}) {lan} lần liên tiếp. Biến static so_lan_goi bắt đầu từ 0, cuối cùng bằng bao nhiêu?", tinh["so_lan_goi"], [n, lan], f"Mỗi lần tính cần {n} lời gọi lồng nhau, và biến static không bị đặt lại."
+
+
+@hoi("c_con_tro")
+def _(r):
+    a, i, j = khac(r, 5), r.randint(1, 2), r.randint(1, 2)
+    return f"int a[] = {{{ds(a)[1:-1]}}}; int *p = a + {i}; Biểu thức *(p + {j}) bằng bao nhiêu?", a[i + j], [a[i], a[j], a[i] + j], f"p + {j} trỏ tới a[{i + j}]."
+
+
+@hoi("c_con_tro_ham")
+def _(r):
+    a = khac(r, 5, 10, 60)
+    ham, viec = r.choice([(c0.tang, "return a - b;"), (c0.giam, "return b - a;"), (c0.theo_hang_don_vi, "return a % 10 - b % 10;")])
+    k = c0.sap_xep_theo(a, ham)
+    return f"Sắp xếp nổi bọt dãy {ds(a)} với hàm so sánh {viec} thì được dãy nào?", ds(k), [ds(sorted(a)), ds(sorted(a, reverse=True)), ds(a)] + dao(r, k), "Hai phần tử kề nhau bị đổi chỗ khi hàm so sánh trả về số dương."
+
+
+@hoi("c_struct")
+def _(r):
+    t = [r.choice(["char", "short", "int", "double"]) for _ in range(3)]
+    co = [c0._CO_KIEU[x] for x in t]
+    than = " ".join(f"{x} {c};" for x, c in zip(t, "abc"))
+    return f"Trên máy 64 bit thông thường, struct {{ {than} }} chiếm bao nhiêu byte?", len(c0.bo_cuc_struct(co)[1]), [sum(co)], f"Tổng dữ liệu là {sum(co)} byte; mỗi trường phải nằm ở vị trí chia hết cho cỡ của nó và tổng làm tròn lên bội của {max(co)}."
+
+
+@hoi("c_heap")
+def _(r):
+    x, y, z = r.randint(2, 5), r.randint(2, 5), r.randint(1, 5)
+    heap, giu, _ = c0.chay_lenh_bo_nho([("a", x), ("b", y), ("a", 0), ("c", z)], 20)
+    if r.random() < 0.5:
+        return f"Heap trống 20 ô, luôn cấp đoạn trống đầu tiên đủ dài. Chạy a = malloc({x}); b = malloc({y}); free(a); c = malloc({z}). Khối c bắt đầu ở ô số mấy (đếm từ 0)?", giu["c"][0], [0, x, x + y], f"Sau free(a) có {x} ô trống ở đầu; c cần {z} ô."
+    return f"Chương trình chạy a = malloc({x}); b = malloc({y}); free(a); c = malloc({z}) rồi kết thúc. Bao nhiêu byte bị rò rỉ?", y + z, [x, x + y + z, y], "Hai khối b và c chưa được free."
+
+
+@hoi("c_mang_dong")
+def _(r):
+    n = r.randint(5, 40)
+    o, _, chep = c0.them_lien_tiep(n, c0.gap_doi)
+    if r.random() < 0.5:
+        return f"Mảng động có sức chứa ban đầu là 1, khi đầy thì mở rộng gấp đôi. Sau khi thêm {n} phần tử, sức chứa là bao nhiêu?", len(o), [n, len(o) * 2, len(o) // 2], f"Luỹ thừa của 2 nhỏ nhất không dưới {n}."
+    return f"Mảng động có sức chứa ban đầu là 1, khi đầy thì mở rộng gấp đôi. Thêm {n} phần tử thì tổng cộng phải chép bao nhiêu lần?", chep, [n, len(o)], f"Số lần chép ở mỗi lần mở rộng là 1, 2, 4, …; tổng là {len(o)} − 1."
+
+
+@hoi("c_nhap")
+def _(r):
+    n = r.randint(10, 999)
+    d = r.choice([str(n), f"-{n}", f"{n}abc", "abc", f"{n} {n}", str(n * 10 ** 9), f"x{n}"])
+    loi = c0.doc_so_nguyen(d)[0]
+    return f"Hàm ĐỌC-SỐ trong bài cho kết quả gì với dòng nhập “{d}”?", loi or "Hợp lệ", ["Hợp lệ", "Không có chữ số nào", "Còn ký tự thừa sau số", "Vượt giới hạn của int"], "Kiểm tra lần lượt: có chữ số không, còn ký tự thừa không, có vừa kiểu int không."
+
+
+@hoi("c_phong_thu")
+def _(r):
+    x = r.randint(1, 9)
+    dung, sai = r.choice([(f"INT_MAX + {x}", [f"INT_MAX - {x}", f"INT_MIN + {x}", f"INT_MIN / {x + 1}"]), (f"INT_MIN - {x}", [f"INT_MIN + {x}", f"INT_MAX - {x}", f"INT_MAX / {x}"]),
+                          (f"{x} / 0", [f"0 / {x}", f"{x} % {x + 1}", f"{x} - {x}"]), (f"a[{x}] với int a[{x}]", [f"a[{x - 1}] với int a[{x}]", f"a[0] với int a[{x}]"])])
+    if r.random() < 0.5:
+        a, b = 2 ** 31 - 1 - r.randint(1, 20), r.randint(1, 20)
+        return (f"CỘNG-AN-TOÀN({a}, {b}) có báo lỗi không, biết INT_MAX = 2147483647?", *co_khong(c0.cong_an_toan(a, b)[0] != 0), f"INT_MAX − b = {2 ** 31 - 1 - b}; báo lỗi khi a lớn hơn số này.")
+    return "Biểu thức nào gây ra hành vi không xác định trong C?", dung, sai, "Tràn số int, chia cho 0 và đọc ngoài mảng đều là hành vi không xác định."
 
 
 # ==================== Chương 1 ====================

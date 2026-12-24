@@ -3,6 +3,314 @@
 Định dạng: dòng '## khoá' mở đầu một bài; khoá trùng với DANH_MUC."""
 
 _VAN_BAN = """
+## py_bieu_thuc
+TÍNH(biểu thức)
+    for nhóm in ({nhân, chia, chia dư}, {cộng, trừ})
+        đi từ trái sang phải:
+            gặp phép thuộc nhóm: thay "a phép b" bằng kết quả
+    return số còn lại
+## py_bien
+CHẠY(các dòng)
+    bảng tên ← rỗng
+    for mỗi dòng "tên = vế phải"
+        thay mỗi tên trong vế phải bằng giá trị trong bảng, thiếu thì báo NameError
+        bảng tên[tên] ← TÍNH(vế phải)
+## py_chuoi
+ĐỌC-CHUỖI(mã)
+    while còn ký tự
+        if gặp dấu \\ và ký tự sau là n, t, \\, " hoặc '
+            thêm ký tự đặc biệt tương ứng
+            bỏ qua hai ký tự
+        else
+            thêm ký tự đang đọc
+            bỏ qua một ký tự
+## py_khuon
+ĐIỀN-KHUÔN(khuôn, biến)
+    for mỗi phần của khuôn
+        if là chữ thường: chép nguyên
+        else if là {tên}: in str(biến[tên])
+        else if là {tên:.2f}: in biến[tên] với 2 chữ số sau dấu chấm
+        else if là {tên!r}: in repr(biến[tên])
+## py_nhap
+MỞ-GÓI(các tên, argv)
+    if số tên ≠ số giá trị: báo ValueError
+    for i ← 0 to n − 1
+        gắn tên thứ i vào argv[i]
+
+ĐỔI-RA-SỐ(chữ)
+    thử int(chữ); lỗi thì thử float(chữ); vẫn lỗi thì trả về None
+## py_tep
+READLINE(tệp)
+    phần ← các ký tự từ đầu đọc tới hết dòng
+    dời đầu đọc tới sau phần vừa đọc
+    return phần
+
+WRITE(tệp, s)
+    if chế độ "a": đầu đọc ← cuối tệp
+    ghi đè s từ vị trí đầu đọc
+    dời đầu đọc thêm độ dài của s
+## py_ham
+CÂU-ĐỐ(tuổi, cao, nặng, iq)
+    a ← CHIA(iq, 2)                   // lời gọi trong cùng chạy trước
+    b ← NHÂN(nặng, a)
+    c ← TRỪ(cao, b)
+    return CỘNG(tuổi, c)
+## py_logic
+RÚT-GỌN(biểu thức)
+    thay mỗi phép so sánh bằng True hoặc False
+    while còn dấu ngoặc
+        tính cặp ngoặc trong cùng, thay bằng kết quả
+    tính các not, rồi các and, rồi các or
+    return giá trị còn lại
+## py_if
+CHỌN-XE(người, xe con, xe buýt)
+    if xe con > người: nên đi xe con
+    else if xe con < người: không nên đi xe con
+    else: chưa quyết được
+    …                                 // hai cụm if nữa, xét độc lập
+
+HAI-CÁNH-CỬA(cửa, chọn)
+    if cửa = 1
+        if chọn = 1: … else if chọn = 2: … else: …
+    else if cửa = 2: …
+    else: đụng tường
+## py_lap
+DÙNG-WHILE(giới hạn, bước)
+    i ← 0
+    while i < giới hạn
+        thêm i vào dãy
+        i ← i + bước
+
+DÙNG-FOR(giới hạn, bước)
+    for i in range(0, giới hạn, bước)
+        thêm i vào dãy
+## py_danh_sach
+THÊM-CHO-ĐỦ(đồ, kho, cần)
+    while số món < cần and kho còn hàng
+        món ← lấy phần tử cuối của kho
+        thêm món vào cuối đồ
+
+LẤY(dãy, i)
+    if i < 0: i ← i + độ dài dãy
+    if i nằm ngoài dãy: báo IndexError
+    return dãy[i]
+## py_tu_dien
+TRA-HAI-BƯỚC(tỉnh)
+    mã ← mã tỉnh[tỉnh], không có thì trả về mặc định
+    return món ăn[mã], không có thì trả về mặc định
+
+ĐẾM-TỪ(các từ)
+    for mỗi từ: đếm[từ] ← đếm[từ] + 1     // chưa có thì coi như 0
+## py_lop
+class NHÂN-VẬT
+    __init__(self, tên, máu, sức đánh): cất vào self
+    ĐÁNH(self, đối thủ): đối thủ.máu ← đối thủ.máu − self.sức đánh
+
+ĐẤU(a, b)
+    lặp mãi
+        a.ĐÁNH(b)
+        if b hết máu: return a
+        đổi vai a và b
+## py_ke_thua
+TÌM-PHƯƠNG-THỨC(lớp, tên)
+    while lớp ≠ rỗng
+        if lớp có phương thức tên: return lớp
+        lớp ← lớp cha của lớp
+    báo AttributeError
+## py_tro_choi
+CHƠI(bản đồ, cảnh đầu)
+    cảnh ← cảnh đầu
+    while cảnh có trong bản đồ
+        hành động ← người chơi nhập
+        cảnh ← cảnh kế tiếp ứng với hành động
+    return cảnh                       // thắng hoặc thua
+## py_kiem_thu
+CHẠY-KIỂM-THỬ(các test)
+    for mỗi hàm test
+        thử gọi hàm
+        if có AssertionError: ghi "failed"
+        else: ghi "passed"
+## py_tu_vung
+QUÉT(câu)
+    for mỗi từ của câu
+        if từ có trong bảng từ vựng: ghi (loại, từ)
+        else if đổi được sang số: ghi (number, số)
+        else: ghi (error, từ)
+## py_cau
+PHÂN-TÍCH(các cặp)
+    bỏ các từ đệm
+    if từ kế tiếp là động từ: chủ ngữ ← player
+    else: chủ ngữ ← lấy một danh từ, không được thì báo lỗi
+    động từ ← lấy một động từ, không được thì báo lỗi
+    bổ ngữ ← lấy một danh từ hoặc hướng đi, không được thì báo lỗi
+## py_web
+PHỤC-VỤ(phương thức, địa chỉ, thân)
+    tách địa chỉ thành đường dẫn và phần sau dấu ?
+    if đường dẫn = "/": return 200, trang chủ
+    if đường dẫn = "/hello"
+        if chưa có tham số: return 200, biểu mẫu
+        return 200, lời chào với tham số đã thoát HTML
+    return 404
+## c_printf
+PRINTF(khuôn, đối số)
+    k ← 1
+    for mỗi ký tự ch của khuôn, từ trái sang phải
+        if ch ≠ '%': in ch
+        else if ký tự kế tiếp là '%': in '%'
+        else
+            in đối số thứ k theo kiểu ghi sau dấu %
+            k ← k + 1
+## c_kieu
+CẤT-VÀO-KIỂU(x, n, có dấu)
+    x ← x mod 2ⁿ                      // chỉ giữ n bit cuối
+    if có dấu and x ≥ 2ⁿ⁻¹
+        x ← x − 2ⁿ
+    return x
+## c_toan_tu
+CHIA-NGUYÊN(a, b)
+    if b = 0: báo lỗi
+    q ← |a| div |b|
+    if a và b trái dấu: q ← −q
+    return (q, a − q · b)
+
+AND-BIT(a, b)
+    for mỗi vị trí bit i
+        kết quả[i] ← 1 nếu a[i] = 1 and b[i] = 1, ngược lại 0
+## c_if
+XẾP-LOẠI(điểm)
+    if điểm < 0 or điểm > 10: return "Điểm sai"
+    else if điểm ≥ 8: return "Loại giỏi"
+    else if điểm ≥ 6.5: return "Loại khá"
+    else if điểm ≥ 5: return "Loại trung bình"
+    else: return "Loại yếu"
+## c_switch
+SWITCH(giá trị)
+    i ← case có nhãn bằng giá trị, hoặc default nếu không có
+    while còn lệnh ở i
+        chạy các lệnh của case i
+        if case i có break: dừng
+        i ← i + 1                     // rơi xuống case sau
+## c_while
+TÁCH-CHỮ-SỐ(n)
+    tổng ← 0;  ngược ← 0
+    while n > 0
+        c ← n mod 10
+        tổng ← tổng + c
+        ngược ← ngược · 10 + c
+        n ← n div 10
+    return (tổng, ngược)
+## c_for
+BẢNG-NHÂN(h, c)
+    for i ← 1 to h
+        for j ← 1 to c
+            in i · j
+        xuống dòng
+
+TAM-GIÁC(n)
+    for i ← 1 to n
+        for j ← 1 to i: in '*'
+        xuống dòng
+## c_mang
+CHÈN(a, n, vị trí, x)
+    if mảng đã đầy or vị trí > n: báo lỗi
+    i ← n
+    while i > vị trí
+        a[i] ← a[i − 1]
+        i ← i − 1
+    a[vị trí] ← x
+    return n + 1
+## c_chuoi
+ĐỘ-DÀI(s)
+    i ← 0
+    while s[i] ≠ '\\0'
+        i ← i + 1
+    return i
+
+CHÉP(đích, m, nguồn)
+    i ← 0
+    while i < m − 1 and nguồn[i] ≠ '\\0'
+        đích[i] ← nguồn[i]
+        i ← i + 1
+    đích[i] ← '\\0'
+## c_doi_so
+TÁCH-ĐỐI-SỐ(dòng)
+    từ ← rỗng
+    for mỗi ký tự ch của dòng
+        if ch = '"': đổi trạng thái trong ngoặc / ngoài ngoặc
+        else if ch là dấu cách and đang ngoài ngoặc
+            thêm từ vào argv nếu khác rỗng
+            từ ← rỗng
+        else: nối ch vào từ
+    thêm từ cuối cùng vào argv
+## c_ham
+ĐỔI-CHỖ-SAI(x, y)                     // x, y là bản sao
+    tạm ← x;  x ← y;  y ← tạm
+
+ĐỔI-CHỖ(p, q)                         // p, q là địa chỉ
+    tạm ← *p
+    *p ← *q
+    *q ← tạm
+## c_pham_vi
+GIAI-THỪA(n)
+    static số_lần_gọi ← 0             // chỉ khởi tạo một lần
+    số_lần_gọi ← số_lần_gọi + 1
+    if n ≤ 1: return 1
+    return n · GIAI-THỪA(n − 1)
+## c_con_tro
+TỔNG(a, n)
+    p ← a;  cuối ← a + n
+    tổng ← 0
+    while p ≠ cuối
+        tổng ← tổng + *p
+        p ← p + 1
+    return tổng
+## c_con_tro_ham
+SẮP-XẾP(a, n, SO-SÁNH)
+    for i ← n − 1 downto 1
+        for j ← 0 to i − 1
+            if SO-SÁNH(a[j], a[j + 1]) > 0
+                đổi chỗ a[j] và a[j + 1]
+## c_struct
+BỐ-CỤC(các trường)
+    vị trí ← 0
+    for mỗi trường f
+        while vị trí mod cỡ(f) ≠ 0: vị trí ← vị trí + 1
+        đặt f tại vị trí
+        vị trí ← vị trí + cỡ(f)
+    làm tròn vị trí lên bội của trường lớn nhất
+    return vị trí                     // sizeof(struct)
+## c_heap
+MALLOC(k)
+    trống ← 0
+    for mỗi ô i của heap
+        if ô i trống: trống ← trống + 1
+        else: trống ← 0
+        if trống = k: đánh dấu k ô vừa đếm và return ô đầu của chúng
+    return NULL
+
+FREE(p): đánh dấu các ô của khối p là trống
+## c_mang_dong
+THÊM(d, x)
+    if d.số = d.sức_chứa
+        d.sức_chứa ← d.sức_chứa · 2
+        chép các phần tử sang vùng nhớ mới rộng hơn
+    d.ô[d.số] ← x
+    d.số ← d.số + 1
+## c_nhap
+ĐỌC-SỐ(dòng)
+    bỏ qua dấu cách;  đọc dấu + hoặc −
+    số ← 0
+    while ký tự c kế tiếp là chữ số
+        số ← số · 10 + c
+    if chưa đọc chữ số nào: return lỗi
+    if còn ký tự chưa đọc: return lỗi
+    if số không vừa kiểu int: return lỗi
+    return số
+## c_phong_thu
+CỘNG-AN-TOÀN(a, b)
+    if b > 0 and a > INT_MAX − b: return lỗi
+    if b < 0 and a < INT_MIN − b: return lỗi
+    return a + b
 ## euclid
 UCLN(a, b)
     while b ≠ 0
