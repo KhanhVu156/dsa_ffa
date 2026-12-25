@@ -11,6 +11,7 @@ import heapq
 import html
 import inspect
 import io
+import ipaddress
 import itertools
 import json
 import math
@@ -21,7 +22,7 @@ import struct
 import urllib.parse
 
 from logic import liet_ke_chinh_hop, sinh_ke_tiep_chinh_hop_generator
-from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, kien_truc as kien
+from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, hacking_ceh as ce, kien_truc as kien
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 
 KIEM_TRA = collections.defaultdict(list)     # khoá -> [(mô tả, số lần thử, hàm(rng) -> bool)]
@@ -2473,3 +2474,233 @@ def _(r):
     for ghi, doc in khoang:
         gt.append((ghi, 1 + next(x for t, x in reversed(gt) if t < doc)))
     return pp.dem_hai_luong(lich, False) == gt[-1][1] <= 2 * n and pp.dem_hai_luong([0, 1] * n, True) == 2 * n
+
+
+# ---------- Hacking theo CEH ----------
+@kt("ce_chuoi", "Độ dài chuỗi khớp cách thử mọi dãy con")
+def _(r):
+    sk = [(t, r.choice("ab"), r.randint(1, 7)) for t in r.sample(range(50), r.randint(1, 10))]
+    kq = ce.chuoi_tan_cong(sk)
+    for may in {m for _, m, _ in sk}:
+        g = [x for _, m, x in sorted(sk) if m == may]
+        if kq[may] != max(k for k in range(1, len(g) + 1) if any(all(a < b for a, b in zip(c, c[1:])) for c in itertools.combinations(g, k))):
+            return False
+    return len(kq) == len({m for _, m, _ in sk})
+
+
+@kt("ce_thu", "Tìm đúng chỗ đứt khi chèn thêm các dòng bịa vào dưới một chuỗi thật")
+def _(r):
+    n, bia, luc = r.randint(1, 6), r.randint(0, 3), 1000
+    nhan = []
+    for i in range(n):
+        nhan.append((luc, f"m{i + 1}", f"m{i}"))
+        luc -= r.randint(0, 9)
+    gia = [(r.randint(0, 2000), "x", f"bia{i}") for i in range(bia)]
+    if bia and r.random() < .5:
+        gia[0] = (5000, "x", f"m{n}")               # tên nối đúng nhưng giờ chạy ngược
+    return ce.lan_vet_thu(nhan + gia) == (n, f"m{n}")
+
+
+@kt("ce_he", "Đi qua số chặng bất kỳ dưới 60 vẫn đoán đúng hệ và số chặng")
+def _(r):
+    ten, ttl, w = r.choice(ce.HE)
+    chang = r.randint(0, 59)
+    he, h = ce.doan_he(ttl - chang, w)
+    la = ce.doan_he(ttl - chang, 1)[0]
+    return set(he) == {t for t, x, c in ce.HE if (x, c) == (ttl, w)} and ten in he and h == chang and set(la) == {t for t, x, _ in ce.HE if x == ttl}
+
+
+@kt("ce_kieu_quet", "Báo đúng những nguồn chạm đủ số cổng khác nhau, gói lặp lại không tính")
+def _(r):
+    kieu = {"NULL": "", "FIN": "F", "Xmas": "UPF", "Maimon": "FA", "SYN": "S"}
+    goi, can, nguong = [], set(), r.randint(2, 6)
+    for ip in "abc":
+        k, n = r.choice(list(kieu)), r.randint(1, 8)
+        goi += [(ip, c, set(kieu[k])) for c in r.sample(range(1, 99), n)] * r.randint(1, 3)
+        if n >= nguong:
+            can.add((ip, k, n))
+    r.shuffle(goi)
+    return set(ce.soat_quet(goi, nguong)) == can
+
+
+@kt("ce_vung", "Phân loại địa chỉ nội bộ khớp mô-đun ipaddress; chỉ khách trong danh sách nhận được vùng")
+def _(r):
+    dau = r.choice(["10", "127", "172.16", "172.31", "172.32", "192.168", "192.169", "169.254", "8.8", "11", "0"])
+    ip = ".".join((dau.split(".") + [str(r.randint(0, 255)) for _ in range(4)])[:4])
+    mang = ["0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16"]
+    that = any(ipaddress.ip_address(ip) in ipaddress.ip_network(m) for m in mang)
+    vung = [("a", ip), ("b", "203.0.113.1")]
+    return (ce.la_noi_bo(ip) == that and ce.ban_ghi_lo(vung) == ["a"] * that and ce.chuyen_vung(vung, "x", ["y"]) is None
+            and ce.chuyen_vung(vung, "y", ["y"]) == vung == ce.chuyen_vung(vung, "x", []))
+
+
+@kt("ce_cvss", "Khớp điểm của các vectơ đã công bố; hại nặng hơn thì điểm không giảm", 200)
+def _(r):
+    mau = {"NLNNUHHH": 9.8, "NLNNCHHH": 10.0, "NLNRCLLN": 6.1, "NLNNUHNN": 7.5, "LLLNUHHH": 7.8, "NHNNUHHH": 8.1, "NLLNUHHH": 8.8,
+           "NHNRULNN": 3.1, "NLNNUNNN": 0.0, "NLNRUHHH": 8.8, "PLNNUHHH": 6.8, "NLNNCNLN": 5.8}
+    ten = ("AV", "AC", "PR", "UI", "S", "C", "I", "A")
+    v, d = r.choice(list(mau.items()))
+    x = dict(zip(ten, (r.choice(t) for t in ("NALP", "LH", "NLH", "NR", "U", "HLN", "HLN", "HLN"))))
+    y = {**x, r.choice("CIA"): "H"}
+    return ce.cvss(dict(zip(ten, v))) == d and 0 <= ce.cvss(x) <= ce.cvss(y) <= 10
+
+
+@kt("ce_cau_vong", "Tra ra mọi PIN nằm trên các chuỗi; ngoài chuỗi thì báo không có", 40)
+def _(r):
+    dai, dau = r.randint(1, 6), [f"{x:02d}" for x in r.sample(range(100), r.randint(1, 8))]
+    bang, phu = ce.lap_bang(dau, dai, 2), set()
+    for x in dau:
+        for i in range(dai):
+            phu.add(x)
+            x = ce.rut(ce.bam_md5(x), i, 2)
+    pin = f"{r.randrange(100):02d}"
+    return ce.tra_bang(bang, ce.bam_md5(pin), dai, 2) == (pin if pin in phu else None)
+
+
+@kt("ce_tran", "Địa chỉ trở về bị đè đúng phần tràn tới; canary bắt được mọi lần tràn đổi nó; kiểm độ dài thì luôn an toàn")
+def _(r):
+    n, can = r.randint(1, 12), bytes(r.randrange(256) for _ in range(4))
+    nhap = bytes(r.randint(65, 90) for _ in range(r.randint(0, 30)))
+    dia_chi = bytearray(ce.TRO_VE.to_bytes(4, "little"))
+    de = nhap[n + 4:n + 8]
+    dia_chi[:len(de)] = de
+    ten, ve = ce.goi_ham(nhap, n, False, b"")
+    co = ce.goi_ham(nhap, n, False, can)[0].startswith("canary")
+    tran = nhap[n:n + 4]
+    return (ve == int.from_bytes(dia_chi, "little") and (ten == "trở về đúng chỗ") == (ve == ce.TRO_VE) and co == (tran != can[:len(tran)])
+            and ce.goi_ham(nhap, n, True, b"") == ("trở về đúng chỗ", ce.TRO_VE))
+
+
+@kt("ce_giau", "Đọc lại đúng tin, mỗi byte ảnh lệch không quá 1; ví dụ giấu chữ H khớp sách")
+def _(r):
+    tin = bytes(r.randrange(256) for _ in range(r.randint(1, 6)))
+    anh = [r.randrange(256) for _ in range(8 * len(tin) + r.randint(0, 9))]
+    ra = ce.giau_tin(anh, tin)
+    sach = ce.giau_tin([0b00100111, 0b11101001, 0b11001000, 0b00100111, 0b11001000, 0b11101001, 0b11001000, 0b00100111, 0b11101001], b"H")
+    return (ce.lay_tin(ra, len(tin)) == tin and all(abs(a - b) <= 1 for a, b in zip(anh, ra)) and len(ra) == len(anh)
+            and sach == [0b00100110, 0b11101001, 0b11001000, 0b00100110, 0b11001001, 0b11101000, 0b11001000, 0b00100110, 0b11101001])
+
+
+@kt("ce_yara", "Vị trí khớp trùng với biểu thức chính quy trên byte")
+def _(r):
+    tep = bytes(r.randrange(3) for _ in range(r.randint(0, 30)))
+    cac = {str(i): [r.choice([0, 1, 2, None]) for _ in range(r.randint(1, 5))] for i in range(3)}
+    tim = {t: re.search(b"".join(b"." if x is None else re.escape(bytes([x])) for x in m), tep, re.S) for t, m in cac.items()}
+    dung = {t: x.start() if x else -1 for t, x in tim.items()}
+    can = r.randint(1, 3)
+    return ce.quet_yara(tep, cac, can) == (sum(v >= 0 for v in dung.values()) >= can, dung)
+
+
+@kt("ce_mac", "Bảng đủ chỗ thì chỉ phát tràn khi chưa gặp đích; có giới hạn MAC thì kẻ bơm MAC giả bị khoá, người khác không ảnh hưởng")
+def _(r):
+    khung = [(r.randint(1, 3), "", "") for _ in range(20)]
+    khung = [(c, f"m{c}{r.randint(0, 1)}", f"m{r.randint(1, 3)}{r.randint(0, 1)}") for c, _, _ in khung]
+    ra, day = ce.chuyen_mach(khung, 100, 0)
+    thay = set()
+    for (c, nguon, dich), kq in zip(khung, ra):
+        thay.add(nguon)
+        if kq != (f"cổng {dich[1]}" if dich in thay else "mọi cổng"):
+            return False
+    lu = [(9, f"gia{i}", "z") for i in range(50)]
+    tran, _ = ce.chuyen_mach(lu + khung, 10, 0)
+    ra2, _ = ce.chuyen_mach(lu + khung, 10, 2)
+    return day == len(thay) and ra2[2:50] == ["chặn"] * 48 and ra2[50:] == ra and set(tran[50:]) == {"mọi cổng"}
+
+
+@kt("ce_syn", "Hàng chờ đủ rộng thì không ai bị từ chối; bị dội thì khách thật bị từ chối nhưng SYN cookie vẫn nối được")
+def _(r):
+    khach = [f"k{i}" for i in range(r.randint(1, 5))]
+    lu = r.randint(5, 40)
+    goi = [(0, "SYN", f"gia{i}") for i in range(lu)] + [(1, "SYN", k) for k in khach] + [(2, "ACK", k) for k in khach]
+    rong, chat = ce.hang_cho(goi, lu + len(khach), 75), ce.hang_cho(goi, lu, 75)
+    muon = ce.hang_cho([(t + 75 * (t > 0), l, k) for t, l, k in goi], lu, 75)
+    gia_mao = ce.hang_cho_cookie([(0, "ACK", "ke_xau")], b"k")
+    return rong == (khach, []) and chat == ([], khach) and muon == (khach, []) and ce.hang_cho_cookie(goi, b"k") == khach and gia_mao == []
+
+
+@kt("ce_manh", "Ráp mảnh tới lộn xộn ra đúng văn bản gốc; mảnh trễ quá hạn thì mất phần trước")
+def _(r):
+    s = xau(r, 30, "abcxyz /", 2)
+    cat = sorted({0, len(s), *(r.randint(0, len(s)) for _ in range(4))})
+    manh = [(a, s[a:b]) for a, b in zip(cat, cat[1:])]
+    r.shuffle(manh)
+    du = [(i, a, c) for i, (a, c) in enumerate(manh)]
+    k = r.randint(1, len(s) - 1)
+    return ce.rap_manh(du, 100) == s and ce.rap_manh([(0, 0, s[:k]), (15, k, s[k:])], 10) == "" and ce.rap_manh([(0, 0, s[:k]), (15, k, s[k:])], 20) == s
+
+
+@kt("ce_ma_phien", "Mã tăng theo bước cố định lộ đúng bước; ví dụ trong sách nhảy 1894 rồi 1704")
+def _(r):
+    dau, buoc, k = r.choice(["VW", "sess", "u7x"]), r.randint(1, 500), r.randint(10 ** 6, 9 * 10 ** 6)
+    ma = [f"{dau}{k + i * buoc}" for i in range(r.randint(2, 6))]
+    sach = ce.soat_ma_phien(["VW30422101518909", "VW30422101520803", "VW30422101522507"])[1]
+    that = [f"{r.getrandbits(128):032x}" for _ in range(8)]
+    return ce.soat_ma_phien(ma)[1] == [buoc] * (len(ma) - 1) and sach == [1894, 1704] and max(ce.soat_ma_phien(that)[1]) > 2 ** 64
+
+
+@kt("ce_ssrf", "Tên máy tách ra khớp thư viện urllib; không địa chỉ nào được tải mà trỏ vào mạng nội bộ")
+def _(r):
+    may = r.choice(["tin.example", "la.example", "nha.example", "127.0.0.1"])
+    url = f"{r.choice(['https', 'http', 'ftp'])}://{r.choice(['', 'an@', 'tin.example@', 'a:b@'])}{may}{r.choice(['', ':443', ':8080'])}{r.choice(['', '/', '/a@b', '?x=/@tin.example'])}"
+    dns = {"tin.example": "203.0.113.5", "nha.example": "10.1.2.3"}
+    u = urllib.parse.urlsplit(url)
+    duoc = ce.xet_url(url, ["tin.example", "nha.example"], dns) is None
+    return ce.tach_url(url) == (u.scheme, u.hostname) and duoc == (u.scheme == "https" and u.hostname == "tin.example")
+
+
+@kt("ce_sql_mu", "Lấy lại đúng chuỗi, mỗi ký tự tốn 6 hoặc 7 câu; bị khoá sớm thì chỉ lộ phần đầu")
+def _(r):
+    s = "".join(chr(r.randint(32, 126)) for _ in range(r.randint(1, 12)))
+    ra, cau = ce.do_mu(s, 10 ** 6)
+    nguong = r.randint(1, 60)
+    phan, dung = ce.do_mu(s, nguong)
+    return ra == s and 6 * len(s) <= cau <= 7 * len(s) and s.startswith(phan) and dung <= nguong and len(phan) >= min(len(s), nguong // 7)
+
+
+@kt("ce_quyen_app", "Đủ quyền nền thì không báo gì; quyền thừa đúng bằng hiệu hai tập")
+def _(r):
+    loai, moi = r.choice(list(ce.NEN)), ["CAMERA", "CONTACTS", "SMS", "INTERNET", "MICROPHONE", "LOCATION", "STORAGE", "ACCESSIBILITY"]
+    q = set(r.sample(moi, r.randint(0, 6)))
+    thua, nguy = ce.soat_quyen(loai, q)
+    return (set(thua) | (q & ce.NEN[loai]) == q and not set(thua) & ce.NEN[loai] and ce.soat_quyen(loai, ce.NEN[loai]) == ([], [])
+            and (bool(thua) or not nguy) and ("nghe lén" in nguy) == ({"MICROPHONE", "INTERNET"} <= q and loai != "nhan_tin"))
+
+
+@kt("ce_modbus", "Khung đóng gói bằng mô-đun struct đọc lại đúng; chỉ lệnh ghi từ máy lạ bị báo")
+def _(r):
+    ham, may, du = r.choice([1, 2, 3, 4, 5, 6, 15, 16, 99]), r.randint(0, 255), bytes(r.randrange(256) for _ in range(r.randint(0, 6)))
+    goi = struct.pack(">HHHBB", r.randrange(65536), 0, 2 + len(du), may, ham) + du
+    ip = r.choice(["a", "b"])
+    kq = "mã hàm lạ" if ham == 99 else "ghi trái phép" if ham in (5, 6, 15, 16) and ip == "b" else "hợp lệ"
+    return ce.doc_modbus(goi) == (may, ham) and ce.soat_modbus([(ip, goi), (ip, goi + b"0"), (ip, goi[:5])], ["a"]) == [kq, "khung hỏng", "khung hỏng"]
+
+
+@kt("ce_iam", "So dấu * khớp biểu thức chính quy; câu Deny luôn thắng dù đứng ở đâu", 300)
+def _(r):
+    mau, chu = xau(r, 6, "ab*"), xau(r, 8, "ab")
+    cs = [(r.choice(["Allow", "Allow", "Deny"]), xau(r, 3, "ab*"), xau(r, 3, "ab*")) for _ in range(r.randint(0, 4))]
+    re_sao = lambda m, s: re.fullmatch(".*".join(map(re.escape, m.split("*"))), s) is not None
+    hd, tn = xau(r, 3, "ab"), xau(r, 3, "ab")
+    khop = {h for h, a, b in cs if re_sao(a, hd) and re_sao(b, tn)}
+    dung = "cấm rõ ràng" if "Deny" in khop else "cho phép" if khop else "không ai cho phép"
+    return ce.khop_sao(mau, chu) == re_sao(mau, chu) and ce.xet_quyen(cs, hd, tn) == dung
+
+
+@kt("ce_ecb", "Giải mã CBC ra bản rõ; ECB lặp khối đúng như bản rõ; hỏng một khối mã chỉ sai hai khối")
+def _(r):
+    tin, khoa, iv = b"".join(r.choice([b"ABCDEFGH", b"12345678"]) for _ in range(6)) + b"x" * r.randint(0, 9), b"k", r.randbytes(8)
+    ecb, cbc = ce.ma_ecb(tin, khoa), ce.ma_cbc(tin, khoa, iv)
+    hong = list(cbc)
+    hong[1] = bytes([hong[1][0] ^ 1]) + hong[1][1:]
+    giai = lambda ds: [ce.xor(ce.ma_khoi(b, khoa, range(3, -1, -1)), t) for b, t in zip(ds, [iv] + ds)]
+    sai = [i for i, (a, b) in enumerate(zip(giai(cbc), giai(hong))) if a != b]
+    return ce.giai_cbc(cbc, khoa, iv) == tin and len(set(ecb)) == len(set(ce.cat_khoi(tin))) and len(set(cbc)) == len(cbc) and sai == [1, 2]
+
+
+@kt("ce_dh", "Hai bên ra cùng khoá bằng g^(ab); kẻ đứng giữa biết cả hai khoá riêng")
+def _(r):
+    p = r.choice([23, 101, 7919, 104729])
+    g, a, b, m = r.randint(2, p - 1), *(r.randint(1, 10 ** 5) for _ in range(3))
+    A, B, k1, k2 = ce.trao_khoa(p, g, a, b)
+    ka, kb, _, _ = ce.dung_giua(p, g, a, b, m)
+    return k1 == k2 == pow(g, a * b, p) and (A, B) == (pow(g, a, p), pow(g, b, p)) and ka == pow(A, m, p) and kb == pow(B, m, p)

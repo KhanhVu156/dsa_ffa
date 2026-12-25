@@ -7,7 +7,7 @@ import re
 
 from logic import so_chinh_hop, liet_ke_chinh_hop
 from . import DANH_MUC, CHUONG
-from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, kien_truc as kien
+from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, hacking_ceh as ce, kien_truc as kien
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 from .bai_giang import BAI_GIANG
 from .dich import dich
@@ -2133,3 +2133,159 @@ def _(r):
     mat = a ^ b ^ c
     return (f"Một hàng RAID 5 còn lại ba khối {a:04b}, {b:04b}, {c:04b}, khối thứ tư đã mất. Khối đó là gì?", f"{mat:04b}", [f"{mat ^ 1:04b}", f"{mat ^ 8:04b}", f"{mat ^ 15:04b}"],
             "XOR mọi khối còn lại trên hàng, kể cả khối chẵn lẻ, sẽ ra khối đã mất.")
+
+
+# ---------- Hacking theo CEH ----------
+@hoi("ce_chuoi")
+def _(r):
+    g = [r.randint(1, 7) for _ in range(6)]
+    n = ce.chuoi_tan_cong([(i, "m", x) for i, x in enumerate(g)])["m"]
+    return (f"Theo thời gian, một máy có các sự kiện thuộc giai đoạn {', '.join(map(str, g))}. Chuỗi giai đoạn tăng dần dài nhất gồm mấy sự kiện?", n, [len(set(g)), 6],
+            "Chọn các sự kiện theo đúng thứ tự thời gian sao cho số giai đoạn luôn tăng; không cần đứng liền nhau.")
+
+
+@hoi("ce_thu")
+def _(r):
+    n, k = r.randint(3, 6), r.randint(1, 3)
+    return (f"Email có {n + k} dòng Received. Đọc từ trên xuống, dòng thứ {n + 1} do một máy khác với máy gửi ở dòng {n} ghi. Có mấy dòng tin được?", n, [n + k, k],
+            "Chuỗi đứt ở đâu thì từ đó trở xuống đều có thể bịa.")
+
+
+@hoi("ce_he")
+def _(r):
+    goc, chang = r.choice([64, 128, 255]), r.randint(3, 25)
+    return (f"Nhận được gói có TTL = {goc - chang}. Gói đã đi qua khoảng bao nhiêu bộ định tuyến?", chang, [goc - chang, chang + 64], "TTL ban đầu thường là 64, 128 hoặc 255; lấy mốc gần nhất phía trên rồi trừ đi TTL nhận được.")
+
+
+@hoi("ce_kieu_quet")
+def _(r):
+    ten, co = r.choice([("NULL", "không bật cờ nào"), ("FIN", "chỉ bật FIN"), ("Xmas", "bật FIN, PSH và URG"), ("Maimon", "bật FIN và ACK"), ("SYN", "chỉ bật SYN")])
+    n = r.randint(20, 900)
+    return (f"Một IP gửi tới {n} cổng khác nhau, gói nào cũng {co}. Đây là kiểu quét gì?", ten, [x for x in ("NULL", "FIN", "Xmas", "Maimon", "SYN") if x != ten][:3], "Tên kiểu quét đặt theo tổ hợp cờ TCP trong gói dò.")
+
+
+@hoi("ce_vung")
+def _(r):
+    ds = [r.choice([f"10.{r.randint(0, 9)}.0.{r.randint(1, 9)}", f"192.168.1.{r.randint(1, 99)}", f"172.{r.randint(10, 40)}.0.1", f"203.0.113.{r.randint(1, 99)}"]) for _ in range(5)]
+    n = len(ce.ban_ghi_lo([(x, x) for x in ds]))
+    return (f"Chuyển vùng DNS trả về các địa chỉ {', '.join(ds)}. Có mấy địa chỉ thuộc mạng nội bộ?", n, [], "Địa chỉ riêng là 10.x.x.x, 172.16.x.x tới 172.31.x.x và 192.168.x.x.")
+
+
+@hoi("ce_cvss")
+def _(r):
+    d = r.randint(0, 100) / 10
+    ten = ce.muc_do(d)
+    return (f"Một lỗ hổng có điểm CVSS {d}. Nó thuộc mức nào?", ten, [x for x in ("Nghiêm trọng", "Cao", "Trung bình", "Thấp", "Không") if x != ten][:3], "Thấp từ 0.1, trung bình từ 4.0, cao từ 7.0, nghiêm trọng từ 9.0.")
+
+
+@hoi("ce_cau_vong")
+def _(r):
+    chuoi, dai = r.randint(2, 9) * 1000, r.randint(2, 9) * 100
+    return (f"Bảng cầu vồng có {chuoi} chuỗi, mỗi chuỗi đi qua {dai} mật khẩu. Phải lưu bao nhiêu cặp?", chuoi, [chuoi * dai, chuoi + dai, dai], "Mỗi chuỗi chỉ lưu mật khẩu đầu và mật khẩu cuối, phần giữa tính lại khi tra.")
+
+
+@hoi("ce_tran")
+def _(r):
+    n, k = r.choice([8, 12, 16, 24]), r.randint(1, 4)
+    return (f"Bộ đệm {n} byte, ngay sau là EBP cũ 4 byte rồi địa chỉ trở về 4 byte, không có canary. Chép vào bao nhiêu byte thì bắt đầu đè đúng {k} byte của địa chỉ trở về?", n + 4 + k, [n + k, n + 8, n + 4],
+            "Phải lấp đầy bộ đệm và 4 byte EBP cũ trước khi chạm tới địa chỉ trở về.")
+
+
+@hoi("ce_giau")
+def _(r):
+    n = r.randint(2, 60)
+    return (f"Mỗi byte ảnh giấu được 1 bit. Muốn giấu {n} ký tự (mỗi ký tự 1 byte) cần ít nhất bao nhiêu byte ảnh?", 8 * n, [n, 3 * n, 24 * n], "Một ký tự có 8 bit, mỗi bit nằm ở bit thấp nhất của một byte ảnh.")
+
+
+@hoi("ce_yara")
+def _(r):
+    tep = [r.randint(1, 4) for _ in range(9)]
+    i = r.randint(0, 6)
+    mau = [tep[i], None, tep[i + 2]]
+    v = ce.tim_mau(bytes(tep), mau)
+    chu = lambda ds: " ".join("??" if x is None else f"{x:02X}" for x in ds)
+    return (f"Tệp gồm các byte {chu(tep)}. Mẫu {chu(mau)} khớp lần đầu ở vị trí nào (đếm từ 0)?", v, [v + 1, i + 2], "Dấu ?? khớp với byte bất kỳ, hai byte còn lại phải trùng.")
+
+
+@hoi("ce_mac")
+def _(r):
+    cho, that = r.randint(5, 9) * 1000, r.randint(10, 90)
+    gia = r.randint(1, 4) * 1000
+    return (f"Bảng CAM chứa {cho} địa chỉ, đã học {that} máy thật và {gia} địa chỉ giả. Cần thêm bao nhiêu địa chỉ giả để bảng đầy?", cho - that - gia, [cho - gia, cho - that, cho], "Mỗi địa chỉ, thật hay giả, đều chiếm một dòng trong bảng.")
+
+
+@hoi("ce_syn")
+def _(r):
+    cho, han = r.choice([128, 256, 512]), r.choice([64, 32])
+    return (f"Hàng chờ có {cho} chỗ, mỗi SYN không được trả lời giữ chỗ {han} giây. Chỉ cần bao nhiêu SYN giả mỗi giây là đủ giữ hàng chờ luôn đầy?", cho // han, [cho, han, cho * han], "Mỗi giây có sức chứa chia thời hạn chỗ được trả lại, kẻ tấn công lấp đúng chừng đó.")
+
+
+@hoi("ce_manh")
+def _(r):
+    ids, may = r.sample([10, 20, 30, 60], 2)
+    tre = r.choice([x for x in (5, 15, 25, 45, 70)])
+    lot = ids < tre <= may
+    return (f"IDS chờ ráp mảnh {ids} giây, máy đích chờ {may} giây. Mảnh thứ hai tới sau mảnh đầu {tre} giây. Chuyện gì xảy ra?",
+            "Máy đích ráp được, IDS bỏ sót" if lot else "Cả hai đều ráp được" if tre <= min(ids, may) else "Cả hai đều bỏ" if tre > max(ids, may) else "IDS ráp được, máy đích bỏ",
+            ["Máy đích ráp được, IDS bỏ sót", "Cả hai đều ráp được", "Cả hai đều bỏ", "IDS ráp được, máy đích bỏ"], "So độ trễ với từng thời hạn: trễ quá thời hạn bên nào thì bên đó bỏ mảnh đầu.")
+
+
+@hoi("ce_ma_phien")
+def _(r):
+    k, b = r.randint(10000, 90000), r.randint(3, 400)
+    return (f"Ba mã phiên cấp liên tiếp là S{k}, S{k + b}, S{k + 2 * b}. Mã kế tiếp nhiều khả năng là gì?", f"S{k + 3 * b}", [f"S{k + 2 * b + 1}", f"S{k + 4 * b}", f"S{k + b}"], "Các mã cách đều nhau nên cộng thêm một bước là đoán được: mã phiên phải ngẫu nhiên.")
+
+
+@hoi("ce_ssrf")
+def _(r):
+    duoi = f"https://tin.example/{r.choice(['rss', 'anh', 'bai'])}{r.randint(1, 99)}"
+    dung = r.choice(["http://127.0.0.1/admin", f"https://tin.example@10.0.0.{r.randint(1, 99)}/", "file:///etc/passwd", "http://169.254.169.254/"])
+    return (f"Máy chủ chỉ được tải từ tin.example qua https. Địa chỉ nào sau đây là {'SSRF, phải chặn' if (chan := r.random() < .6) else 'hợp lệ'}?", dung if chan else duoi,
+            [duoi, "https://tin.example/", "https://tin.example:443/a"] if chan else ["http://127.0.0.1/admin", "https://tin.example@10.0.0.5/", "file:///etc/passwd"], "Phần trước dấu @ là tên đăng nhập, máy thật nằm sau @; IP nội bộ và giao thức khác https đều phải chặn.")
+
+
+@hoi("ce_sql_mu")
+def _(r):
+    n = r.choice([8, 16, 32, 64, 128])
+    k = r.randint(4, 20)
+    return (f"Mỗi ký tự có {n} khả năng. Hỏi đúng/sai theo kiểu tìm nhị phân thì lấy {k} ký tự cần bao nhiêu câu hỏi?", k * n.bit_length() - k, [k * n, k * n // 2], "Mỗi câu hỏi loại được một nửa số khả năng.")
+
+
+@hoi("ce_quyen_app")
+def _(r):
+    loai, ten = r.choice([("den_pin", "đèn pin"), ("ban_do", "bản đồ"), ("tro_choi", "trò chơi"), ("may_anh", "máy ảnh")])
+    q = r.sample(["CAMERA", "INTERNET", "SMS", "CONTACTS", "LOCATION", "MICROPHONE"], 4)
+    thua = len(ce.soat_quyen(loai, set(q))[0])
+    return (f"Ứng dụng {ten} xin các quyền {', '.join(q)}. Quyền hợp lý của loại này là {', '.join(sorted(ce.NEN[loai]))}. Có mấy quyền thừa?", thua, [4], "Quyền thừa là quyền được xin mà không nằm trong tập quyền hợp lý.")
+
+
+@hoi("ce_modbus")
+def _(r):
+    ham, ip = r.choice(list(ce.HAM_MODBUS)), r.choice(["10.1.0.5", "10.1.0.99"])
+    goi = bytes([0, r.randint(1, 99), 0, 0, 0, 6, 1, ham, 0, r.randint(0, 99), 0, 1])
+    kq = ce.soat_modbus([(ip, goi)], ["10.1.0.5"])[0]
+    return (f"Chỉ 10.1.0.5 được ghi. Máy {ip} gửi khung {goi.hex(' ').upper()}. Kết luận nào đúng?", kq, [x for x in ("hợp lệ", "ghi trái phép", "khung hỏng", "mã hàm lạ") if x != kq],
+            "Mã hàm là byte thứ tám: 05, 06, 0F, 10 là lệnh ghi, 01 tới 04 là lệnh đọc.")
+
+
+@hoi("ce_iam")
+def _(r):
+    cs = [("Allow", "s3:*", "anh/*")] + [r.choice([("Deny", "s3:Delete*", "*"), ("Allow", "s3:Get*", "*"), ("Deny", "*", "mat/*")])]
+    hd, tn = r.choice(["s3:GetObject", "s3:DeleteObject", "s3:PutObject"]), r.choice(["anh/a.png", "mat/khoa.txt", "nhap/b.txt"])
+    kq = ce.xet_quyen(cs, hd, tn)
+    return (f"Chính sách: {'; '.join(' '.join(c) for c in cs)}. Yêu cầu {hd} trên {tn} được xử lý thế nào?", kq, [x for x in ("cho phép", "cấm rõ ràng", "không ai cho phép") if x != kq], "Có câu Deny khớp thì cấm; không thì cần một câu Allow khớp cả hành động lẫn tài nguyên.")
+
+
+@hoi("ce_ecb")
+def _(r):
+    ds = [r.choice("ABC") for _ in range(7)]
+    n = len(ce.ma_ecb("".join(c * 8 for c in ds).encode(), b"k")[:-1]) - len(set(ds))
+    return (f"Bản rõ gồm các khối {' '.join(ds)}. Mã bằng ECB thì có mấy khối mã trùng với một khối đã xuất hiện trước đó?", n, [0, len(set(ds))], "ECB mã hai khối giống nhau thành hai khối giống nhau, nên số lần lặp giữ nguyên.")
+
+
+@hoi("ce_dh")
+def _(r):
+    p, g = r.choice([(23, 5), (11, 2), (13, 2), (17, 3), (19, 2)])
+    a, b = r.randint(2, 9), r.randint(2, 9)
+    A, B, k, _ = ce.trao_khoa(p, g, a, b)
+    return (f"Diffie–Hellman với p = {p}, g = {g}. An chọn a = {a}, Bình gửi B = {B}. Khoá chung là bao nhiêu?", k, [A, B, g * a % p], "An tính B^a mod p.")

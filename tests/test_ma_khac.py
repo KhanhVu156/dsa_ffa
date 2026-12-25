@@ -12,13 +12,13 @@ from pathlib import Path
 import pytest
 
 import logic
-from thuat_toan import DANH_MUC, an_bo_sung as an, ch0_nhap_mon as ch0, ch0_python as p0, ch0_python_nc as pn, ch0_cpp as pp, ch1_co_ban as ch1, ch2_sap_xep as ch2, ch3_liet_ke as ch3, hacking as hk, kien_truc as kien
+from thuat_toan import DANH_MUC, an_bo_sung as an, ch0_nhap_mon as ch0, ch0_python as p0, ch0_python_nc as pn, ch0_cpp as pp, ch1_co_ban as ch1, ch2_sap_xep as ch2, ch3_liet_ke as ch3, hacking as hk, hacking_ceh as ce, kien_truc as kien
 from thuat_toan import ch4_mo_hinh as ch4, ch5_cau_truc as ch5, ch6_do_thi as ch6, ch7_cay as ch7
 
 THU_MUC = Path(__file__).parents[1] / "thuat_toan" / "ma_khac"
 LENH = {"c": ["gcc", "-std=c11", "-O1", "-Wall", "-Wextra"],
         "cpp": ["g++", "-std=c++17", "-O1", "-Wall", "-Wextra", "-pthread"], "rs": ["rustc", "--edition", "2021", "-O"]}
-DUOI = {k: () if k in {**hk.DANH_MUC, **kien.DANH_MUC} else ("py",) if k in {**p0.DANH_MUC, **pn.DANH_MUC} else ("cpp",) if k in pp.DANH_MUC else ("c",) if k in ch0.DANH_MUC else ("cpp", "rs") for k in DANH_MUC}
+DUOI = {k: () if k in {**hk.DANH_MUC, **ce.DANH_MUC, **kien.DANH_MUC} else ("py",) if k in {**p0.DANH_MUC, **pn.DANH_MUC} else ("cpp",) if k in pp.DANH_MUC else ("c",) if k in ch0.DANH_MUC else ("cpp", "rs") for k in DANH_MUC}
 VAO = {"py_nhap": "An\nhai\n", "py_if": "1\n2\n", "py_tro_choi": "noi_dua\n1\n417\n3\n"}      # chương trình có hỏi người dùng
 DOI_SO = {"py_nhap": ["5", "3"]}
 
