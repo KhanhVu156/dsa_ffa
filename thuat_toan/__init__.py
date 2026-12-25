@@ -3,7 +3,8 @@ Thư viện thuật toán bổ sung cho ứng dụng DT035.
 
 Mỗi module ứng với một chương của Giáo trình CTDL&GT INT1306 (GT), bổ sung
 thêm từ Algorithms Notes for Professionals (AN); phần nhập môn theo
-Learn Python The Hard Way (LP) và Learn C the Hard Way (LC). Mỗi module khai báo DANH_MUC:
+Learn Python The Hard Way (LP), Python Crash Course (PC), Serious Python (SP), Learn C the Hard Way (LC),
+A Tour of C++ (TC) và Effective Modern C++ (EM); kiến trúc máy tính theo Patterson & Hennessy (PH) và Patt & Patel (PP). Mỗi module khai báo DANH_MUC:
     khoá -> (tên hiển thị, nhóm, nguồn, [(tham số, nhãn, mặc định)], hàm chạy)
 Hàm chạy nhận dict tham số (chuỗi) và trả về dict kết quả với các khoá:
     so_luong, cong_thuc, ket_qua, và tuỳ chọn ghi_chu, bang, luoi.
@@ -17,7 +18,9 @@ sys.set_int_max_str_digits(40_000)      # 1000^10000 có 30 001 chữ số; mặ
 # (tên chương hiển thị, tên module) theo thứ tự trong giáo trình
 _CAC_CHUONG = [
     ("Nhập môn · Lập trình với Python", "ch0_python"),
+    ("Nhập môn · Python nâng cao", "ch0_python_nc"),
     ("Nhập môn · Lập trình cơ bản với C", "ch0_nhap_mon"),
+    ("Nhập môn · C++ hiện đại", "ch0_cpp"),
     ("Chương 1 · Thuật toán cơ bản", "ch1_co_ban"),
     ("Chương 2 · Sắp xếp và tìm kiếm", "ch2_sap_xep"),
     ("Chương 3 · Liệt kê, quay lui, nhánh cận", "ch3_liet_ke"),
@@ -26,6 +29,7 @@ _CAC_CHUONG = [
     ("Chương 6 · Đồ thị", "ch6_do_thi"),
     ("Chương 7 · Cây", "ch7_cay"),
     ("Bổ sung · Algorithms Notes", "an_bo_sung"),
+    ("Kiến trúc máy tính", "kien_truc"),
     ("Hacking · Linux, mạng và bảo mật", "hacking"),
 ]
 

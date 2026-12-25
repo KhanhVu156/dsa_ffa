@@ -151,6 +151,94 @@ PHỤC-VỤ(phương thức, địa chỉ, thân)
         if chưa có tham số: return 200, biểu mẫu
         return 200, lời chào với tham số đã thoát HTML
     return 404
+## py_comprehension
+BÌNH-PHƯƠNG(a, b, k)
+    ds ← danh sách rỗng
+    for x ← a to b
+        if x mod k = 0: thêm x² vào cuối ds
+    return ds                         // [x**2 for x in range(a, b + 1) if x % k == 0]
+## py_args
+GÁN-ĐỐI-SỐ(tham số, theo vị trí, theo tên)
+    for mỗi tham số t từ trái sang phải
+        if t có một dấu *: t ← tuple các đối số vị trí còn lại
+        else if t có hai dấu *: t ← từ điển các đối số tên còn lại
+        else if còn đối số vị trí: t ← đối số vị trí kế tiếp
+        else if có đối số tên là t: t ← đối số đó
+        else: báo TypeError thiếu đối số
+    if còn đối số chưa dùng: báo TypeError
+## py_decorator
+BỌC(f, các decorator từ trên xuống)
+    for mỗi decorator d, từ dưới lên
+        f ← d(f)
+    return f
+GỌI-HÀM-BỌC(tên)
+    if tên bị lớp này cấm: báo PermissionError
+    return hàm bên trong(tên)
+## py_generator
+RÚT-NGẮN(các từ)
+    độ dài ← độ dài từ đầu tiên
+    for mỗi từ
+        trả ra độ dài chữ cái đầu của từ, rồi dừng
+        độ dài ← giá trị nhận từ send
+    báo StopIteration
+## py_ngoai_le
+CHIA(a, b)
+    try: kết quả ← số(a) / số(b)
+    except ZeroDivisionError: kết quả ← None
+    except ValueError: kết quả ← None
+    else: chạy phần cần kết quả
+    finally: dọn dẹp, luôn chạy
+    return kết quả
+## py_with
+WITH(tài nguyên, thân)
+    gọi tài nguyên.__enter__()
+    chạy thân
+    gọi tài nguyên.__exit__()         // chạy cả khi thân có lỗi
+    if có lỗi và __exit__ không trả về True: ném lại lỗi
+## py_json
+MÃ-HOÁ(x)
+    if x là None, True hoặc False: return null, true hoặc false
+    if x là số: return chữ số của x
+    if x là chuỗi: return x trong nháy kép, đã thoát ký tự
+    if x là danh sách: return [ MÃ-HOÁ của từng phần tử ]
+    if x là từ điển: return { khoá dạng chuỗi : MÃ-HOÁ(giá trị) }
+    báo TypeError
+## py_mui_gio
+VỀ-UTC(ngày, giờ, phút, độ lệch)
+    tổng ← ngày · 1440 + giờ · 60 + phút − độ lệch
+    ngày ← tổng div 1440
+    dư ← tổng mod 1440
+    return ngày, dư div 60, dư mod 60
+## py_mro
+MRO(lớp)
+    các dãy ← MRO của từng lớp cha, và danh sách lớp cha
+    kq ← [lớp]
+    while còn dãy khác rỗng
+        chọn dãy đầu tiên có phần tử đầu c không nằm ở phần sau của dãy nào
+        if không có c: báo TypeError
+        thêm c vào cuối kq, xoá c khỏi mọi dãy
+    return kq
+## py_lru
+GỌI-CÓ-NHỚ(f, x)
+    if x có trong bộ nhớ: chuyển x xuống cuối, return bộ nhớ[x]
+    if bộ nhớ có maxsize kết quả: bỏ kết quả đứng đầu
+    bộ nhớ[x] ← f(x)
+    return bộ nhớ[x]
+## py_asyncio
+VÒNG-LẶP-SỰ-KIỆN(các việc)
+    hẹn mọi việc ở giây 0
+    while còn việc trong hàng đợi
+        giờ, việc ← việc có giờ hẹn sớm nhất
+        chạy việc tới lần await kế tiếp
+        if việc cần chờ s giây: hẹn lại việc ở giây giờ + s
+    return giờ
+## py_xuc_xac
+ĐẾM-TỔNG(n)
+    đếm[t] ← 0 với mọi tổng t
+    for lần ← 1 to n
+        tổng ← gieo viên 1 + gieo viên 2
+        đếm[tổng] ← đếm[tổng] + 1
+    return đếm
 ## c_printf
 PRINTF(khuôn, đối số)
     k ← 1
@@ -311,6 +399,90 @@ CỘNG-AN-TOÀN(a, b)
     if b > 0 and a > INT_MAX − b: return lỗi
     if b < 0 and a < INT_MIN − b: return lỗi
     return a + b
+## cpp_khoi_tao
+KHỞI-TẠO-VECTOR(ngoặc, đối số)
+    if ngoặc là { }
+        if có đối số bị mất dữ liệu khi đổi kiểu: báo lỗi biên dịch
+        return vector gồm đúng các đối số
+    if không có đối số: đây là khai báo hàm
+    return vector có đối số 1 phần tử, mỗi phần tử bằng đối số 2 hoặc 0
+## cpp_raii
+CHẠY(chương trình)
+    gặp {: mở phạm vi mới
+    gặp khai báo: tạo đối tượng trong phạm vi trong cùng
+    gặp }: huỷ các đối tượng của phạm vi, tạo sau huỷ trước
+    gặp throw: đóng mọi phạm vi từ trong ra ngoài cho tới catch
+## cpp_vtable
+LẬP-VTABLE(Base, Derived)
+    for mỗi hàm ảo f của Base: bảng[f] ← Base::f
+    for mỗi hàm g của Derived
+        if chữ ký của g có trong bảng: bảng[g] ← Derived::g
+        else if g có override: báo lỗi biên dịch
+    return bảng
+## cpp_variadic
+IN(đầu, phần còn lại...)
+    if chưa có phiên bản cho bộ kiểu này: sinh phiên bản mới
+    in đầu
+    if phần còn lại khác rỗng: IN(phần còn lại...)
+## cpp_suy_kieu
+SUY-KIỂU(dạng tham số, đối số)
+    K ← kiểu của đối số, bỏ dấu &
+    if dạng là T: T ← K bỏ const
+    if dạng là T&: T ← K
+    if dạng là const T&: T ← K bỏ const
+    if dạng là T&& và đối số là lvalue: T ← K&
+    if dạng là T&& và đối số là rvalue: T ← K
+    thay T vào dạng tham số, gộp tham chiếu
+## cpp_forward
+GỘP(a, b)
+    if a = && và b = &&: return &&
+    return &
+FORWARD<T>(x)
+    return x ép về kiểu GỘP(T, &&)    // T có &: lvalue, T không có &: rvalue
+## cpp_move
+PUSH-BACK(v, x)
+    if số phần tử = sức chứa
+        xin vùng mới, sức chứa gấp đôi
+        if move của phần tử là noexcept: move các phần tử cũ sang
+        else: copy các phần tử cũ sang
+    chép x vào ô trống đầu tiên
+    số phần tử ← số phần tử + 1
+## cpp_unique
+GÁN-MOVE(p, q)                        // p = std::move(q)
+    if p đang giữ đối tượng: xoá đối tượng đó
+    p ← đối tượng của q
+    q ← null
+HẾT-PHẠM-VI(p)
+    if p ≠ null: xoá đối tượng của p
+## cpp_shared
+CHÉP(p, q)                            // p = q
+    bộ đếm của q ← bộ đếm của q + 1
+    BUÔNG(p)
+    p ← q
+BUÔNG(p)
+    bộ đếm của p ← bộ đếm của p − 1
+    if bộ đếm của p = 0: huỷ đối tượng
+LOCK(w)
+    if bộ đếm = 0: return null
+    return shared_ptr mới tới đối tượng
+## cpp_lambda
+LỌC(a, uoc)
+    if bắt theo giá trị: f giữ bản sao của uoc
+    else: f giữ địa chỉ của uoc
+    uoc ← giá trị mới
+    return các x trong a mà f(x) đúng
+## cpp_stl
+UNIQUE-COPY(đầu, cuối, ra)
+    for i ← đầu tới trước cuối
+        if i = đầu hoặc *i ≠ phần tử ngay trước: ghi *i vào ra
+    return ra
+## cpp_luong
+TĂNG(dem)                             // mỗi luồng chạy một lần
+    r ← đọc dem
+    r ← r + 1
+    ghi r vào dem                     // luồng kia có thể đã ghi trước đó
+TĂNG-ATOMIC(dem)
+    đọc, cộng, ghi trong một bước không thể chen
 ## euclid
 UCLN(a, b)
     while b ≠ 0
@@ -1331,6 +1503,127 @@ NHÂN-MA-TRẬN-SONG-SONG(A, B, p)
 
 SẮP-XẾP-TRỘN-SONG-SONG: hai nửa chạy trên hai luồng, chờ xong rồi trộn
 
+## kt_bu_hai
+CỘNG-BÙ-HAI(a, b, n)
+    nhớ ← 0
+    for i ← cột cuối về cột đầu
+        s ← a[i] + b[i] + nhớ
+        tổng[i] ← s mod 2
+        nhớ ← s div 2
+    tràn ← a, b cùng dấu mà tổng khác dấu
+    return tổng, tràn
+## kt_float
+MÃ-FLOAT(x)
+    dấu ← 1 nếu x < 0, ngược lại 0
+    while |x| ≥ 2: x ← x / 2, mũ ← mũ + 1
+    while |x| < 1: x ← 2 · x, mũ ← mũ − 1
+    lẻ ← 23 bit sau dấu phẩy của |x|
+    làm tròn tới số gần nhất
+    return dấu, mũ + 127, lẻ
+## kt_nhan
+NHÂN(số bị nhân, số nhân, n)
+    tích ← 0
+    for lần ← 1 to n
+        if bit cuối của số nhân = 1: tích ← tích + số bị nhân
+        dịch số bị nhân sang trái 1 bit
+        dịch số nhân sang phải 1 bit
+    return tích
+## kt_bo_cong
+CỘNG-TRỪ(a, b, trừ)
+    nhớ ← trừ
+    for i ← cột cuối về cột đầu
+        y ← b[i] xor trừ
+        tổng[i] ← a[i] xor y xor nhớ
+        nhớ ← ít nhất hai trong ba bit a[i], y, nhớ bằng 1
+    return tổng, nhớ
+## kt_den_bao
+ĐÈN-BÁO(công tắc)
+    q1, q0 ← 0, 0
+    for mỗi nhịp đồng hồ
+        đèn 1–2 ← bật and (q1 or q0)
+        đèn 3–4 ← bật and q1
+        đèn 5 ← bật and q1 and q0
+        q1, q0 ← bật and (q1 xor q0), bật and not q0
+## kt_lc3
+CHẠY-LC3(bộ nhớ, PC)
+    while chưa gặp HALT
+        lệnh ← bộ nhớ[PC]
+        PC ← PC + 1
+        giải mã: 4 bit đầu là mã lệnh
+        lấy toán hạng từ thanh ghi, hằng số hoặc bộ nhớ
+        thực hiện, ghi kết quả và cập nhật n, z, p
+        if lệnh là rẽ nhánh và điều kiện đúng: PC ← PC + khoảng cách
+## kt_hop_ngu
+HỢP-DỊCH(chương trình, gốc)
+    địa chỉ ← gốc
+    for mỗi dòng                        // lượt 1
+        if dòng có nhãn: bảng[nhãn] ← địa chỉ
+        địa chỉ ← địa chỉ + 1
+    for mỗi dòng                        // lượt 2
+        khoảng cách ← bảng[nhãn] − (địa chỉ của lệnh + 1)
+        ghép mã lệnh, thanh ghi và khoảng cách thành 16 bit
+## kt_mips
+MÃ-HOÁ-MIPS(lệnh)
+    if lệnh thuộc dạng R
+        trường ← op 6, rs 5, rt 5, rd 5, shamt 5, funct 6 bit
+    else
+        trường ← op 6, rs 5, rt 5, hằng số 16 bit
+    từ ← 0
+    for mỗi trường: từ ← từ dịch trái theo độ rộng, rồi ghép giá trị
+    return từ
+## kt_hieu_nang
+THỜI-GIAN-CPU(số lệnh, CPI, tần số)
+    chu kỳ ← 0
+    for mỗi loại lệnh i: chu kỳ ← chu kỳ + số lệnh[i] · CPI[i]
+    CPI trung bình ← chu kỳ / tổng số lệnh
+    return chu kỳ / tần số
+## kt_amdahl
+AMDAHL(tổng, phần, n)
+    mới ← phần / n + (tổng − phần)
+    return tổng / mới
+## kt_duong_ong
+XẾP-ĐƯỜNG-ỐNG(chương trình)
+    for mỗi lệnh i theo thứ tự
+        lúc ← EX của lệnh trước + 1
+        for mỗi thanh ghi nguồn do lệnh j ghi
+            chờ ← 3 nếu không chuyển tiếp, 2 nếu j là lw, còn lại 1
+            lúc ← max(lúc, EX[j] + chờ)
+        EX[i] ← lúc
+    return EX của lệnh cuối + 2
+## kt_du_doan
+DỰ-ĐOÁN-RẼ(kết quả thật, số bit)
+    đếm ← 0
+    for mỗi lần rẽ nhánh
+        đoán rẽ nếu đếm nằm ở nửa trên
+        if đoán ≠ kết quả thật: sai ← sai + 1
+        if thật sự rẽ: tăng đếm, tối đa 2^số bit − 1
+        else: giảm đếm, tối thiểu 0
+    return sai
+## kt_cache
+CACHE(địa chỉ khối, số tập, số đường)
+    for mỗi khối x
+        tập ← x mod số tập
+        if x nằm trong tập: trúng, đánh dấu x vừa dùng
+        else
+            if tập đã đầy: bỏ khối lâu chưa dùng nhất
+            nạp x vào tập
+## kt_bo_nho_ao
+DỊCH-ĐỊA-CHỈ(địa chỉ ảo)
+    trang ← địa chỉ div cỡ trang
+    độ lệch ← địa chỉ mod cỡ trang
+    if trang có trong TLB: khung ← TLB[trang]
+    else
+        if trang chưa ở bộ nhớ: lỗi trang, nạp từ đĩa
+        khung ← bảng trang[trang]
+        ghi trang vào TLB
+    return khung · cỡ trang + độ lệch
+## kt_raid
+GHI-RAID5(các khối, n đĩa)
+    for mỗi hàng h gồm n − 1 khối
+        P ← xor của mọi khối trong hàng
+        đặt P ở đĩa n − (h mod n)
+KHÔI-PHỤC(đĩa hỏng)
+    for mỗi hàng: khối mất ← xor của n − 1 khối còn lại
 ## hk_ke_hoach
 LẬP-KẾ-HOẠCH(hệ thống, phạm vi, giờ)
     bỏ các hệ thống không nằm trong phạm vi được phép
@@ -1531,7 +1824,7 @@ DUA-DNS(hỏi, giả mạo, thật)
 CÓ-XSS(nhập, lọc)
     giá trị ← thoát ký tự của nhập nếu lọc, ngược lại giữ nguyên
     html ← chèn giá trị vào trang
-    chạy ← trong giá trị có thẻ script, thuộc tính onXXX hoặc javascript:
+    chạy ← giá trị có thẻ script, hoặc thẻ chứa onXXX= hay javascript:
     return html, chạy
 ## hk_cmd
 LỆNH-TIÊM(host)

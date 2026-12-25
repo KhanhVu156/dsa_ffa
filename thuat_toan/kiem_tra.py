@@ -5,19 +5,23 @@ import ast
 import cmath
 import collections
 import ctypes
+import datetime
 import functools
 import heapq
 import html
+import inspect
 import io
 import itertools
+import json
 import math
 import random
 import re
 import shlex
+import struct
 import urllib.parse
 
 from logic import liet_ke_chinh_hop, sinh_ke_tiep_chinh_hop_generator
-from . import an_bo_sung as an, ch0_python as p0, ch0_nhap_mon as c0, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk
+from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, kien_truc as kien
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 
 KIEM_TRA = collections.defaultdict(list)     # khoá -> [(mô tả, số lần thử, hàm(rng) -> bool)]
@@ -2016,13 +2020,12 @@ def _(r):
     return hk.dns_dua(hoi, gia, that) == exp
 
 
-@kt("hk_xss", "Thoát ký tự bỏ hết thẻ; không thoát thì thẻ/handler bị phát hiện chạy")
+@kt("hk_xss", "Thoát ký tự thì không ô nhập nào chạy được mã; không thoát thì thẻ có mã sẽ chạy")
 def _(r):
-    s = r.choice(["Nam", "<script>x</script>", "<img src=y onerror=z>", "<b>đậm</b>", "hi<svg onload=a>", "a&b"])
-    thoat = hk.thoat_html(s)
-    _, chay_raw = hk.co_xss(s, False)
-    exp = bool(re.search(r"<\s*script|on\w+\s*=|javascript:", s, re.I))
-    return chay_raw == exp and "<" not in thoat and ">" not in thoat
+    chay = ["<script>x</script>", "<img src=y onerror=z>", "hi<svg onload=a>", "<a href=javascript:x>"]
+    s = r.choice(chay + ["Nam", "<b>đậm</b>", "a&b", "onerror=1"])
+    ra, chay_loc = hk.co_xss(s, True)
+    return hk.co_xss(s, False)[1] == (s in chay) and not chay_loc and html.unescape(ra) == f"<p>Xin chào {s}</p>"
 
 
 @kt("hk_cmd", "Có ký tự shell thì tiêm được lệnh; truyền đối số riêng thì không")
@@ -2030,3 +2033,443 @@ def _(r):
     host = r.choice(["8.8.8.8", "a.com; rm -rf /", "x && id", "`whoami`", "$(cat /etc/passwd)", "ok|nc"])
     co_meta = any(c in host for c in ";|&`") or "$(" in host
     return (bool(hk.lenh_tiem(host)) == co_meta) and hk.cmd_an_toan(host) == ["ping", "-c", "1", host] and host in hk.cmd_ghep(host)
+
+
+# ---------- Kiến trúc máy tính ----------
+@kt("kt_bu_hai", "Mã, giải mã và cộng khớp số nguyên của Python; chỉ báo tràn khi tổng ra ngoài miền")
+def _(r):
+    n = r.randint(2, 16)
+    x, y = (r.randint(-2 ** (n - 1), 2 ** (n - 1) - 1) for _ in range(2))
+    a, b = kien.ma_bu_hai(x, n), kien.ma_bu_hai(y, n)
+    tong, tran = kien.cong_bu_hai(a, b)
+    return ("".join(map(str, a)) == f"{x % 2 ** n:0{n}b}" and kien.giai_bu_hai(a) == x
+            and tran == (not -2 ** (n - 1) <= x + y < 2 ** (n - 1)) and (kien.giai_bu_hai(tong) - x - y) % 2 ** n == 0)
+
+
+@kt("kt_float", "32 bit trùng với kiểu float của C (mô-đun struct), đọc lại đúng giá trị")
+def _(r):
+    x = r.choice([r.uniform(-1000, 1000), r.randint(-10 ** 9, 10 ** 9), r.uniform(1, 2) * 2.0 ** r.randint(-126, 126), 0.1, 16777217, 1.9999999999])
+    tu, bat_ky = kien.ma_float(x), r.getrandbits(32)
+    that = struct.unpack(">f", struct.pack(">I", bat_ky))[0]
+    lai = kien.giai_float(bat_ky)
+    return tu == struct.unpack(">I", struct.pack(">f", x))[0] and (lai == that or math.isnan(lai) and math.isnan(that))
+
+
+@kt("kt_nhan", "Tích bằng phép nhân của Python, đúng n vòng")
+def _(r):
+    n = r.randint(2, 16)
+    a, b = r.randrange(2 ** n), r.randrange(2 ** n)
+    tich, nk = kien.nhan_tuan_tu(a, b, n)
+    return tich == a * b and len(nk) == n and sum(c for c, *_ in nk) == bin(b).count("1")
+
+
+@kt("kt_bo_cong", "Cộng, trừ và bit nhớ ra khớp số học trên n bit")
+def _(r):
+    n, tru = r.randint(2, 16), r.randint(0, 1)
+    a, b = r.randrange(2 ** n), r.randrange(2 ** n)
+    bit = lambda x: [int(c) for c in f"{x:0{n}b}"]
+    tong, nho = kien.cong_tru(bit(a), bit(b), tru)
+    return int("".join(map(str, tong)), 2) == (a - b if tru else a + b) % 2 ** n and nho == (a >= b if tru else a + b >= 2 ** n)
+
+
+@kt("kt_den_bao", "Đèn sáng đúng theo số nhịp đã bật liên tục, chia lấy dư cho 4")
+def _(r):
+    ct, dem = [int(r.random() < 0.85) for _ in range(r.randint(1, 40))], 0
+    for bat, (_, _, _, den) in zip(ct, kien.den_bao(ct)):
+        if den != [int(bat and dem % 4 >= k) for k in (1, 2, 3)]:
+            return False
+        dem = dem + 1 if bat else 0
+    return True
+
+
+@kt("kt_lc3", "Chương trình nhân của sách cho đúng tích với mọi cặp số, đúng số lệnh")
+def _(r):
+    a, b = r.randint(-300, 300), r.randint(1, 60)
+    o = [int(t, 16) for t in kien._MA_MAY.split()][:7] + [a % 65536, b]
+    thanh_ghi, so_lenh = kien.chay_lc3({0x3050 + i: x for i, x in enumerate(o)}, 0x3050)
+    return kien.mo_rong_dau(thanh_ghi[3], 16) == a * b and so_lenh == 4 + 3 * b
+
+
+@kt("kt_hop_ngu", "Dịch ra đúng mã máy in ở hình 7.3 của Patt và Patel", 1)
+def _(r):
+    ct = kien._doc_hop_ngu("""AND R2,R2,#0
+LD R3,PTR
+TRAP x23
+LDR R1,R3,#0
+TEST ADD R4,R1,#-4
+BRz OUTPUT
+NOT R1,R1
+ADD R1,R1,R0
+NOT R1,R1
+BRnp GETCHAR
+ADD R2,R2,#1
+GETCHAR ADD R3,R3,#1
+LDR R1,R3,#0
+BRnzp TEST
+OUTPUT LD R0,ASCII
+ADD R0,R0,R2
+TRAP x21
+TRAP x25
+ASCII .FILL x0030
+PTR .FILL x4000""")
+    bang = kien.lap_bang_nhan(ct, 0x3000)
+    ma = [kien.dich_lenh(lenh, th, 0x3000 + i, bang) for i, (_, lenh, th) in enumerate(ct)]
+    return bang == {"TEST": 0x3004, "GETCHAR": 0x300B, "OUTPUT": 0x300E, "ASCII": 0x3012, "PTR": 0x3013} and ma == [int(b, 2) for b in """
+        0101010010100000 0010011000010001 1111000000100011 0110001011000000 0001100001111100 0000010000001000 1001001001111111
+        0001001001000000 1001001001111111 0000101000000001 0001010010100001 0001011011100001 0110001011000000 0000111111110110
+        0010000000000011 0001000000000010 1111000000100001 1111000000100101 0000000000110000 0100000000000000""".split()]
+
+
+@kt("kt_mips", "Tách lại 32 bit ra đúng các trường; ba lệnh mẫu khớp trang 99 của Patterson và Hennessy")
+def _(r):
+    ten = r.choice([*kien.OP_MIPS, *kien.FUNCT_MIPS])
+    rs, rt, rd, so = r.randrange(32), r.randrange(32), r.randrange(32), r.randint(-32768, 32767)
+    b = f"{kien.ma_hoa_mips(ten, rs, rt, rd, so):032b}"
+    op, s, t, d, funct = (int(b[i:j], 2) for i, j in ((0, 6), (6, 11), (11, 16), (16, 21), (26, 32)))
+    dung = (op, d, funct) == (0, rd, kien.FUNCT_MIPS[ten]) if ten in kien.FUNCT_MIPS else op == kien.OP_MIPS[ten] and kien.mo_rong_dau(int(b[16:], 2), 16) == so
+    mau = [kien.ma_hoa_mips(*kien._doc_mips(x)) for x in kien._MIPS.split("\n")]
+    return (s, t) == (rs, rt) and dung and mau == [0b10001101001010000000010010110000, 0b00000010010010000100000000100000, 0b10101101001010000000010010110000]
+
+
+@kt("kt_hieu_nang", "Số chu kỳ bằng tổng CPI khi liệt kê từng lệnh một")
+def _(r):
+    n = r.randint(1, 5)
+    c, k, f = [r.randint(1, 30) for _ in range(n)], [r.randint(1, 9) for _ in range(n)], r.randint(1, 5)
+    tung_lenh = [cpi for so, cpi in zip(c, k) for _ in range(so)]
+    ck, tb, tg = kien.thoi_gian_cpu(c, k, f)
+    return ck == sum(tung_lenh) and math.isclose(tb, sum(tung_lenh) / len(tung_lenh)) and math.isclose(tg * f, ck)
+
+
+@kt("kt_amdahl", "Khớp công thức 1 / ((1 − f) + f / n), tăng dần và không vượt giới hạn")
+def _(r):
+    tong = r.randint(1, 500)
+    phan, lan = r.randint(0, tong), sorted(r.randint(1, 1000) for _ in range(6))
+    f, tang = phan / tong, [t for _, _, t in kien.amdahl(tong, phan, lan)]
+    return (all(math.isclose(t, 1 / ((1 - f) + f / n)) for t, n in zip(tang, lan)) and all(a <= b + 1e-9 for a, b in zip(tang, tang[1:]))
+            and (phan == tong or tang[-1] <= tong / (tong - phan) + 1e-9))
+
+
+@kt("kt_duong_ong", "Lịch chạy là sớm nhất có thể so với mô phỏng từng chu kỳ")
+def _(r):
+    ct = []
+    for _ in range(r.randint(1, 8)):
+        ten, x, y, z = r.choice(["add", "lw", "sw"]), r.randint(0, 3), r.randint(0, 3), r.randint(0, 3)
+        ct.append({"add": (ten, x, [y, z]), "lw": (ten, x, [y]), "sw": (ten, 0, [y, z])}[ten])
+    tiep = r.randint(0, 1)
+    # mỗi chu kỳ cho lệnh kế tiếp vào EX nếu mọi toán hạng đã sẵn sàng
+    ex, san, ky = [], {}, 3
+    while len(ex) < len(ct):
+        ten, dich, nguon = ct[len(ex)]
+        if all(san.get(x, 0) <= ky + (tiep and ten == "sw" and k == 0) for k, x in enumerate(nguon)):
+            ex.append(ky)
+            if dich:
+                san[dich] = ky + (3 if not tiep else 2 if ten == "lw" else 1)
+        ky += 1
+    return kien.xep_duong_ong(ct, tiep) == ex
+
+
+@kt("kt_du_doan", "Khớp máy trạng thái viết bằng bảng; vòng lặp 9 lần rẽ đúng 80% và 90% như sách")
+def _(r):
+    kq = [r.random() < 0.6 for _ in range(r.randint(1, 60))]
+    bang, tt, sai = {0: (0, 1), 1: (0, 2), 2: (1, 3), 3: (2, 3)}, 0, []
+    for i, x in enumerate(kq):
+        if (tt in (2, 3)) != x:
+            sai.append(i)
+        tt = bang[tt][x]
+    mot = [i for i, x in enumerate(kq) if x != (i > 0 and kq[i - 1])]
+    lap = ([True] * 9 + [False]) * 5
+    cuoi = [sum(i >= 40 for i in kien.du_doan_re(lap, b)) for b in (1, 2)]
+    return kien.du_doan_re(kq, 2) == sai and kien.du_doan_re(kq, 1) == mot and cuoi == [2, 1]
+
+
+@kt("kt_cache", "Trúng khi và chỉ khi từ lần dùng trước có ít hơn số đường khối khác cùng tập")
+def _(r):
+    ds, so_tap, so_duong = [r.randrange(24) for _ in range(r.randint(1, 50))], r.randint(1, 8), r.randint(1, 4)
+    trung, _ = kien.cache_tap(ds, so_tap, so_duong)
+    for i, x in enumerate(ds):
+        truoc = max((j for j in range(i) if ds[j] == x), default=None)
+        if trung[i] != (truoc is not None and len({y for y in ds[truoc + 1:i] if y % so_tap == x % so_tap}) < so_duong):
+            return False
+    return [kien.cache_tap([0, 8, 0, 6, 8], *c)[0].count(False) for c in ((4, 1), (2, 2), (1, 4))] == [5, 4, 3]
+
+
+@kt("kt_bo_nho_ao", "Giữ nguyên độ lệch, mỗi trang một khung riêng; TLB trúng như một cache LRU")
+def _(r):
+    ds = [r.randrange(8) * 4096 + r.randrange(4096) for _ in range(r.randint(1, 40))]
+    bang, tlb = {t: k for t, k in zip(r.sample(range(8), 4), r.sample(range(30), 4))}, r.randint(1, 4)
+    cu = dict(bang)
+    kq = kien.dich_dia_chi(ds, bang, tlb, 4096)
+    trung, _ = kien.cache_tap([x // 4096 for x in ds], 1, tlb)
+    thay = set(cu)
+    for (x, t, l, loai, that), co in zip(kq, trung):
+        if that % 4096 != x % 4096 or that // 4096 != bang[t] or cu.get(t, bang[t]) != bang[t] or (loai == "TLB") != co or (loai == "lỗi trang") != (t not in thay):
+            return False
+        thay.add(t)
+    return len(set(bang.values())) == len(bang)
+
+
+@kt("kt_raid", "Hỏng đĩa nào cũng khôi phục đủ; vị trí khối chẵn lẻ như hình 6.14")
+def _(r):
+    n = r.randint(3, 8)
+    khoi = [r.randrange(256) for _ in range((n - 1) * r.randint(1, 6))]
+    bang, hong = kien.xep_raid5(khoi, n), r.randrange(n)
+    lai = [x for i, h in enumerate(bang) for d, x in enumerate(h) if d != (n - 1 - i) % n]
+    return lai == khoi and kien.khoi_phuc(bang, hong) == [h[hong] for h in bang]
+
+
+# ---------- Python nâng cao ----------
+@kt("py_comprehension", "Cách dài, cách gọn và map/filter cho cùng danh sách")
+def _(r):
+    a, b, k = r.randint(-30, 10), r.randint(0, 40), r.randint(1, 6)
+    dung = list(map(lambda x: x * x, filter(lambda x: x % k == 0, range(a, b + 1))))
+    return pn.binh_phuong_vong_lap(a, b, k) == pn.binh_phuong_gon(a, b, k) == dung
+
+
+@kt("py_args", "Cách chia đối số, kể cả khi báo lỗi, khớp với inspect.signature của Python")
+def _(r):
+    ts = r.sample("abc", r.randint(0, 3)) + ["*x"] * r.randint(0, 1) + ["**y"] * r.randint(0, 1) or ["a"]
+    vt, tn = [r.randint(0, 9) for _ in range(r.randint(0, 4))], {t: r.randint(0, 9) for t in r.sample("abcde", r.randint(0, 3))}
+    try:
+        g = inspect.signature(eval(f"lambda {', '.join(ts)}: 0")).bind(*vt, **tn)
+        g.apply_defaults()
+        dung = dict(g.arguments)
+    except TypeError:
+        dung = None
+    try:
+        return pn.gan_doi_so(ts, vt, tn) == dung
+    except ValueError:
+        return dung is None
+
+
+@kt("py_decorator", "Các lớp chạy từ trên xuống và dừng ở lớp đầu tiên cấm người gọi")
+def _(r):
+    cam, ten, nk = [r.choice("abcd") for _ in range(r.randint(1, 5))], r.choice("abcdef"), []
+    f = pn.boc_nhieu_lop(lambda ten, mon: mon, cam, nk)
+    try:
+        duoc = f(ten, "x") == "x"
+    except PermissionError:
+        duoc = False
+    n = cam.index(ten) + 1 if ten in cam else len(cam)
+    return duoc == (ten not in cam) and nk == ["kiểm tra " + c for c in cam[:n]]
+
+
+@kt("py_generator", "Độ dài mỗi phần trả ra bằng số nguyên âm của phần trước")
+def _(r):
+    tu = [xau(r, 8, "aeiouxyz", 1) for _ in range(r.randint(1, 6))]
+    kq = [tu[0]]
+    for t in tu[1:]:
+        kq.append(t[:len(re.findall("[aeiou]", kq[-1]))])
+    return pn.chay_rut_ngan(tu) == kq
+
+
+@kt("py_ngoai_le", "Đúng khối except theo loại lỗi; else chỉ chạy khi không lỗi; finally luôn chạy cuối")
+def _(r):
+    a, b, nk = r.choice(["7", "-3", "x", "2.5"]), r.choice(["0", "4", "", "ba"]), []
+    kq = pn.chia(a, b, nk)
+    la_so = all(re.fullmatch(r"-?\d+", t) for t in (a, b))
+    giua = "except ValueError" if not la_so else "except ZeroDivisionError" if b == "0" else "else"
+    return nk == ["try", giua, "finally"] and kq == (int(a) / int(b) if giua == "else" else None)
+
+
+@kt("py_with", "Mở bao nhiêu đóng bấy nhiêu, ngược thứ tự mở, dù có lỗi hay không")
+def _(r):
+    ten, loi, nk, nem = [f"f{i}" for i in range(r.randint(0, 5))], r.random() < 0.5, [], False
+    try:
+        pn.dung_with(ten, loi, nk)
+    except ValueError:
+        nem = True
+    giua = ["thân with"] + ([] if loi else ["hết thân with"])
+    return nem == loi and nk == ["mở " + t for t in ten] + giua + ["đóng " + t for t in ten[::-1]]
+
+
+@kt("py_json", "json.loads đọc chuỗi tạo ra được đúng dữ liệu mà json.dumps cho")
+def _(r):
+    def tao(sau):
+        x = r.randint(0, 7 if sau else 5)
+        if x < 6:
+            return [None, True, False, r.randint(-99, 99), r.random(), xau(r, 5, 'aé"\\\n\t')][x]
+        return [tao(sau - 1) for _ in range(r.randint(0, 3))] if x == 6 else {r.choice(["k", 'n"', 5, None, True]): tao(sau - 1) for _ in range(r.randint(0, 3))}
+    x = tao(3)
+    return json.loads(pn.ma_hoa_json(x)) == json.loads(json.dumps(x))
+
+
+@kt("py_mui_gio", "Giờ UTC khớp với datetime.astimezone của Python")
+def _(r):
+    d, lech = datetime.datetime(2000, 1, 1) + datetime.timedelta(minutes=r.randint(0, 9 * 10 ** 6)), r.randint(-14 * 60, 14 * 60)
+    u = d.replace(tzinfo=datetime.timezone(datetime.timedelta(minutes=lech))).astimezone(datetime.timezone.utc)
+    return pn.ve_utc(d.toordinal(), d.hour, d.minute, lech) == (u.toordinal(), u.hour, u.minute)
+
+
+@kt("py_mro", "MRO khớp với type.mro() của Python, kể cả khi Python từ chối tạo lớp")
+def _(r):
+    cha, that = {}, {}
+    for t in "ABCDE":
+        cs = r.sample(list(that), min(len(that), r.randint(0, 3)))
+        cha[t] = cs
+        try:
+            that[t] = type(t, tuple(that[c] for c in cs), {})
+        except TypeError:
+            try:
+                pn.tinh_mro(t, cha)
+                return False
+            except ValueError:
+                return True
+        if pn.tinh_mro(t, cha) + ["object"] != [k.__name__ for k in that[t].__mro__]:
+            return False
+    return True
+
+
+@kt("py_lru", "Số lần trúng, trượt và số mục đang giữ khớp với functools.lru_cache")
+def _(r):
+    k, nho = r.randint(1, 5), {}
+    f = functools.lru_cache(maxsize=k)(lambda x: x * x)
+    kq = [(f(x), pn.goi_co_nho(lambda v: v * v, x, nho, k)) for x in day(r, 30, 0, 7)]
+    tt = f.cache_info()
+    return all(a == b for a, (b, _) in kq) and sum(t for _, (_, t) in kq) == tt.hits and len(nho) == tt.currsize
+
+
+@kt("py_asyncio", "Thời điểm xong bằng việc dài nhất; mọi mốc giờ khớp với tổng cộng dồn của từng việc")
+def _(r):
+    viec, nk = {t: day(r, r.randint(1, 4), 0, 9) for t in "ABCD"[:r.randint(1, 4)]}, []
+    gio = pn.vong_lap_su_kien([pn.cong_viec(t, c, nk) for t, c in viec.items()], nk)
+    moc = sorted((g, t) for t, c in viec.items() for g in itertools.accumulate([0, *c]))
+    return gio == max(map(sum, viec.values())) and sorted((g, s[0]) for g, s in nk) == moc and [g for g, _ in nk] == sorted(g for g, _ in nk)
+
+
+@kt("py_xuc_xac", "Đếm đủ mọi lần gieo, khớp với cách đếm bằng Counter trên cùng hạt giống", 30)
+def _(r):
+    a, b, n, h = r.randint(2, 12), r.randint(2, 12), r.randint(1, 200), r.randrange(10 ** 6)
+    dem = pn.dem_tong_hai_vien(pn.XucXac(a), pn.XucXac(b), n, random.Random(h))
+    may = random.Random(h)
+    dung = collections.Counter(may.randint(1, a) + may.randint(1, b) for _ in range(n))
+    return sum(dem) == n and dem == [dung[t] for t in range(2, a + b + 1)]
+
+
+# ---------- C++ hiện đại ----------
+@kt("cpp_khoi_tao", "Ngoặc tròn tạo đúng số phần tử, ngoặc nhọn giữ đúng danh sách và từ chối số thực")
+def _(r):
+    n, x, ds = r.randint(0, 9), r.randint(-9, 9), list(map(str, day(r, r.randint(0, 5), -9, 9)))
+    le = [*ds, "2.5"]
+    return (pp.khoi_tao_vector("(", [str(n), str(x)]) == str([x] * n) and pp.khoi_tao_vector("{", ds) == str([int(t) for t in ds])
+            and "lỗi biên dịch" in pp.khoi_tao_vector("{", le) and pp.khoi_tao_int("(", [f"{x}.75"]) == str(math.trunc(float(f"{x}.75"))) and "lỗi" in pp.khoi_tao_int("{", ["7.0"]))
+
+
+@kt("cpp_raii", "Mỗi đối tượng đã tạo bị huỷ đúng một lần, cặp tạo và huỷ lồng nhau đúng như dấu ngoặc")
+def _(r):
+    lenh, sau, so = ["{"], 1, 0
+    for _ in range(r.randint(0, 25)):
+        x = r.random()
+        if x < 0.5:
+            so += 1
+            lenh.append(f"v{so}")
+        elif x < 0.7:
+            sau += 1
+            lenh.append("{")
+        elif sau > 1:
+            sau -= 1
+            lenh.append("}")
+        if r.random() < 0.03:
+            lenh.append("throw")
+    nk, chong = pp.chay_pham_vi(lenh + ["}"] * sau), []
+    for d in nk:
+        viec, _, ten = d.partition(" ")
+        if viec == "tạo":
+            chong.append(ten)
+        elif viec == "huỷ" and chong.pop() != ten:
+            return False
+    tao = lenh[:lenh.index("throw")] if "throw" in lenh else lenh
+    return not chong and [d[4:] for d in nk if d.startswith("tạo")] == [t for t in tao if t[0] == "v"]
+
+
+@kt("cpp_vtable", "Ô của bảng thuộc Derived khi và chỉ khi Derived có hàm cùng chữ ký; hàm không ảo không có ô")
+def _(r):
+    ham = [f"{t}({k}){c}" for t in "fg" for k in ("", "int") for c in ("", " const")]
+    cha, con = [[(r.random() < 0.6, h) for h in r.sample(ham, r.randint(0, 6))] for _ in range(2)]
+    ten_con = {h for _, h in con}
+    return pp.lap_vtable(cha, con) == {h: "Derived" if h in ten_con else "Base" for ao, h in cha if ao}
+
+
+@kt("cpp_variadic", "Tập phiên bản bằng tập mọi phần đuôi của các bộ kiểu, mỗi bộ chỉ sinh một lần")
+def _(r):
+    goi, ban = [[r.choice(["int", "double"]) for _ in range(r.randint(0, 5))] for _ in range(4)], []
+    dung = all(pp.in_tung_doi_so(g, ban) == len(g) + 1 for g in goi)
+    duoi = {tuple(g[i:]) for g in goi for i in range(len(g) + 1)}
+    return dung and len(ban) == len(set(ban)) == len(duoi)
+
+
+@kt("cpp_suy_kieu", "Khớp với bảng ví dụ in trong mục 1 của Effective Modern C++")
+def _(r):
+    bang = {"T&": ("int int&", "const int const int&", "const int const int&"), "const T&": ("int const int&",) * 3,
+            "T": ("int int",) * 3, "T&&": ("int& int&", "const int& const int&", "const int& const int&", "int int&&")}
+    dang = r.choice(list(bang))
+    doi_so = [("int", True), ("const int", True), ("const int&", True), ("int", False)]
+    return all(" ".join(pp.suy_kieu(dang, *d)) == b for d, b in zip(doi_so, bang[dang]))
+
+
+@kt("cpp_forward", "Chỉ còn di chuyển khi từ chỗ có rvalue cuối cùng trở đi mọi lớp đều forward")
+def _(r):
+    lv, lop = r.random() < 0.5, [r.choice(["forward", "forward", "khong", "move"]) for _ in range(r.randint(0, 6))]
+    cuoi = next((t for t in reversed(lop) if t != "forward"), "khong" if lv else "move")
+    return pp.chuyen_qua_cac_lop(lv, lop) == ("move" if cuoi == "move" else "copy")
+
+
+@kt("cpp_move", "Số phần tử phải chuyển bằng tổng các luỹ thừa của 2 nhỏ hơn n")
+def _(r):
+    n = r.randint(1, 300)
+    chuyen = sum(2 ** i for i in range(20) if 2 ** i < n)
+    return pp.day_vao_vector(n, True) == (n, chuyen) and pp.day_vao_vector(n, False) == (n + chuyen, 0)
+
+
+@kt("cpp_unique", "Không lúc nào có hai con trỏ giữ chung một đối tượng; mỗi đối tượng hoặc còn sống hoặc bị xoá đúng một lần")
+def _(r):
+    lenh, co = [], ["a"]
+    for _ in range(r.randint(1, 15)):
+        ten = r.choice("abcd")
+        nguon = r.choice([t for t in co if t != ten] or [None])
+        viec = r.choice(["new", "null", "move", "copy"]) if nguon else "new"
+        lenh.append((ten, viec, nguon if viec in ("move", "copy") else None))
+        co.append(ten)
+    giu, nk = pp.chay_unique(lenh)
+    song, xoa = [d for d in giu.values() if d], re.findall(r"xoá (#\d+)", " ".join(nk))
+    return sorted(song + xoa) == sorted(f"#{i + 1}" for i in range(sum(v == "new" for _, v, _ in lenh)))
+
+
+@kt("cpp_shared", "Bộ đếm luôn bằng số shared_ptr đang trỏ tới đối tượng")
+def _(r):
+    lenh, co = [("p", "new", None), ("w", "weak", "p")], ["p"]
+    for _ in range(r.randint(1, 15)):
+        ten, nguon = r.choice("pqrs"), r.choice(co)
+        viec = r.choice(["new", "null", "copy", "move", "weak", "lock"])
+        if viec == "weak":
+            ten = "w"
+        elif viec == "move" and nguon == ten:
+            viec = "copy"
+        lenh.append((ten, viec, "w" if viec == "lock" else nguon if viec in ("copy", "move", "weak") else None))
+        co += [ten] if ten != "w" else []
+    giu, dem, _ = pp.chay_shared(lenh)
+    return all(v == sum(d == k for t, d in giu.items() if t != "w") for k, v in dem.items())
+
+
+@kt("cpp_lambda", "Bắt theo giá trị dùng ước cũ, bắt theo tham chiếu dùng ước mới")
+def _(r):
+    a, u, v = day(r, 12, 0, 60), r.randint(1, 9), r.randint(1, 9)
+    return pp.loc_bang_lambda(a, u, v, "=") == [x for x in a if x % u == 0] and pp.loc_bang_lambda(a, u, v, "&") == [x for x in a if x % v == 0]
+
+
+@kt("cpp_stl", "Khớp với itertools.groupby; sort trước thì ra đúng tập các giá trị khác nhau")
+def _(r):
+    a = day(r, r.randint(0, 15), 0, 4)
+    return pp.unique_copy(a) == [k for k, _ in itertools.groupby(a)] and pp.unique_copy(sorted(a)) == sorted(set(a))
+
+
+@kt("cpp_luong", "Biến thường khớp với mô phỏng độc lập và không vượt quá số lần tăng; atomic luôn đủ")
+def _(r):
+    n = r.randint(1, 3)
+    lich = [0] * 3 * n + [1] * 3 * n
+    r.shuffle(lich)
+    vi_tri = [[i for i, x in enumerate(lich) if x == l] for l in (0, 1)]
+    khoang = sorted((v[k + 2], v[k]) for v in vi_tri for k in range(0, 3 * n, 3))       # (lúc ghi, lúc đọc)
+    gt = [(-1, 0)]
+    for ghi, doc in khoang:
+        gt.append((ghi, 1 + next(x for t, x in reversed(gt) if t < doc)))
+    return pp.dem_hai_luong(lich, False) == gt[-1][1] <= 2 * n and pp.dem_hai_luong([0, 1] * n, True) == 2 * n

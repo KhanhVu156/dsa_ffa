@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="{{ lang }}">
   <head>
+    {% set url_som = url_trace %}
     {% include "_dau_html.html" %}
     {% set algo = danh_muc[khoa] %}
     <title>{{ t(algo[0]) }} · {{ t("Học thuật toán") }}</title>
@@ -67,7 +68,7 @@
           {% endif %}
           <div class="mt-4 flex flex-wrap items-center gap-2">
             <button type="button" id="mp-chay" class="btn-control btn-primary" data-url="{{ url_for('api_trace', khoa=khoa) }}">{{ t("Chạy mô phỏng") }}</button>
-            <div id="mp-dieu-khien" class="contents" hidden>
+            <fieldset id="mp-dieu-khien" class="contents" disabled>
               <button type="button" id="mp-lui" class="btn-control">{{ t("Bước trước") }}</button>
               <button type="button" id="mp-toi" class="btn-control">{{ t("Bước sau") }}</button>
               <div class="toc-do" role="radiogroup" aria-label="{{ t('Tốc độ tự chạy') }}">
@@ -76,14 +77,14 @@
                 {% endfor %}
               </div>
               <input type="range" id="mp-thanh" min="0" value="0" class="min-w-40 flex-1 accent-brand-600" aria-label="{{ t('Chọn bước') }}" />
-            </div>
+            </fieldset>
           </div>
           <p id="mp-trang-thai" role="status" class="mt-3 text-sm font-medium text-slate-700 dark:text-slate-300">{{ t("Đang tải mô phỏng…") }}</p>
           <div class="mt-4 grid items-start gap-5 xl:grid-cols-2">
             <div class="min-w-0">
-              <div id="mp-hinh" class="mh" aria-hidden="true"></div>
-              <div id="mp-bien" class="mt-4 max-h-64 overflow-auto" hidden>
-                <table class="tbl"><thead><tr><th>{{ t("Biến") }}</th><th>{{ t("Giá trị") }}</th></tr></thead><tbody></tbody></table>
+              <div id="mp-hinh" class="mh dang-tai" aria-hidden="true">{% include "_khung_cho.html" %}</div>
+              <div id="mp-bien" class="mt-4 max-h-64 overflow-auto">
+                <table class="tbl"><thead><tr><th>{{ t("Biến") }}</th><th>{{ t("Giá trị") }}</th></tr></thead><tbody>{% for _ in range(3) %}<tr aria-hidden="true"><td><span class="o-cho w-12"></span></td><td><span class="o-cho w-32"></span></td></tr>{% endfor %}</tbody></table>
               </div>
             </div>
             <div id="ma-nguon" class="min-w-0">
@@ -98,7 +99,7 @@
               {% endfor %}
               <pre id="ma-py" role="tabpanel" aria-labelledby="tab-py" tabindex="0" class="ma-dong relative max-h-[36rem]"><code class="block w-max min-w-full">{% for d in ma.split('\n') %}<span>{{ d }}
 </span>{% endfor %}</code></pre>
-              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Tab Python là mã được mô phỏng, diễn lại việc Python làm. Tab Chương trình đầy đủ là tệp chạy được ngay: hãy tự gõ lại, chạy trên máy của bạn rồi sửa thử.") if "bai" in ma_khac else t("Mã Python diễn lại việc máy làm để mô phỏng từng bước. Bản C là chương trình đầy đủ: hãy tự gõ lại, biên dịch và chạy trên máy của bạn.") if "c" in ma_khac else t("Mô phỏng chạy trên mã Python. Bản C++ và Rust là chương trình đầy đủ để đọc và chạy trên máy của bạn.") }}</p>
+              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Tab Python là mã được mô phỏng, diễn lại việc Python làm. Tab Chương trình đầy đủ là tệp chạy được ngay: hãy tự gõ lại, chạy trên máy của bạn rồi sửa thử.") if "bai" in ma_khac else t("Mã Python diễn lại việc máy làm để mô phỏng từng bước. Bản C là chương trình đầy đủ: hãy tự gõ lại, biên dịch và chạy trên máy của bạn.") if "c" in ma_khac else t("Mô phỏng chạy trên mã Python. Bản C++ và Rust là chương trình đầy đủ để đọc và chạy trên máy của bạn.") if "rs" in ma_khac else t("Mã Python diễn lại việc máy làm để mô phỏng từng bước. Bản C++ là chương trình đầy đủ: hãy tự gõ lại, biên dịch và chạy trên máy của bạn.") if "cpp" in ma_khac else t("Mô phỏng chạy trên mã Python này.") }}</p>
             </div>
           </div>
         </section>
@@ -315,7 +316,7 @@
       async function API(url, q = new URLSearchParams()) {
         if (LANG !== "vi") q.set("lang", LANG);
         for (let lan = 0; ; lan++) {   // máy chủ bận (503) hoặc gửi quá nhanh (429): tự thử lại hai lần
-          const r = await fetch(url + "?" + q);
+          const r = await fetch(url + (url.includes("?") ? "&" : "?") + q);
           if (lan === 2 || ![429, 503].includes(r.status)) return r;
           await new Promise((xong) => setTimeout(xong, 1500 * (lan + 1) + Math.random() * 1000));
         }
@@ -402,10 +403,15 @@
         }
         async function tai() {   // lấy các bước với dữ liệu đang có ở phần Chạy thử, dừng ở bước đầu tiên có hình
           dung();
-          nut.disabled = true;
-          const q = duLieu(), khoaTai = q.toString();
+          nut.disabled = $("mp-dieu-khien").disabled = true;
+          $("mp-hinh").classList.add("dang-tai");
+          const q = duLieu(), khoaTai = q.toString(), som = window.traSom;
+          window.traSom = null;
           try {
-            const r = await API(nut.dataset.url, q);
+            // trình duyệt có thể điền lại ô nhập cũ khi tải lại trang: khi đó kết quả xin sớm không còn đúng dữ liệu
+            const nguyen = !$("mp-ham")?.value && [...document.querySelector("#chay-thu form").elements].every((o) => !o.name || o.value === o.defaultValue);
+            const daCo = nguyen && await som;
+            const r = daCo && ![429, 503].includes(daCo.status) ? daCo : await API(nut.dataset.url, q);
             const kq = await r.json();
             if (!r.ok) loi({{ t("Lỗi")|tojson }} + ": " + kq.error);
             else if (!kq.steps.length) loi(kq.truncated ? {{ t("Chờ quá lâu mà hàm này chưa được gọi. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác.")|tojson }} : {{ t("Hàm này không được gọi với dữ liệu hiện tại. Hãy chọn hàm khác.")|tojson }});
@@ -413,13 +419,14 @@
               daTai = khoaTai; chiSo = kq.index; buoc = moHinh.ghep(kq.steps); cat = kq.truncated;
               i = Math.max(0, buoc.findIndex((b) => Object.values(b.hinh).some((h) => h[1] !== undefined)));
               thanh.max = buoc.length - 1;
-              $("mp-dieu-khien").hidden = $("mp-bien").hidden = $("mp-hinh").hidden = false;
+              $("mp-dieu-khien").hidden = $("mp-dieu-khien").disabled = $("mp-bien").hidden = $("mp-hinh").hidden = false;
               hien();
             }
           } catch {
             loi({{ t("Không tải được mô phỏng. Hãy thử lại.")|tojson }});
           }
           nut.disabled = false;
+          $("mp-hinh").classList.remove("dang-tai");
         }
         nut.addEventListener("click", async () => {
           if (hen) return dung();

@@ -11,6 +11,7 @@ import csv
 import io
 import os
 from datetime import timedelta
+from pathlib import Path
 from urllib.parse import urlencode
 
 # NÂNG CẤP: Thư viện Cache phân tán và Quản lý biến môi trường
@@ -193,8 +194,9 @@ def tinh_co_luu(ham, *doi_so):
     return co[0]
 
 def tham_so(khoa):
-    """Chỉ lấy các tham số bài này khai báo, để địa chỉ thêm tham số rác vẫn trúng bộ nhớ đệm."""
-    return tuple((ten, request.args[ten]) for ten, _, _ in DANH_MUC[khoa][3] if ten in request.args)
+    """Chỉ lấy các tham số bài này khai báo và khác giá trị mặc định, để cùng một dữ liệu luôn trúng một ô nhớ đệm."""
+    return tuple((ten, request.args[ten]) for ten, _, mac_dinh in DANH_MUC[khoa][3]
+                 if ten in request.args and request.args[ten].replace("\r\n", "\n") != str(mac_dinh))
 
 @app.before_request
 def chan_gui_don_dap():
@@ -243,6 +245,10 @@ def phien_ban_tep_tinh(endpoint, gia_tri):
             gia_tri['v'] = int(os.stat(os.path.join(app.static_folder, gia_tri['filename'])).st_mtime)
         except OSError:
             pass
+    if endpoint == 'api_trace':                     # mã bài đổi thì địa chỉ đổi, trình duyệt không dùng lại bước cũ
+        gia_tri.setdefault('v', BAN_BAI_HOC)
+
+BAN_BAI_HOC = int(max(tep.stat().st_mtime for tep in Path(__file__).with_name('thuat_toan').glob('*.*')))
 
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 365 * 24 * 3600
 
@@ -668,6 +674,7 @@ def thuat_toan_khac():
                            ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])], so_bai=vi_tri + 1,
                            bai_truoc=thu_tu[vi_tri - 1] if vi_tri else None,
                            bai_sau=thu_tu[vi_tri + 1] if vi_tri + 1 < len(thu_tu) else None,
+                           url_trace=url_for('api_trace', khoa=khoa, **{'lang': lang} if lang != 'vi' else {}) + ''.join('&' + urlencode([c]) for c in tham_so(khoa)),
                            params=request.args, ket_qua=ket_qua, error=error)
 
 @app.route('/api/algorithms', methods=['GET'])
@@ -710,6 +717,8 @@ def api_trace(khoa):
     try:
         nen = tinh_co_luu(tinh_toan.mo_phong_nen, khoa, tham_so(khoa), request.args.get('ham') or None, ngon_ngu())
         tra_loi = Response(mimetype='application/json')
+        if 'v' in request.args:
+            tra_loi.cache_control.public, tra_loi.cache_control.max_age = True, LUU_KET_QUA
         tra_loi.vary.add('Accept-Encoding')
         if 'gzip' in request.accept_encodings:
             tra_loi.data, tra_loi.content_encoding = nen, 'gzip'

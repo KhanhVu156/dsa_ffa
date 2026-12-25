@@ -1,7 +1,9 @@
 {# Thẻ <head> dùng chung: CSS Tailwind đã biên dịch + chống nháy màu khi tải trang #}
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin />
+{% if url_som %}{# xin dữ liệu mô phỏng song song với phần còn lại; đặt trước CSS vì trình duyệt bắt script nằm sau CSS phải chờ #}
+<script nonce="{{ g.nonce }}">window.traSom = fetch({{ url_som|tojson }}).catch(() => null);</script>
+{% endif %}<link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin />
 <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon.png') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />

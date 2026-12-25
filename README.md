@@ -2,7 +2,7 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Gồm **182 bài học**: 38 bài nhập môn lập trình **Python** và **C**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 32 bài **Hacking** (Linux, mạng và bảo mật — mô phỏng, không công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **137 bài tập** tự viết mã, chấm ngay trên trình duyệt. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Gồm **221 bài học**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 32 bài **Hacking** (Linux, mạng và bảo mật — mô phỏng, không công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **137 bài tập** tự viết mã, chấm ngay trên trình duyệt. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -21,7 +21,7 @@
 - **Lớp:** D24CQDT01-N
 - **Tên dự án:** Web học Thuật toán & Cấu trúc dữ liệu
 - **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3.
-- **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
+- **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); Python nâng cao theo Python Crash Course, bản 3 (**PC**) và Serious Python (**SP**); C++ hiện đại theo A Tour of C++, bản 2 (**TC**) và Effective Modern C++ (**EM**); kiến trúc máy tính theo Patterson & Hennessy (**PH**) và Patt & Patel (**PP**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
 
 ### 2. Môi trường
 
@@ -52,7 +52,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 2268 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C và 19 chương trình Python của phần nhập môn được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 2633 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -63,7 +63,7 @@
 
 Đây là ứng dụng web giúp sinh viên **học thuật toán bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học đi từ ý tưởng, mã giả đến mã nguồn. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã Python đang chạy** cùng giá trị các biến và mô hình 2D của dữ liệu.
 
-Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 182 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
+Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 221 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
 
 ---
 
@@ -72,7 +72,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 ### 1. Bài học (trang `/thuat-toan`)
 
 - **Nội dung:** Ý tưởng, độ phức tạp, điểm cần nhớ, mã giả và mã nguồn.
-- **Nhiều ngôn ngữ lập trình:** Ở bài thuật toán, chọn Python, C++ hoặc Rust ở phần mã nguồn; trang nhớ lựa chọn khi sang bài khác. Bản C++ và Rust là chương trình đầy đủ, chép về là chạy được với dữ liệu mẫu. Bài nhập môn C có chương trình C, bài nhập môn Python có thẻ **Chương trình đầy đủ**.
+- **Nhiều ngôn ngữ lập trình:** Ở bài thuật toán, chọn Python, C++ hoặc Rust ở phần mã nguồn; trang nhớ lựa chọn khi sang bài khác. Bản C++ và Rust là chương trình đầy đủ, chép về là chạy được với dữ liệu mẫu. Bài C có chương trình C, bài C++ hiện đại có chương trình C++, bài Python có thẻ **Chương trình đầy đủ**.
 - **Chạy thử:** Nhập dữ liệu của bạn hoặc dùng giá trị mặc định, phần lớn lấy từ ví dụ trong sách.
 - **Kết quả trực quan:** Bảng lần vết và hình minh hoạ (bàn cờ, Sudoku, bản đồ A sao, cây nhị phân, bảng quy hoạch động).
 
@@ -99,7 +99,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 - Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
 - Trang chủ có nút **Học tiếp bài gần nhất**.
-- **Học thử:** Khách học được cả 182 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
+- **Học thử:** Khách học được cả 221 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
 - **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
 - **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Mỗi email và mỗi địa chỉ IP xin được tối đa 5 lần một ngày. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
 
@@ -127,12 +127,14 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 ### 9. Danh sách bài học
 
-Gói `thuat_toan/` cài đặt **182 bài**: 38 bài nhập môn, 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN), và 32 bài **Hacking** về Linux, mạng và bảo mật (hoàn toàn mô phỏng trong bộ nhớ, không có mã tấn công chạy thật).
+Gói `thuat_toan/` cài đặt **221 bài**: 62 bài lập trình Python, C và C++, 15 bài kiến trúc máy tính, 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN), và 32 bài **Hacking** về Linux, mạng và bảo mật (hoàn toàn mô phỏng trong bộ nhớ, không có mã tấn công chạy thật).
 
 | Phần | Mô-đun | Nội dung chính | Số liệu đối chiếu (đã kiểm thử) |
 | --- | --- | --- | --- |
 | Nhập môn · Lập trình với Python (19) | `ch0_python.py` | Phép tính, biến, chuỗi, f-string, nhập liệu, tệp, hàm, logic, if, vòng lặp, danh sách, từ điển, lớp, kế thừa, máy trạng thái, kiểm thử, tách từ, phân tích câu, trang web | LP Bài 1–52 (trừ các bài ôn 22, 23, 26, 37), viết lại theo Python 3 |
+| Nhập môn · Python nâng cao (12) | `ch0_python_nc.py` | List comprehension, *args/**kwargs, decorator, generator, ngoại lệ, with, JSON, múi giờ, MRO và super(), lru_cache, asyncio, mô phỏng ngẫu nhiên | PC, SP; so với `inspect.signature`, `json`, `type.mro()`, `functools.lru_cache` |
 | Nhập môn · Lập trình cơ bản với C (19) | `ch0_nhap_mon.py` | printf, kiểu dữ liệu, toán tử, if/switch, vòng lặp, mảng, chuỗi, hàm, con trỏ, struct, heap/stack, con trỏ hàm, mảng động, lập trình phòng thủ | LC, chương trình C biên dịch và chạy lại khi kiểm thử |
+| Nhập môn · C++ hiện đại (12) | `ch0_cpp.py` | Khởi tạo, RAII, hàm ảo và vtable, template, suy kiểu, std::forward, move, unique_ptr, shared_ptr/weak_ptr, lambda, thuật toán chuẩn, luồng và atomic | TC, EM; mỗi bài có chương trình C++17 biên dịch và chạy khi kiểm thử |
 | Chương 1 · Thuật toán cơ bản (9) | `ch1_co_ban.py` | Euclid, mảng, FizzBuzz, số nguyên tố, đoạn con lớn nhất (3 cách, Kadane), Fibonacci (đệ quy/ghi nhớ/lặp), tìm tuần tự, đếm cặp O(n²)/O(n log n)/băm, láng giềng gần nhất | Fibonacci đệ quy 2F−1 lời gọi, F₅₀ = 12 586 269 025 |
 | Chương 2 · Sắp xếp & tìm kiếm (13) | `ch2_sap_xep.py` | Đổi chỗ, chọn, chèn, nổi bọt, nhanh (Hoare), cơ số; tìm tuyến tính/nhị phân/nội suy; bài tập; trộn dãy; k-NN có chuẩn hoá; top-K | Bảng 2.5–2.9, 2.12 |
 | Chương 3 · Liệt kê, quay lui, nhánh cận (22) | `ch3_liet_ke.py` | Sinh kế tiếp, Hà Nội, n quân hậu, mã đi tuần (Warnsdorff), TSP, cái túi, Sudoku (MRV, LCV, forward checking, sinh đề), CSP tổng quát: tô màu, xếp lịch thi | Bảng 3.4 (n=8: 2 057 nút), TSP 13 700 → 499 nút, Sudoku 4 209 → 52 |
@@ -141,6 +143,7 @@ Gói `thuat_toan/` cài đặt **182 bài**: 38 bài nhập môn, 112 bài bám 
 | Chương 6 · Đồ thị (11) | `ch6_do_thi.py` | Biểu diễn, DFS/BFS, liên thông, hai phía, Dijkstra, Bellman–Ford, Floyd–Warshall, Prim, Kruskal, tô-pô, TPLT mạnh, luồng cực đại, Euler, A sao (8 hướng, địa hình, có trọng số, tham lam) | Ví dụ 6.1–6.3 (cây khung 28), Bảng 6.6: A sao 75 ô so với Dijkstra 114 ô |
 | Chương 7 · Cây (12) | `ch7_cay.py` | BST (chèn/tìm/xoá 3 trường hợp), khôi phục cây, LCA, AVL (chèn, xoá), đống, vun đống, Fenwick, cây phân đoạn, cây quyết định (Gini/entropy, thuộc tính liên tục, rừng ngẫu nhiên), minimax, alpha-beta, cờ ca-rô | Bảng 7.2, Ví dụ 7.1–7.4, Bài 24 (gốc 30, cao 3), cờ ca-rô 549 946 → 18 297 nút |
 | Bổ sung · Algorithms Notes (18) | `an_bo_sung.py` | Lập lịch có trọng số, xâu con chung, bộ nhớ đệm (FIFO/LIFO/LRU/LFU/LFD/FWF), giảm độ trễ, KMP, Rabin–Karp, băm, các thuật toán sắp xếp khác, giải phương trình, Jacobi/Gauss–Seidel, truy hồi tuyến tính, FFT, DTW, Bresenham, xoắn ốc, phủ đỉnh, đa luồng | AN 14.2 (lợi nhuận 17), AN 18.1 (FIFO 13, LFD 8 lần trượt), AN 54 (DTW = 1) |
+| Kiến trúc máy tính (15) | `kien_truc.py` | Bù hai, IEEE 754, nhân bằng phần cứng, bộ cộng, máy trạng thái, LC-3, hợp ngữ, MIPS, hiệu năng, Amdahl, đường ống, dự đoán rẽ nhánh, cache, bộ nhớ ảo, RAID | Ví dụ in trong PH và PP |
 | Hacking · Linux, mạng và bảo mật (32) | `hacking.py` | Kế hoạch kiểm thử có phép, lệnh Linux (grep/cut/sort/uniq), path traversal, quyền rwx & umask, tiến trình & tín hiệu kill, biến Bash, soát passwd/shadow, mạng con IP, bắt tay TCP, header IP, quét cổng, ARP spoofing, tường lửa, băm mật khẩu & từ điển, độ mạnh mật khẩu, WEP dùng lại IV, RSA & mã hoá lai, chống phát lại, SQL injection, URL lừa đảo, dò mật khẩu từ log, toàn vẹn tệp (rpm -V), SELinux, leo thang đặc quyền, beacon mã độc, tiến trình ẩn; mạng không dây: phát hiện deauth, lỗ hổng PIN WPS, dò từ điển bắt tay WPA2, giả mạo DNS, XSS, tiêm lệnh hệ thống — **toàn bộ mô phỏng trong bộ nhớ, không tác động mạng/hệ thống thật** | Black Hat Python 2e (BH), Linux Bible 11e (LB), Hacking: Beginner to Expert Guide (HK) |
 
 Ghi chú khi đối chiếu sách:
@@ -193,13 +196,13 @@ chinh_hop_app/
 │   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
 │   ├── tai_khoan.html          # Đăng ký, đăng nhập, quên và đặt lại mật khẩu
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
-├── thuat_toan/                 # Gói 182 bài học
+├── thuat_toan/                 # Gói 221 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
 │   ├── ma_gia.py               # Mã giả của từng bài
 │   ├── mo_phong.py             # Mô phỏng từng dòng mã đang chạy và giá trị biến
 │   ├── hinh.py                 # Dữ liệu hình 2D của các biến cho mô phỏng
-│   ├── ma_khac/                # Bản C++ và Rust: <khoá>.cpp, <khoá>.rs; chương trình nhập môn: .c, .py
+│   ├── ma_khac/                # Bản C++ và Rust: <khoá>.cpp, <khoá>.rs; phần lập trình: .c, .cpp, .py
 │   ├── dich.py                 # Dịch sang tiếng Anh theo từ điển
 │   ├── tieng_anh.json          # Từ điển Việt – Anh
 │   ├── cau_hoi.py              # Tạo câu hỏi luyện tập ngẫu nhiên cho từng bài
@@ -207,6 +210,8 @@ chinh_hop_app/
 │   ├── _chung.py               # Đọc & kiểm tra tham số từ web
 │   ├── bai_tap.py              # 137 bài tập: đề, lời giải mẫu, bộ sinh test
 │   ├── ch0_python.py, ch0_nhap_mon.py  # Nhập môn Python và C
+│   ├── ch0_python_nc.py, ch0_cpp.py    # Python nâng cao và C++ hiện đại
+│   ├── kien_truc.py            # Kiến trúc máy tính
 │   ├── ch1_co_ban.py … ch7_cay.py
 │   ├── an_bo_sung.py           # Phần bổ sung từ Algorithms Notes
 │   └── hacking.py              # Hacking: Linux, mạng và bảo mật (mô phỏng)
@@ -297,7 +302,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (182 bài học, 137 bài tập, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (221 bài học, 137 bài tập, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q

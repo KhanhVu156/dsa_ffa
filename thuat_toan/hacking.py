@@ -1270,7 +1270,7 @@ def co_xss(nhap, loc):
     """Chèn chữ người dùng vào trang. loc=True thì thoát trước. Trả về (html sinh ra, có chạy mã không)."""
     gia = thoat_html(nhap) if loc else nhap
     html_ra = "<p>Xin chào " + gia + "</p>"
-    chay = bool(re.search(r"<\s*script|on\w+\s*=|javascript:", gia, re.I))
+    chay = bool(re.search(r"<\s*script|<[^>]*(\bon\w+\s*=|javascript:)", gia, re.I))
     return html_ra, chay
 
 

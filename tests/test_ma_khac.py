@@ -1,6 +1,7 @@
 """Bản C, C++, Rust và chương trình Python đầy đủ của mỗi bài phải chạy không lỗi (biên dịch không cảnh báo) và in ra đúng kết quả của mã Python."""
 import heapq
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -11,13 +12,13 @@ from pathlib import Path
 import pytest
 
 import logic
-from thuat_toan import DANH_MUC, an_bo_sung as an, ch0_nhap_mon as ch0, ch0_python as p0, ch1_co_ban as ch1, ch2_sap_xep as ch2, ch3_liet_ke as ch3, hacking as hk
+from thuat_toan import DANH_MUC, an_bo_sung as an, ch0_nhap_mon as ch0, ch0_python as p0, ch0_python_nc as pn, ch0_cpp as pp, ch1_co_ban as ch1, ch2_sap_xep as ch2, ch3_liet_ke as ch3, hacking as hk, kien_truc as kien
 from thuat_toan import ch4_mo_hinh as ch4, ch5_cau_truc as ch5, ch6_do_thi as ch6, ch7_cay as ch7
 
 THU_MUC = Path(__file__).parents[1] / "thuat_toan" / "ma_khac"
 LENH = {"c": ["gcc", "-std=c11", "-O1", "-Wall", "-Wextra"],
         "cpp": ["g++", "-std=c++17", "-O1", "-Wall", "-Wextra", "-pthread"], "rs": ["rustc", "--edition", "2021", "-O"]}
-DUOI = {k: () if k in hk.DANH_MUC else ("py",) if k in p0.DANH_MUC else ("c",) if k in ch0.DANH_MUC else ("cpp", "rs") for k in DANH_MUC}
+DUOI = {k: () if k in {**hk.DANH_MUC, **kien.DANH_MUC} else ("py",) if k in {**p0.DANH_MUC, **pn.DANH_MUC} else ("cpp",) if k in pp.DANH_MUC else ("c",) if k in ch0.DANH_MUC else ("cpp", "rs") for k in DANH_MUC}
 VAO = {"py_nhap": "An\nhai\n", "py_if": "1\n2\n", "py_tro_choi": "noi_dua\n1\n417\n3\n"}      # chương trình có hỏi người dùng
 DOI_SO = {"py_nhap": ["5", "3"]}
 
@@ -54,6 +55,18 @@ KY_VONG = {
     'py_tu_vung': 'p0.quet("go THROUGH the door and kill 3 bear")',
     'py_cau': '(lambda f: [str(f("eat the bear")), str(f("princess go north")), "Loi cu phap: can verb"])(lambda s: (lambda c: (c.chu_ngu, c.dong_tu, c.bo_ngu))(p0.phan_tich(p0.quet(s))))',
     'py_web': '[p0.phuc_vu(*y) for y in (("GET", "/", ""), ("GET", "/hello?name=An", ""), ("POST", "/hello", "greet=Xin+chao&name=%3Cb%3EAn"), ("GET", "/abc", ""))]',
+    'py_comprehension': '[pn.binh_phuong_gon(1, 10, 1), pn.binh_phuong_vong_lap(1, 10, 1), list(range(1, 20, 2)), ["\'An\' \'Binh\' \'Chi\'"], "{\'an\': 2 \'binh\': 4 \'chi\': 3}", 500000500000]',
+    'py_args': '(lambda b: ["Pizza 16 inch: pepperoni Pizza 12 inch: nam ot xanh pho mai", str({**b["thong_tin"], "ho": b["ho"], "ten": b["ten"]}), "Pizza 9 inch: ca chua hanh TypeError: tao_ho_so() missing 1 required positional argument: \'ten\'"])(pn.gan_doi_so(["ho", "ten", "**thong_tin"], ["einstein", "albert"], {"noi_o": "princeton", "nganh": "physics"}))',
+    'py_decorator': '["kiem tra admin kiem tra user123 an lay pizza kiem tra admin kiem tra user123 PermissionError: user123 khong duoc lay do an kiem tra admin PermissionError: admin khong duoc lay do an lay_do_an - Lay do an trong kho."]',
+    'py_generator': '["1 2 3 het Tim thay 45", str(pn.chay_rut_ngan(["loremipsum", "dolorsit", "ametfoobar"]))]',
+    'py_ngoai_le': '["Khong chia duoc cho 0! ---", pn.chia("5", "2", []), "--- Hay nhap hai so nguyen. --- Khong thay tep."]',
+    'py_with': '["mo file1 mo file2 than with dong file2 dong file1 ValueError: let\'s try it <b> B </b> True xin chao False"]',
+    'py_json': '[pn.ma_hoa_json({"numbers": [2, 3, 5, 7, 11, 13], "name": "Eric", "vip": True, "note": None}), True, pn.ma_hoa_json((1, 2)), pn.ma_hoa_json({1: "mot"}), "Se nho ban, Eric Mung tro lai, Eric Chuoi nay khong phai JSON."]',
+    'py_mui_gio': '["2017-10-29T08:00:00+07:00 ->", ["2017-10-29T%02d:%02d:00+00:00" % pn.ve_utc(0, g, p, l)[1:] for g, p, l in ((8, 0, 420), (2, 30, 120), (2, 30, 60))], "Khong so sanh duoc hai loai datetime. 2018-06-15T21:45:21+07:00"]',
+    'py_mro': '(lambda c: [[repr(x) for x in pn.tinh_mro("D", c) + ["object"]], [repr(x) for x in pn.tinh_mro("D", c)], [repr(x) for x in pn.tinh_mro("B", c)], "Khong xep duoc MRO."])({"A": [], "B": ["A"], "C": ["A"], "D": ["B", "C"]})',
+    'py_lru': '["tinh 2 4 4 tinh 3 9 tinh 4 16 9", (lambda n: [sum(pn.goi_co_nho(abs, x, n, 2)[1] for x in (2, 2, 3, 4, 3)), 3, 2, len(n)])({}), 23416728348467685, 81]',
+    'py_asyncio': '["\'A\' \'B\' \'C\' Nhanh hon lam lan luot (9): True Khong the duoi viec dai nhat (4): True"]',
+    'py_xuc_xac': '(lambda d: [[t, "%.1f%%" % (d[t - 2] / 1000), "#" * round(d[t - 2] / 500)] for t in range(2, 13)])(pn.dem_tong_hai_vien(pn.XucXac(), pn.XucXac(), 100000, random.Random(1)))',
     'c_printf': '[ch0.in_dinh_dang("Toi la %s, %d tuoi, cao %f m", ["An", "20", "1.65"]), "1.65 20 20"]',
     'c_kieu': '[[ch0.luu_vao_kieu(300, b, d)[0] for b, d in ((8, True), (8, False), (16, True), (32, True))], "1 2 4 8 A 65 B"]',
     'c_toan_tu': '[ch0.chia_kieu_c(-29, 5), "%.1f" % (-29 / 5), -29 & 5, -29 | 5, -29 ^ 5, "1 1 0 0 0 -25 6"]',
@@ -73,6 +86,18 @@ KY_VONG = {
     'c_mang_dong': '(lambda o, so, _: [so, len(o), o[so - 1]])(*ch0.them_lien_tiep(20, ch0.gap_doi))',
     'c_nhap': '["sai" if loi else so for loi, so in map(ch0.doc_so_nguyen, ["42", " -7", "12abc", "hello", "99999999999"])]',
     'c_phong_thu': '[ch0.trung_binh([2000000000, 100000000, 50000000])[0], ch0.trung_binh([])[0], ch0.trung_binh([1, 2, 6])]',
+    'cpp_khoi_tao': '[pp.khoi_tao_vector("(", ["10", "20"]), "(10 phan tu)", pp.khoi_tao_vector("{", ["10", "20"]), "(2 phan tu)", pp.khoi_tao_int("(", ["7.9"]), pp.khoi_tao_int("{", []), 5, 3]',
+    'cpp_raii': '[" ".join(pp.chay_pham_vi("{ a b { c } d throw e }".split())).replace("ạ", "a").replace("huỷ", "huy").replace("throw ", ""), "bat duoc loi"]',
+    'cpp_vtable': '["vuong 9 Hinh hinh 12 Hinh"]',
+    'cpp_variadic': '["first: 1 2.2 hello", pp.in_tung_doi_so(["string", "int", "double", "string"], []), "lan goi 7 8 15 9 binh"]',
+    'cpp_suy_kieu': '[" ".join(pp.suy_kieu(d, k, lv)).replace("const int", "const-int") for d, n in (("T", 3), ("T&", 3), ("T&&", 4)) for k, lv in (("int", True), ("const int", True), ("const int&", True), ("int", False))[:n]] + ["int const-int&"]',
+    'cpp_forward': '[pp.chuyen_qua_cac_lop(lv, [c]) for c in ("forward", "khong", "move") for lv in (True, False)]',
+    'cpp_move': '["1000 1000 0", ["%d copy %d move" % pp.day_vao_vector(10, c) for c in (True, False)]]',
+    'cpp_unique': '["p null 1 xoa #1 1 con tro xoa #2"]',
+    'cpp_shared': '(lambda n: [n[i][2]["#1"] for i in (0, 1, 2, 4)] + ["con song", n[5][2]["#1"], "huy het han null"])(pp.chay_shared([("p", "new", None), ("q", "copy", "p"), ("r", "move", "q"), ("w", "weak", "p"), ("p", "null", None), ("s", "lock", "w")])[2])',
+    'cpp_lambda': '[pp.loc_bang_lambda([5, 7, 10, 14, 35], 5, 7, c) for c in "=&"] + [3]',
+    'cpp_stl': '[pp.unique_copy([3, 1, 3, 3, 2, 1, 2]), pp.unique_copy([1, 1, 2, 2, 3, 3, 3]), "4 khong co be:2 not:1 or:1 to:2"]',
+    'cpp_luong': '[pp.dem_hai_luong([0, 1] * 100000, True)] * 2',
     'euclid': 'ch1.ucln(48, 18)[0]',
     'mang_co_ban': '(lambda a: [ch1.tim_max(a), ch1.tim_min(a), ch1.dem_am(a), ch1.dao_nguoc_tai_cho(a)])([3, -1, 7, 0, -5, 9, 2])',
     'fizzbuzz': 'ch1.fizz_buzz(30)',
@@ -186,7 +211,7 @@ KY_VONG = {
     'phu_dinh': '(lambda e: [an.phu_dinh_an(7, e), an.phu_dinh_xap_xi_2(e), an.phu_dinh_tham_lam_bac(7, e), an.phu_dinh_toi_uu(7, e)])([(0, 1), (0, 2), (1, 3), (2, 3), (3, 4), (4, 5), (4, 6), (5, 6)])',
     'da_luong': '(lambda C: [sum(map(sum, C)), C[59][:5], an.sap_xep_tron_da_luong([i * 7919 % 1009 for i in range(1000)])[::100]])(an.nhan_ma_tran_da_luong([[(i * j + i) % 10 for j in range(60)] for i in range(60)], [[(i + 2 * j) % 10 for j in range(60)] for i in range(60)]))',
 }
-TEN = {"logic": logic, "an": an, "ch0": ch0, "p0": p0, "ch1": ch1, "ch2": ch2, "ch3": ch3, "ch4": ch4, "ch5": ch5, "ch6": ch6, "ch7": ch7,
+TEN = {"logic": logic, "random": random, "pn": pn, "pp": pp, "an": an, "ch0": ch0, "p0": p0, "ch1": ch1, "ch2": ch2, "ch3": ch3, "ch4": ch4, "ch5": ch5, "ch6": ch6, "ch7": ch7,
        "hang_doi_chuan": hang_doi_chuan}
 
 
@@ -225,7 +250,7 @@ def test_chay_giong_python(duoi, tmp_path):
     assert not loi, "\n".join(loi)
 
 
-@pytest.mark.parametrize("khoa", p0.DANH_MUC)
+@pytest.mark.parametrize("khoa", [*p0.DANH_MUC, *pn.DANH_MUC])
 def test_chuong_trinh_python(khoa):
     chay = subprocess.run([sys.executable, "-I", "-W", "error", str(THU_MUC / f"{khoa}.py"), *DOI_SO.get(khoa, [])], input=VAO.get(khoa, ""), capture_output=True, text=True, timeout=30)
     assert so_loi(khoa, chay) is None

@@ -137,6 +137,17 @@
   }
 }
 
+@keyframes cho-hien {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cho-nhip {
+  to {
+    opacity: 0.45;
+  }
+}
+
 /* Chuyển trang mờ dần thay vì chớp trắng */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
@@ -433,8 +444,35 @@
     --tro: #7fa9ea;
     --doi: #f0a92e;
   }
+  /* Khung chờ khi tải: hiện trễ một chút để mạng nhanh không bị nháy */
+  .khung-cho {
+    @apply flex h-40 w-full max-w-sm items-end gap-2;
+  }
+  .khung-cho > i,
+  .o-cho {
+    @apply block flex-1 rounded-sm bg-slate-200 dark:bg-slate-800;
+  }
+  .o-cho {
+    @apply h-4;
+  }
+  .mh > .mh-hinh {
+    transition: opacity 0.2s;
+  }
+  .mh.dang-tai > .mh-hinh {
+    opacity: 0.45;                    /* đổi dữ liệu: giữ hình cũ, làm mờ tới khi có hình mới */
+  }
+  fieldset:disabled > :is(.toc-do, input) {
+    opacity: 0.5;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .khung-cho,
+    .o-cho {
+      animation: cho-hien 0.2s 0.12s both, cho-nhip 1.4s 0.32s ease-in-out infinite alternate;
+    }
+  }
   .mh-hinh {
     @apply max-w-full min-w-0 overflow-x-auto;
+    padding: 0 1px 1px 0;             /* ô chồng viền 1px, thiếu chỗ này thì luôn có thanh cuộn */
   }
   .mh-hinh:only-child:has(.mh-thanh) {
     @apply w-full;
@@ -465,6 +503,9 @@
     background: var(--o);
     border-color: var(--vien);
     margin: 0 -1px -1px 0;
+  }
+  .mh-chu {
+    @apply h-auto justify-items-start py-1.5 break-all whitespace-pre-wrap;
   }
   .mh-bang {
     @apply inline-grid items-center gap-x-0;

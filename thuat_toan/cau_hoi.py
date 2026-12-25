@@ -7,7 +7,7 @@ import re
 
 from logic import so_chinh_hop, liet_ke_chinh_hop
 from . import DANH_MUC, CHUONG
-from . import an_bo_sung as an, ch0_python as p0, ch0_nhap_mon as c0, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk
+from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, kien_truc as kien
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 from .bai_giang import BAI_GIANG
 from .dich import dich
@@ -1383,6 +1383,209 @@ def _dien_ma_gia(r, khoa, lang):
     return "Dòng nào còn thiếu trong đoạn mã giả sau?", dung, sai[:3] + con + khac_bai, "Bạn có thể đối chiếu với phần Mã giả ở đầu bài.", che
 
 
+# ---------- Python nâng cao ----------
+@hoi("py_comprehension")
+def _(r):
+    n, k = r.randint(5, 9), r.choice([2, 3])
+    dung = [x * x for x in range(1, n) if x % k == 0]
+    return (f"[x**2 for x in range(1, {n}) if x % {k} == 0] cho danh sách nào?", ds(dung),
+            [ds(b) for b in ([x * x for x in range(1, n)], [x for x in range(1, n) if x % k == 0], [x * x for x in range(1, n + k) if x % k == 0])], "range dừng trước số cuối; điều kiện if lọc x trước khi tính biểu thức.")
+
+
+@hoi("py_args")
+def _(r):
+    n, m = r.randint(2, 5), r.randint(1, 3)
+    if r.random() < 0.5:
+        a = khac(r, n, 1, 20)
+        return f"def f(x, *args) được gọi bằng f({', '.join(map(str, a))}). Bên trong hàm, args là gì?", f"({', '.join(map(str, a[1:]))}{',' if n == 2 else ''})", [str(tuple(a)), str(a[1:]), str(a[1])], "x nhận đối số đầu tiên, *args gom phần còn lại thành một tuple."
+    return (f"def f(a, **kw) được gọi bằng f(1, {', '.join(f'{t}={i}' for i, t in enumerate('xyz'[:m], 2))}). Bên trong hàm, kw có mấy khoá?", m, [m + 1, 0, m + 2],
+            "a nhận 1; mọi đối số theo tên còn lại vào từ điển kw.")
+
+
+@hoi("py_decorator")
+def _(r):
+    a, b, c = r.sample(["A", "B", "C", "D", "E"], 3)
+    return (f"Ba decorator đặt từ trên xuống là @{a}, @{b}, @{c} rồi tới def f. Khi gọi f(), các lớp bọc chạy theo thứ tự nào?", f"{a}, {b}, {c}",
+            [f"{c}, {b}, {a}", f"{b}, {a}, {c}", f"{a}, {c}, {b}"], "Lớp gần def được bọc trước nên nằm trong cùng; lớp trên cùng nằm ngoài nên chạy trước.")
+
+
+@hoi("py_generator")
+def _(r):
+    tu = r.sample(["loremipsum", "dolorsit", "ametfoobar", "computer", "algorithm", "generator", "education"], 2)
+    kq = pn.chay_rut_ngan(tu)
+    n = len(kq[1])
+    return (f"Generator rút ngắn trong bài nhận hai từ {tu[0]} và {tu[1]}. Giá trị thứ hai nó trả ra là gì?", kq[1], [tu[1], tu[1][:n + 1], tu[1][:max(1, n - 1)]],
+            f"{tu[0]} có {n} nguyên âm, nên send({n}) làm từ sau chỉ còn {n} chữ cái đầu.")
+
+
+@hoi("py_ngoai_le")
+def _(r):
+    a, b = r.randint(2, 9), r.choice(["0", "0", "ba", "2", "4"])
+    nk = []
+    pn.chia(str(a), b, nk)
+    return (f"Hàm chia trong bài được gọi với hai chuỗi '{a}' và '{b}'. Những khối nào được chạy?", " → ".join(nk),
+            ["try → else → finally", "try → except ZeroDivisionError → finally", "try → except ValueError → finally", "try → else"], "Chia cho 0 gây ZeroDivisionError, chữ không phải số gây ValueError; không lỗi thì chạy else. finally luôn chạy.")
+
+
+@hoi("py_with")
+def _(r):
+    a, b, c = r.sample(["db", "log", "tep", "khoa", "mang"], 3)
+    return (f"with mo('{a}'), mo('{b}'), mo('{c}'): thân lệnh ném ra một lỗi. Các tài nguyên được đóng theo thứ tự nào?", f"{c}, {b}, {a}",
+            [f"{a}, {b}, {c}", "Không cái nào được đóng", f"{c}"], "with đóng ngược thứ tự mở, và đóng cả khi có lỗi.")
+
+
+@hoi("py_json")
+def _(r):
+    x, sai = r.choice([(True, ["True", '"true"', "1"]), (None, ["None", '""', "0"]), ((1, 2), ["(1, 2)", '"1, 2"', "{1, 2}"]), ({1: "a"}, ["{1: 'a'}", '{1: "a"}', '["1", "a"]']),
+                       ({"b": False}, ['{"b": False}', "{b: false}", '{"b": "false"}']), ([None, 3], ["[None, 3]", "[3]", '["null", 3]']), ("a", ["a", "'a'", '["a"]'])])
+    return f"json.dumps({x!r}) cho chuỗi nào?", pn.ma_hoa_json(x), sai, "JSON viết true, false, null; chuỗi và khoá luôn ở trong nháy kép; tuple thành danh sách."
+
+
+@hoi("py_mui_gio")
+def _(r):
+    g, lech = r.randint(0, 23), r.choice([7, 9, 2, -5, -8])
+    u = (g - lech) % 24
+    return (f"Đồng hồ ở nơi có múi giờ UTC{lech:+d} chỉ {g} giờ. Lúc đó giờ UTC là mấy giờ?", f"{u}:00", [f"{(g + lech) % 24}:00", f"{(u + 1) % 24}:00", f"{(u + 12) % 24}:00"], "Giờ UTC bằng giờ địa phương trừ độ lệch, rồi lấy dư cho 24.")
+
+
+@hoi("py_mro")
+def _(r):
+    a, b, c, d = r.sample("ABCDEFGH", 4)
+    if r.random() < 0.5:
+        return (f"class {a}; class {b}({a}); class {c}({a}); class {d}({b}, {c}). MRO của {d} là gì (bỏ qua object)?", f"{d}, {b}, {c}, {a}",
+                [f"{d}, {b}, {a}, {c}", f"{d}, {c}, {b}, {a}", f"{a}, {b}, {c}, {d}"], "Lớp cha chung chỉ đứng sau tất cả lớp con của nó, và thứ tự các lớp cha viết trong ngoặc được giữ nguyên.")
+    return (f"class {a}; class {b}({a}); class {c}({a}); class {d}({b}, {c}). Với một đối tượng {d}, super() viết trong lớp {b} trỏ tới lớp nào?", c, [a, d, b], "super() là lớp kế tiếp trong MRO của đối tượng, không hẳn là lớp cha.")
+
+
+@hoi("py_lru")
+def _(r):
+    goi, nho = day(r, 6, 1, 3 if r.random() < 0.5 else 4), {}
+    n = sum(pn.goi_co_nho(lambda x: x, x, nho, 2)[1] for x in goi)
+    return f"Hàm có lru_cache(maxsize=2) được gọi lần lượt với {', '.join(map(str, goi))}. Trúng bộ nhớ đệm mấy lần?", n, [n + 1, n + 2, abs(n - 1) if n else 3], "Mỗi lúc chỉ giữ hai kết quả dùng gần nhất; thêm kết quả mới thì bỏ kết quả lâu chưa dùng nhất."
+
+
+@hoi("py_asyncio")
+def _(r):
+    a = khac(r, 3, 1, 9)
+    return (f"asyncio.gather chạy cùng lúc ba việc, mỗi việc chỉ có một lệnh await asyncio.sleep với {a[0]}, {a[1]} và {a[2]} giây. Mất khoảng mấy giây?", max(a),
+            [sum(a), min(a), max(a) + min(a)], "Trong lúc một việc chờ, các việc khác vẫn chạy, nên chỉ mất bằng lần chờ dài nhất.")
+
+
+@hoi("py_xuc_xac")
+def _(r):
+    t = r.choice([x for x in range(2, 13)])
+    n = 6 - abs(t - 7)
+    return f"Gieo hai xúc xắc 6 mặt có 36 kết quả. Bao nhiêu kết quả cho tổng bằng {t}?", n, [x for x in (n + 1, n - 1, n + 2) if x > 0], "Đếm các cặp (a, b) với a và b từ 1 tới 6: tổng 7 có 6 cặp, cách 7 bao nhiêu thì bớt bấy nhiêu."
+
+
+# ---------- C++ hiện đại ----------
+@hoi("cpp_khoi_tao")
+def _(r):
+    n, x = r.randint(3, 9), r.randint(1, 9)
+    tron = r.random() < 0.5
+    v = f"v({n}, {x})" if tron else f"v{{{n}, {x}}}"
+    if r.random() < 0.3:
+        return f"double d = {x}.5; dòng nào không biên dịch được?", "int a{d};", ["int a(d);", "int a = d;", "double a{d};"], "Ngoặc nhọn cấm phép đổi kiểu có thể làm mất dữ liệu."
+    return (f"std::vector<int> {v}; Vector v có gì?", f"{n} phần tử, đều bằng {x}" if tron else f"2 phần tử: {n} và {x}",
+            [f"2 phần tử: {n} và {x}" if tron else f"{n} phần tử, đều bằng {x}", f"{x} phần tử, đều bằng {n}", f"{n} phần tử, đều bằng 0"], "Ngoặc tròn gọi hàm tạo (số phần tử, giá trị); ngoặc nhọn là danh sách phần tử.")
+
+
+@hoi("cpp_raii")
+def _(r):
+    a, b, c = r.sample("abcdxyz", 3)
+    if r.random() < 0.5:
+        return f"Trong một hàm, ba đối tượng được tạo theo thứ tự {a}, {b}, {c}. Khi hàm kết thúc, chúng bị huỷ theo thứ tự nào?", f"{c}, {b}, {a}", [f"{a}, {b}, {c}", f"{b}, {c}, {a}", "Không xác định"], "Tạo sau thì huỷ trước."
+    return (f"Hàm tạo {a}, tạo {b}, ném ngoại lệ, rồi mới tới dòng tạo {c}. Hàm huỷ của những đối tượng nào được chạy?", f"{b}, {a}", [f"{c}, {b}, {a}", f"{a}", "Không đối tượng nào"], "Tháo ngăn xếp huỷ mọi đối tượng đã tạo xong; đối tượng chưa tạo thì không có gì để huỷ.")
+
+
+@hoi("cpp_vtable")
+def _(r):
+    x = r.choice([("virtual void f(int) const;", "void f(int);", False), ("virtual void f(int);", "void f(int);", True), ("virtual void f(int);", "void f(long);", False), ("void f(int);", "void f(int);", False),
+                  ("virtual void f() const;", "void f() const;", True), ("virtual void f() &;", "void f() &&;", False), ("virtual void f(double);", "void f(double);", True), ("virtual void f(char);", "void f(char) const;", False)])
+    d, sai = co_khong(x[2])
+    return f"Lớp Base có {x[0]} Lớp Derived có {x[1]} Hàm của Derived có ghi đè hàm của Base không?", d, sai, "Chỉ ghi đè khi hàm của Base là virtual, và tên, kiểu tham số, const, dấu & đều giống hệt."
+
+
+@hoi("cpp_variadic")
+def _(r):
+    n = r.randint(2, 9)
+    if r.random() < 0.5:
+        return f"Template print(head, tail...) trong bài được gọi với {n} đối số. Tính cả lần gọi print() rỗng, print chạy mấy lần?", n + 1, [n, n - 1, 2 * n], "Mỗi lần gọi in một đối số rồi gọi lại với phần còn lại; lần cuối không còn đối số nào."
+    k = r.randint(2, 6)
+    return f"int tong = (v + ... + {k}) với gói v gồm các số từ 1 tới {n}. tong bằng bao nhiêu?", n * (n + 1) // 2 + k, [n * (n + 1) // 2, n + k, n * (n + 1) // 2 + k + 1], "Biểu thức gấp cộng mọi phần tử của gói với giá trị ban đầu."
+
+
+@hoi("cpp_suy_kieu")
+def _(r):
+    dang = r.choice(["T", "T&", "const T&", "T&&"])
+    ten, kieu, lv = r.choice([("x", "int", True), ("cx", "const int", True), ("rx", "const int&", True)] + ([("27", "int", False)] if dang != "T&" else []))
+    dung = pp.suy_kieu(dang, kieu, lv)[1]
+    return (f"int x = 27; const int cx = x; const int& rx = x; Với template<typename T> void f({dang} param), lời gọi f({ten}) làm param có kiểu gì?", dung,
+            [k for k in ("int", "int&", "const int&", "int&&") if k != dung], "T bỏ cả & và const; T& và const T& giữ const; T&& thành lvalue reference khi đối số là lvalue.")
+
+
+@hoi("cpp_forward")
+def _(r):
+    if r.random() < 0.5:
+        a, b = r.choice(["&", "&&"]), r.choice(["&", "&&"])
+        k = pp.gop_tham_chieu(a, b)
+        return f"Khi thay T vào template sinh ra kiểu Widget{a} {b}, kiểu này gộp lại thành gì?", "Widget" + k, ["Widget&" if k == "&&" else "Widget&&", "Widget", "Lỗi biên dịch"], "Có ít nhất một dấu & đơn thì kết quả là &; chỉ && với && mới ra &&."
+    lv, cach = r.random() < 0.5, r.choice(["std::forward<T>(x)", "x", "std::move(x)"])
+    kq = pp.chuyen_qua_cac_lop(lv, [{"x": "khong", "std::move(x)": "move"}.get(cach, "forward")])
+    return (f"template<typename T> void f(T&& x) {{ g({cach}); }} và g nhận Widget theo giá trị. Gọi f({'w' if lv else 'std::move(w)'}) thì g nhận bằng cách nào?", "Bằng sao chép" if kq == "copy" else "Bằng di chuyển",
+            ["Bằng di chuyển" if kq == "copy" else "Bằng sao chép", "Lỗi biên dịch"], "x có tên nên là lvalue. forward trả lại loại ban đầu, move luôn cho rvalue.")
+
+
+@hoi("cpp_move")
+def _(r):
+    n, an = r.choice([3, 5, 6, 9, 10, 17]), r.random() < 0.5
+    c, m = pp.day_vao_vector(n, an)
+    return (f"Vector rỗng, sức chứa tăng 1, 2, 4, 8… Gọi push_back(w) {n} lần, hàm tạo move {'có' if an else 'không có'} noexcept. Có mấy lần copy?", c, [m if an else n, c + 1, 2 * n + m],
+            "Mỗi push_back(w) chép phần tử mới một lần. Khi mở rộng, phần tử cũ được move nếu move là noexcept, nếu không thì bị chép.")
+
+
+@hoi("cpp_unique")
+def _(r):
+    a, b = r.sample("pqrst", 2)
+    return r.choice([
+        (f"auto {a} = std::make_unique<int>(1); auto {b} = std::move({a}); Sau hai lệnh này {a} là gì?", "nullptr", [f"Con trỏ tới cùng đối tượng với {b}", "Con trỏ treo", "Lỗi biên dịch"], "Di chuyển chuyển quyền sở hữu và để nguồn thành null."),
+        (f"auto {a} = std::make_unique<int>(1); auto {b} = {a}; Điều gì xảy ra?", "Lỗi biên dịch", ["Hai con trỏ giữ chung đối tượng", f"{a} thành nullptr", "Đối tượng được chép"], "unique_ptr không chép được, vì hai chủ sẽ cùng xoá một đối tượng."),
+        (f"{a} và {b} là hai unique_ptr đang giữ hai đối tượng khác nhau. Sau {a} = std::move({b}); còn mấy đối tượng sống?", 1, [2, 0], f"Đối tượng cũ của {a} bị xoá, {a} nhận đối tượng của {b}, {b} thành null."),
+    ])
+
+
+@hoi("cpp_shared")
+def _(r):
+    n, w, bo = r.randint(1, 4), r.randint(0, 3), r.randint(0, 1)
+    dung = 1 + n - bo
+    return (f"Tạo p bằng make_shared, chép p ra {n} shared_ptr, tạo {w} weak_ptr từ p{', rồi gán p = nullptr' if bo else ''}. Bộ đếm (use_count) của đối tượng là bao nhiêu?", dung,
+            [x for x in (dung + w, dung + 1, dung - 1, dung + 2) if x != dung][:3], "Chỉ shared_ptr đang trỏ tới đối tượng mới được đếm; weak_ptr thì không.")
+
+
+@hoi("cpp_lambda")
+def _(r):
+    a, b, bat = r.randint(2, 9), r.randint(10, 19), r.choice(["", "&"])
+    x = r.randint(1, 9)
+    return (f"int k = {a}; auto f = [{bat}k](int x) {{ return x + k; }}; k = {b}; Lời gọi f({x}) trả về bao nhiêu?", x + (b if bat else a), [x + (a if bat else b), x, a + b + x],
+            "[k] chép giá trị lúc tạo lambda; [&k] đọc giá trị của k lúc gọi.")
+
+
+@hoi("cpp_stl")
+def _(r):
+    a = day(r, 6, 1, 3)
+    kq, xep = pp.unique_copy(a), pp.unique_copy(sorted(a))
+    return f"unique_copy chạy thẳng trên dãy {ds(a)}, không sort trước. Kết quả là gì?", ds(kq), [ds(x) for x in (xep, sorted(a), a) if x != kq], "unique_copy chỉ bỏ phần tử giống phần tử đứng ngay trước nó."
+
+
+@hoi("cpp_luong")
+def _(r):
+    lich = [0] * 3 + [1] * 3
+    r.shuffle(lich)
+    k = pp.dem_hai_luong(lich, False)
+    return (f"dem = 0. Hai luồng cùng chạy ++dem một lần, mỗi lần gồm đọc, cộng, ghi. Các bước chạy theo thứ tự luồng {', '.join(str(x + 1) for x in lich)}. Cuối cùng dem bằng bao nhiêu?", k, [3 - k, 0],
+            "Nếu luồng sau đọc trước khi luồng kia ghi xong thì cả hai cùng ghi 1.")
+
+
 def _nhan_y_tuong(r, khoa):
     ten, nhom = DANH_MUC[khoa][:2]
     cam = set().union(*(s for s in _GAN_GIONG if khoa in s))
@@ -1749,7 +1952,7 @@ def _(r):
     bay = r.randint(0, 9999999)
     pin = "%07d%d" % (bay, hk.wps_checksum(bay))
     so = hk.wps_do_pin(pin)
-    return ("WPS tách PIN 8 chữ số thành nửa đầu 4 số và nửa sau 3 số (số cuối là chữ kiểm). Tối đa cần dò bao nhiêu lần để ra PIN %s?" % pin,
+    return ("WPS tách PIN 8 chữ số thành nửa đầu 4 số và nửa sau 3 số (số cuối là chữ kiểm). Dò lần lượt từ đầu thì sau bao nhiêu lần ra PIN %s?" % pin,
             so, [10 ** 7, int(pin[:4]) + int(pin[4:7])],
             "Lỗ hổng: chỉ 10^4 + 10^3 lần thay vì 10^7, nên WPS vỡ trong vài giờ.")
 
@@ -1802,3 +2005,131 @@ def _(r):
     return ("Lệnh ping ghép thẳng chuỗi `%s` rồi đưa cho shell. Có mấy lệnh bị tiêm chạy thêm ngoài ping?" % host,
             n, [n + 1, (n - 1) if n > 0 else 2],
             "Ký tự ; | & $( ) hay dấu huyền tách dòng lệnh, biến đối số thành lệnh mới; truyền host như đối số riêng thì không bị.")
+
+
+# ---------- Kiến trúc máy tính ----------
+def _bit(ds):
+    return "".join(map(str, ds))
+
+
+@hoi("kt_bu_hai")
+def _(r):
+    n = r.choice([5, 6, 8])
+    x = -r.randint(1, 2 ** (n - 1) - 1)
+    dung = _bit(kien.ma_bu_hai(x, n))
+    return (f"Viết {x} bằng {n} bit bù hai:", dung,
+            [f"{-x:0{n}b}", _bit(1 - int(c) for c in f"{-x:0{n}b}"), "1" + f"{-x:0{n - 1}b}"], "Viết số dương tương ứng, đảo mọi bit rồi cộng 1.")
+
+
+@hoi("kt_float")
+def _(r):
+    x = r.choice([-1, 1]) * r.randint(1, 63) / r.choice([1, 2, 4, 8])
+    tu = kien.ma_float(x)
+    mu = tu >> 23 & 255
+    return (f"Trường số mũ (8 bit) của {x:g} trong IEEE 754 độ chính xác đơn có giá trị bao nhiêu?", mu, [mu - 127, mu + 1, mu - 1],
+            "Chuẩn hoá về dạng 1,xxx nhân 2^e, rồi trường số mũ bằng e + 127.")
+
+
+@hoi("kt_nhan")
+def _(r):
+    a, b = r.randint(2, 15), r.randint(2, 15)
+    n = bin(b).count("1")
+    return (f"Nhân {a} × {b} (số nhân là {b:04b}) bằng cộng và dịch bit. Có mấy lần cộng số bị nhân vào tích?", n, [n + 1, 4 if n != 4 else 0, b],
+            "Chỉ cộng ở những vòng mà bit cuối của số nhân bằng 1.")
+
+
+@hoi("kt_bo_cong")
+def _(r):
+    a, b, nho = (r.randint(0, 1) for _ in range(3))
+    tong, ra = kien.bo_cong_day_du(a, b, nho)
+    ten = lambda s, c: f"S = {s}, C = {c}"
+    return (f"Bộ cộng đầy đủ nhận a = {a}, b = {b}, nhớ vào = {nho}. Tổng S và nhớ ra C là gì?", ten(tong, ra), [ten(1 - tong, ra), ten(tong, 1 - ra), ten(1 - tong, 1 - ra)],
+            "S bằng 1 khi có lẻ số bit 1; C bằng 1 khi có ít nhất hai bit 1.")
+
+
+@hoi("kt_den_bao")
+def _(r):
+    n = r.randint(5, 30)
+    den = kien.den_bao([1] * n)[-1][3]
+    sang = 2 * den[0] + 2 * den[1] + den[2]
+    return (f"Biển báo bắt đầu ở trạng thái tắt hết (nhịp 1) và công tắc luôn bật. Ở nhịp {n} có mấy đèn sáng?", sang, [x for x in (0, 2, 4, 5) if x != sang],
+            "Số đèn sáng lặp lại theo chu kỳ bốn nhịp: 0, 2, 4, 5.")
+
+
+@hoi("kt_lc3")
+def _(r):
+    a, b = r.randint(2, 20), r.randint(2, 9)
+    return (f"Chương trình LC-3 cộng dồn: R3 = 0; lặp R3 = R3 + R2, R1 = R1 − 1, BRp quay lại. Lúc đầu R2 = {a}, R1 = {b}. Khi dừng, R3 bằng bao nhiêu?",
+            a * b, [a * (b - 1), a * (b + 1), a + b], "BRp chỉ quay lại khi kết quả vừa tính là số dương, nên vòng lặp chạy đúng R1 lần.")
+
+
+@hoi("kt_hop_ngu")
+def _(r):
+    dc = 0x3000 + r.randint(0, 40)
+    nhan = dc + r.randint(3, 60)
+    d = nhan - dc - 1
+    return (f"Lệnh LD R1, X nằm ở địa chỉ x{dc:04X}, nhãn X ở x{nhan:04X}. Trường khoảng cách trong mã máy bằng bao nhiêu (hệ 10)?", d, [d + 1, d + 2, d - 1],
+            "Khoảng cách tính từ lệnh kế tiếp, vì PC đã tăng thêm 1 khi lệnh được thực hiện.")
+
+
+@hoi("kt_mips")
+def _(r):
+    i = r.randint(2, 500)
+    return (f"$t1 chứa địa chỉ đầu mảng số nguyên 32 bit A. Để nạp A[{i}] vào $t0 thì viết lệnh nào?", f"lw $t0, {4 * i}($t1)",
+            [f"lw $t0, {i}($t1)", f"sw $t0, {4 * i}($t1)", f"lw $t1, {4 * i}($t0)"], "Mỗi số nguyên dài 4 byte nên khoảng cách bằng 4 nhân chỉ số.")
+
+
+@hoi("kt_hieu_nang")
+def _(r):
+    c = [r.randint(1, 9) for _ in range(3)]
+    ck = kien.thoi_gian_cpu(c, [1, 2, 3], 1)[0]
+    return (f"Ba loại lệnh có CPI là 1, 2, 3. Đoạn mã có {c[0]}, {c[1]}, {c[2]} lệnh mỗi loại thì tốn bao nhiêu chu kỳ?", ck, [sum(c), 6 * sum(c), ck + sum(c)],
+            "Nhân số lệnh từng loại với CPI của loại đó rồi cộng lại.")
+
+
+@hoi("kt_amdahl")
+def _(r):
+    f, n = r.choice([50, 60, 75, 80, 90]), r.choice([2, 5, 10])
+    t = f"{kien.amdahl(100, f, [n])[0][2]:.2f}"
+    return (f"Một phần chiếm {f}% thời gian chạy được làm nhanh lên {n} lần. Cả chương trình nhanh lên mấy lần?", t,
+            [f"{n:.2f}", f"{100 / (100 - f) + 0.5:.2f}", f"{n * f / 100 + 0.25:.2f}"], "Thời gian mới bằng phần cải tiến chia n, cộng phần giữ nguyên.")
+
+
+@hoi("kt_duong_ong")
+def _(r):
+    n, k = r.randint(5, 20), r.randint(1, 4)
+    return (f"Đường ống 5 tầng chạy {n} lệnh, trong đó {k} lần phải chờ một chu kỳ vì dùng ngay kết quả của lw. Tổng cộng mất bao nhiêu chu kỳ?", n + 4 + k, [n + k, n + 4, 5 * n],
+            "Lệnh đầu mất 5 chu kỳ, mỗi lệnh sau thêm 1, rồi cộng các chu kỳ chờ.")
+
+
+@hoi("kt_du_doan")
+def _(r):
+    n, bit = r.randint(4, 20), r.choice([1, 2])
+    sai = sum(i >= 4 * (n + 1) for i in kien.du_doan_re(([True] * n + [False]) * 5, bit))
+    return (f"Một nhánh rẽ {n} lần rồi không rẽ 1 lần, lặp đi lặp lại. Khi đã ổn định, bộ dự đoán {bit} bit sai mấy lần trong mỗi lượt?", sai, [3 - sai, 0, n],
+            "Bộ 1 bit sai cả lúc thoát và lúc vào lại; bộ 2 bit chỉ sai lúc thoát.")
+
+
+@hoi("kt_cache")
+def _(r):
+    ds = [r.choice([0, 2, 4, 6, 8]) for _ in range(5)]
+    k = r.choice([1, 2])
+    n = kien.cache_tap(ds, 4 // k, k)[0].count(False)
+    return (f"Cache có 4 khối, mỗi tập {k} khối, thay theo LRU, lúc đầu rỗng. Truy cập các khối {', '.join(map(str, ds))} thì trượt mấy lần?", n, [x for x in (n - 1, n + 1, n - 2, n + 2) if 0 <= x <= 5][:3],
+            "Lấy địa chỉ khối chia dư cho số tập để biết khối nằm ở tập nào, rồi lần lượt xét từng truy cập.")
+
+
+@hoi("kt_bo_nho_ao")
+def _(r):
+    trang, khung, lech = r.randint(1, 9), r.randint(10, 15), r.randrange(4096)
+    x = trang * 4096 + lech
+    return (f"Trang dài 4 KB, bảng trang ghi trang {trang} nằm ở khung {khung}. Địa chỉ ảo 0x{x:X} đổi thành địa chỉ thật nào?", f"0x{khung * 4096 + lech:X}",
+            [f"0x{x:X}", f"0x{khung * 4096 + (lech ^ 0x800):X}", f"0x{(khung + trang) * 4096 + lech:X}"], "Ba chữ số hệ 16 cuối là độ lệch nên giữ nguyên, chỉ thay số trang bằng số khung.")
+
+
+@hoi("kt_raid")
+def _(r):
+    a, b, c = (r.randint(1, 15) for _ in range(3))
+    mat = a ^ b ^ c
+    return (f"Một hàng RAID 5 còn lại ba khối {a:04b}, {b:04b}, {c:04b}, khối thứ tư đã mất. Khối đó là gì?", f"{mat:04b}", [f"{mat ^ 1:04b}", f"{mat ^ 8:04b}", f"{mat ^ 15:04b}"],
+            "XOR mọi khối còn lại trên hàng, kể cả khối chẵn lẻ, sẽ ra khối đã mất.")

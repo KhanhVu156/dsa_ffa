@@ -1,6 +1,8 @@
 """Kiểm thử danh mục thuật toán (mọi chương) và các route web / API."""
-import sys
+import json
 import re
+import sys
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -130,3 +132,25 @@ def test_api(client):
     assert client.get("/api/algorithms/tsp").get_json()["so_luong"] == 119
     assert client.get("/api/algorithms/hoan_vi?n=50").status_code == 400
     assert client.get("/api/algorithms/abc").status_code == 404
+
+
+def test_du_lieu_mac_dinh_dung_chung_o_nho_dem():
+    """Gửi lại đúng giá trị mặc định (kể cả xuống dòng kiểu biểu mẫu) phải trùng với không gửi gì."""
+    from app import app, tham_so
+    for khoa, bai in DANH_MUC.items():
+        q = {ten: str(md).replace("\n", "\r\n") for ten, _, md in bai[3]}
+        with app.test_request_context(query_string=q):
+            assert tham_so(khoa) == (), khoa
+    with app.test_request_context("/?a=7&la=1"):
+        assert tham_so("euclid") == (("a", "7"),)
+
+
+def test_dia_chi_xin_som_trung_du_lieu_dang_xem(client):
+    """Trang xin mô phỏng ngay ở <head>: địa chỉ phải mang đúng dữ liệu người dùng vừa nhập và ngôn ngữ."""
+    html = client.get("/thuat-toan?algo=euclid&chay=1&a=7&b=%26x&lang=en").get_data(as_text=True)
+    url = json.loads(re.search(r"traSom = fetch\((.*?)\)", html)[1])
+    q = parse_qs(urlsplit(url).query)
+    assert (q["a"], q["b"], q["lang"]) == (["7"], ["&x"], ["en"]) and "chay" not in q
+    r = client.get("/api/algorithms/euclid/trace?a=7&v=1")
+    assert "max-age" in r.headers["Cache-Control"] and r.get_json()["steps"]
+    assert "max-age" not in client.get("/api/algorithms/euclid/trace?a=x&v=1").headers.get("Cache-Control", "")

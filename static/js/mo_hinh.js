@@ -302,7 +302,10 @@ const moHinh = (() => {
     }
     if (!o.length) {
       const so = Object.keys(b.rieng).length ? b.rieng : b.so;
+      const bien = Object.entries(b.vars).slice(0, TOI_DA);
       if (Object.keys(so).length) them(0, "", thanhSo(so));
+      else if (bien.length) for (const [ten, v] of bien) them(0, ten, the("mh-o mh-chu" + (ten in b.doi ? " vua-doi" : ""), v));   // bài chỉ có chữ: hiện thẳng giá trị
+      else them(0, "", the("mh-rong", "∅"));
     }
     o.sort((a, c) => a[0] - c[0]);
     khung.replaceChildren(...o.slice(0, TOI_DA).map(([, ten, e]) => { const p = the("mh-hinh", e); if (ten) p.prepend(the("mh-ten", ten)); return p; }));
