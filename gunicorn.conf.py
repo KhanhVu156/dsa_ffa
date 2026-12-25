@@ -13,3 +13,5 @@ control_socket_disable = True            # không dùng cổng điều khiển g
 def post_worker_init(worker):
     import tinh_toan
     tinh_toan.khoi_dong()
+    from app import khoi_dong_nhac
+    khoi_dong_nhac()

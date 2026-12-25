@@ -17,11 +17,12 @@ from urllib.parse import urlencode
 # NÂNG CẤP: Thư viện Cache phân tán và Quản lý biến môi trường
 from flask_caching import Cache
 from dotenv import load_dotenv
-from itsdangerous import BadData, URLSafeTimedSerializer
+from itsdangerous import BadData, URLSafeSerializer, URLSafeTimedSerializer
 
 # Tự động nạp các biến từ file .env (chứa link Redis Upstash)
 load_dotenv()
 
+import lich_hoc
 import tai_khoan
 import tinh_toan
 from logic import (so_chinh_hop, liet_ke_chinh_hop, 
@@ -277,9 +278,10 @@ def ngu_canh_ngon_ngu():
 # ==============================================================================
 # TÀI KHOẢN
 # ==============================================================================
-TRANG_TAI_KHOAN = {'dang_ky', 'dang_nhap', 'dang_xuat', 'quen_mat_khau', 'dat_lai_mat_khau', 'api_tien_trinh'}
+TRANG_TAI_KHOAN = {'dang_ky', 'dang_nhap', 'dang_xuat', 'quen_mat_khau', 'dat_lai_mat_khau', 'api_tien_trinh', 'trang_lich_hoc', 'nhac_lich'}
 HAN_DAT_LAI = 3600                                  # giây hiệu lực của liên kết đặt lại mật khẩu
 ky_dat_lai = URLSafeTimedSerializer(app.secret_key, salt='dat-lai-mat-khau')
+ky_nhac_lich = URLSafeSerializer(app.secret_key, salt='nhac-lich')
 
 def nguoi_dung():
     """Người đang đăng nhập hoặc None."""
@@ -349,6 +351,12 @@ def dang_xuat():
     session.clear()
     return redirect(url_for('index'))
 
+def cau_hinh_email():
+    """(địa chỉ gốc của trang hoặc None, có gửi được email không)."""
+    # Không lấy tên miền từ tiêu đề Host khi gửi email: kẻ gian giả Host sẽ khiến liên kết trỏ về trang của chúng
+    goc = os.environ.get('DIA_CHI_WEB') or os.environ.get('RENDER_EXTERNAL_URL')
+    return goc and goc.rstrip('/'), bool(goc and tai_khoan.BREVO_API_KEY and tai_khoan.EMAIL_GUI)
+
 def gui_lien_ket(email, lien_ket, lang):
     try:
         tai_khoan.gui_email(email, dich('Đặt lại mật khẩu', lang), dich(
@@ -360,9 +368,7 @@ def gui_lien_ket(email, lien_ket, lang):
 @app.route('/quen-mat-khau', methods=['GET', 'POST'])
 def quen_mat_khau():
     loi = thong_bao = None
-    # Không lấy tên miền từ tiêu đề Host khi gửi email: kẻ gian giả Host sẽ khiến liên kết trỏ về trang của chúng
-    goc = os.environ.get('DIA_CHI_WEB') or os.environ.get('RENDER_EXTERNAL_URL')
-    gui_duoc = bool(goc and tai_khoan.BREVO_API_KEY and tai_khoan.EMAIL_GUI)
+    goc, gui_duoc = cau_hinh_email()
     if request.method == 'POST':
         email = o_email()[:254]
         han_che(ip_khach(), 5)
@@ -376,7 +382,7 @@ def quen_mat_khau():
             if nd:
                 duong_dan = url_for('dat_lai_mat_khau', ma=ky_dat_lai.dumps([nd['id'], tai_khoan.dau(nd)]))
                 if gui_duoc:                                    # gửi ở luồng riêng: thời gian trả lời không lộ email có tài khoản
-                    threading.Thread(target=gui_lien_ket, args=(email, goc.rstrip('/') + duong_dan, ngon_ngu())).start()
+                    threading.Thread(target=gui_lien_ket, args=(email, goc + duong_dan, ngon_ngu())).start()
                 else:
                     print(f"Chưa cấu hình email. Liên kết đặt lại mật khẩu: {request.host_url.rstrip('/')}{duong_dan}", flush=True)
             thong_bao = 'Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu trong vài phút. Hãy xem cả mục thư rác.'
@@ -409,6 +415,87 @@ def api_tien_trinh():
         return jsonify({'error': 'Invalid input.'}), 400
     tai_khoan.luu_tien_trinh(nd, moi)
     return '', 204
+
+# ==============================================================================
+# LỊCH HỌC VÀ EMAIL NHẮC
+# ==============================================================================
+def gui_hoac_in(email, tieu_de, loi_dan, duong_dan, chan=None):
+    """Gửi email có liên kết trong trang; chạy trên máy chưa cấu hình email thì in ra cửa sổ dòng lệnh."""
+    goc, gui_duoc = cau_hinh_email()
+    if gui_duoc:
+        tai_khoan.gui_email(email, tieu_de, loi_dan, goc + duong_dan, chan and (chan[0], goc + chan[1]))
+    else:
+        print(f"Chưa cấu hình email. {tieu_de}: {loi_dan} {duong_dan}", flush=True)
+
+def gui_xac_nhan_nhac(email, duong_dan, lang):
+    try:
+        gui_hoac_in(email, dich('Xác nhận nhận email nhắc lịch học', lang), dich(
+            'Mở liên kết dưới đây và bấm nút để bật email nhắc lịch học. Nếu bạn không yêu cầu, hãy bỏ qua email này.', lang), duong_dan)
+    except Exception:
+        app.logger.exception('Không gửi được email xác nhận nhắc lịch')
+
+def duong_dan_nhac(uid, bat, lang):
+    return url_for('nhac_lich', ma=ky_nhac_lich.dumps([uid, bat]), lang=lang)
+
+def gui_nhac(buoi):
+    """Email nhắc một buổi học; chạy ở luồng nền nên phải tự dựng ngữ cảnh cho url_for."""
+    lang = buoi['lang']
+    thu, gio = lich_hoc.thu_gio(buoi)
+    khoa = lich_hoc.bai_ke_tiep(json.loads(buoi['tien_trinh']), buoi['chuong'])
+    luc = f"{dich(lich_hoc.THU[thu], lang)}, {gio}"
+    with app.test_request_context():
+        gui_hoac_in(buoi['email'], f"{dich('Nhắc lịch học', lang)}: {luc}",
+                    f"{dich('Buổi học của bạn (giờ Việt Nam):', lang)} {luc}. {dich('Bài kế tiếp:', lang)} {dich(DANH_MUC[khoa][0], lang)}",
+                    url_for('thuat_toan_khac', algo=khoa, lang=lang),
+                    (dich('Tắt nhắc qua email', lang), duong_dan_nhac(buoi['nguoi_dung'], 0, lang)))
+
+def khoi_dong_nhac():
+    if app.config['TAI_KHOAN'] and (cau_hinh_email()[1] or not TREN_RENDER):
+        lich_hoc.chay_nen(gui_nhac)
+
+@app.route('/lich-hoc', methods=['GET', 'POST'])
+def trang_lich_hoc():
+    nd, loi, ma_loi = nguoi_dung(), None, 400
+    if not nd:
+        return redirect(url_for('dang_nhap'))
+    uid, gui_duoc = nd['id'], cau_hinh_email()[1] or not TREN_RENDER
+    if request.method == 'POST':
+        han_che(ip_khach(), 1)
+        viec, xin = request.form.get('viec'), False
+        if viec == 'them':
+            xin = not lich_hoc.cua(uid)                 # buổi đầu tiên: gửi luôn email xác nhận
+            loi = lich_hoc.them(uid, set(request.form.getlist('thu', type=int)), request.form.get('gio', ''),
+                                request.form.get('truoc', type=int), request.form.get('chuong', ''), ngon_ngu())
+        elif viec == 'xoa':
+            lich_hoc.xoa(uid, request.form.get('ma', 0, type=int))
+        elif viec == 'xac_nhan':
+            xin = True
+        if xin and not loi and gui_duoc and not lich_hoc.dang_bat(uid):
+            if tai_khoan.con_luot_dat_lai('nhac:' + nd['email']):
+                threading.Thread(target=gui_xac_nhan_nhac, args=(nd['email'], duong_dan_nhac(uid, 1, ngon_ngu()), ngon_ngu())).start()
+            else:
+                loi, ma_loi = 'Bạn đã xin email xác nhận quá 5 lần hôm nay. Hãy thử lại vào ngày mai.', 429
+        if not loi:
+            return redirect(url_for('trang_lich_hoc'))
+    return render_template('lich_hoc.html', trang='lich_hoc', buoi=lich_hoc.cua(uid), dang_bat=lich_hoc.dang_bat(uid), gui_duoc=gui_duoc,
+                           loi=loi, lien_ket_tat=duong_dan_nhac(uid, 0, ngon_ngu()), thu_gio=lich_hoc.thu_gio, ten_thu=lich_hoc.THU,
+                           nhac_truoc=lich_hoc.NHAC_TRUOC, chuong=CHUONG), ma_loi if loi else 200
+
+@app.route('/nhac-lich', methods=['GET', 'POST'])
+def nhac_lich():
+    """Nơi các liên kết bật, tắt trong email trỏ tới. Có chữ ký nên không cần đăng nhập."""
+    try:
+        uid, bat = ky_nhac_lich.loads(request.args.get('ma', ''))
+        nd = tai_khoan.lay(uid)
+    except BadData:
+        nd = None
+    if not nd:
+        return render_template('nhac_lich.html', hong=True, chu='Liên kết không hợp lệ.'), 400
+    if request.method == 'POST':
+        lich_hoc.dat_nhac(uid, bat)
+        return render_template('nhac_lich.html', email=nd['email'], chu='Đã bật email nhắc lịch học cho:' if bat else 'Đã tắt email nhắc lịch học cho:')
+    return render_template('nhac_lich.html', email=nd['email'], chu='Bật email nhắc lịch học cho:' if bat else 'Tắt email nhắc lịch học cho:',
+                           nut='Bật nhắc qua email' if bat else 'Tắt nhắc qua email')
 
 def loi_khong_co_bai(khoa):
     return jsonify({"error": dich(f"Không có thuật toán '{khoa}'.", ngon_ngu())}), 404
@@ -755,4 +842,5 @@ def api_bo_test(khoa):
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
+    khoi_dong_nhac()
     app.run(host='0.0.0.0', port=port, debug=False)

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Lịch học") }} · {{ t("Học thuật toán") }}</title>
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-2xl space-y-6 px-4 py-12">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Lịch học") }}</h1>
+        <p class="mt-2 leading-relaxed">{{ t("Đặt giờ học cố định mỗi tuần. Đến giờ, bạn nhận email nhắc kèm bài kế tiếp chưa học.") }}</p>
+      </div>
+
+      {% if buoi %}
+      <section class="card p-6">
+        <h2 class="font-semibold text-slate-900 dark:text-white">{{ t("Nhắc qua email") }}</h2>
+        {% if dang_bat %}
+        <p role="status" class="mt-2 text-sm leading-relaxed">{{ t("Đang bật. Email nhắc gửi tới:") }} <strong class="break-words">{{ nguoi_dung['email'] }}</strong></p>
+        <a href="{{ lien_ket_tat }}" class="btn-control mt-4">{{ t("Tắt nhắc qua email") }}</a>
+        {% elif not gui_duoc %}
+        <p role="status" class="mt-2 text-sm leading-relaxed">{{ t("Trang web chưa cấu hình gửi email. Hãy liên hệ người quản trị.") }}</p>
+        {% else %}
+        <p role="status" class="mt-2 text-sm leading-relaxed">{{ t("Chưa bật. Hãy mở email xác nhận (xem cả mục thư rác) và bấm nút trong đó. Email gửi tới:") }} <strong class="break-words">{{ nguoi_dung['email'] }}</strong></p>
+        <form method="POST" class="mt-4"><button name="viec" value="xac_nhan" class="btn-control">{{ t("Gửi lại email xác nhận") }}</button></form>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      <section class="card p-6">
+        <h2 class="font-semibold text-slate-900 dark:text-white">{{ t("Lịch hằng tuần") }}</h2>
+        {% if buoi %}
+        <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+          {% for b in buoi %}
+          {% set thu, gio = thu_gio(b) %}
+          <li class="flex items-center gap-4 py-3">
+            <div class="min-w-0 flex-1">
+              <p class="font-medium text-slate-900 dark:text-white">{{ t(ten_thu[thu]) }}, {{ gio }}</p>
+              <p class="text-sm text-slate-600 dark:text-slate-400">{{ t(b['chuong'] or "Bài kế tiếp chưa học") }} · {{ t("Nhắc") }} {{ t(nhac_truoc[b['truoc']]) }}</p>
+            </div>
+            <form method="POST">
+              <input type="hidden" name="ma" value="{{ b['id'] }}" />
+              <button name="viec" value="xoa" class="btn-control min-h-9 px-3 py-1.5" aria-label="{{ t('Xoá buổi') }} {{ t(ten_thu[thu]) }}, {{ gio }}">{{ t("Xoá") }}</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="mt-2 text-sm">{{ t("Bạn chưa đặt buổi học nào.") }}</p>
+        {% endif %}
+      </section>
+
+      <section class="card p-6">
+        <h2 class="font-semibold text-slate-900 dark:text-white">{{ t("Thêm buổi học") }}</h2>
+        {% if loi %}<p role="alert" class="mt-3 text-sm font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% endif %}
+        <form method="POST" class="mt-4 space-y-4">
+          <fieldset>
+            <legend class="label">{{ t("Ngày trong tuần") }}</legend>
+            <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+              {% for ten in ten_thu %}
+              <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="thu" value="{{ loop.index0 }}" class="checkbox"{% if loop.index0|string in request.form.getlist('thu') %} checked{% endif %} />{{ t(ten) }}</label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="label" for="gio">{{ t("Giờ học (giờ Việt Nam)") }}</label>
+              <input id="gio" name="gio" type="time" value="{{ request.form.get('gio', '20:00') }}" required class="field" />
+            </div>
+            <div>
+              <label class="label" for="truoc">{{ t("Nhắc trước") }}</label>
+              <select id="truoc" name="truoc" class="field">
+                {% for phut, ten in nhac_truoc.items() %}<option value="{{ phut }}"{% if phut|string == request.form.get('truoc', '30') %} selected{% endif %}>{{ t(ten) }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="label" for="chuong">{{ t("Nội dung học") }}</label>
+            <select id="chuong" name="chuong" class="field">
+              <option value="">{{ t("Bài kế tiếp chưa học") }}</option>
+              {% for ten, _ in chuong %}<option value="{{ ten }}"{% if ten == request.form.get('chuong') %} selected{% endif %}>{{ t(ten) }}</option>{% endfor %}
+            </select>
+          </div>
+          <button name="viec" value="them" class="btn-control btn-primary w-full">{{ t("Thêm vào lịch") }}</button>
+        </form>
+      </section>
+    </main>
+    <script src="{{ url_for('static', filename='js/chon.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>

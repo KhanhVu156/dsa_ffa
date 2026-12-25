@@ -52,7 +52,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 2633 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 2644 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -102,6 +102,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Học thử:** Khách học được cả 221 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
 - **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
 - **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Mỗi email và mỗi địa chỉ IP xin được tối đa 5 lần một ngày. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
+- **Lịch học:** Trang `/lich-hoc` đặt tối đa 14 buổi lặp lại hằng tuần (giờ Việt Nam), chọn nội dung và nhắc trước 10 phút tới 1 ngày. Email nhắc kèm bài kế tiếp chưa học. Phải bấm xác nhận trong email một lần thì mới được nhắc; mỗi email nhắc có liên kết tắt.
 
 ### 6. Kiểm tra tính đúng đắn (Validation)
 
@@ -226,11 +227,13 @@ chinh_hop_app/
 │   ├── test_trang_chinh.py     # Trang chủ và trang chỉnh hợp
 │   ├── test_tien_trinh.py      # Lưu tiến trình học (cần Node.js)
 │   ├── test_tai_khoan.py       # Đăng ký, đăng nhập, đặt lại mật khẩu, đồng bộ
+│   ├── test_lich_hoc.py        # Lịch học, xác nhận và email nhắc
 │   ├── test_chiu_tai.py        # Trần CPU/RAM, hàng đợi, giới hạn theo IP, SQL injection, XSS
 │   └── test_danh_muc.py        # Mọi bài: chạy được, mô phỏng, câu hỏi, kiểm tra, trang & API
 ├── .env                        # Tự tạo khi cần: các biến môi trường ở Bước 2 (Không push lên Git)
 ├── app.py                      # Flask server & APIs
 ├── tai_khoan.py                # Tài khoản, tiến trình học trên máy chủ, email đặt lại mật khẩu
+├── lich_hoc.py                 # Lịch học hằng tuần, luồng nền gửi email nhắc
 ├── tinh_toan.py                # Chạy phần nặng trong tiến trình con, giới hạn theo IP
 ├── gunicorn.conf.py            # Số luồng, thời gian chờ (gunicorn tự đọc)
 ├── nginx.conf                  # Cửa trước của bản Docker
@@ -368,7 +371,7 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 - **Bài đa luồng**: Mô phỏng chỉ thấy phần mã chạy ở luồng chính.
 - **Tiến trình học thử**: Chỉ có trên trình duyệt đang dùng; đổi máy hoặc xoá dữ liệu trang web là mất. Đăng nhập thì không mất.
 - **Email chưa được xác minh khi đăng ký**: Gõ sai email thì không nhận được liên kết đặt lại mật khẩu.
-- **Máy chủ Render**: Tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức".
+- **Máy chủ Render**: Tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức". Email nhắc lịch học chỉ gửi được khi web thức; trễ quá giờ học 30 phút thì bỏ buổi đó.
 
 ---
 
@@ -391,7 +394,7 @@ Render miễn phí xoá ổ đĩa mỗi lần web ngủ và chặn cổng SMTP, 
 | `BREVO_API_KEY` | API key của Brevo |
 | `EMAIL_GUI` | Địa chỉ người gửi đã xác minh ở Brevo |
 
-Bảng dữ liệu tự tạo ở lần dùng đầu tiên. Triển khai ngoài Render thì đặt thêm `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
+Thiếu `BREVO_API_KEY` hoặc `EMAIL_GUI` thì vẫn đặt được lịch nhưng không có email nhắc. Bảng dữ liệu tự tạo ở lần dùng đầu tiên. Triển khai ngoài Render thì đặt thêm `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
 
 ## 👨‍💻 Tác giả
 

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Nhắc lịch học") }} · {{ t("Học thuật toán") }}</title>
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-md px-4 py-12">
+      <section class="card p-6">
+        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Nhắc lịch học") }}</h1>
+        <p role="{{ 'alert' if hong else 'status' }}" class="mt-3 leading-relaxed">{{ t(chu) }}</p>
+        {% if email %}<p class="mt-1 font-semibold break-all">{{ email }}</p>{% endif %}
+        {# phải bấm nút: máy quét thư tự mở mọi liên kết trong email #}
+        {% if nut %}<form method="POST" class="mt-5"><button class="btn-control btn-primary w-full">{{ t(nut) }}</button></form>
+        {% else %}<a href="{{ url_for('trang_lich_hoc') }}" class="btn-control mt-5 w-full">{{ t("Xem lịch học") }}</a>{% endif %}
+      </section>
+    </main>
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>
