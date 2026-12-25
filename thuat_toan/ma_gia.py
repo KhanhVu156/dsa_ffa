@@ -1831,6 +1831,147 @@ LỆNH-TIÊM(host)
     nếu ghép thẳng host vào lệnh shell
     cắt host theo các dấu ; | & $( ) và dấu huyền
     return các lệnh đứng sau dấu đầu tiên (lệnh bị tiêm thêm)
+## ce_chuoi
+CHUỖI-TẤN-CÔNG(sự kiện)
+    sắp sự kiện theo thời gian
+    for mỗi sự kiện (máy, giai đoạn g)
+        dài[máy][g] ← max(dài[máy][g], 1 + max của dài[máy][1..g−1])
+    return với mỗi máy: max của dài[máy]
+## ce_thu
+LẦN-VẾT(các dòng Received, mới nhất ở trên)
+    tin ← 1
+    while còn dòng thứ tin+1
+        if máy ghi dòng đó khác máy gửi ở dòng trên: dừng
+        if giờ của nó muộn hơn dòng trên: dừng
+        tin ← tin + 1
+    return tin, máy gửi ở dòng thứ tin
+## ce_he
+ĐOÁN-HỆ(ttl, cửa sổ)
+    gốc ← số nhỏ nhất trong 64, 128, 255 mà ≥ ttl
+    nhóm ← các hệ có TTL ban đầu bằng gốc
+    khớp ← các hệ trong nhóm có đúng cỡ cửa sổ
+    return khớp nếu không rỗng, ngược lại nhóm; số chặng = gốc − ttl
+## ce_kieu_quet
+SOÁT-QUÉT(gói, ngưỡng)
+    for mỗi gói (nguồn, cổng, cờ)
+        kiểu ← tra tổ hợp cờ: không cờ là NULL, FIN+PSH+URG là Xmas, …
+        thêm cổng vào tập[nguồn, kiểu]
+    return các (nguồn, kiểu) có tập đủ ngưỡng cổng khác nhau
+## ce_vung
+CHUYỂN-VÙNG(vùng, khách, cho phép)
+    if danh sách cho phép không rỗng và khách không nằm trong đó
+        return từ chối
+    return toàn bộ bản ghi của vùng
+## ce_cvss
+CVSS(vectơ)
+    iss ← 1 − (1 − bí mật)(1 − toàn vẹn)(1 − sẵn sàng)
+    if hại lan sang thành phần khác
+        tác động ← 7.52(iss − 0.029) − 3.25(iss − 0.02)^15
+    else: tác động ← 6.42 · iss
+    dễ đánh ← 8.22 · AV · AC · PR · UI
+    if tác động ≤ 0: return 0
+    return làm tròn lên của min(10, hệ số lan · (tác động + dễ đánh))
+## ce_cau_vong
+TRA-BẢNG(bảng, h, dài)
+    for cột from dài − 1 downto 0
+        x ← đi từ h ở cột này tới cuối chuỗi
+        if x là đầu cuối đã lưu
+            đi lại chuỗi đó từ đầu, gặp mật khẩu có băm bằng h thì return
+    return không có trong bảng
+## ce_tran
+GỌI-HÀM(nhập, n)
+    ngăn xếp ← bộ đệm n byte, canary, EBP cũ, địa chỉ trở về
+    if có kiểm độ dài: cắt nhập còn n byte
+    chép từng byte của nhập vào ngăn xếp, từ đầu bộ đệm
+    if canary bị đổi: dừng chương trình
+    nhảy tới địa chỉ trở về
+## ce_giau
+GIẤU-TIN(ảnh, tin)
+    for mỗi bit của tin, bit cao trước
+        bit thấp nhất của byte ảnh kế tiếp ← bit đó
+    return ảnh
+## ce_yara
+QUÉT-YARA(tệp, các mẫu, cần)
+    for mỗi mẫu
+        for i ← 0 to độ dài tệp − độ dài mẫu
+            if mọi byte của mẫu khớp tệp từ vị trí i, coi ?? là khớp: ghi nhận mẫu
+    return số mẫu ghi nhận ≥ cần
+## ce_mac
+CHUYỂN-MẠCH(khung, sức chứa, tối đa)
+    for mỗi khung (cổng, nguồn, đích)
+        if cổng đã khoá, hoặc nguồn là MAC mới làm cổng vượt tối đa
+            khoá cổng, bỏ khung
+        else
+            if bảng CAM còn chỗ: ghi nguồn ở cổng này
+            if đích có trong CAM: gửi ra đúng cổng đó
+            else: gửi ra mọi cổng
+## ce_syn
+HÀNG-CHỜ(gói, sức chứa, hạn)
+    for mỗi gói theo thời gian
+        bỏ các chỗ đã chờ quá hạn
+        if gói là ACK của một chỗ đang chờ: lập kết nối, trả chỗ
+        if gói là SYN và còn chỗ: giữ một chỗ
+        if gói là SYN và hết chỗ: từ chối
+## ce_manh
+RÁP-MẢNH(mảnh, hạn)
+    for mỗi mảnh (giây, vị trí, nội dung)
+        if quá hạn kể từ mảnh đầu tiên: xoá hết, coi mảnh này là đầu tiên
+        chép nội dung vào đúng vị trí
+    return phần liền nhau từ vị trí 0
+## ce_ma_phien
+SOÁT-MÃ-PHIÊN(các mã)
+    bỏ phần đầu giống nhau ở mọi mã
+    đổi phần còn lại của từng mã thành số
+    return khoảng cách giữa mỗi cặp mã liên tiếp
+## ce_ssrf
+XÉT-URL(url, cho phép, dns)
+    tách giao thức và tên máy, bỏ phần trước dấu @
+    if giao thức khác https: return từ chối
+    if tên máy không có trong danh sách cho phép: return từ chối
+    ip ← phân giải tên máy
+    if ip thuộc mạng nội bộ: return từ chối
+    return cho tải
+## ce_sql_mu
+DÒ-KÝ-TỰ(hỏi)
+    lo ← 32, hi ← 126
+    while lo < hi
+        g ← ⌊(lo + hi) / 2⌋
+        if hỏi "mã ký tự > g" được trả lời đúng: lo ← g + 1
+        else: hi ← g
+    return ký tự có mã lo
+## ce_quyen_app
+SOÁT-QUYỀN(loại, quyền)
+    thừa ← quyền \ quyền hợp lý của loại
+    for mỗi bộ quyền nguy hiểm
+        if ứng dụng có đủ bộ và trong bộ có quyền thừa: báo bộ này
+    return thừa, các bộ bị báo
+## ce_modbus
+SOÁT-MODBUS(gói, được ghi)
+    for mỗi gói (ip, khung)
+        if giao thức khác 0 hoặc độ dài sai: báo khung hỏng
+        else if mã hàm không có trong bảng: báo mã hàm lạ
+        else if mã hàm là lệnh ghi và ip không được ghi: báo ghi trái phép
+## ce_iam
+XÉT-QUYỀN(chính sách, hành động, tài nguyên)
+    cho ← sai
+    for mỗi câu có hành động và tài nguyên khớp yêu cầu
+        if là câu Deny: return từ chối
+        cho ← đúng
+    return cho
+## ce_ecb
+MÃ-CBC(tin, khoá, IV)
+    trước ← IV
+    for mỗi khối rõ của tin đã đệm
+        trước ← MÃ-KHỐI(khối rõ xor trước, khoá)
+        ghi trước vào bản mã
+    return bản mã
+## ce_dh
+TRAO-KHOÁ(p, g)
+    An chọn a, gửi A ← g^a mod p
+    Bình chọn b, gửi B ← g^b mod p
+    An tính k ← B^a mod p
+    Bình tính k ← A^b mod p
+    return k
 """
 
 MA_GIA = {}
