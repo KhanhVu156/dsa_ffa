@@ -112,6 +112,13 @@ def _nguon(s):
     return s
 
 
+def them(vi, en):
+    """Đăng ký một cặp câu viết sẵn cả hai thứ tiếng ngay trong dữ liệu bài học, trả lại bản tiếng Việt."""
+    if _CHINH_XAC.setdefault(vi, en) != en:
+        raise ValueError(f"Hai bản dịch khác nhau cho: {vi}")
+    return vi
+
+
 def dich(s, lang):
     if lang != "en" or not isinstance(s, str):
         return s

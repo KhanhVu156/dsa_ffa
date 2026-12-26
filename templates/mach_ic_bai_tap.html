@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t(bai.ten) }} · {{ ten_trang }}</title>
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+      <section class="card p-6">
+        <p class="text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('trang_mon', ma='electrical-engineering') }}#luyen-tap">← {{ t("Tất cả bài tập") }}</a></p>
+        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(bai.ten) }} <span data-xong="{{ khoa }}" class="text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã làm đúng") }}</span></span></h1>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t("Độ khó") }}: {{ t(muc[bai.muc]) }} · {{ t("Bài học liên quan") }}: <a class="font-medium text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('bai_ic', khoa=bai.bai) }}">{{ t(hoc[bai.bai].ten) }}</a></p>
+        <p class="mt-5 max-w-[72ch] text-lg leading-relaxed text-slate-800 dark:text-slate-200">{{ de.de|chi_so }}</p>
+        <form id="bai-lam" class="mt-6 space-y-5" autocomplete="off">
+          {% for h in de.hoi %}{% set id = 'cau-' ~ loop.index0 %}
+          <div data-cau>
+            {% if h.loai == 'chon' %}
+            <fieldset><legend class="label">{{ h.nhan|chi_so }}</legend><div class="flex flex-wrap gap-x-6 gap-y-1">{% for l in h.lua %}<label class="flex min-h-9 cursor-pointer items-center gap-2 text-slate-900 dark:text-white"><input type="radio" name="{{ id }}" value="{{ loop.index0 }}" class="size-4 accent-brand-700 dark:accent-brand-400">{{ l }}</label>{% endfor %}</div></fieldset>
+            {% else %}
+            <label class="label" for="{{ id }}">{{ h.nhan|chi_so }}</label>
+            <div class="flex items-center gap-3"><input id="{{ id }}" name="{{ id }}" class="field max-w-72 font-mono" maxlength="200" autocapitalize="off" spellcheck="false" inputmode="{{ 'text' if h.loai == 'ham' else 'numeric' if h.loai == 'bit' else 'text' }}" aria-describedby="{{ id }}-loi"{% if h.loai == 'ham' %} placeholder="AB' + C"{% endif %} />{% if h.dv %}<span class="shrink-0 font-mono text-slate-700 dark:text-slate-300">{{ h.dv }}</span>{% endif %}</div>
+            {% endif %}
+            <p id="{{ id }}-loi" class="mt-1.5 text-sm" role="status"></p>
+          </div>
+          {% endfor %}
+          <p class="text-xs text-slate-500 dark:text-slate-400">{{ t("Số nhập theo đơn vị ghi cạnh ô, dùng dấu phẩy hoặc dấu chấm thập phân. Lấy ba chữ số có nghĩa là đủ.") }}</p>
+          <div class="flex flex-wrap gap-3">
+            <button class="btn-control btn-primary px-6">{{ t("Chấm bài") }}</button>
+            <a class="btn-control" href="{{ url_for('bai_tap_ic', khoa=khoa) }}">{{ t("Đổi bộ số khác") }}</a>
+            <button type="button" id="xem-giai" class="btn-control">{{ t("Xem lời giải") }}</button>
+          </div>
+          <p id="ket-qua" role="status" class="font-medium text-slate-900 dark:text-white"></p>
+        </form>
+        {% for g in de.goi_y %}
+        <details class="mt-4"><summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">{{ t("Gợi ý") }} {{ loop.index }}</summary><p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ g|chi_so }}</p></details>
+        {% endfor %}
+      </section>
+
+      <section id="loi-giai" class="card p-6" hidden>
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Lời giải") }}</h2>
+        <div class="mt-3 max-w-[72ch] space-y-2 leading-relaxed text-slate-700 dark:text-slate-300"></div>
+      </section>
+      {% if de.canh %}
+      <section id="kiem-mach" class="card p-6" hidden>
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Kiểm lại trên mạch") }}</h2>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t("Mạch này đang dùng đúng các giá trị của đề.") }}</p>
+        <div id="canh" class="mach mt-5"></div>
+      </section>
+      {% endif %}
+
+      {% if co_tai_khoan %}<p class="text-center"><a class="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('hoi_dap', bai=khoa) }}">{{ t("Hỏi về bài này") }}</a></p>{% endif %}
+      <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
+        {% if bai_truoc %}<a href="{{ muc_hoc(bai_truoc)[2] }}" class="btn-control">← {{ t(muc_hoc(bai_truoc)[0]) }}</a>{% endif %}
+        {% if bai_sau %}<a href="{{ muc_hoc(bai_sau)[2] }}" class="btn-control btn-primary ml-auto">{{ t(muc_hoc(bai_sau)[0]) }} →</a>{% endif %}
+      </nav>
+    </main>
+    {% include "_chan_trang.html" %}
+    {% for tep in ('tien_trinh',) + (('mach', 'mach_ve', 'mach_bai') if de.canh else ()) %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% endfor %}
+    <script nonce="{{ g.nonce }}">
+      (() => {
+        const $ = (s) => document.querySelector(s), KHOA = {{ khoa|tojson }}, bai = $("#bai-lam"), cau = [...document.querySelectorAll("[data-cau]")];
+        const chu = {{ {'dung': t("Đúng."), 'sai': t("Chưa đúng."), 'het': t("Đúng hết. Bài đã được đánh dấu hoàn thành."), 'con': t("Đúng {1}/{2} câu."), 'dap': t("Đáp án"), 'mang': t("Không gửi được. Hãy thử lại.")}|tojson }};
+        // chỉ số dưới viết như trong dữ liệu bài học: V_GS, f_{x}; số mũ 2^{n}
+        const chiSo = (o, s) => { let cuoi = 0; for (const m of s.matchAll(/(?<=[A-Za-zβγΔλμωθΦ′)\]|])_(?:\{([^{}]+)\}|(\d+|\p{L}+\d*))|\^\{([^{}]+)\}/gu)) { const e = document.createElement(m[3] ? "sup" : "sub"); e.textContent = m[1] ?? m[2] ?? m[3]; o.append(s.slice(cuoi, m.index), e); cuoi = m.index + m[0].length; } o.append(s.slice(cuoi)); };
+        async function gui(dap) {
+          const r = await fetch({{ url_for('api_bai_tap_ic', khoa=khoa, lang=lang)|tojson }}, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hat: {{ hat }}, ...(dap && { dap }) }) }).catch(() => null);
+          return (await r?.json().catch(() => null)) ?? { error: chu.mang };
+        }
+        let daMo = false;
+        function moGiai(kq) {
+          if (daMo) return;
+          daMo = true;
+          const o = $("#loi-giai div"), p = (s) => { const e = document.createElement("p"); chiSo(e, s); o.append(e); };
+          kq.giai.forEach(p);
+          p(`${chu.dap}: ${kq.dap_an.join("; ")}`);
+          $("#loi-giai").hidden = false;
+          if (!$("#canh")) return;
+          $("#kiem-mach").hidden = false;
+          machVe.dung($("#canh"), CANH[{{ de.canh|tojson }}], {{ de.ts|tojson }});
+        }
+        bai.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const d = new FormData(bai), kq = await gui(cau.map((_, i) => d.get("cau-" + i) ?? ""));
+          if (kq.error) { $("#ket-qua").textContent = kq.error; return; }
+          kq.cau.forEach((c, i) => { const o = cau[i].querySelector("[role=status]"); o.textContent = c.dung ? "✓ " + chu.dung : "✗ " + (c.loi ?? chu.sai); o.style.color = c.dung ? "var(--ok)" : "var(--bad)"; });
+          $("#ket-qua").textContent = kq.dung ? chu.het : chu.con.replace("{1}", kq.cau.filter((c) => c.dung).length).replace("{2}", kq.cau.length);
+          if (kq.dung) { if (!daMo) tienTrinh.sua(KHOA, { xong: true }); moGiai(kq); }
+        });
+        $("#xem-giai").addEventListener("click", async () => { const kq = await gui(null); if (kq.error) $("#ket-qua").textContent = kq.error; else moGiai(kq); });
+      })();
+    </script>
+  </body>
+</html>

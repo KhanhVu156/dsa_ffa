@@ -78,6 +78,10 @@
   --warn: var(--color-amber-600);
   --text: var(--color-slate-800);
   --muted: var(--color-slate-500);
+  --mc1: #257de0;
+  --mc2: #f47230;
+  --mc3: #00b894;
+  --mc4: #f2a600;
 }
 .dark {
   --ok: var(--color-emerald-400);
@@ -85,6 +89,10 @@
   --warn: var(--color-amber-400);
   --text: var(--color-slate-100);
   --muted: var(--color-slate-400);
+  --mc1: #338ced;
+  --mc2: #e76624;
+  --mc3: #00a888;
+  --mc4: #d28e05;
   color-scheme: dark;
 }
 
@@ -667,5 +675,196 @@
   }
   .mh-thanh .so {
     @apply text-right font-semibold tabular-nums;
+  }
+
+  /* ---------- Menu "Xem thêm" ---------- */
+  .xem-them {
+    @apply relative;
+  }
+  .xem-them > summary {
+    @apply cursor-pointer list-none whitespace-nowrap;
+  }
+  .xem-them > summary::-webkit-details-marker {
+    display: none;
+  }
+  .xem-them > summary::after {
+    content: "";
+    @apply ml-2 size-1.5 -translate-y-0.5 rotate-45 border-r-2 border-b-2 border-current opacity-60;
+  }
+  .xem-them > ul {
+    @apply absolute top-full right-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-lg sm:right-auto sm:left-0 dark:border-slate-700 dark:bg-slate-900;
+  }
+  .xem-them li > a {
+    @apply block rounded-md px-3 py-2 text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white;
+  }
+  .xem-them [aria-current] {
+    @apply font-semibold;
+  }
+  .nghe {
+    @apply ml-1 inline-grid size-7 cursor-pointer place-items-center rounded-full border border-slate-200 text-sm text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none
+           dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800;
+  }
+
+  /* ---------- Vi mạch: mạch chạy được (static/js/mach_ve.js) ---------- */
+  .cong-thuc {
+    @apply overflow-x-auto py-0.5 font-mono text-[15px] text-slate-900 dark:text-white;
+  }
+  .mach {
+    @apply grid gap-6 text-slate-800 dark:text-slate-100;
+  }
+  .mach > * {
+    @apply min-w-0;
+  }
+  .mach-hinh {
+    @apply rounded-xl border border-slate-200 bg-white p-3 sm:p-4 dark:border-slate-800 dark:bg-slate-950;
+  }
+  .mach-cuon {
+    @apply overflow-x-auto;
+  }
+  .mach-cuon > svg {
+    @apply mx-auto block w-full;
+  }
+  .mach-bao {
+    @apply mt-3 min-h-6 text-center font-medium text-slate-900 dark:text-white;
+  }
+  .mach-bao:empty {
+    @apply hidden;
+  }
+  .mach-nut {
+    @apply mt-3 flex flex-wrap items-center justify-center gap-3;
+  }
+  .mach input[type="range"] {
+    @apply h-6 w-full min-w-0 cursor-pointer accent-brand-700 dark:accent-brand-400;
+  }
+  .mach-nut > input[type="range"] {
+    @apply w-60;
+  }
+  .mach-chinh {
+    @apply grid gap-x-10 gap-y-3 lg:grid-cols-2;
+  }
+  .mach-chinh:empty {
+    @apply hidden;
+  }
+  .mach-chinh > label {
+    @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 text-sm font-medium sm:grid-cols-[9rem_minmax(0,1fr)_5.5rem];
+  }
+  .mach-chinh > label > input {
+    @apply order-last col-span-2 sm:order-none sm:col-span-1;
+  }
+  .mach-chinh output {
+    @apply text-right font-mono tabular-nums;
+  }
+  .mach-chon {
+    @apply flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium lg:col-span-2;
+  }
+  .mach-chon > span:first-child {
+    @apply sm:w-36;
+  }
+  .mach-o {
+    @apply flex flex-wrap gap-1.5;
+  }
+  .mach-o > button {
+    @apply min-h-9 cursor-pointer rounded-lg border border-slate-200 px-3 py-1 font-medium transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none
+           dark:border-slate-700 dark:hover:bg-slate-800;
+  }
+  .mach-o > [aria-pressed="true"] {
+    @apply border-slate-900 bg-slate-900 text-white hover:bg-slate-900 dark:border-white dark:bg-white dark:text-slate-900 dark:hover:bg-white;
+  }
+  .mach-do {
+    @apply grid gap-x-8 gap-y-6 xl:grid-cols-2;
+  }
+  .mach-do > figure {
+    @apply relative min-w-0 overflow-x-auto;
+  }
+  .mach-do > figure:first-child:nth-last-child(2) {
+    @apply xl:col-span-2 xl:max-w-3xl;
+  }
+  .mach figcaption {
+    @apply text-sm font-semibold text-slate-900 dark:text-white;
+  }
+  .mach figure output {
+    @apply block min-h-5 font-mono text-xs tabular-nums;
+  }
+  .mach .chu-giai {
+    @apply mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs;
+  }
+  .mach .chu-giai i,
+  .mach .mau-nhom {
+    @apply mr-1.5 inline-block h-1 w-4 rounded-full align-middle;
+  }
+  .mach figure svg {
+    @apply mt-1 block w-full min-w-104 touch-pan-y;
+  }
+  .mach figure svg text {
+    @apply fill-slate-600 text-[13px] sm:text-[11px] dark:fill-slate-400;
+  }
+  .mach figure svg .dam {
+    @apply fill-slate-900 font-semibold dark:fill-white;
+  }
+  .mach .luoi {
+    @apply fill-none stroke-slate-200 dark:stroke-slate-800;
+  }
+  .mach .truc {
+    @apply fill-none stroke-slate-400 dark:stroke-slate-600;
+  }
+  .mach .kim {
+    @apply fill-none stroke-slate-500;
+    stroke-dasharray: 3 3;
+  }
+  .mach .vien {
+    @apply stroke-white stroke-2 dark:stroke-slate-950;
+  }
+  .mach-bang {
+    @apply overflow-x-auto;
+  }
+  .mach-do > .mach-bang {
+    @apply xl:col-span-2;
+  }
+  .mach-bang:empty {
+    @apply hidden;
+  }
+  .mach tr.nay > td {
+    @apply bg-brand-100 font-semibold text-brand-900 dark:bg-brand-900/60 dark:text-brand-100;
+  }
+  .so-do .day {
+    @apply fill-none stroke-slate-400 dark:stroke-slate-600;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .so-do .dong {
+    fill: none;
+    opacity: 0;
+    pointer-events: none;
+    stroke: var(--mc4);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 11.9;
+  }
+  .so-do .nen {
+    @apply fill-white dark:fill-slate-950;
+  }
+  .so-do text.phu,
+  .so-do tspan.phu {
+    @apply fill-slate-600 font-normal dark:fill-slate-400;
+  }
+  .so-do .nut-vao,
+  .so-do .o-bia {
+    @apply cursor-pointer outline-none;
+  }
+  .so-do .nut-vao[aria-checked="true"] > rect,
+  .so-do .den.sang {
+    fill: color-mix(in srgb, var(--mc2) 45%, transparent);
+  }
+  .so-do .den {
+    @apply fill-white dark:fill-slate-950;
+  }
+  .so-do .nut-vao:focus-visible > rect,
+  .so-do .o-bia:focus-visible > rect {
+    stroke: var(--mc1);
+    stroke-width: 3;
+  }
+  .so-do .o-bia:hover > rect,
+  .so-do .nut-vao:hover > rect {
+    @apply fill-slate-100 dark:fill-slate-800;
   }
 }

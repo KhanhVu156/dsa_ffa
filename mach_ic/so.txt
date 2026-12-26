@@ -1,0 +1,136 @@
+# ic_cong | Cổng logic và bảng chân trị | Logic gates and truth tables | RL 2.2, 3.2
+. Mạch số chỉ dùng hai mức điện áp. Mức cao gọi là 1, mức thấp gọi là 0. Cổng logic là mạch có đầu ra chỉ phụ thuộc các đầu vào lúc đó. ||| A digital circuit uses only two voltage levels. The high level is called 1 and the low level 0. A logic gate is a circuit whose output depends only on its present inputs.
+. Bảng chân trị liệt kê mọi tổ hợp đầu vào. Với n đầu vào, bảng có 2ⁿ dòng. Hai mạch có cùng bảng chân trị thì thay được cho nhau. ||| A truth table lists every input combination. With n inputs it has 2ⁿ rows. Two circuits with the same truth table can replace each other.
+. Vòng tròn nhỏ ở đầu ra nghĩa là đảo. NAND là AND rồi đảo, NOR là OR rồi đảo. XOR bằng 1 khi hai đầu vào khác nhau. ||| A small circle at the output means inversion. NAND is AND followed by inversion, NOR is OR followed by inversion. XOR is 1 when the two inputs differ.
+= F = AB | AND: cả hai cùng bằng 1 | AND: both are 1
+= F = A + B | OR: ít nhất một bằng 1 | OR: at least one is 1
+= F = A′ | NOT: đảo | NOT: inverse
+= A ⊕ B = AB′ + A′B | XOR: hai đầu vào khác nhau | XOR: the inputs differ
+* Cổng NAND với A = 1, B = 0. AB = 1·0 = 0, nên F = 0′ = 1. Đầu ra của NAND chỉ bằng 0 khi mọi đầu vào bằng 1. ||| A NAND gate with A = 1, B = 0. AB = 1·0 = 0, so F = 0′ = 1. A NAND output is 0 only when every input is 1.
+> Chọn XOR rồi lần lượt thử bốn tổ hợp. So với XNOR: hai cột đầu ra ngược nhau hoàn toàn. ||| Choose XOR and try the four combinations. Compare with XNOR: the two output columns are exact opposites.
+> Nối ý: giữ B = 1 của cổng XOR thì F = A′. XOR là bộ đảo điều khiển được. ||| Hold B = 1 on the XOR gate and F = A′. An XOR gate is a controlled inverter.
+! Dấu + ở đây là OR, không phải cộng số: 1 + 1 = 1. ||| Here + means OR, not addition: 1 + 1 = 1.
+
+# ic_demorgan | Đại số Boole và định luật De Morgan | Boolean algebra and De Morgan's laws | RL 2.4–2.8, 3.3, 7.2–7.3
+. Đại số Boole cho phép viết lại một biểu thức logic mà không đổi bảng chân trị. Viết gọn hơn thường nghĩa là ít cổng hơn. ||| Boolean algebra lets you rewrite a logic expression without changing its truth table. A shorter expression usually means fewer gates.
+. Định luật De Morgan: đảo của một tích bằng tổng các đảo, đảo của một tổng bằng tích các đảo. Nhờ vậy mọi mạch AND-OR hai tầng đổi được thành mạch chỉ có NAND. ||| De Morgan's laws: the complement of a product is the sum of the complements, and the complement of a sum is the product of the complements. This is why every two-level AND-OR circuit can be turned into NAND gates only.
+= (AB)′ = A′ + B′ | De Morgan cho tích | De Morgan for a product
+= (A + B)′ = A′B′ | De Morgan cho tổng | De Morgan for a sum
+= A + AB = A | luật hấp thụ | absorption
+= A + A′B = A + B | luật khử | elimination
+= AB + A′C + BC = AB + A′C | luật đồng thuận: BC là thừa | consensus: BC is redundant
+* Rút gọn F = A′B + AB + AB′. Nhóm hai số hạng đầu: (A′ + A)B = B. Còn F = B + AB′ = B + A. ||| Simplify F = A′B + AB + AB′. Group the first two terms: (A′ + A)B = B. That leaves F = B + AB′ = B + A.
+> Đổi A, B đủ bốn tổ hợp. Hai đèn (AB)′ và A′ + B′ luôn giống nhau. ||| Go through all four values of A, B. The lamps (AB)′ and A′ + B′ always agree.
+> Nhìn giản đồ thời gian: nhánh dưới trễ hơn một nhịp. Hai mạch bằng nhau về logic nhưng khác nhau về tốc độ. ||| Look at the timing diagram: the lower branch lags one tick. The two circuits are equal in logic and different in speed.
+! (AB)′ không bằng A′B′. Với A = 1, B = 0 vế trái bằng 1, vế phải bằng 0. ||| (AB)′ is not A′B′. For A = 1, B = 0 the left side is 1 and the right side is 0.
+
+# ic_karnaugh | Bìa Karnaugh | Karnaugh maps | RL 5.1–5.4
+. Bìa Karnaugh là bảng chân trị xếp lại sao cho hai ô cạnh nhau chỉ khác một biến. Thứ tự hàng và cột là 00, 01, 11, 10. Mép trái dính mép phải, mép trên dính mép dưới. ||| A Karnaugh map is a truth table rearranged so that neighbouring cells differ in one variable only. Rows and columns run 00, 01, 11, 10. The left edge touches the right edge, and the top touches the bottom.
+. Khoanh các ô 1 thành nhóm chữ nhật có 1, 2, 4 hoặc 8 ô. Mỗi lần nhóm lớn gấp đôi thì mất một biến. Nhóm không thể lớn thêm gọi là tích cực đại. ||| Circle the 1 cells in rectangles of 1, 2, 4 or 8 cells. Each time a group doubles, one variable disappears. A group that cannot grow is a prime implicant.
+. Nếu một ô 1 chỉ nằm trong đúng một tích cực đại thì tích đó là thiết yếu, bắt buộc phải lấy. Ô X là ô tuỳ ý: được khoanh nếu giúp nhóm lớn hơn, không cần phủ. ||| If a 1 cell lies in exactly one prime implicant, that implicant is essential and must be used. An X cell is a don't-care: circle it when it helps a group grow, and never feel obliged to cover it.
+= XY + XY′ = X | hai ô kề nhau gộp lại mất một biến | two neighbouring cells merge and lose a variable
+= số chữ của một nhóm = 4 − log₂(số ô) | với hàm bốn biến | for a function of four variables
+* F(A,B,C,D) = Σm(0, 2, 8, 10): bốn ô ở bốn góc. Chúng kề nhau qua mép, nên gộp thành một nhóm B′D′: chỉ còn hai chữ thay vì mười sáu. ||| F(A,B,C,D) = Σm(0, 2, 8, 10): the four corner cells. They touch across the edges and form one group, B′D′: two literals instead of sixteen.
+> Bấm vào ô để đổi 0 → 1 → X. Biểu thức tối thiểu và các nhóm hiện ngay. ||| Click a cell to change it 0 → 1 → X. The minimum expression and its groups appear at once.
+> Đặt bốn góc bằng 1 rồi thêm một ô ở giữa: xem nhóm nào phải thêm vào. ||| Set the four corners to 1, then add one cell in the middle and see which group has to be added.
+! Nhóm 3 ô hoặc 6 ô không hợp lệ. Số ô phải là luỹ thừa của 2. ||| Groups of 3 or 6 cells are not allowed. The size must be a power of 2.
+! Xếp cột theo 00, 01, 10, 11 thì hai ô cạnh nhau có thể khác hai biến, và cách khoanh không còn đúng. ||| With columns in the order 00, 01, 10, 11 two neighbours may differ in two variables and circling no longer works.
+
+# ic_cong_bit | Mạch cộng | Adders | RL 4.7
+. Bộ cộng đủ cộng ba bit: hai bit của cột đang xét và bit nhớ từ cột bên phải. Kết quả là bit tổng S và bit nhớ ra C. ||| A full adder adds three bits: the two bits of the column and the carry from the column to its right. It produces a sum bit S and a carry out.
+. Nối n bộ cộng đủ thành chuỗi ta được bộ cộng n bit. Bit nhớ phải đi qua từng tầng, nên thời gian cộng tăng theo số bit. ||| Chaining n full adders gives an n-bit adder. The carry has to pass through every stage, so the add time grows with the number of bits.
+. Muốn trừ, đảo mọi bit của B rồi cho nhớ vào ban đầu bằng 1. Đó là phép cộng với số bù hai. ||| To subtract, invert every bit of B and set the first carry in to 1. That is addition of the two's complement.
+= S = X ⊕ Y ⊕ C_in | bit tổng | sum bit
+= C_out = XY + XC_in + YC_in | có ít nhất hai bit bằng 1 | at least two bits are 1
+= t ≈ n · t_nhớ | thời gian xấu nhất của bộ cộng nối tiếp n bit | worst-case time of an n-bit ripple adder
+* 0110 (6) + 0111 (7). Cột phải: 0 + 1 = 1. Cột hai: 1 + 1 = 10, viết 0 nhớ 1. Cột ba: 1 + 1 + 1 = 11, viết 1 nhớ 1. Cột bốn: 0 + 0 + 1 = 1. Kết quả 1101 = 13. ||| 0110 (6) + 0111 (7). Right column: 0 + 1 = 1. Second: 1 + 1 = 10, write 0 carry 1. Third: 1 + 1 + 1 = 11, write 1 carry 1. Fourth: 0 + 0 + 1 = 1. The result is 1101 = 13.
+> Chọn “Cộng 4 bit”. B = 1111. Đổi A0 từ 0 sang 1 và nhìn C1, C2, C3, C4 bật lên lần lượt. ||| Choose “4-bit adder”. B = 1111. Switch A0 from 0 to 1 and watch C1, C2, C3, C4 rise one after another.
+! Khi cộng số có dấu, bit nhớ ra cuối cùng không báo tràn. Tràn xảy ra khi hai số cùng dấu cho kết quả khác dấu. ||| With signed numbers the final carry does not signal overflow. Overflow happens when two numbers of the same sign give a result of the other sign.
+
+# ic_tre | Trễ của cổng và xung nhiễu | Gate delay and hazards | RL 8.3–8.4
+. Đầu ra của cổng thật đổi sau đầu vào một khoảng nhỏ, cỡ nano giây hoặc ít hơn. Khi một tín hiệu đi tới đầu ra theo hai đường dài ngắn khác nhau, đầu ra có thể sai trong chốc lát. ||| The output of a real gate changes a little after its input, by nanoseconds or less. When a signal reaches the output along two paths of different length, the output can be wrong for a moment.
+. Mạch F = AB′ + BC có một xung nhiễu tĩnh loại 1. Với A = C = 1, F luôn phải bằng 1. Nhưng lúc B về 0, BC tắt trước khi AB′ kịp bật, và F tụt xuống 0 trong một khoảng bằng trễ của cổng đảo. ||| The circuit F = AB′ + BC has a static 1-hazard. With A = C = 1, F should stay 1. But when B falls, BC turns off before AB′ turns on, and F drops to 0 for one inverter delay.
+. Trên bìa Karnaugh, xung nhiễu nằm ở chỗ hai ô 1 kề nhau mà không có nhóm nào chứa cả hai. Thêm nhóm nối chúng, ở đây là AC, thì hết. ||| On the Karnaugh map the hazard sits where two neighbouring 1 cells share no group. Adding the group that joins them, here AC, removes it.
+= F = AB′ + BC | có xung nhiễu khi A = C = 1 | has a hazard when A = C = 1
+= F = AB′ + BC + AC | thêm nhóm đồng thuận, hết xung nhiễu | consensus term added, hazard removed
+* Mỗi cổng trễ 6 nhịp. B về 0 tại nhịp 0. E = BC tắt ở nhịp 6. B′ lên 1 ở nhịp 6 và D = AB′ lên 1 ở nhịp 12. F bằng 0 từ nhịp 12 tới nhịp 18, tức là đúng 6 nhịp. ||| Each gate has a delay of 6 ticks. B falls at tick 0. E = BC goes off at tick 6. B′ rises at tick 6 and D = AB′ rises at tick 12. F is 0 from tick 12 to tick 18, exactly 6 ticks.
+> Đổi B từ 1 về 0 ở mạch đầu, xem khe hở trên đường F. Chuyển sang mạch có nhóm AC và làm lại. ||| Switch B from 1 to 0 in the first circuit and look for the gap in F. Then choose the circuit with AC and repeat.
+! Rút gọn hết mức không phải lúc nào cũng tốt nhất. Nhóm AC là thừa về logic nhưng cần cho thời gian. ||| The fully minimised circuit is not always the best one. The AC term is redundant as logic and necessary for timing.
+
+# ic_mux | Bộ chọn kênh và bộ giải mã | Multiplexers and decoders | RL 9.2, 9.4
+. Bộ chọn kênh 4 sang 1 có bốn đầu vào dữ liệu và hai đường địa chỉ. Địa chỉ quyết định đầu vào nào đi tới đầu ra, giống một công tắc xoay. ||| A 4-to-1 multiplexer has four data inputs and two address lines. The address decides which input reaches the output, like a rotary switch.
+. Nếu nối các đầu vào dữ liệu vào 0, 1 hoặc một biến, bộ chọn kênh thực hiện được một hàm logic bất kì. Bộ 4 sang 1 làm được mọi hàm ba biến. ||| Tie the data inputs to 0, 1 or a variable and the multiplexer realises any logic function. A 4-to-1 multiplexer can produce every function of three variables.
+. Bộ giải mã làm ngược lại: n đường địa chỉ bật đúng một trong 2ⁿ đầu ra. Mỗi đầu ra là một tích đủ của các biến địa chỉ. ||| A decoder goes the other way: n address lines turn on exactly one of 2ⁿ outputs. Each output is one minterm of the address variables.
+= Z = A′B′I_0 + A′BI_1 + AB′I_2 + ABI_3 | bộ chọn kênh 4 sang 1 | 4-to-1 multiplexer
+* Làm F = A′B + AC′ bằng bộ 4 sang 1 có địa chỉ A, B. AB = 00: F = 0. AB = 01: F = 1. AB = 10: F = C′. AB = 11: F = C′. Vậy I_0 = 0, I_1 = 1, I_2 = I_3 = C′. ||| Build F = A′B + AC′ with a 4-to-1 multiplexer addressed by A, B. AB = 00: F = 0. AB = 01: F = 1. AB = 10: F = C′. AB = 11: F = C′. So I_0 = 0, I_1 = 1, I_2 = I_3 = C′.
+> Đặt A = 1, B = 0 rồi đổi từng đầu vào I. Chỉ I2 làm Z đổi. ||| Set A = 1, B = 0 and toggle each I input. Only I2 changes Z.
+! Để ý bit nào của địa chỉ là bit cao. Ở đây A là bit cao, nên AB = 10 chọn I2, không phải I1. ||| Check which address bit is the high one. Here A is the high bit, so AB = 10 selects I2, not I1.
+
+# ic_chot | Chốt SR và chốt D | SR and D latches | RL 11.2–11.3
+. Nối đầu ra của hai cổng NOR về đầu vào của nhau, mạch có hai trạng thái đứng yên. Nó nhớ được một bit. ||| Connect the outputs of two NOR gates back to each other's inputs and the circuit has two stable states. It remembers one bit.
+. S = 1 đặt Q lên 1, R = 1 xoá Q về 0, cả hai bằng 0 thì giữ. S = R = 1 bị cấm: cả hai đầu ra bằng 0, và nếu S, R cùng về 0 một lúc thì không đoán được Q. ||| S = 1 sets Q to 1, R = 1 resets it to 0, and both 0 means hold. S = R = 1 is not allowed: both outputs are 0, and if S and R then fall together the final Q cannot be predicted.
+. Chốt D có cổng loại bỏ trường hợp cấm bằng cách tạo S = GD và R = GD′. Khi G = 1 chốt trong suốt, Q theo D. Khi G = 0 nó giữ. ||| The gated D latch removes the forbidden case by making S = GD and R = GD′. While G = 1 the latch is transparent and Q follows D. While G = 0 it holds.
+= Q⁺ = S + R′Q, SR = 0 | chốt SR | SR latch
+= Q⁺ = G′Q + GD | chốt D có cổng | gated D latch
+* Đang có Q = 1, S = R = 0. Cho R = 1: Q⁺ = 0 + 0·1 = 0. Trả R về 0: Q⁺ = 0 + 1·0 = 0. Q vẫn là 0 dù R đã nhả. ||| Start with Q = 1, S = R = 0. Make R = 1: Q⁺ = 0 + 0·1 = 0. Release R: Q⁺ = 0 + 1·0 = 0. Q stays 0 after R is released.
+> Bấm S lên 1 rồi về 0. Bấm R lên 1 rồi về 0. Đầu ra nhớ nút nào bấm sau cùng. ||| Raise and lower S, then raise and lower R. The output remembers which one was pressed last.
+> Đổi sang chốt D, để G = 0 và đổi D: Q không nhúc nhích. ||| Switch to the D latch, keep G = 0 and toggle D: Q does not move.
+! Chốt không phải là flip-flop. Chốt nhìn mức của G, flip-flop nhìn sườn của xung nhịp. ||| A latch is not a flip-flop. A latch looks at the level of G, a flip-flop at the edge of the clock.
+
+# ic_ff | Flip-flop D, J-K và T | D, J-K and T flip-flops | RL 11.4–11.7
+. Flip-flop chỉ đổi trạng thái đúng lúc xung nhịp có sườn tích cực. Giữa hai sườn, đầu vào đổi bao nhiêu lần cũng không ảnh hưởng. Nhờ vậy cả hệ thống bước cùng một nhịp. ||| A flip-flop changes state only at the active edge of the clock. Between edges the inputs may change as often as they like without effect. This lets a whole system step together.
+. D phải đứng yên một khoảng trước sườn (thời gian thiết lập) và một khoảng sau sườn (thời gian giữ). Vi phạm thì giá trị nhớ được không chắc chắn. ||| D must be steady for some time before the edge (setup time) and some time after it (hold time). If not, the stored value is uncertain.
+. Chu kì xung nhịp phải đủ dài để đầu ra flip-flop đổi, đi qua phần logic, rồi đứng yên trước sườn kế tiếp một thời gian thiết lập. ||| The clock period must be long enough for the flip-flop output to change, pass through the logic, and settle one setup time before the next edge.
+= Q⁺ = D | flip-flop D | D flip-flop
+= Q⁺ = JQ′ + K′Q | flip-flop J-K | J-K flip-flop
+= Q⁺ = T ⊕ Q | flip-flop T | T flip-flop
+= T_min = t_p + t_logic + t_su | chu kì xung nhịp ngắn nhất | shortest clock period
+* Flip-flop có t_p = 5 ns, t_su = 3 ns, giữa hai flip-flop là một cổng đảo trễ 2 ns. T_min = 5 + 2 + 3 = 10 ns, tần số lớn nhất 100 MHz. ||| A flip-flop has t_p = 5 ns and t_su = 3 ns, with an inverter of 2 ns between flip-flops. T_min = 5 + 2 + 3 = 10 ns, so the highest frequency is 100 MHz.
+> Chọn loại T, để T = 1: đếm số chu kì CK trong một chu kì Q. ||| Choose type T and keep T = 1: count the CK cycles in one cycle of Q.
+> Chọn J-K rồi thử bốn tổ hợp: giữ, xoá, đặt, đảo. ||| Choose J-K and try the four combinations: hold, reset, set, toggle.
+! Cổng logic chen vào đường xung nhịp làm sườn tới các flip-flop lệch nhau. Muốn tạm dừng, hãy dùng chân cho phép (CE) thay vì chặn xung nhịp. ||| Logic placed in the clock line makes edges arrive at different times. To pause a register use a clock-enable input instead of gating the clock.
+
+# ic_dich | Thanh ghi dịch | Shift registers | RL 12.2
+. Nối Q của mỗi flip-flop vào D của flip-flop kế tiếp. Ở mỗi sườn xung nhịp, cả dãy bit nhích sang một vị trí. ||| Connect Q of each flip-flop to D of the next. On every clock edge the whole pattern moves one place.
+. Thanh ghi dịch đổi dữ liệu nối tiếp thành song song và ngược lại. Đường truyền nối tiếp chỉ cần một dây dữ liệu, nên bên trong các bộ SPI hay UART đều có nó. ||| A shift register turns serial data into parallel data and back. A serial link needs one data wire only, so SPI and UART blocks contain one.
+. Đưa đảo của bit cuối về đầu vào thì có bộ đếm Johnson. Với n flip-flop, vòng chính có 2n trạng thái. ||| Feed the complement of the last bit back to the input and you get a Johnson counter. With n flip-flops the main loop has 2n states.
+= Q_{i}⁺ = Q_{i−1} | mỗi tầng nhận bit của tầng trước | each stage takes the bit of the stage before
+= số trạng thái = 2n | bộ đếm Johnson n tầng | Johnson counter with n stages
+* Thanh ghi 4 bit đang là 0000, đầu vào nối tiếp lần lượt 1, 0, 1, 1. Sau bốn sườn: 1000, 0100, 1010, 1101. Bit vào đầu tiên nằm ở đầu ra xa nhất. ||| A 4-bit register holds 0000 and the serial input is 1, 0, 1, 1 in turn. After four edges: 1000, 0100, 1010, 1101. The first bit entered is now at the far end.
+> Đặt SI = 1 trong đúng một chu kì xung nhịp rồi về 0. Theo dõi bit 1 đi qua bốn đèn. ||| Hold SI = 1 for exactly one clock cycle, then return it to 0. Follow the single 1 across the four lamps.
+> Chọn vòng Johnson và đếm số trạng thái trước khi lặp lại. ||| Choose the Johnson loop and count the states before it repeats.
+! Bộ đếm Johnson có thêm vòng phụ gồm các trạng thái không dùng. Nếu bật nguồn vào đúng vòng đó, mạch chạy mãi trong đó. Cần đặt trạng thái đầu. ||| A Johnson counter also has loops of unused states. If power-up lands in one, the circuit stays there. Set the starting state.
+
+# ic_dem | Bộ đếm đồng bộ | Synchronous counters | RL 12.3
+. Trong bộ đếm đồng bộ, mọi flip-flop nhận chung một xung nhịp nên đổi cùng lúc. Phần logic quyết định flip-flop nào được đảo ở sườn kế tiếp. ||| In a synchronous counter every flip-flop shares one clock, so they all change together. The logic decides which ones toggle at the next edge.
+. Khi đếm lên, một bit đảo khi mọi bit thấp hơn nó đều bằng 1. Bit thấp nhất đảo ở mọi sườn. ||| When counting up, a bit toggles when all the bits below it are 1. The lowest bit toggles on every edge.
+= T_0 = E | bit thấp nhất đảo khi cho phép đếm | the lowest bit toggles when counting is enabled
+= T_1 = E·Q_0 | bit thứ hai | second bit
+= T_2 = E·Q_0·Q_1 | bit thứ ba | third bit
+= f_{Qk} = f_CK / 2^{k+1} | tần số ở đầu ra thứ k | frequency at output k
+* Đang ở 011. T_0 = 1, T_1 = Q_0 = 1, T_2 = Q_0Q_1 = 1: cả ba bit đảo, được 100. Đang ở 101: T_1 = 1 còn T_2 = Q_0Q_1 = 0, được 110. ||| From 011: T_0 = 1, T_1 = Q_0 = 1, T_2 = Q_0Q_1 = 1, so all three toggle to 100. From 101: T_1 = 1 but T_2 = Q_0Q_1 = 0, giving 110.
+> Nhìn giản đồ thời gian: Q0 bằng nửa tần số CK, Q1 bằng một phần tư, Q2 bằng một phần tám. ||| Read the timing diagram: Q0 runs at half the CK frequency, Q1 at a quarter, Q2 at an eighth.
+> Đặt E = 0: bộ đếm đứng lại và giữ số. ||| Set E = 0: the counter stops and holds its value.
+! Muốn đếm tới N rồi quay về 0, phải tính cả các trạng thái không dùng. Nếu không, mạch có thể kẹt khi bật nguồn. ||| To count to N and return to 0 you must also decide what the unused states do. Otherwise the circuit may get stuck after power-up.
+
+# ic_trang_thai | Máy trạng thái: dò chuỗi 101 | State machines: detecting 101 | RL 14.1
+. Máy trạng thái gồm flip-flop giữ trạng thái và logic tính trạng thái kế tiếp. Nó cần nhớ đúng phần quá khứ có ích, không cần nhớ hết. ||| A state machine has flip-flops that hold the state and logic that computes the next one. It must remember the useful part of the past, not all of it.
+. Để dò chuỗi 101, ba trạng thái là đủ. S0: chưa có gì. S1: bit cuối là 1. S2: hai bit cuối là 10. Đang ở S2 mà nhận 1 thì báo Z = 1, và bit 1 đó cũng có thể là đầu của chuỗi kế tiếp. ||| Three states are enough to detect 101. S0: nothing yet. S1: the last bit was 1. S2: the last two bits were 10. In S2 an incoming 1 gives Z = 1, and that 1 may also start the next sequence.
+. Đây là máy Mealy: đầu ra phụ thuộc cả trạng thái lẫn đầu vào. Ở máy Moore, đầu ra chỉ phụ thuộc trạng thái nên cần thêm một trạng thái nữa. ||| This is a Mealy machine: the output depends on the state and the input. In a Moore machine the output depends on the state only, so one more state is needed.
+= A⁺ = X′B | S1 nhận 0 thì sang S2 | from S1 an input of 0 leads to S2
+= B⁺ = X | nhận 1 thì luôn sang S1 | an input of 1 always leads to S1
+= Z = XA | đang ở S2 và nhận 1 | in S2 with an input of 1
+* Chuỗi vào 0 0 1 1 0 1 1 0 0 1 0 1 0. Z bằng 1 ở bit thứ 6 và bit thứ 12. ||| Input 0 0 1 1 0 1 1 0 0 1 0 1 0. Z is 1 at the 6th and the 12th bit.
+> Nhập 1, 0, 1, 0, 1: đổi X lúc CK đang thấp. Đèn Z sáng hai lần vì hai chuỗi chồng lên nhau một bit. ||| Enter 1, 0, 1, 0, 1, changing X while CK is low. Lamp Z lights twice because the two sequences share a bit.
+! Đầu ra Mealy có thể sai chốc lát khi X đổi giữa hai sườn. Hãy đọc Z ngay trước sườn tích cực. ||| A Mealy output can be wrong for a moment when X changes between edges. Read Z just before the active edge.
+
+# ic_cmos_so | Cổng CMOS từ transistor | CMOS gates from transistors | RL A
+. Bộ đảo CMOS có một PMOS nối lên nguồn và một NMOS nối xuống đất. Đầu vào cao: NMOS dẫn, đầu ra bị kéo xuống 0. Đầu vào thấp: PMOS dẫn, đầu ra lên VDD. ||| A CMOS inverter has one PMOS to the supply and one NMOS to ground. High input: the NMOS conducts and pulls the output to 0. Low input: the PMOS conducts and the output rises to VDD.
+. Ở cả hai mức, luôn có một transistor tắt, nên dòng tĩnh gần bằng 0. Dòng chỉ chạy lúc chuyển trạng thái. Vì vậy chip số nóng lên theo tần số. ||| At either level one transistor is off, so the static current is almost 0. Current flows only while switching. That is why a digital chip heats up with frequency.
+. Cổng NAND: hai NMOS nối tiếp xuống đất, hai PMOS song song lên nguồn. Cổng NOR thì ngược lại. ||| A NAND gate has two NMOS in series to ground and two PMOS in parallel to the supply. A NOR gate is the reverse.
+= V_M = (V_TN + √(k_P/k_N)·(V_DD − |V_TP|)) / (1 + √(k_P/k_N)) | điện áp vào làm Vin = Vout | input voltage at which Vin = Vout
+= P = C·V_DD²·f | công suất nạp xả điện dung tải | power spent charging the load capacitance
+* k_P = k_N, V_DD = 5 V, ngưỡng 0,8 V cho cả hai. V_M = (0,8 + 4,2)/2 = 2,5 V, đúng giữa nguồn. Nếu k_P chỉ bằng 0,25 k_N: V_M = (0,8 + 0,5·4,2)/1,5 = 1,93 V. ||| k_P = k_N, V_DD = 5 V, both thresholds 0.8 V. V_M = (0.8 + 4.2)/2 = 2.5 V, half the supply. If k_P is only 0.25 k_N: V_M = (0.8 + 0.5·4.2)/1.5 = 1.93 V.
+> Kéo Vin từ 0 tới 5 V. Dòng rút từ nguồn chỉ có ở quãng giữa. ||| Sweep Vin from 0 to 5 V. The supply current appears only in the middle.
+> Giảm kP/kN: đường chuyển dịch sang trái. ||| Lower kP/kN: the transition moves to the left.
+! Đầu vào CMOS để hở có thể trôi tới khoảng giữa. Khi đó cả hai transistor cùng dẫn và chip nóng lên. Luôn nối đầu vào thừa vào 0 hoặc VDD. ||| An open CMOS input can drift to mid-supply. Both transistors then conduct and the chip heats up. Always tie unused inputs to 0 or VDD.

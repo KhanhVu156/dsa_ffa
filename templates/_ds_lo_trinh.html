@@ -1,0 +1,10 @@
+{# Các lộ trình của một môn. Biến: cac_ma (mã lộ trình), lo_trinh #}
+<div class="mt-3 divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+  {% for ma in cac_ma %}{% set ten, cho_ai, chang = lo_trinh[ma] %}{% set tat = chang|map(attribute=1)|sum(start=[]) %}
+  <a class="group flex flex-wrap items-center justify-between gap-x-10 gap-y-2 py-5" href="{{ url_for('trang_lo_trinh', ma=ma) }}">
+    <div><h3 class="text-lg font-semibold text-slate-900 group-hover:text-brand-700 group-hover:underline dark:text-white dark:group-hover:text-brand-200">{{ t(ten) }}</h3>
+    <p class="mt-1 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ t(cho_ai) }}</p></div>
+    <p class="text-sm text-slate-500 dark:text-slate-400"><span data-bai="{{ tat|join(' ') }}">{{ tat|length }}</span> {{ t("mục") }} · {{ chang|length }} {{ t("chặng") }}</p>
+  </a>
+  {% endfor %}
+</div>

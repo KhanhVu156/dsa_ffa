@@ -4,11 +4,10 @@
     {% set url_som = url_trace %}
     {% include "_dau_html.html" %}
     {% set algo = danh_muc[khoa] %}
-    <title>{{ t(algo[0]) }} · {{ t("Học thuật toán") }}</title>
+    <title>{{ t(algo[0]) }} · {{ ten_trang }}</title>
     <meta name="description" content="{{ t(bai_giang[0])|truncate(200) }}" />
   </head>
   <body>
-    {% set trang = 'thu_vien' %}
     {% include "_dau_trang.html" %}
 
     <div class="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -24,7 +23,7 @@
               <span class="font-medium text-slate-600 dark:text-slate-300">{{ t(algo[1]) }}</span>
             </div>
             <h1 class="text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(algo[0]) }}</h1>
-            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t("Bài") }} {{ so_bai }}/{{ danh_muc|length }} · {{ t("Nguồn") }}: <a class="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 hover:decoration-current dark:text-slate-300 dark:decoration-slate-600" href="{{ url_for('tai_lieu') }}#{{ algo[2].removeprefix('Mở rộng ').split()[0] }}">{{ t(algo[2]) }}</a></p>
+            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t("Bài") }} {{ so_bai }}/{{ tong_bai }} · {{ t("Nguồn") }}: <a class="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 hover:decoration-current dark:text-slate-300 dark:decoration-slate-600" href="{{ url_for('tai_lieu') }}#{{ algo[2].removeprefix('Mở rộng ').split()[0] }}">{{ t(algo[2]) }}</a></p>
             {% if can_hoc %}<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t("Nên học trước") }}: {% for k in can_hoc %}<a class="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 hover:decoration-current dark:text-slate-300 dark:decoration-slate-600" href="{{ url_for('thuat_toan_khac', algo=k) }}">{{ t(danh_muc[k][0]) }}</a><span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓</span>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
           </div>
 

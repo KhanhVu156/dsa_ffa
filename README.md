@@ -1,8 +1,8 @@
-﻿# 🎯 Thuật toán & Cấu trúc dữ liệu: web học thuật toán cho sinh viên
+﻿# IT - Electrical Engineering FFA: web học IT, an ninh mạng và điện tử cho sinh viên
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Gồm **242 bài học**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 53 bài **Hacking** (Linux, mạng và bảo mật — mô phỏng, không công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **213 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **16 thử thách CTF** trên ứng dụng giả lập. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Ba mảng: **IT**, **An ninh mạng** và **Electrical Engineering**. Gồm **250 bài học có mã**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **213 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần vi mạch có **42 bài** mô phỏng bằng mạch điện (không phải mã) và **41 bài tập** tính mạch. Có thêm **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -19,9 +19,9 @@
 - **Họ và tên:** Vũ Duy Khánh
 - **MSSV:** N24DCDT039
 - **Lớp:** D24CQDT01-N
-- **Tên dự án:** Web học Thuật toán & Cấu trúc dữ liệu
+- **Tên dự án:** IT - Electrical Engineering FFA
 - **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3.
-- **Cài đặt môi trường (`/cai-dat`):** hướng dẫn cho Windows, Ubuntu và macOS: VS Code, extension, MSYS2/GCC/Clang, Python, Miniconda, STM32 và ESP-IDF; mỗi lệnh có nút chép. **Tài liệu tham khảo (`/tai-lieu`):** tên đầy đủ của các sách viết tắt và những bài học dùng từng sách.
+- **Hướng dẫn cài đặt IDE và môi trường (`/cai-dat`):** hướng dẫn cho Windows, Ubuntu và macOS: VS Code, extension, MSYS2/GCC/Clang, Python, Miniconda, STM32 và ESP-IDF; mỗi lệnh có nút chép. **Tài liệu tham khảo (`/tai-lieu`):** tên đầy đủ của các sách viết tắt và những bài học dùng từng sách.
 - **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); Python nâng cao theo Python Crash Course, bản 3 (**PC**) và Serious Python (**SP**); C++ hiện đại theo A Tour of C++, bản 2 (**TC**) và Effective Modern C++ (**EM**); kiến trúc máy tính theo Patterson & Hennessy (**PH**) và Patt & Patel (**PP**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
 
 ### 2. Môi trường
@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 3522 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 3776 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -62,9 +62,9 @@
 
 ## 📖 Giới thiệu
 
-Đây là ứng dụng web giúp sinh viên **học thuật toán bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học đi từ ý tưởng, mã giả đến mã nguồn. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã Python đang chạy** cùng giá trị các biến và mô hình 2D của dữ liệu.
+Đây là ứng dụng web giúp sinh viên **học IT, an ninh mạng và điện tử bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học có mã đi từ ý tưởng, mã giả đến mã nguồn. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã Python đang chạy** cùng giá trị các biến và mô hình 2D của dữ liệu.
 
-Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 242 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
+Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 250 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
 
 ---
 
@@ -95,7 +95,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 - 70 bài gắn với từng bài học thuật toán: có mức khó, hai gợi ý, liên kết hai chiều với bài học.
 - 6 bài vá lỗ hổng: sửa một chương trình có sẵn lỗi (SQL injection, thoát thư mục, XSS, tiêm lệnh, IDOR, SSRF).
-- **CTF (`/ctf`):** 16 thử thách đọc nhật ký, mật mã và ứng dụng web giả lập; dữ liệu và cờ sinh riêng cho từng người từ `SECRET_KEY`, máy chủ không lưu gì.
+- **CTF (`/ctf`):** 21 thử thách đọc nhật ký, mật mã và ứng dụng web giả lập; dữ liệu và cờ sinh riêng cho từng người từ `SECRET_KEY`, máy chủ không lưu gì.
 - 137 bài từ "300 bài code thiếu nhi", mỗi bài có đề, mô tả input/output, ví dụ và bộ test ngẫu nhiên.
 - **Viết Python, C hoặc C++ tại chỗ:** Mã chạy ngay trong trình duyệt (Web Worker riêng, có giới hạn thời gian), không gửi lên máy chủ. Python dùng Pyodide, lần đầu tải khoảng 10 MB; C17 và C++20 dùng Clang bản WebAssembly, lần đầu tải khoảng 25 MB. Các bài vá lỗ hổng chỉ có Python.
 - **Ô soạn mã có tô màu**, nhớ bản nháp theo từng ngôn ngữ và giữ 20 lần chấm gần nhất để mở lại.
@@ -105,8 +105,8 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 - Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
 - Trang chủ có nút **Học tiếp bài gần nhất**.
-- **Học thử:** Khách học được cả 242 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
-- **Lộ trình (`/lo-trinh`):** 4 lộ trình (Người mới, Thi cuối kỳ INT1306, Phỏng vấn, An toàn thông tin), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
+- **Học thử:** Khách học được cả 250 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
+- **Lộ trình (`/lo-trinh`):** 7 lộ trình trong ba phần: IT (Người mới, Thi cuối kỳ INT1306, Phỏng vấn), An ninh mạng (An toàn thông tin), Electrical Engineering (Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
 - **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chỉ xoá khi Brevo xác nhận thư báo trước **đã tới hộp thư**; không tới được (gõ sai email) thì giữ tới 180 ngày.
 - **Xác minh email:** đăng ký xong nhận liên kết xác minh. Chưa xác minh thì trang nào cũng hiện dòng nhắc, sửa được email ở `/tai-khoan`.
 - **Đăng nhập bằng Google** (tuỳ chọn, cần khoá OAuth).
@@ -119,19 +119,25 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Mỗi email và mỗi địa chỉ IP xin được tối đa 5 lần một ngày. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
 - **Lịch học:** Trang `/lich-hoc` đặt tối đa 14 buổi lặp lại hằng tuần (giờ Việt Nam), chọn nội dung và nhắc trước 10 phút tới 1 ngày. Email nhắc kèm bài kế tiếp chưa học. Phải bấm xác nhận trong email một lần thì mới được nhắc; mỗi email nhắc có liên kết tắt.
 
-### 6. Kiểm tra tính đúng đắn (Validation)
+### 6. Electrical Engineering và tiếng Anh
+
+- **Vi mạch (`/electrical-engineering`):** 42 bài về mạch số, op-amp và CMOS tương tự. Người học bấm công tắc, đổi điện trở, tụ điện, transistor rồi xem dòng điện chạy, số đo và đồ thị đổi theo. Mọi phép tính nằm ở `static/js/mach.js`.
+- **Bài tập tính mạch:** 41 bài, số liệu ngẫu nhiên; có lời giải từng bước và mạch dựng đúng số của đề để kiểm lại.
+- **Tiếng Anh cho kĩ sư (`/tieng-anh`):** 12 bài đọc kèm thuật ngữ, phát âm bằng giọng đọc của trình duyệt, bài chọn từ và điền từ.
+
+### 7. Kiểm tra tính đúng đắn (Validation)
 
 - Mỗi bài chạy trên nhiều bộ dữ liệu ngẫu nhiên rồi đối chiếu với vét cạn, thư viện chuẩn hoặc một cách tính khác.
 - Mỗi lần kiểm tra có mã `seed` để chạy lại đúng bộ dữ liệu cũ.
 
-### 7. Giao diện & bộ nhớ đệm
+### 8. Giao diện & bộ nhớ đệm
 
 - Chế độ sáng/tối, dùng được trên điện thoại và máy tính, có danh mục bài theo chương.
 - **Song ngữ:** Nút **English / Tiếng Việt** ở đầu trang đổi toàn bộ nội dung bài học, câu hỏi, kết quả và chú thích trong mã Python. Tên biến và dữ liệu mẫu giữ nguyên tiếng Việt.
 - **Phong cách thiết kế:** Theo `DESIGN.md` (bản mô tả phong cách Mintlify trong [awesome-design-md](https://github.com/VoltAgent/awesome-design-md), giấy phép MIT), phông Inter và Geist Mono đặt sẵn trong `static/fonts/` (giấy phép OFL).
 - **Redis Cloud Caching (tuỳ chọn):** Lưu đệm kết quả tới 24 giờ. Nếu lúc khởi động không có `REDIS_URL` hoặc không kết nối được, ứng dụng dùng `SimpleCache` (RAM nội bộ).
 
-### 8. Chịu tải và bảo mật
+### 9. Chịu tải và bảo mật
 
 - **Tính toán tách khỏi web:** `tinh_toan.py` chạy thuật toán trong các tiến trình con, mỗi việc tối đa 3 giây CPU và 384 MB bộ nhớ. Dữ liệu quá nặng thì báo lỗi, web vẫn phục vụ người khác.
 - **Không tính lại:** Kết quả được lưu đệm; nhiều người mở cùng một dữ liệu thì chỉ tính một lần. Kết quả dài chỉ gửi 500 dòng đầu.
@@ -141,9 +147,9 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Tài khoản:** Mật khẩu băm bằng scrypt, giới hạn số lần thử theo IP và email, chặn yêu cầu gửi từ trang khác (CSRF).
 - **Bí mật:** `REDIS_URL`, `DATABASE_URL`, `SECRET_KEY`, `BREVO_API_KEY` chỉ đọc từ biến môi trường; `.env` không nằm trong Git và trong image.
 
-### 9. Danh sách bài học
+### 10. Danh sách bài học
 
-Gói `thuat_toan/` cài đặt **242 bài**: 62 bài lập trình Python, C và C++, 15 bài kiến trúc máy tính, 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN), và 53 bài **Hacking** về Linux, mạng và bảo mật (hoàn toàn mô phỏng trong bộ nhớ, không có mã tấn công chạy thật).
+Gói `thuat_toan/` cài đặt **250 bài**: 62 bài lập trình Python, C và C++, 15 bài kiến trúc máy tính, 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN), và 61 bài **Hacking** về Linux, mạng và bảo mật (hoàn toàn mô phỏng trong bộ nhớ, không có mã tấn công chạy thật).
 
 | Phần | Mô-đun | Nội dung chính | Số liệu đối chiếu (đã kiểm thử) |
 | --- | --- | --- | --- |
@@ -162,6 +168,8 @@ Gói `thuat_toan/` cài đặt **242 bài**: 62 bài lập trình Python, C và 
 | Kiến trúc máy tính (15) | `kien_truc.py` | Bù hai, IEEE 754, nhân bằng phần cứng, bộ cộng, máy trạng thái, LC-3, hợp ngữ, MIPS, hiệu năng, Amdahl, đường ống, dự đoán rẽ nhánh, cache, bộ nhớ ảo, RAID | Ví dụ in trong PH và PP |
 | Hacking · Linux, mạng và bảo mật (32) | `hacking.py` | Kế hoạch kiểm thử có phép, lệnh Linux (grep/cut/sort/uniq), path traversal, quyền rwx & umask, tiến trình & tín hiệu kill, biến Bash, soát passwd/shadow, mạng con IP, bắt tay TCP, header IP, quét cổng, ARP spoofing, tường lửa, băm mật khẩu & từ điển, độ mạnh mật khẩu, WEP dùng lại IV, RSA & mã hoá lai, chống phát lại, SQL injection, URL lừa đảo, dò mật khẩu từ log, toàn vẹn tệp (rpm -V), SELinux, leo thang đặc quyền, beacon mã độc, tiến trình ẩn; mạng không dây: phát hiện deauth, lỗ hổng PIN WPS, dò từ điển bắt tay WPA2, giả mạo DNS, XSS, tiêm lệnh hệ thống — **toàn bộ mô phỏng trong bộ nhớ, không tác động mạng/hệ thống thật** | Black Hat Python 2e (BH), Linux Bible 11e (LB), Hacking: Beginner to Expert Guide (HK) |
 | Hacking · Tấn công và phòng thủ theo CEH (21) | `hacking_ceh.py` | Chuỗi tấn công 7 giai đoạn, lần vết email, đoán hệ điều hành qua TTL, nhận ra kiểu quét cổng, chuyển vùng DNS, CVSS, bảng cầu vồng, tràn bộ đệm & canary, giấu tin trong ảnh, luật YARA, tràn bảng CAM & port security, SYN flood & SYN cookie, phân mảnh gói tin & IDS, mã phiên đoán được, SSRF, SQL injection mù, quyền ứng dụng điện thoại, Modbus, IAM trên đám mây, ECB & CBC, Diffie–Hellman — **toàn bộ mô phỏng trong bộ nhớ** | Certified Ethical Hacker v13 (EH) |
+| Hacking · Rủi ro và chuẩn mới 2025–2026 (8) | `hacking_moi.py` | Lỗi thì đóng hay mở, soát gói thư viện, lệnh giấu lừa trợ lý AI, quyền của tác tử AI, passkey, luật mật khẩu NIST, OAuth và PKCE, chuyển sang mật mã hậu lượng tử | OWASP Top 10:2025, OWASP Agentic 2026, NIST SP 800-63B-4, RFC 9700, NIST IR 8547; PKCE khớp ví dụ trong RFC 7636 |
+| Vi mạch: mạch số (12), op-amp (15), CMOS tương tự (15) | `mach_ic/` | Cổng logic, Karnaugh, chốt, flip-flop, máy trạng thái; khuếch đại, lọc, 555, ổn áp; transistor MOS, tầng khuếch đại, cặp vi sai, ổn định, bandgap | Ví dụ in trong RL, FR và RZ |
 
 Ghi chú khi đối chiếu sách:
 
@@ -207,6 +215,7 @@ chinh_hop_app/
 │       ├── cham_bai.js         # So output, chấm bài tập, lịch sử chấm
 │       ├── chon.js             # Ô chọn tự vẽ thay cho <select>
 │       ├── tien_trinh.js       # Lưu tiến trình học trong trình duyệt
+│       ├── mach.js, mach_ve.js, mach_bai.js  # Tính mạch điện, vẽ linh kiện, 42 mạch của phần vi mạch
 │       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
 ├── templates/
 │   ├── _dau_html.html          # <head> dùng chung
@@ -221,7 +230,10 @@ chinh_hop_app/
 │   ├── hoi_dap.html, chu_de.html, xep_hang.html, quan_tri.html  # Hỏi đáp, xếp hạng, quản trị
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
 ├── huong_dan.py                # Nội dung trang Cài đặt và Tài liệu tham khảo
-├── thuat_toan/                 # Gói 242 bài học
+├── mon.py                      # Ba môn: IT, An ninh mạng, Electrical Engineering
+├── mach_ic/                    # 42 bài vi mạch, 41 bài tập tính mạch
+├── tieng_anh_ky_su.py          # 12 bài tiếng Anh cho kĩ sư
+├── thuat_toan/                 # Gói 250 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
 │   ├── ma_gia.py               # Mã giả của từng bài
@@ -236,15 +248,16 @@ chinh_hop_app/
 │   ├── _chung.py               # Đọc & kiểm tra tham số từ web
 │   ├── bai_tap.py              # 137 bài tập nhập môn: đề, lời giải mẫu, bộ sinh test
 │   ├── bai_tap_tt.py           # 70 bài theo từng thuật toán, 6 bài vá lỗ hổng
-│   ├── ctf.py                  # 16 thử thách CTF giả lập trong bộ nhớ
-│   ├── lo_trinh.py             # 4 lộ trình học, bài nên học trước
+│   ├── ctf.py                  # 21 thử thách CTF giả lập trong bộ nhớ
+│   ├── lo_trinh.py             # 7 lộ trình học, bài nên học trước
 │   ├── ch0_python.py, ch0_nhap_mon.py  # Nhập môn Python và C
 │   ├── ch0_python_nc.py, ch0_cpp.py    # Python nâng cao và C++ hiện đại
 │   ├── kien_truc.py            # Kiến trúc máy tính
 │   ├── ch1_co_ban.py … ch7_cay.py
 │   ├── an_bo_sung.py           # Phần bổ sung từ Algorithms Notes
 │   ├── hacking.py              # Hacking: Linux, mạng và bảo mật (mô phỏng)
-│   └── hacking_ceh.py          # Hacking: tấn công và phòng thủ theo CEH v13 (mô phỏng)
+│   ├── hacking_ceh.py          # Hacking: tấn công và phòng thủ theo CEH v13 (mô phỏng)
+│   └── hacking_moi.py          # Hacking: rủi ro và chuẩn bảo mật 2025–2026 (mô phỏng)
 ├── cong_cu/ghi_buoc.py         # Ghi các bước chạy của bản C, C++, Rust bằng gdb
 ├── docs/
 │   └── anh_ket_qua/            # 14 ảnh của đồ án gốc
@@ -260,6 +273,8 @@ chinh_hop_app/
 │   ├── test_tai_khoan.py       # Đăng ký, đăng nhập, đặt lại mật khẩu, đồng bộ
 │   ├── test_xoa_tai_khoan.py   # Tự xoá, báo trước rồi dọn tài khoản bỏ không
 │   ├── test_ghi_buoc.py        # Bước đã ghi khớp với mã C, C++, Rust
+│   ├── test_mach_ic.py, mach_ic.js  # Mạch điện khớp công thức và ví dụ trong sách (cần Node.js)
+│   ├── test_tieng_anh_ky_su.py # Bài tiếng Anh cho kĩ sư
 │   ├── test_cong_dong.py       # Xác minh email, Google, hỏi đáp, xếp hạng, sao lưu, ghi lỗi
 │   ├── test_lo_trinh_va_viec_nho.py  # Lộ trình, báo lỗi, riêng tư, sitemap
 │   ├── test_lich_hoc.py        # Lịch học, xác nhận và email nhắc
@@ -342,7 +357,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (242 bài học, 213 bài tập, 16 CTF, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (250 bài học có mã, 42 bài vi mạch, 213 bài tập viết mã, 41 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q
@@ -442,7 +457,16 @@ Tải tệp `.jsonl` ở `/quan-tri`. Tệp có email và mật khẩu đã băm
 DATABASE_URL="postgresql://..." python van_hanh.py khoi-phuc tep.jsonl
 ```
 
-Thiếu `BREVO_API_KEY` hoặc `EMAIL_GUI` thì vẫn đặt được lịch nhưng không có email nhắc. Bảng dữ liệu tự tạo ở lần dùng đầu tiên. Triển khai ngoài Render thì đặt thêm `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
+Thiếu `BREVO_API_KEY` hoặc `EMAIL_GUI` thì vẫn đặt được lịch nhưng không có email nhắc. Bảng dữ liệu tự tạo ở lần dùng đầu tiên. 
+
+### Đổi tên miền
+
+Phần `chinh-hop-app` trong địa chỉ `onrender.com` cố định từ lúc tạo service. Có hai cách:
+
+1. **Tạo service mới** trên Render với tên mong muốn, nối cùng kho GitHub và chép toàn bộ biến môi trường. Web mới chạy ổn thì xoá service cũ.
+2. **Gắn tên miền riêng**: mua tên miền, vào service → **Settings → Custom Domains → Add Custom Domain**, thêm bản ghi DNS theo hướng dẫn rồi bấm **Verify**.
+
+Sau đó đặt `DIA_CHI_WEB` là địa chỉ mới, sửa redirect URI ở Google Cloud và các liên kết trong tệp này. Triển khai ngoài Render cũng đặt `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
 
 ## 👨‍💻 Tác giả
 

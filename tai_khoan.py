@@ -20,9 +20,7 @@ from functools import lru_cache
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from thuat_toan import DANH_MUC
-from thuat_toan.bai_tap import BAI_TAP
-from thuat_toan.ctf import CTF
+from mon import MUC
 
 DATABASE = os.environ.get('DATABASE', 'history.db')
 DATABASE_URL = os.environ.get('DATABASE_URL')
@@ -256,7 +254,7 @@ def luu_tien_trinh(nd, moi):
     """Gộp như dongBo() trong static/js/tien_trinh.js: dấu đã học lấy lần bấm sau, điểm lấy bên làm nhiều câu hơn."""
     tt = json.loads(nd['tien_trinh'])
     for khoa, m in moi.items():
-        if not (khoa in DANH_MUC or khoa in BAI_TAP or khoa in CTF) or not isinstance(m, dict):
+        if khoa not in MUC or not isinstance(m, dict):
             continue
         c = tt.setdefault(khoa, {})
         if _so(m.get('luc')) > c.get('luc', 0):
@@ -285,7 +283,7 @@ def gui_email(den, tieu_de, loi_dan, lien_ket, chan=None):
     """Gửi qua API HTTPS của Brevo vì Render miễn phí chặn các cổng SMTP. chan: (chữ, liên kết) nhỏ ở cuối thư."""
     url = html.escape(lien_ket)
     cuoi = f'<p><small><a href="{html.escape(chan[1])}">{html.escape(chan[0])}</a></small></p>' if chan else ''
-    than = {'sender': {'email': EMAIL_GUI, 'name': 'DSA'}, 'to': [{'email': den}], 'subject': tieu_de,
+    than = {'sender': {'email': EMAIL_GUI, 'name': 'IT - Electrical Engineering FFA'}, 'to': [{'email': den}], 'subject': tieu_de,
             'htmlContent': f'<p>{html.escape(loi_dan)}</p><p><a href="{url}">{url}</a></p>{cuoi}'}
     yc = urllib.request.Request('https://api.brevo.com/v3/smtp/email', json.dumps(than).encode(),
                                 {'api-key': BREVO_API_KEY, 'content-type': 'application/json', 'accept': 'application/json'})

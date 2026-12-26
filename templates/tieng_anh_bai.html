@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ bai.ten }} · {{ ten_trang }}</title>
+    <meta name="description" content="{{ bai.doc[0][0]|truncate(200) }}" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+      <section class="card p-6">
+        <p class="text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('danh_sach_tieng_anh') }}">← {{ t("Tiếng Anh cho kĩ sư") }}</a></p>
+        <h1 lang="en" class="mt-3 text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ bai.ten }}</h1>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{% if lang == 'vi' %}{{ bai.ten_viet }} · {% endif %}{{ t("Bài") }} {{ so_bai }}/{{ cac_bai|length }}</p>
+        <div class="mt-5 max-w-[68ch] space-y-5">
+          {% for en, vi in bai.doc %}
+          <div><p lang="en" class="text-lg leading-relaxed text-slate-900 dark:text-white">{{ en }}</p>
+            <p class="mt-1.5 flex flex-wrap items-start gap-x-5 gap-y-1 text-sm"><button type="button" data-doc="{{ en }}" class="cursor-pointer py-1 font-semibold text-brand-700 hover:underline dark:text-brand-300">{{ t("Nghe đoạn này") }}</button></p>
+            {% if lang == 'vi' %}<details class="text-sm"><summary class="cursor-pointer py-1 font-semibold text-slate-700 dark:text-slate-300">Xem bản dịch</summary><p class="mt-1 text-base leading-relaxed text-slate-700 dark:text-slate-300">{{ vi }}</p></details>{% endif %}</div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Từ vựng") }}</h2>
+        <dl class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+          {% for tu, nghia, dinh_nghia, vd in bai.tu %}{% set p = vd.split('*') %}
+          <div class="grid gap-x-8 gap-y-1 py-4 sm:grid-cols-[14rem_minmax(0,1fr)]">
+            <dt><span lang="en" class="font-semibold text-slate-900 dark:text-white">{{ tu }}</span> <button type="button" data-doc="{{ tu }}" class="nghe" aria-label="{{ t('Nghe') }}: {{ tu }}">♪</button>{% if lang == 'vi' %}<span class="block text-slate-700 dark:text-slate-300">{{ nghia }}</span>{% endif %}</dt>
+            <dd lang="en" class="leading-relaxed text-slate-700 dark:text-slate-300">{{ dinh_nghia }}<span class="mt-1 block text-sm text-slate-600 dark:text-slate-400">{{ p[0] }}<b class="font-semibold text-slate-900 dark:text-white">{{ p[1] }}</b>{{ p[2] }}</span></dd>
+          </div>
+          {% endfor %}
+        </dl>
+      </section>
+
+      <section id="kiem-tra" class="card p-6">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Kiểm tra") }}</h2>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t("Bốn câu chọn từ theo định nghĩa, bốn câu điền vào chỗ trống. Đúng từ 7 câu thì bài được đánh dấu đã học.") }}</p>
+        <form autocomplete="off" class="mt-5"><ol class="space-y-6"></ol>
+          <div class="mt-6 flex flex-wrap items-center gap-3"><button class="btn-control btn-primary px-6">{{ t("Chấm bài") }}</button><button type="button" id="cau-khac" class="btn-control">{{ t("Đổi câu khác") }}</button><p role="status" class="font-medium text-slate-900 dark:text-white"></p></div>
+        </form>
+      </section>
+
+      <div class="text-center"><button type="button" id="nut-da-hoc" class="btn-control"><span data-chua="{{ khoa }}">{{ t("Đánh dấu đã học") }}</span><span data-xong="{{ khoa }}" hidden>✓ {{ t("Đã học") }} · {{ t("Bỏ đánh dấu") }}</span></button></div>
+      <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
+        {% if bai_truoc %}<a lang="en" href="{{ url_for('bai_tieng_anh', khoa=bai_truoc) }}" class="btn-control">← {{ cac_bai[bai_truoc].ten }}</a>{% endif %}
+        {% if bai_sau %}<a lang="en" href="{{ url_for('bai_tieng_anh', khoa=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ cac_bai[bai_sau].ten }} →</a>{% endif %}
+      </nav>
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+    <script nonce="{{ g.nonce }}">
+      (() => {
+        const KHOA = {{ khoa|tojson }}, VI = {{ (lang == 'vi')|tojson }}, tu = {{ tu|tojson }};
+        const chu = {{ {'diem': t("Đúng {1}/{2} câu."), 'dap': t("Đáp án"), 'dien': t("Điền từ còn thiếu")}|tojson }};
+        localStorage.setItem("bai-gan-nhat", location.pathname);
+        document.getElementById("nut-da-hoc").addEventListener("click", () => tienTrinh.sua(KHOA, { xong: !tienTrinh.doc()[KHOA]?.xong }));
+        // Giọng đọc có sẵn trong trình duyệt; máy không có thì giấu nút
+        document.querySelectorAll("[data-doc]").forEach((n) => {
+          if (!window.speechSynthesis) { n.hidden = true; return; }
+          n.addEventListener("click", () => { const u = new SpeechSynthesisUtterance(n.dataset.doc); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); });
+        });
+        const o = document.querySelector("#kiem-tra ol"), bai = document.querySelector("#kiem-tra form"), diem = bai.querySelector("div [role=status]");
+        const tron = (ds) => ds.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+        const the = (loai, dat = {}, ...con) => { const e = Object.assign(document.createElement(loai), dat); e.append(...con); return e; };
+        let cau = [];
+        function ra() {
+          diem.textContent = "";
+          cau = tron(tu).slice(0, 8).map(([t, nghia, dn, vd], i) => {
+            const kq = the("p", { className: "mt-1.5 text-sm" });
+            kq.setAttribute("role", "status");
+            if (i < 4) {
+              const lua = tron([t, ...tron(tu.filter((x) => x[0] !== t)).slice(0, 3).map((x) => x[0])]);
+              const khung = the("fieldset", {}, the("legend", { className: "text-slate-900 dark:text-white", lang: "en", textContent: dn }), the("div", { className: "mt-1 flex flex-wrap gap-x-6" }, ...lua.map((l) => the("label", { className: "flex min-h-9 cursor-pointer items-center gap-2 text-slate-900 dark:text-white", lang: "en" }, the("input", { type: "radio", name: "c" + i, value: l, className: "size-4 accent-brand-700 dark:accent-brand-400" }), l))));
+              return { dap: t, kq, li: the("li", {}, khung, kq) };
+            }
+            const [a, dap, b] = vd.split("*");
+            const vao = the("input", { name: "c" + i, className: "field inline-block w-44 py-1", maxLength: 60, spellcheck: false, autocapitalize: "off" });
+            vao.setAttribute("aria-label", chu.dien);
+            return { dap, kq, li: the("li", {}, the("p", { className: "leading-loose text-slate-900 dark:text-white", lang: "en" }, a, vao, b), the("p", { className: "text-sm text-slate-600 dark:text-slate-400", textContent: VI ? nghia : dn }), kq) };
+          });
+          o.replaceChildren(...cau.map((c) => c.li));
+        }
+        bai.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const d = new FormData(bai), gon = (s) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+          const dung = cau.filter((c, i) => { const ok = gon(d.get("c" + i)) === gon(c.dap); c.kq.textContent = ok ? "✓" : `✗ ${chu.dap}: ${c.dap}`; c.kq.style.color = ok ? "var(--ok)" : "var(--bad)"; return ok; }).length;
+          diem.textContent = chu.diem.replace("{1}", dung).replace("{2}", cau.length);
+          if (dung >= 7) tienTrinh.sua(KHOA, { xong: true });
+        });
+        document.getElementById("cau-khac").addEventListener("click", ra);
+        ra();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,21 +1,24 @@
-{# Phần đầu dùng chung. Biến: trang = 'trang_chu' | 'thu_vien' | 'lo_trinh' | 'bai_tap' | 'ctf' | 'cai_dat' | 'tai_lieu' | 'lich_hoc' #}
+{# Phần đầu dùng chung. Biến: trang = 'trang_chu' | mã môn trong MON | 'tieng_anh' | 'lo_trinh' | 'cai_dat' | 'tai_lieu' | 'lich_hoc' #}
 <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
   <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
     <a href="{{ url_for('index') }}" class="flex items-center gap-3">
       <span class="grid size-8 place-items-center rounded-lg bg-slate-900 font-mono text-xs font-semibold text-brand-500 dark:bg-white dark:text-slate-900">{ }</span>
-      <span class="text-[15px] leading-tight font-semibold text-slate-900 dark:text-white">{{ t("Thuật toán & Cấu trúc dữ liệu") }}</span>
+      <span class="text-[15px] leading-tight font-semibold text-slate-900 dark:text-white">{{ ten_trang }}</span>
     </a>
-    <nav class="-mx-1 flex max-w-full items-center overflow-x-auto px-1 [scrollbar-width:none]">
-      <a href="{{ url_for('index') }}" class="nav-link {% if trang == 'trang_chu' %}active{% endif %}">{{ t("Trang chủ") }}</a>
-      <a href="{{ url_for('thuat_toan_khac') }}" class="nav-link {% if trang == 'thu_vien' %}active{% endif %}">{{ t("Bài học") }}</a>
+    <div class="flex max-w-full min-w-0 items-center gap-x-1">
+    <nav class="-mx-1 flex min-w-0 items-center overflow-x-auto px-1 [scrollbar-width:none]" aria-label="{{ t('Các môn') }}">
+      {% for ma, (ten, _, _, _) in mon.items() %}<a href="{{ url_for('trang_mon', ma=ma) }}" class="nav-link {% if trang == ma %}active{% endif %}">{{ t(ten) }}</a>
+      {% endfor %}
+      <a href="{{ url_for('danh_sach_tieng_anh') }}" class="nav-link {% if trang == 'tieng_anh' %}active{% endif %}">{{ t("Tiếng Anh") }}</a>
       <a href="{{ url_for('danh_sach_lo_trinh') }}" class="nav-link {% if trang == 'lo_trinh' %}active{% endif %}">{{ t("Lộ trình") }}</a>
-      <a href="{{ url_for('danh_sach_bai_tap') }}" class="nav-link {% if trang == 'bai_tap' %}active{% endif %}">{{ t("Bài tập") }}</a>
-      <a href="{{ url_for('danh_sach_ctf') }}" class="nav-link {% if trang == 'ctf' %}active{% endif %}">CTF</a>
-      <a href="{{ url_for('cai_dat') }}" class="nav-link {% if trang == 'cai_dat' %}active{% endif %}">{{ t("Cài đặt") }}</a>
-      <a href="{{ url_for('tai_lieu') }}" class="nav-link {% if trang == 'tai_lieu' %}active{% endif %}">{{ t("Tài liệu") }}</a>
-      {% if co_tai_khoan %}<a href="{{ url_for('trang_lich_hoc') }}" class="nav-link {% if trang == 'lich_hoc' %}active{% endif %}">{{ t("Lịch học") }}</a>{% endif %}
     </nav>
-    <div class="ml-auto flex flex-wrap items-center gap-3">
+    {% set xem_them = [('danh_sach_bai_tap', t("Bài tập lập trình")), ('danh_sach_ctf', t("Thử thách CTF")), ('cai_dat', t("Hướng dẫn cài đặt IDE và môi trường")), ('tai_lieu', t("Tài liệu tham khảo"))] + ([('trang_lich_hoc', t("Lịch học")), ('hoi_dap', t("Hỏi đáp"))] if co_tai_khoan else []) %}
+    <details class="xem-them shrink-0">
+      <summary class="nav-link {% if request.endpoint in xem_them|map('first')|list %}active{% endif %}">{{ t("Xem thêm") }}</summary>
+      <ul>{% for trang_den, ten in xem_them %}<li><a href="{{ url_for(trang_den) }}"{% if request.endpoint == trang_den %} aria-current="page"{% endif %}>{{ ten }}</a></li>{% endfor %}</ul>
+    </details>
+    </div>
+    <div class="ml-auto flex flex-wrap items-center gap-2 sm:gap-3">
       {% if nguoi_dung %}
       <a href="{{ url_for('tai_khoan_cua_toi') }}" class="max-w-28 truncate py-1.5 text-sm text-slate-600 hover:underline 2xl:max-w-40 dark:text-slate-300" title="{{ nguoi_dung['email'] }}">{{ nguoi_dung['email'] }}</a>
       <form method="POST" action="{{ url_for('dang_xuat') }}"><button type="submit" class="btn-control min-h-9 px-3 py-1.5">{{ t("Đăng xuất") }}</button></form>
@@ -37,4 +40,7 @@
 <script nonce="{{ g.nonce }}">
   // Điện thoại: menu là một hàng vuốt ngang, đưa mục đang mở vào tầm nhìn
   { const m = document.querySelector("header nav .active"); if (m) m.parentElement.scrollLeft = m.offsetLeft - m.parentElement.offsetLeft - 24; }
+  { const d = document.querySelector(".xem-them");
+    document.addEventListener("click", (e) => { if (!d.contains(e.target)) d.open = false; });
+    d.addEventListener("keydown", (e) => { if (e.key === "Escape") { d.open = false; d.firstElementChild.focus(); } }); }
 </script>

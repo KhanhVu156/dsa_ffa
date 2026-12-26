@@ -7,7 +7,7 @@ import re
 
 from logic import so_chinh_hop, liet_ke_chinh_hop
 from . import DANH_MUC, CHUONG
-from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, hacking_ceh as ce, kien_truc as kien
+from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, hacking_ceh as ce, hacking_moi as hm, kien_truc as kien
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 from .bai_giang import BAI_GIANG
 from .dich import dich
@@ -2289,3 +2289,74 @@ def _(r):
     a, b = r.randint(2, 9), r.randint(2, 9)
     A, B, k, _ = ce.trao_khoa(p, g, a, b)
     return (f"Diffie–Hellman với p = {p}, g = {g}. An chọn a = {a}, Bình gửi B = {B}. Khoá chung là bao nhiêu?", k, [A, B, g * a % p], "An tính B^a mod p.")
+
+
+# ---------- Hacking: rủi ro và chuẩn mới ----------
+@hoi("hm_loi")
+def _(r):
+    a, b, so = r.randint(5, 20) * 10, r.randint(1, 9) * 10, r.randint(1, 5) * 10
+    hoan = r.random() < .5
+    cuoi, _ = hm.chuyen_tien({"a": a, "b": b}, [("a", -so), ("b", so)], 2, hoan)
+    return (f"An có {a}, Bình có {b}. An chuyển {so}: đã trừ tiền của An thì gặp lỗi. Chương trình {'có' if hoan else 'không'} hoàn lại giao dịch. Tổng số tiền của hai người là bao nhiêu?",
+            sum(cuoi.values()), [a + b - (0 if not hoan else so), a + b + so], "Có hoàn lại thì mọi số dư trở về như trước. Không hoàn lại thì mất đúng số tiền đã trừ mà chưa cộng.")
+
+
+@hoi("hm_goi")
+def _(r):
+    that = r.choice(["requests", "numpy", "flask", "django", "pandas", "express", "lodash"])
+    i = r.randrange(1, len(that) - 1)
+    nhai = r.choice([that[:i] + that[i + 1:], that[:i] + that[i] + that[i:], that[:i] + that[i + 1] + that[i] + that[i + 2:]])
+    kq = hm.khoang_cach_ten(nhai, that)
+    return (f"Cần mấy lần thêm, bớt, thay một chữ hoặc đổi chỗ hai chữ liền nhau để biến {nhai} thành {that}?", kq, [kq + 1, kq + 2, 5], "Tên chỉ cách gói quen dùng một lần sửa là dấu hiệu của gói nhái tên.")
+
+
+@hoi("hm_tro_ly")
+def _(r):
+    nguon, cc = r.choice(["trang_web", "email", "nguoi_dung"]), r.choice(["gui_thu", "xoa_tep", "chuyen_tien", "tom_tat", "mo_lich"])
+    kq = hm.tro_ly([("doc", nguon), ("goi", cc, "x")], set(), True)[1]
+    return (f"Trợ lý vừa đọc nội dung từ nguồn {nguon}, rồi định gọi công cụ {cc}. Người dùng chưa duyệt lời gọi nào. Phần mã phòng thủ làm gì?", kq, [x for x in ("cho chạy", "chờ người duyệt") if x != kq],
+            "Chỉ giữ lại khi có đủ hai điều: ngữ cảnh đã có chữ từ nguồn lạ, và công cụ làm thay đổi bên ngoài (gui_thu, xoa_tep, chuyen_tien).")
+
+
+@hoi("hm_uy_quyen")
+def _(r):
+    moi = ["doc", "ghi", "xoa", "gui", "chia_se", "in"]
+    tang = [set(r.sample(moi, r.randint(3, 5))) for _ in range(3)]
+    con, _ = hm.quyen_hieu_luc(list(zip("abc", tang)))
+    return (f"Người dùng có quyền {', '.join(sorted(tang[0]))}; trợ lý có {', '.join(sorted(tang[1]))}; tác vụ cần {', '.join(sorted(tang[2]))}. Tác vụ được dùng mấy quyền?", len(con),
+            [len(set().union(*tang)), len(tang[2]), len(con) + 1], "Quyền dùng được là phần chung của cả ba tập.")
+
+
+@hoi("hm_passkey")
+def _(r):
+    that = r.choice(["truong", "nganhang", "thuvien", "baoton"]) + ".example"
+    ten = that.split(".")[0]
+    mo = r.choice([f"{that}.xau.example", f"{ten}-dangnhap.example", f"www-{that}", f"cu.{that}", that])
+    kq = hm.dang_nhap_passkey({that: b"k"}, that, mo, "1")
+    return (f"Passkey được tạo cho {that}. Người dùng đang mở {mo}. Chuyện gì xảy ra khi đăng nhập?", kq, [x for x in ("vào được", "trình duyệt không thấy khoá", "máy chủ từ chối: sai trang") if x != kq],
+            "Tên miền phải trùng, hoặc trang đang mở là tên miền con. Với tên miền con, khoá có hiện ra nhưng chữ ký ghi tên trang đang mở nên máy chủ thật không nhận.")
+
+
+@hoi("hm_mat_khau")
+def _(r):
+    mot = r.random() < .5
+    mk = r.choice(["Matkhau1!", "mua thu la bay ngoai ngo", "abc123", "password123456789", "con meo ngu tren mai", "Hanoi#2026"])
+    cam = ["password123456789", "matkhau1!"]
+    kq = hm.xet_mat_khau(mk, cam, mot)
+    return (f"Theo NIST SP 800-63B-4, mật khẩu “{mk}” dùng {'một mình' if mot else 'cùng lớp xác thực thứ hai'} được xử lý thế nào? Danh sách cấm: {', '.join(cam)}.", kq, [x for x in ("nhận", "quá ngắn", "trong danh sách cấm") if x != kq],
+            "Dùng một mình cần ít nhất 15 ký tự, có lớp thứ hai cần ít nhất 8; sau đó so cả mật khẩu với danh sách cấm.")
+
+
+@hoi("hm_oauth")
+def _(r):
+    dk = f"https://{r.choice(['lop', 'thu', 'anh', 'lich'])}.example/{r.choice(['ve', 'callback', 'login'])}"
+    sai = [dk + ".xau.example/", dk + "/", dk + "?a=1", dk.replace("https", "http"), "https://xau.example/?u=" + dk]
+    return (f"Ứng dụng đăng ký nơi nhận {dk}. Theo RFC 9700, máy chủ cấp mã được gửi mã tới địa chỉ nào?", next(u for u in [dk, *sai] if hm.cap_ma(dk, u, True)), r.sample(sai, 3), "Phải so khớp cả chuỗi, thêm một dấu / cũng là địa chỉ khác.")
+
+
+@hoi("hm_luong_tu")
+def _(r):
+    x, y, z, tt = r.randint(0, 20), r.randint(1, 10), r.randint(5, 15), r.choice(["ECDH", "ECDSA"])
+    tre = max(0, hm.xep_chuyen_doi([("a", tt, x, y)], 0, z)[0][0])
+    return (f"Hệ thống dùng {tt}, dữ liệu cần giữ kín {x} năm, chuyển đổi mất {y} năm. Giả định {z} năm nữa có máy lượng tử đủ mạnh. Hệ thống trễ mấy năm (0 là kịp)?", tre, [x + y, max(0, x - z), tre + 2],
+            "Trao khoá: x + y − z, vì dữ liệu bị chép hôm nay sẽ bị giải mã sau. Chữ ký: y − z. Kết quả âm là kịp.")

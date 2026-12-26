@@ -1,0 +1,413 @@
+// Máy giải mạch điện cho mục /ic: sơ đồ viết bằng chữ, hình vẽ và mạng nút lấy từ cùng một bản nên không lệch nhau.
+// Mỗi dòng: LOẠI tên x,y [x,y] tham=số. Hai điểm nối với nhau khi dây W đi qua chúng. Tệp này không đụng tới DOM (chạy được bằng Node).
+const mach = (() => {
+  const TIEN_TO = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, M: 1e6, G: 1e9 };
+  const NHIET = 8.617333e-5;                                  // k/q, V/K
+  function so(s) {
+    const m = /^([-+]?[\d.]+(?:e[-+]?\d+)?)([fpnumkMG]?)$/.exec(s);
+    return m ? +m[1] * (TIEN_TO[m[2]] ?? 1) : s;
+  }
+  // 4700 -> "4,7 k"; số gọn để đặt cạnh linh kiện và trong bảng
+  let phay = false;
+  const gon = (v, donVi, chu) => { const s = gonGoc(v, donVi, chu); return (phay ? s.replace(".", ",") : s).replace("-", "−"); };
+  function gonGoc(v, donVi = "", chu = 3) {
+    if (!Number.isFinite(v)) return "–";
+    if (["%", "°", "dB", "V/V"].includes(donVi)) return `${+v.toPrecision(chu)} ${donVi}`;
+    v = +v.toPrecision(chu);
+    const a = Math.abs(v);
+    if (a < 1e-15) return `0 ${donVi}`.trim();
+    const bac = donVi ? Math.min(3, Math.max(-5, Math.floor(Math.log10(a * (1 + 1e-9)) / 3))) : 0;
+    return `${+(v / 10 ** (3 * bac)).toPrecision(chu)} ${["f", "p", "n", "µ", "m", "", "k", "M", "G"][bac + 5]}${donVi}`.trim();
+  }
+
+  // ---------------- Đọc sơ đồ ----------------
+  const cong = (n) => ({ 1: [0], 2: [-1, 1], 3: [-1, 0, 1], 4: [-1.5, -0.5, 0.5, 1.5] })[n];
+  const CONG = ["AND", "OR", "NAND", "NOR", "XOR", "XNOR"];
+  // Vị trí các chân tính từ gốc (x, y), theo thứ tự nối vào máy giải
+  function chan(l, d) {
+    const lat = d.trai ? -1 : 1;
+    if (l === "N" || l === "P") return [[2 * lat, l === "N" ? -2 : 2], [0, 0], [2 * lat, l === "N" ? 2 : -2]];         // D, G, S
+    if (l === "OA" || l === "SS") return d.dao ? [[0, -1], [0, 1], [4, 0]] : [[0, 1], [0, -1], [4, 0]];               // +, -, ra
+    if (l === "T555") return [[5, 1], [0, 1], [0, 3], [0, 5], [2.5, 6], [2.5, 0]];                                     // OUT, DISCH, THRESH, TRIG, GND, VCC
+    if (CONG.includes(l)) return [...cong(d.n ?? 2).map((y) => [0, y]), [3, 0]];
+    if (l === "NOT" || l === "BUF") return [[0, 0], [2, 0]];
+    if (l === "FA") return [[-1, -2], [1, -2], [-2, 0], [0, 2], [2, 0]];                                              // A, B, C vào, S, C ra
+    if (l === "DFF" || l === "TFF") return [[0, -1], [0, 1], [4, -1], [4, 1]];                                         // D, CK, Q, Q'
+    if (l === "JK") return [[0, -1], [0, 0], [0, 1], [4, -1], [4, 1]];                                                // J, CK, K, Q, Q'
+    return null;
+  }
+  function doc(chu) {
+    const pt = [], day = [];
+    for (const dong of chu.split("\n")) {
+      const [loai, ...tu] = dong.trim().split(/\s+/);
+      if (!loai) continue;
+      const diem = [], d = {};
+      let ten = "";
+      for (const w of tu) {
+        const m = /^(-?[\d.]+),(-?[\d.]+)$/.exec(w), g = w.indexOf("=");
+        if (m) diem.push([+m[1], +m[2]]);
+        else if (g > 0) d[w.slice(0, g)] = so(w.slice(g + 1));
+        else if (!ten && !diem.length) ten = w;
+        else d[w] = 1;
+      }
+      if (loai === "W") { day.push(diem); continue; }
+      const c = chan(loai, d);
+      pt.push({ loai, ten: ten || loai, goc: diem[0], diem: c ? c.map(([x, y]) => [diem[0][0] + x, diem[0][1] + y]) : diem, d });
+    }
+    return noi(pt, day);
+  }
+  // Gộp các điểm nối với nhau thành nút, tách dây tại mỗi chỗ nối
+  function noi(pt, day) {
+    const K = ([x, y]) => `${x},${y}`, cha = new Map(), diem = new Map();
+    const them = (p) => { const k = K(p); if (!cha.has(k)) { cha.set(k, k); diem.set(k, p); } return k; };
+    const goc = (k) => { while (cha.get(k) !== k) k = cha.get(k); return k; };
+    pt.forEach((p) => p.diem.forEach(them));
+    day.forEach((w) => w.forEach(them));
+    const doan = [];
+    for (const w of day) for (let i = 1; i < w.length; i++) {
+      const [[x1, y1], [x2, y2]] = [w[i - 1], w[i]];
+      const tren = [...diem.values()].filter(([x, y]) => (x - x1) * (y2 - y1) === (y - y1) * (x2 - x1)
+        && x >= Math.min(x1, x2) && x <= Math.max(x1, x2) && y >= Math.min(y1, y2) && y <= Math.max(y1, y2))
+        .sort((a, b) => Math.hypot(a[0] - x1, a[1] - y1) - Math.hypot(b[0] - x1, b[1] - y1));
+      for (let j = 1; j < tren.length; j++) {
+        doan.push([tren[j - 1], tren[j]]);
+        cha.set(goc(K(tren[j - 1])), goc(K(tren[j])));
+      }
+    }
+    // nguồn cùng tên và đất là một nút dù không có dây nối trên hình
+    const chung = {};
+    for (const p of pt) if (p.loai === "GND" || p.loai === "CC" || p.loai === "NOI") {
+      const t = p.loai === "GND" ? "0" : p.ten, k = K(p.diem[0]);
+      if (chung[t]) cha.set(goc(k), goc(chung[t])); else chung[t] = k;
+    }
+    const so = new Map([[chung["0"] ? goc(chung["0"]) : "", -1]]), nut = (p) => { const g = goc(K(p)); if (!so.has(g)) so.set(g, so.size - 1); return so.get(g); };
+    pt.forEach((p) => { p.nut = p.diem.map(nut); });
+    const ten = {};
+    pt.forEach((p) => { if (["NUT", "CC", "NOI", "VAO", "DEN", "XUNG"].includes(p.loai)) ten[p.ten] = p.nut[0]; });
+    return { pt, day, doan: doan.map((d) => ({ d, nut: nut(d[0]) })), ten, so: Math.max(...so.values()) + 1, K };
+  }
+
+  // ---------------- Đại số ----------------
+  function khu(A, b, n) {                                     // Gauss có chọn trụ, nghiệm ghi vào b
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(A[r * n + c]) > Math.abs(A[p * n + c])) p = r;
+      if (Math.abs(A[p * n + c]) < 1e-30) throw new Error("Mạch suy biến");
+      if (p !== c) { for (let k = c; k < n; k++) [A[p * n + k], A[c * n + k]] = [A[c * n + k], A[p * n + k]]; [b[p], b[c]] = [b[c], b[p]]; }
+      for (let r = c + 1; r < n; r++) {
+        const f = A[r * n + c] / A[c * n + c];
+        if (f) { for (let k = c; k < n; k++) A[r * n + k] -= f * A[c * n + k]; b[r] -= f * b[c]; }
+      }
+    }
+    for (let r = n - 1; r >= 0; r--) {
+      for (let k = r + 1; k < n; k++) b[r] -= A[r * n + k] * b[k];
+      b[r] /= A[r * n + r];
+    }
+    return b;
+  }
+
+  // ---------------- Linh kiện ----------------
+  function song(d, t) {                                       // điện áp hoặc dòng của nguồn tại thời điểm t
+    if (d.sin) return (d.dc ?? 0) + d.sin * Math.sin(2 * Math.PI * d.f * t + (d.pha ?? 0));
+    if (d.vuong) { const p = (t * d.f + (d.tre ?? 0)) % 1; return p < (d.duty ?? 0.5) ? d.cao : d.thap ?? 0; }
+    if (d.tam) { const p = (t * d.f + 0.25) % 1; return (d.dc ?? 0) + d.tam * (p < 0.5 ? 4 * p - 1 : 3 - 4 * p); }
+    if (d.buoc !== undefined) return t > (d.luc ?? 0) ? d.buoc : d.dau ?? 0;
+    return d.dc ?? 0;
+  }
+  // MOSFET theo phương trình bậc hai (Razavi 2.8, 2.9, 2.22, 2.26); (1 + λVDS) đặt ở cả hai vùng cho dòng liền mạch tại biên
+  function mos(d, p, vd, vg, vs, vb) {
+    const s = p ? -1 : 1;
+    [vd, vg, vs, vb] = [vd * s, vg * s, vs * s, vb * s];
+    const dao = vd < vs;
+    if (dao) [vd, vs] = [vs, vd];
+    const vds = vd - vs, vsb = Math.max(vs - vb, -0.3), phi = d.phi ?? 0.7, ga = d.ga ?? 0, la = d.la ?? 0;
+    const vth = d.vt + ga * (Math.sqrt(phi + vsb) - Math.sqrt(phi)), vov = vg - vs - vth, k = d.k;
+    let id = 0, gm = 0, gds = 0, vung = "tat";
+    if (vov > 0) {
+      const f = 1 + la * vds;
+      if (vds < vov) { vung = "tuyen_tinh"; const q = vov * vds - vds * vds / 2; id = k * q * f; gm = k * vds * f; gds = k * (vov - vds) * f + k * q * la; }
+      else { vung = "bao_hoa"; id = k / 2 * vov * vov * f; gm = k * vov * f; gds = k / 2 * vov * vov * la; }
+    }
+    return { id: s * (dao ? -id : id), idd: s * id, gm, gds, gmb: gm * ga / (2 * Math.sqrt(phi + vsb)), dao, vth, vov, vds, vung };
+  }
+  function diot(d, v, T) {
+    const vt = NHIET * T * (d.nn ?? 1);
+    // Is theo nhiệt độ (Razavi 11.8, m = -3/2); dt là số lần diện tích
+    const is = (d.is ?? 1e-14) * (d.dt ?? 1) * (T / 300) ** 2.5 * Math.exp((1.12 / NHIET) * (1 / 300 - 1 / T));
+    const vm = vt * Math.log(10 / is);                        // trên 10 A kéo thẳng để Newton không tràn số
+    if (v > vm) return [10 + 10 / vt * (v - vm), 10 / vt];
+    const e = Math.exp(Math.max(v / vt, -40));
+    return [is * (e - 1), is * e / vt];
+  }
+
+  // Đổi bản vẽ thành máy giải. T: nhiệt độ (K)
+  function may(ban, T = 300) {
+    const pt = ban.pt.filter((p, i) => !["GND", "NUT", "NOI", "DEN"].includes(p.loai) && !(p.loai === "CC" && ban.pt.findIndex((q) => q.loai === "CC" && q.ten === p.ten) < i)), nN = ban.so;
+    let n = nN;
+    pt.forEach((p) => { if (["V", "L", "OA", "SS", "CC", "T555"].includes(p.loai)) p.nhanh = n++; });
+    const phi = pt.some((p) => ["N", "P", "D"].includes(p.loai));
+    let A = new Float64Array(n * n), b = new Float64Array(n), B = null;
+    const g = (i, j, v) => { if (i >= 0 && j >= 0) A[i * n + j] += v; }, r = (i, v) => { if (i >= 0) b[i] += v; };
+    const dan = (i, j, G) => { g(i, i, G); g(j, j, G); g(i, j, -G); g(j, i, -G); };
+    const V = (x, i) => (i < 0 ? 0 : x[i]);
+    const trangThai = () => pt.map((p) => ({ che: p.d.che ?? 0, cao: p.d.cao ?? 0, v1: p.d.ic ?? 0, v2: 0, i: 0 }));
+
+    // kieu: "dc" | "qd" (quá độ) | "ac"; h0 v + (h1 v1 + h2 v2) là đạo hàm theo thời gian
+    function lap(x, st, c) {
+      A.fill(0); b.fill(0); B?.fill(0);
+      for (let i = 0; i < nN; i++) { A[i * n + i] += c.gmin + (c.neo ?? 0); if (c.neo) b[i] += c.neo * c.x0[i]; }
+      pt.forEach((p, m) => {
+        const d = p.d, s = st[m], k = p.nhanh, [a, e, o] = p.nut;
+        if (p.loai === "R") dan(a, e, 1 / d.R);
+        else if (p.loai === "SW") dan(a, e, d.dong ? 1e3 : 1e-12);
+        else if (p.loai === "C") {
+          if (c.kieu === "qd") { dan(a, e, d.C * c.h0); const q = d.C * (c.h1 * s.v1 + c.h2 * s.v2); r(a, -q); r(e, q); }
+          if (B) { const w = c.w * d.C, gg = (i, j, v) => { if (i >= 0 && j >= 0) B[i * n + j] += v; }; gg(a, a, w); gg(e, e, w); gg(a, e, -w); gg(e, a, -w); }
+        } else if (p.loai === "I") { const i = c.kieu === "ac" ? d.ac ?? 0 : song(d, c.t) * c.buoc; r(a, -i); r(e, i); }
+        else if (p.loai === "V" || p.loai === "CC" || p.loai === "L") {
+          const am = p.loai === "CC" ? -1 : e;
+          g(a, k, 1); g(am, k, -1); g(k, a, 1); g(k, am, -1);
+          if (p.loai === "L") { if (c.kieu === "qd") { A[k * n + k] -= d.L * c.h0; b[k] += d.L * (c.h1 * s.v1 + c.h2 * s.v2); } if (B) B[k * n + k] -= c.w * d.L; }
+          else b[k] += c.kieu === "ac" ? d.ac ?? 0 : (p.loai === "CC" ? d.V : song(d, c.t)) * c.buoc;
+        } else if (p.loai === "G") {                          // nguồn dòng điều khiển bằng áp giữa hai nút tên cp, cn
+          const cp = nut(p.d.cp), cn = p.d.cn === undefined ? -1 : nut(p.d.cn);
+          g(a, cp, d.gm); g(a, cn, -d.gm); g(e, cp, -d.gm); g(e, cn, d.gm);
+        } else if (p.loai === "D") {
+          const v = V(x, a) - V(x, e), [i, G] = diot(d, v, T);
+          dan(a, e, G);
+          if (c.kieu !== "ac") { r(a, G * v - i); r(e, i - G * v); }
+        } else if (p.loai === "N" || p.loai === "P") {
+          const nen = d.b ? (p.loai === "N" ? -1 : ban.ten.VDD) : o, vs = [a, e, o, nen].map((i) => V(x, i));
+          const q = mos(d, p.loai === "P", ...vs), [D, S, vD, vS] = q.dao ? [o, a, vs[2], vs[0]] : [a, o, vs[0], vs[2]];
+          dan(D, S, q.gds);
+          for (const [cuc, G] of [[e, q.gm], [nen, q.gmb]]) { g(D, cuc, G); g(D, S, -G); g(S, cuc, -G); g(S, S, G); }
+          const i0 = q.idd - q.gds * (vD - vS) - q.gm * (vs[1] - vS) - q.gmb * (vs[3] - vS);
+          if (c.kieu !== "ac") { r(D, -i0); r(S, i0); }
+        } else if (p.loai === "OA") {                         // a: +, e: -, o: ra
+          const wt = 2 * Math.PI * (d.ft ?? 1e8), a0 = d.a0 ?? 1e6, vos = d.vos ?? 0;
+          g(o, k, 1);
+          if (c.kieu !== "ac") { r(a, -(d.ibp ?? 0)); r(e, -(d.ibn ?? 0)); }
+          if (c.kieu !== "ac" && Math.abs(s.che) === 2) { g(k, o, 1); b[k] = Math.sign(s.che) * (d.vs ?? 13); }
+          else if (c.kieu !== "ac" && Math.abs(s.che) === 1) { g(k, o, c.h0); b[k] = Math.sign(s.che) * d.sr - c.h1 * s.v1 - c.h2 * s.v2; }
+          else {
+            g(k, a, -1); g(k, e, 1); g(k, o, 1 / a0);
+            if (c.kieu === "qd") { g(k, o, c.h0 / wt); b[k] += -(c.h1 * s.v1 + c.h2 * s.v2) / wt; }
+            if (c.kieu !== "ac") b[k] += vos;
+            if (B && o >= 0) B[k * n + o] += c.w / wt;
+          }
+        } else if (p.loai === "SS") { g(o, k, 1); g(k, o, 1); b[k] = s.cao ? d.voh : d.vol; }
+        else if (p.loai === "T555") {                         // OUT, DISCH, THRESH, TRIG, GND, VCC
+          const [ra, xa, , , , cc] = p.nut;
+          g(ra, k, 1); g(k, ra, 1);
+          if (s.cao) g(k, cc, -1);
+          dan(xa, -1, s.cao ? 1e-12 : 0.1);
+          dan(cc, -1, 1e-6);
+        }
+      });
+    }
+    // Sau mỗi nghiệm thử, op-amp có thể phải đổi chế độ: 0 tuyến tính, ±1 trượt (slew), ±2 bão hoà
+    function doiChe(x, st, c) {
+      let doi = false;
+      pt.forEach((p, m) => {
+        if (p.loai !== "OA") return;
+        const d = p.d, s = st[m], [a, e, o] = p.nut, vs = d.vs ?? 13, ra = V(x, o), qd = c.kieu === "qd";
+        const keo = V(x, a) - V(x, e) + (d.vos ?? 0) - ra / (d.a0 ?? 1e6), toc = 2 * Math.PI * (d.ft ?? 1e8) * keo;
+        let moi = s.che;
+        const dv = qd ? c.h0 * ra + c.h1 * s.v1 + c.h2 * s.v2 : 0;
+        if (s.che === 0) { if (ra > vs * (1 + 1e-9)) moi = 2; else if (ra < -vs * (1 + 1e-9)) moi = -2; else if (qd && d.sr && Math.abs(dv) > d.sr * (1 + 1e-6)) moi = Math.sign(dv); }
+        else if (Math.abs(s.che) === 1) { const h = s.che; if (h * ra > vs) moi = 2 * h; else if (h * toc < d.sr) moi = 0; }
+        else if (Math.sign(s.che) * keo < 0) moi = 0;
+        if (moi !== s.che) { s.che = moi; doi = true; }
+      });
+      return doi;
+    }
+    function giai(x, st, c, lan = 150) {
+      for (let l = 0; l < lan; l++) {
+        lap(x, st, c);
+        const y = khu(A, Float64Array.from(b), n);
+        let lech = 0;
+        for (let i = 0; i < nN; i++) lech = Math.max(lech, Math.abs(y[i] - x[i]));
+        if (phi && lech > 0.5) { const f = 0.5 / lech; for (let i = 0; i < n; i++) x[i] += f * (y[i] - x[i]); continue; }
+        x.set(y);
+        const doi = l < 40 && doiChe(x, st, c);
+        if (!doi && (!phi || lech < 1e-9)) return x;
+      }
+      throw new Error("Không hội tụ");
+    }
+    const soSanh = (x, st) => {
+      let doi = false;
+      pt.forEach((p, m) => {
+        const s = st[m], cu = s.cao;
+        if (p.loai === "SS") s.cao = V(x, p.nut[0]) > V(x, p.nut[1]) ? 1 : 0;
+        if (p.loai === "T555") { const cc = V(x, p.nut[5]); if (V(x, p.nut[3]) < cc / 3) s.cao = 1; else if (V(x, p.nut[2]) > cc * 2 / 3) s.cao = 0; }
+        doi ||= s.cao !== cu;
+      });
+      return doi;
+    };
+    function dc(x0, st = trangThai(), t = 0) {
+      let x = x0 ? Float64Array.from(x0) : new Float64Array(n);
+      const c = { kieu: "dc", t, gmin: 1e-12, buoc: 1 };
+      for (let l = 0; l < 4; l++) {
+        try { giai(x, st, c); } catch (e) {                    // không hội tụ thẳng: để mạch tự bò tới điểm tĩnh theo thời gian giả
+          x = new Float64Array(n); st = trangThai();
+          for (let i = 0, neo = 1; neo > 1e-9; i++, neo *= i < 60 ? 0.93 : 0.8) {
+            giai(x, st, { ...c, kieu: "qd", h0: neo * 1e6, h1: -neo * 1e6, h2: 0, neo, x0: Float64Array.from(x) }, 400);
+            pt.forEach((p, m) => { st[m].v1 = luu(p, x); });
+          }
+          giai(x, st, c);
+        }
+        if (!soSanh(x, st)) break;
+      }
+      return { x, st };
+    }
+    // Dòng qua từng linh kiện: chiều dương là từ chân thứ nhất sang chân thứ hai (MOSFET: vào cực máng; op-amp: ra khỏi ngõ ra)
+    function dong(x, st, c) {
+      return pt.map((p, m) => {
+        const d = p.d, [a, e, o] = p.nut, v = V(x, a) - V(x, e);
+        if (p.loai === "R") return v / d.R;
+        if (p.loai === "SW") return v * (d.dong ? 1e3 : 1e-12);
+        if (p.loai === "C") return c.kieu === "qd" ? d.C * (c.h0 * v + c.h1 * st[m].v1 + c.h2 * st[m].v2) : 0;
+        if (p.loai === "I") return song(d, c.t);
+        if (p.loai === "G") return d.gm * (V(x, nut(d.cp)) - (d.cn === undefined ? 0 : V(x, nut(d.cn))));
+        if (p.loai === "D") return diot(d, v, T)[0];
+        if (p.loai === "N" || p.loai === "P") return mos(d, p.loai === "P", V(x, a), V(x, e), V(x, o), d.b ? (p.loai === "N" ? 0 : V(x, ban.ten.VDD)) : V(x, o)).id;
+        return p.loai === "V" || p.loai === "L" ? x[p.nhanh] : -x[p.nhanh];
+      });
+    }
+    const luu = (p, x) => (p.loai === "OA" ? V(x, p.nut[2]) : p.loai === "L" ? x[p.nhanh] : V(x, p.nut[0]) - V(x, p.nut[1]));
+    // Quá độ, công thức lùi bậc hai (BDF2). tuKhong: bắt đầu từ tụ điện ở điện áp ic thay vì điểm tĩnh. bo: thời gian chạy trước, không ghi
+    function quaDo(tCuoi, buoc, { tuKhong = false, bo = 0, ghi = 1 } = {}) {
+      const h = tCuoi / buoc, kq = { t: [], x: [], i: [] }, tu = -Math.ceil(bo / h);
+      let { x, st } = tuKhong ? { x: new Float64Array(n), st: trangThai() } : dc(null, trangThai(), tu * h);
+      if (!tuKhong) pt.forEach((p, m) => { st[m].v1 = st[m].v2 = luu(p, x); });
+      for (let l = tu; l <= buoc; l++) {
+        const dau = l === tu, c = { kieu: "qd", t: l * h, gmin: 1e-12, buoc: 1, h0: (dau ? 1 : 1.5) / h, h1: (dau ? -1 : -2) / h, h2: dau ? 0 : 0.5 / h };
+        if (dau && tuKhong) { c.h0 *= 1e6; c.h1 *= 1e6; }       // bước đầu cực ngắn: tụ giữ nguyên điện áp ban đầu
+        giai(x, st, c);
+        const i = dong(x, st, c);
+        if (l >= 0 && l % ghi === 0) { kq.t.push(l * h); kq.x.push(Float64Array.from(x)); kq.i.push(i); }
+        pt.forEach((p, m) => { st[m].v2 = dau && tuKhong ? luu(p, x) : st[m].v1; st[m].v1 = luu(p, x); });
+        soSanh(x, st);
+      }
+      return boc(kq);
+    }
+    const chiSo = (ten) => { const m = pt.findIndex((p) => p.ten === ten); if (m < 0) throw new Error("Không có linh kiện " + ten); return m; };
+    const nut = (ten) => { if (!(ten in ban.ten)) throw new Error("Không có nút " + ten); return ban.ten[ten]; };
+    const boc = (kq) => ({ ...kq, pt, v: (ten) => { const i = nut(ten); return kq.x.map((x) => V(x, i)); }, dong: (ten) => { const m = chiSo(ten); return kq.i.map((i) => i[m]); } });
+    function tinh(x0) {                                       // điểm làm việc một chiều
+      const { x, st } = dc(x0), i = dong(x, st, { kieu: "dc", t: 0 });
+      return { x, st, v: (ten) => V(x, nut(ten)), dong: (ten) => i[chiSo(ten)], i, pt,
+        mos: (ten) => { const p = pt[chiSo(ten)], [a, e, o] = p.nut.map((j) => V(x, j)); return mos(p.d, p.loai === "P", a, e, o, p.d.b ? (p.loai === "N" ? 0 : V(x, ban.ten.VDD)) : o); } };
+    }
+    // Đáp ứng tần số quanh điểm tĩnh; nguồn có ac=1 là tín hiệu vào
+    function xoayChieu(fs) {
+      const { x, st } = dc(), N = 2 * n, ra = [];
+      B = new Float64Array(n * n);
+      for (const f of fs) {
+        lap(x, st, { kieu: "ac", gmin: 1e-12, w: 2 * Math.PI * f, t: 0, buoc: 1 });
+        const M = new Float64Array(N * N), y = new Float64Array(N);
+        for (let i = 0; i < n; i++) { y[i] = b[i]; for (let j = 0; j < n; j++) { M[i * N + j] = M[(i + n) * N + j + n] = A[i * n + j]; M[i * N + j + n] = -B[i * n + j]; M[(i + n) * N + j] = B[i * n + j]; } }
+        ra.push(khu(M, y, N));
+      }
+      B = null;
+      const phuc = (ten) => { const i = nut(ten); return ra.map((y) => (i < 0 ? [0, 0] : [y[i], y[i + n]])); };
+      return { f: fs, phuc, db: (ten) => phuc(ten).map(([a, c]) => 20 * Math.log10(Math.hypot(a, c))),
+        pha: (ten) => { let cu = null; return phuc(ten).map(([a, c]) => { let g = Math.atan2(c, a) * 180 / Math.PI; if (cu !== null) while (g - cu > 180) g -= 360; if (cu !== null) while (cu - g > 180) g += 360; return (cu = g); }); } };
+    }
+    return { tinh, quaDo, xoayChieu, pt, n };
+  }
+
+  // Dòng trên từng đoạn dây: mỗi cụm dây là một cây, dòng qua một đoạn bằng tổng dòng bơm vào phía con
+  function dongDay(ban, pt, i) {
+    const K = ban.K, bom = new Map(), ke = new Map();
+    const cong = (p, v) => bom.set(K(p), (bom.get(K(p)) ?? 0) + v);
+    pt.forEach((p, m) => {
+      const v = i[m];
+      if (p.loai === "N" || p.loai === "P") { cong(p.diem[0], -v); cong(p.diem[2], v); }
+      else if (p.loai === "OA" || p.loai === "SS") cong(p.diem[2], v);
+      else if (p.loai === "T555") cong(p.diem[0], v);
+      else if (p.diem.length === 2) { cong(p.diem[0], -v); cong(p.diem[1], v); }
+    });
+    ban.doan.forEach(({ d }, m) => d.forEach((p, j) => { const k = K(p); if (!ke.has(k)) ke.set(k, []); ke.get(k).push([m, j]); }));
+    const ra = new Float64Array(ban.doan.length), qua = new Set(), nguon = new Set(ban.pt.filter((p) => ["GND", "CC"].includes(p.loai)).map((p) => K(p.diem[0])));
+    // gốc của mỗi cây đặt ở đất hoặc nguồn (nơi dòng dư đi ra)
+    for (const bat of [...nguon, ...ke.keys()]) {
+      if (qua.has(bat) || !ke.has(bat)) continue;
+      const di = (k) => {
+        qua.add(k);
+        let tong = bom.get(k) ?? 0;
+        for (const [m, j] of ke.get(k)) {
+          const kia = K(ban.doan[m].d[1 - j]);
+          if (qua.has(kia)) continue;
+          const v = di(kia);
+          ra[m] = j === 1 ? v : -v;                            // chiều dương: từ d[0] sang d[1]
+          tong += v;
+        }
+        return tong;
+      };
+      di(bat);
+    }
+    return ra;
+  }
+
+  // ---------------- Mạch số: từng nhịp một, mỗi cổng trễ đúng số nhịp của nó ----------------
+  const HAM = {
+    AND: (v) => v.every(Boolean), OR: (v) => v.some(Boolean), NAND: (v) => !v.every(Boolean), NOR: (v) => !v.some(Boolean),
+    XOR: (v) => v.reduce((a, c) => a ^ c, 0), XNOR: (v) => !v.reduce((a, c) => a ^ c, 0), NOT: (v) => !v[0], BUF: (v) => v[0],
+  };
+  function logic(ban, giu = 260) {
+    const lich = Array.from({ length: giu }, () => new Uint8Array(ban.so)), st = new Map();
+    let t = 0;
+    const vao = Object.fromEntries(ban.pt.filter((p) => p.loai === "VAO").map((p) => [p.ten, p.d.v ?? 0]));
+    ban.pt.forEach((p) => { if (["DFF", "TFF", "JK"].includes(p.loai)) st.set(p, p.d.q ?? 0); });
+    const xua = (tr) => lich[(t - tr + giu * 4) % giu];
+    function nhip(so = 1) {
+      while (so--) {
+        t++;
+        const nay = lich[t % giu];
+        for (const p of ban.pt) {
+          const tr = p.d.tre ?? 1;
+          if (p.loai === "VAO") nay[p.nut[0]] = vao[p.ten];
+          else if (p.loai === "XUNG") nay[p.nut[0]] = (t + (p.d.pha ?? 0)) % p.d.ky < p.d.ky / 2 ? 0 : 1;
+          else if (HAM[p.loai]) { const v = xua(Math.min(tr, t)), o = p.nut.at(-1); nay[o] = HAM[p.loai](p.nut.slice(0, -1).map((i) => v[i])) ? 1 : 0; }
+          else if (p.loai === "FA") { const v = xua(tr), s = v[p.nut[0]] + v[p.nut[1]] + v[p.nut[2]]; nay[p.nut[3]] = s & 1; nay[p.nut[4]] = s >> 1; }
+          else if (st.has(p)) {
+            const v = xua(tr), v0 = xua(tr + 1), jk = p.loai === "JK", [ck, q1, q2] = jk ? [p.nut[1], p.nut[3], p.nut[4]] : p.nut.slice(1);
+            let q = st.get(p);
+            if (t > tr + 1 && (p.d.xuong ? v0[ck] && !v[ck] : !v0[ck] && v[ck])) {     // lấy mẫu ngay trước sườn tích cực
+              const D = v0[p.nut[0]];
+              q = p.loai === "DFF" ? D : p.loai === "TFF" ? q ^ D : D ? (v0[p.nut[2]] ? 1 - q : 1) : v0[p.nut[2]] ? 0 : q;
+              st.set(p, q);
+            }
+            nay[q1] = q; nay[q2] = 1 - q;
+          }
+        }
+      }
+    }
+    return { nhip, vao, get t() { return t; }, gt: (ten, tr = 0) => (tr > t ? 0 : xua(tr)[ban.ten[ten]]), nut: (i) => (i < 0 ? 0 : xua(0)[i]), giu };
+  }
+  // Rút gọn hàm Boole: mọi tích cực đại, rồi tập phủ ít tích nhất, ít chữ nhất. Trả về [[giá trị, mặt nạ chữ còn lại]]
+  function rutGon(mot, tuyY = [], n = 4) {
+    const du = new Set([...mot, ...tuyY]), ung = [];
+    for (let mn = 0; mn < 1 << n; mn++) for (let gt = mn; ; gt = (gt - 1) & mn) {       // gt là tập con của mn
+      let ok = true;
+      for (let m = 0; m < 1 << n && ok; m++) if ((m & mn) === gt && !du.has(m)) ok = false;
+      if (ok) ung.push([gt, mn]);
+      if (!gt) break;
+    }
+    const pi = ung.filter(([g, m]) => !ung.some(([g2, m2]) => m2 !== m && (m & m2) === m2 && (g & m2) === g2));
+    const phu = ([g, m], x) => (x & m) === g, dem = (m) => m.toString(2).replaceAll("0", "").length;
+    let tot = null;
+    const gia = (ds) => ds.length * 100 + ds.reduce((s, [, m]) => s + dem(m), 0);
+    (function thu(con, chon) {
+      if (tot && gia(chon) >= gia(tot)) return;
+      if (!con.length) { tot = [...chon]; return; }
+      const it = con.map((x) => [x, pi.filter((p) => phu(p, x))]).sort((a, c) => a[1].length - c[1].length)[0];
+      for (const p of it[1]) thu(con.filter((x) => !phu(p, x)), [...chon, p]);
+    })([...mot], []);
+    return tot ?? [];
+  }
+  const viet = (nhom, ten = "ABCD") => (nhom.length ? nhom.map(([g, m]) => [...ten].map((c, i) => { const bit = 1 << (ten.length - 1 - i); return m & bit ? c + (g & bit ? "" : "′") : ""; }).join("") || "1").join(" + ") : "0");
+  const dayLog = (a, b, n) => Array.from({ length: n }, (_, i) => a * (b / a) ** (i / (n - 1)));
+  return { doc, may, logic, mos, diot, dongDay, rutGon, viet, gon, song, dayLog, NHIET, dauPhay: (co) => { phay = co; } };
+})();

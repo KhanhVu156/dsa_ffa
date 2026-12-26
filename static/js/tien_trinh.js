@@ -45,7 +45,8 @@ const tienTrinh = (function () {
     });
     const nut = document.getElementById("hoc-tiep"), gan = localStorage.getItem("bai-gan-nhat");
     if (nut && gan) {
-      nut.search = "?algo=" + gan;
+      if (gan[0] === "/") nut.href = gan;                        // bài vi mạch, tiếng Anh: ghi cả đường dẫn
+      else nut.search = "?algo=" + gan;
       nut.textContent = nut.dataset.chu;
     }
   }

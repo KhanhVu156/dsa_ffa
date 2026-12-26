@@ -11,7 +11,10 @@ import pytest
 
 import tai_khoan
 from app import app
+from mach_ic import BAI_IC, BAI_TAP_IC
+from mon import MUC
 from thuat_toan import DANH_MUC
+from tieng_anh_ky_su import BAI as TIENG_ANH
 from thuat_toan.bai_tap import BAI_TAP
 from thuat_toan.ctf import CTF
 from thuat_toan.dich import _VIET
@@ -28,16 +31,17 @@ def test_bai_nen_hoc_truoc_co_that_va_khong_vong():
 @pytest.mark.parametrize("ma", LO_TRINH)
 def test_lo_trinh(ma):
     muc = [k for _, ds in LO_TRINH[ma][2] for k in ds]
-    assert len(muc) == len(set(muc)) and all(k in DANH_MUC or k in BAI_TAP or k in CTF for k in muc)
+    assert len(muc) == len(set(muc)) and set(muc) <= set(MUC)
     for i, k in enumerate(muc):                                           # bài cần học trước không bị xếp ra sau
         assert not set(CAN_HOC.get(k, ())) & set(muc[i:]), k
-        bai = (BAI_TAP.get(k) or CTF.get(k) or {}).get("bai")
+        bai = (BAI_TAP.get(k) or CTF.get(k) or BAI_TAP_IC.get(k) or {}).get("bai")
         assert bai not in muc[i:], (k, bai)
     trang = app.test_client().get(f"/lo-trinh/{ma}?lang=vi").text
     assert re.findall(r'data-muc="(\w+)"', trang) == muc
 
 
-@pytest.mark.parametrize("duong", ["/lo-trinh", *(f"/lo-trinh/{m}" for m in LO_TRINH), "/bao-loi", "/rieng-tu", "/ctf", "/bai-tap", "/dang-ky"])
+@pytest.mark.parametrize("duong", ["/lo-trinh", *(f"/lo-trinh/{m}" for m in LO_TRINH), "/bao-loi", "/rieng-tu", "/ctf", "/bai-tap", "/dang-ky", "/", "/it", "/an-ninh-mang", "/electrical-engineering",
+                                   *(f"/electrical-engineering/{k}" for k in BAI_IC), *(f"/electrical-engineering/bai-tap/{k}" for k in BAI_TAP_IC), "/tieng-anh", *(f"/tieng-anh/{k}" for k in TIENG_ANH)])
 def test_ban_tieng_anh(duong):
     trang = app.test_client().get(duong + "?lang=en").text
     trang = re.sub(r"(?s)<(?:script|style|a [^>]*hreflang).*?</(?:script|style|a)>", "", trang).replace("300 bài code thiếu nhi", "")

@@ -1,0 +1,153 @@
+# mos_iv | Bên trong MOSFET | Inside the MOSFET | RZ 2.1–2.2
+. Điện áp cực cổng hút electron về mặt dưới lớp oxit. Khi V_GS vượt ngưỡng V_TH, một kênh dẫn xuất hiện giữa cực nguồn và cực máng. ||| The gate voltage attracts electrons to the surface under the oxide. When V_GS exceeds the threshold V_TH, a conducting channel appears between source and drain.
+. Khi V_DS nhỏ, kênh như một điện trở: đó là vùng tuyến tính (triode). Tăng V_DS thì phía cực máng còn ít điện tích hơn. Khi V_DS = V_GS − V_TH, kênh bị thắt ở cực máng. Từ đó dòng gần như không tăng nữa: đó là vùng bão hoà. ||| For small V_DS the channel acts like a resistor: the triode region. As V_DS rises, less charge is left near the drain. At V_DS = V_GS − V_TH the channel pinches off at the drain. Beyond that the current hardly grows: the saturation region.
+= I_D = μ_n·C_ox·(W/L)[(V_GS − V_TH)V_DS − V_DS²/2] | vùng tuyến tính | triode region
+= I_D = ½·μ_n·C_ox·(W/L)(V_GS − V_TH)² | vùng bão hoà | saturation region
+= R_on = 1/(μ_n·C_ox·(W/L)(V_GS − V_TH)) | điện trở khi V_DS rất nhỏ | resistance for very small V_DS
+* μ_n·C_ox = 50 µA/V², W/L = 10, V_TH = 0,7 V. Với V_GS − V_TH = 1 V, V_DS = 1 V hoặc hơn: I_D = ½·50·10·1 = 250 µA. ||| μ_n·C_ox = 50 µA/V², W/L = 10, V_TH = 0.7 V. With V_GS − V_TH = 1 V and V_DS of 1 V or more: I_D = ½·50·10·1 = 250 µA.
+> Giữ VGS = 1,7 V và kéo VDS từ 0 lên 3 V. Nhìn kênh mỏng dần về phía cực máng rồi thắt lại ở 1 V. ||| Keep VGS = 1.7 V and slide VDS from 0 to 3 V. The channel thins towards the drain and pinches off at 1 V.
+> Hạ VGS xuống dưới 0,7 V: kênh biến mất. ||| Lower VGS below 0.7 V: the channel disappears.
+! “Bão hoà” của MOSFET là vùng dòng không đổi, dùng để khuếch đại. Với transistor lưỡng cực, “bão hoà” lại là vùng như công tắc đóng. ||| MOSFET “saturation” is the constant-current region used for amplification. For a bipolar transistor, “saturation” is the closed-switch region.
+
+# mos_bac2 | Hiệu ứng bậc hai | Second-order effects | RZ 2.3
+. Điều chế độ dài kênh: khi V_DS tăng, điểm thắt lùi về phía nguồn, kênh ngắn lại và dòng tăng nhẹ. Hệ số λ mô tả độ dốc đó. Transistor vì vậy có điện trở ra hữu hạn r_o. ||| Channel-length modulation: as V_DS rises, the pinch-off point moves towards the source, the channel shortens and the current grows slightly. λ describes that slope. It gives the transistor a finite output resistance r_o.
+. Hiệu ứng thân: khi cực nguồn cao hơn đế, ngưỡng V_TH tăng. Điều này hay gặp ở transistor không có nguồn nối đất. ||| Body effect: when the source sits above the substrate, V_TH increases. This is common for transistors whose source is not grounded.
+. Dưới ngưỡng, dòng không tắt hẳn mà giảm theo hàm mũ, mười lần cho khoảng 80 mV ở nhiệt độ phòng. ||| Below threshold the current does not stop. It falls exponentially, a factor of ten for about 80 mV at room temperature.
+= I_D = ½·μ_n·C_ox·(W/L)(V_GS − V_TH)²(1 + λV_DS) | có điều chế độ dài kênh | with channel-length modulation
+= r_o ≈ 1/(λI_D) | điện trở ra | output resistance
+= V_TH = V_TH0 + γ(√(2Φ_F + V_SB) − √(2Φ_F)) | hiệu ứng thân | body effect
+* V_TH0 = 0,6 V, γ = 0,4 V^{½}, 2Φ_F = 0,7 V, V_SB = 1 V. V_TH = 0,6 + 0,4(1,304 − 0,837) = 0,79 V. ||| V_TH0 = 0.6 V, γ = 0.4 V^{½}, 2Φ_F = 0.7 V, V_SB = 1 V. V_TH = 0.6 + 0.4(1.304 − 0.837) = 0.79 V.
+> Đặt λ = 0: đường đặc tuyến nằm ngang trong vùng bão hoà và ro vô hạn. ||| Set λ = 0: the curve is flat in saturation and ro is infinite.
+! λ tỉ lệ nghịch với chiều dài kênh. Kênh dài gấp đôi thì λ còn một nửa. ||| λ is inversely proportional to channel length. A channel twice as long has half the λ.
+
+# mos_gm | Hỗ dẫn và mô hình tín hiệu nhỏ | Transconductance and the small-signal model | RZ 2.2, 2.4
+. Khi tín hiệu nhỏ so với V_GS − V_TH, ta thay đường cong I_D–V_GS bằng tiếp tuyến của nó. Độ dốc tiếp tuyến là hỗ dẫn g_m. ||| When the signal is small compared with V_GS − V_TH, the I_D–V_GS curve can be replaced by its tangent. The slope of the tangent is the transconductance g_m.
+. Mô hình tín hiệu nhỏ gồm nguồn dòng g_m·v_gs song song với r_o. Mọi nguồn một chiều được thay bằng đất. ||| The small-signal model is a current source g_m·v_gs in parallel with r_o. Every dc supply becomes ground.
+= g_m = μ_n·C_ox·(W/L)(V_GS − V_TH) | theo điện áp | from the voltage
+= g_m = √(2μ_n·C_ox·(W/L)·I_D) | theo dòng | from the current
+= g_m = 2I_D/(V_GS − V_TH) | theo cả hai | from both
+* μ_n·C_ox = 50 µA/V², W/L = 20, V_GS − V_TH = 0,5 V. g_m = 50·20·0,5 = 500 µS. I_D = 125 µA, và 2·125/0,5 = 500 µS: khớp. ||| μ_n·C_ox = 50 µA/V², W/L = 20, V_GS − V_TH = 0.5 V. g_m = 50·20·0.5 = 500 µS. I_D = 125 µA, and 2·125/0.5 = 500 µS: they agree.
+> Tăng biên độ vgs tới 0,3 V: dòng thật tách khỏi đường tuyến tính hoá. ||| Raise the vgs amplitude to 0.3 V: the actual current parts from the linearised one.
+! Ba công thức cho cùng một g_m, nhưng xu hướng khác nhau tuỳ đại lượng nào được giữ cố định. Hãy xác định rõ điều đó trước. ||| The three formulas give the same g_m, but the trend depends on which quantity is held fixed. Decide that first.
+
+# mos_cs | Tầng nguồn chung | Common-source stage | RZ 3.2
+. Điện áp vào điều khiển dòng máng, dòng đó tạo sụt áp trên R_D. Vào tăng thì ra giảm, nên độ lợi mang dấu âm. ||| The input voltage controls the drain current, and that current drops a voltage across R_D. The output falls as the input rises, so the gain is negative.
+. Chọn điểm tĩnh sao cho transistor bão hoà trong cả chu kì: V_out phải luôn lớn hơn V_in − V_TH. ||| Choose the bias point so that the transistor stays saturated through the cycle: V_out must stay above V_in − V_TH.
+= A_v = −g_m·R_D | bỏ qua r_o | ignoring r_o
+= A_v = −g_m·(R_D ∥ r_o) | có r_o | including r_o
+= |A_v| ≤ g_m·r_o | độ lợi nội tại, khi tải là nguồn dòng lý tưởng | intrinsic gain, with an ideal current-source load
+* g_m = 0,81 mS, R_D = 10 kΩ, r_o = 80 kΩ. R_D∥r_o = 8,9 kΩ, nên A_v = −7,2. Tín hiệu 20 mV cho ra 144 mV. ||| g_m = 0.81 mS, R_D = 10 kΩ, r_o = 80 kΩ. R_D∥r_o = 8.9 kΩ, so A_v = −7.2. A 20 mV signal gives 144 mV.
+> Tăng Vin tĩnh: độ lợi tăng rồi sụt đột ngột khi transistor rơi vào vùng tuyến tính. ||| Raise the bias Vin: the gain grows, then collapses when the transistor enters triode.
+> Tăng RD để có độ lợi lớn hơn. Điểm tĩnh của Vout tụt xuống cùng lúc. ||| Raise RD for more gain. The bias level of Vout falls at the same time.
+! Tăng R_D không phải lúc nào cũng có lợi: điện áp còn lại cho tín hiệu dao động ít đi. ||| A larger R_D is not free: less voltage is left for the signal swing.
+
+# mos_rs | Suy biến cực nguồn | Source degeneration | RZ 3.2.5
+. Thêm R_S ở cực nguồn. Khi dòng tăng, điện áp trên R_S tăng theo và kéo V_GS xuống. Đó là hồi tiếp âm ngay trong một transistor. ||| Add R_S at the source. When the current grows, the voltage on R_S grows too and pulls V_GS down. This is negative feedback inside a single stage.
+. Độ lợi nhỏ hơn nhưng tuyến tính hơn và ít phụ thuộc g_m hơn. Khi g_m·R_S lớn, độ lợi chỉ còn là tỉ số hai điện trở. ||| The gain is smaller, more linear and less dependent on g_m. When g_m·R_S is large, the gain is simply a ratio of resistors.
+= A_v = −g_m·R_D/(1 + g_m·R_S) | độ lợi, bỏ qua r_o | gain, ignoring r_o
+= G_m = g_m/(1 + g_m·R_S) | hỗ dẫn tương đương | equivalent transconductance
+= R_out = [1 + g_m·r_o]R_S + r_o | nhìn vào cực máng, bỏ qua hiệu ứng thân | looking into the drain, body effect ignored
+* g_m = 1 mS, R_S = 1 kΩ, R_D = 5 kΩ. A_v = −5/(1 + 1) = −2,5. Không có R_S thì A_v = −5. ||| g_m = 1 mS, R_S = 1 kΩ, R_D = 5 kΩ. A_v = −5/(1 + 1) = −2.5. Without R_S, A_v = −5.
+> So hai đường dòng theo Vin: đường có RS gần thẳng hơn. ||| Compare the two current curves: the one with RS is closer to a straight line.
+! R_S gây thêm sụt áp một chiều và thêm nhiễu. Cái giá của độ tuyến tính là độ lợi và khoảng điện áp. ||| R_S costs dc voltage and adds noise. Linearity is paid for in gain and headroom.
+
+# mos_sf | Mạch lặp nguồn | Source follower | RZ 3.3
+. Đưa tín hiệu vào cực cổng, lấy ra ở cực nguồn. Đầu ra bám đầu vào và thấp hơn một V_GS. Độ lợi nhỏ hơn 1, nhưng điện trở ra thấp nên kéo được tải nặng. ||| Drive the gate and take the output at the source. The output tracks the input, one V_GS lower. The gain is below 1, but the low output resistance can drive a heavy load.
+. Hiệu ứng thân làm V_TH đổi theo V_out, nên độ lợi thực chỉ khoảng 0,8 ngay cả khi R_S rất lớn. ||| The body effect makes V_TH change with V_out, so the real gain is only about 0.8 even when R_S is very large.
+= A_v = g_m·R_S/(1 + (g_m + g_mb)·R_S) | độ lợi | gain
+= R_out = 1/(g_m + g_mb) | nhìn vào cực nguồn | looking into the source
+* g_m = 1 mS, g_mb = 0,2 mS, R_S = 10 kΩ. A_v = 10/(1 + 12) = 0,77. R_out = 1/1,2 mS = 833 Ω. ||| g_m = 1 mS, g_mb = 0.2 mS, R_S = 10 kΩ. A_v = 10/(1 + 12) = 0.77. R_out = 1/1.2 mS = 833 Ω.
+> Đặt γ = 0: độ lợi tiến gần 1 khi RS lớn. ||| Set γ = 0: the gain approaches 1 for a large RS.
+! Mạch lặp nguồn dịch mức một chiều xuống một V_GS và ăn mất khoảng điện áp quý giá ở nguồn thấp. ||| A follower shifts the dc level down by one V_GS and takes headroom that is scarce at low supply voltage.
+
+# mos_cg | Tầng cổng chung | Common-gate stage | RZ 3.4
+. Cực cổng giữ ở điện áp cố định, tín hiệu vào ở cực nguồn, lấy ra ở cực máng. Độ lợi dương và điện trở vào thấp. ||| The gate stays at a fixed voltage, the signal enters at the source and leaves at the drain. The gain is positive and the input resistance is low.
+. Mạch nhận dòng ở điện trở thấp và trả dòng đó ra ở điện trở cao. Tính chất này được dùng trong cascode và trong đầu thu cáp quang. ||| It accepts a current at low resistance and delivers it at high resistance. This is used in cascodes and in optical-fibre receivers.
+= A_v = (g_m + g_mb)·R_D | từ cực nguồn tới cực máng, bỏ qua r_o | from source to drain, ignoring r_o
+= R_in = 1/(g_m + g_mb) | khi R_D nhỏ so với r_o | when R_D is small compared with r_o
+* g_m + g_mb = 1,07 mS, R_D = 5 kΩ. R_in = 931 Ω, A_v = 5,4. Dòng vào đỉnh 10 µA cho đầu ra đỉnh 50 mV. ||| g_m + g_mb = 1.07 mS, R_D = 5 kΩ. R_in = 931 Ω, A_v = 5.4. A 10 µA input peak gives a 50 mV output peak.
+> Tăng dòng I1: điện trở vào giảm, còn Vout/i vào vẫn bằng RD. ||| Raise I1: the input resistance falls, while Vout/iin stays equal to RD.
+! Nếu tải ở cực máng rất lớn thì điện trở vào không còn thấp: tải được “nhìn thấy” ở cực nguồn, chia cho g_m·r_o. ||| If the drain load is very large the input resistance is no longer low: the load is seen at the source, divided by g_m·r_o.
+
+# mos_cascode | Cascode | The cascode | RZ 3.5
+. Đặt một tầng cổng chung M2 lên trên tầng nguồn chung M1. M2 giữ điện áp ở nút X gần như cố định, nên V_out đổi mà dòng của M1 hầu như không đổi. ||| Stack a common-gate device M2 on a common-source device M1. M2 holds node X almost constant, so V_out can move while the current of M1 hardly changes.
+. Điện trở ra lớn hơn khoảng g_m·r_o lần. Cái giá là mỗi transistor cần thêm một khoảng điện áp để còn bão hoà. ||| The output resistance grows by a factor of about g_m·r_o. The price is voltage: every device needs its own headroom to stay saturated.
+= R_out = [1 + (g_m2 + g_mb2)·r_o2]·r_o1 + r_o2 | điện trở ra | output resistance
+= V_out ≥ V_ov1 + V_ov2 | khi V_b được chọn tốt nhất; V_ov = V_GS − V_TH | with the best choice of V_b; V_ov = V_GS − V_TH
+* g_m = 0,6 mS, r_o1 = r_o2 = 100 kΩ, bỏ qua g_mb. R_out = 61·100 + 100 = 6200 kΩ = 6,2 MΩ, gấp 62 lần một transistor. ||| g_m = 0.6 mS, r_o1 = r_o2 = 100 kΩ, g_mb ignored. R_out = 61·100 + 100 = 6200 kΩ = 6.2 MΩ, 62 times a single device.
+> Kéo Vout từ 3 V về 0: đường cascode phẳng lâu hơn nhưng gãy sớm hơn. ||| Slide Vout from 3 V to 0: the cascode curve is flatter but breaks down earlier.
+> Đổi Vb: quá thấp thì M1 ra khỏi bão hoà, quá cao thì mất khoảng dao động. ||| Change Vb: too low pushes M1 out of saturation, too high wastes swing.
+! Trong mô phỏng, cực đế nối vào nguồn nên g_mb = 0. Trong chip dùng chung đế, g_mb làm R_out lớn thêm một chút. ||| In the simulation the bulk is tied to the source, so g_mb = 0. In a chip with a common substrate g_mb raises R_out slightly.
+
+# mos_vi_sai | Cặp vi sai | The differential pair | RZ 4.2
+. Hai transistor giống nhau chia một dòng đuôi I_SS. Hiệu điện áp vào quyết định cách chia. Phần chung của hai đầu vào hầu như không ảnh hưởng, vì tổng dòng luôn là I_SS. ||| Two matched transistors share a tail current I_SS. The input difference decides the split. The common part of the inputs has almost no effect, because the total is always I_SS.
+. Khi hiệu điện áp vượt một mức nhất định, toàn bộ dòng dồn sang một nhánh và nhánh kia tắt. Muốn khoảng tuyến tính rộng hơn thì tăng I_SS hoặc giảm W/L. ||| Beyond a certain difference all the current goes to one side and the other turns off. For a wider linear range, raise I_SS or lower W/L.
+= ΔI_D = ½·k·ΔV·√(4I_SS/k − ΔV²) | với k = μ_n·C_ox·W/L | with k = μ_n·C_ox·W/L
+= ΔV_max = √(2I_SS/k) | một nhánh vừa tắt | one side just turns off
+= |A_v| = √(k·I_SS)·R_D = g_m·R_D | độ lợi vi sai quanh cân bằng | differential gain near balance
+* k = 1 mA/V², I_SS = 200 µA, R_D = 5 kΩ. ΔV_max = √0,4 = 0,63 V. g_m = √(10⁻³·2·10⁻⁴) = 0,447 mS, |A_v| = 2,24. ||| k = 1 mA/V², I_SS = 200 µA, R_D = 5 kΩ. ΔV_max = √0.4 = 0.63 V. g_m = √(10⁻³·2·10⁻⁴) = 0.447 mS, |A_v| = 2.24.
+> Kéo ΔVin qua ±0,63 V: một nhánh ngừng dẫn. ||| Slide ΔVin past ±0.63 V: one side stops conducting.
+! Khi cân bằng, mỗi transistor chỉ có dòng I_SS/2. Dùng I_SS để tính g_m của một transistor là sai. ||| At balance each transistor carries only I_SS/2. Using I_SS to compute the g_m of one device is wrong.
+
+# mos_guong | Gương dòng | Current mirrors | RZ 5.1–5.2
+. Hai transistor có cùng V_GS thì có cùng dòng, nếu cả hai bão hoà. M1 nối cổng với máng, tự tìm V_GS phù hợp với I_REF. M2 chép lại dòng đó theo tỉ lệ kích thước. ||| Two transistors with the same V_GS carry the same current, if both are saturated. M1 has its gate tied to its drain and finds the V_GS that fits I_REF. M2 copies the current, scaled by its size.
+. Bản sao không hoàn hảo: do λ, dòng ra còn phụ thuộc V_DS của M2. Gương cascode giảm sai số này. ||| The copy is not perfect: because of λ the output also depends on the V_DS of M2. A cascode mirror reduces this error.
+= I_out = I_REF·(W/L)_2/(W/L)_1 | bỏ qua λ | ignoring λ
+= I_out/I_REF = [(W/L)_2/(W/L)_1]·(1 + λV_DS2)/(1 + λV_DS1) | có λ | including λ
+* I_REF = 100 µA, tỉ lệ 2, λ = 0,1 V⁻¹, V_DS1 = 1,12 V, V_DS2 = 1,5 V. I_out = 200·1,15/1,112 = 207 µA. ||| I_REF = 100 µA, ratio 2, λ = 0.1 V⁻¹, V_DS1 = 1.12 V, V_DS2 = 1.5 V. I_out = 200·1.15/1.112 = 207 µA.
+> Tìm Vout làm dòng ra bằng đúng 200 µA. Nó bằng điện áp ở nút X. ||| Find the Vout that gives exactly 200 µA. It equals the voltage at node X.
+> Hạ Vout dưới 0,42 V: M2 ra khỏi bão hoà và dòng sụt. ||| Lower Vout below 0.42 V: M2 leaves saturation and the current collapses.
+! Trong chip, người ta đổi tỉ lệ bằng số transistor đơn vị ghép song song, không bằng cách đổi L. ||| On a chip the ratio is set by the number of identical unit transistors in parallel, not by changing L.
+
+# mos_miller | Đáp ứng tần số và hiệu ứng Miller | Frequency response and the Miller effect | RZ 6.1–6.2
+. Tụ C_GD nối giữa hai điểm có điện áp chuyển động ngược nhau. Vào tăng 1 mV thì ra giảm |A| mV, nên tụ phải nhận dòng như một tụ lớn gấp 1 + |A| lần nối xuống đất. ||| C_GD joins two points that move in opposite directions. When the input rises 1 mV the output falls |A| mV, so the capacitor draws current like one 1 + |A| times larger to ground.
+. Tụ lớn đó cùng điện trở nguồn R_S tạo cực vào, thường là cực quyết định băng thông. ||| That enlarged capacitor and the source resistance R_S form the input pole, which usually sets the bandwidth.
+= C_in = C_GS + (1 + g_m·R_D)·C_GD | điện dung vào theo Miller | Miller input capacitance
+= f_in = 1/(2πR_S·C_in) | cực vào | input pole
+= f_z = g_m/(2πC_GD) | điểm không nằm ở nửa phải mặt phẳng | right-half-plane zero
+* g_m·R_D = 6, C_GS = 100 fF, C_GD = 20 fF, R_S = 50 kΩ. C_in = 100 + 7·20 = 240 fF. f_in = 1/(2π·5·10⁴·2,4·10⁻¹³) = 13,3 MHz. ||| g_m·R_D = 6, C_GS = 100 fF, C_GD = 20 fF, R_S = 50 kΩ. C_in = 100 + 7·20 = 240 fF. f_in = 1/(2π·5·10⁴·2.4·10⁻¹³) = 13.3 MHz.
+> Tăng CGD mười lần: băng thông giảm mạnh dù tụ này vẫn nhỏ. ||| Make CGD ten times larger: the bandwidth drops sharply although the capacitor is still small.
+! Ước lượng Miller dùng độ lợi ở tần số thấp. Nó sai khi cực ra gần cực vào, và nó không cho thấy điểm không. ||| The Miller estimate uses the low-frequency gain. It fails when the output pole is close to the input pole, and it does not reveal the zero.
+
+# mos_nhieu | Nhiễu | Noise | RZ 7.1–7.2
+. Electron chuyển động nhiệt nên điện trở nào cũng sinh điện áp nhiễu. Mật độ phổ 4kTR không đổi theo tần số. Nhiễu nhiệt của kênh MOSFET cũng có dạng này. ||| Electrons move thermally, so every resistor produces a noise voltage. Its spectral density 4kTR does not depend on frequency. The thermal noise of a MOSFET channel has the same form.
+. Lọc nhiễu của R bằng tụ C, tổng nhiễu trên tụ bằng √(kT/C) và không phụ thuộc R. Muốn giảm nhiễu mẫu của bộ lấy mẫu thì phải tăng C. ||| Filter the noise of R with a capacitor C and the total on the capacitor is √(kT/C), independent of R. To lower the noise of a sampling circuit you must increase C.
+. Nhiễu nhấp nháy của MOSFET mạnh ở tần số thấp và giảm theo 1/f. Transistor có diện tích WL lớn thì nhiễu này nhỏ hơn. ||| Flicker noise of a MOSFET is strong at low frequency and falls as 1/f. A transistor with a larger area WL has less of it.
+= V_n² = 4kTR | mật độ phổ của điện trở, V²/Hz | spectral density of a resistor, V²/Hz
+= V_n² = kT/C | tổng nhiễu của mạch RC, V² | total noise of an RC circuit, V²
+= I_n² = 4kT·(2/3)·g_m | nhiễu nhiệt của kênh dài | thermal noise of a long channel
+= V_n² = K/(C_ox·W·L)·(1/f) | nhiễu nhấp nháy | flicker noise
+* R = 50 Ω, T = 300 K: √(4·1,38·10⁻²³·300·50) = 0,91 nV/√Hz. C = 1 pF: √(kT/C) = 64 µV. ||| R = 50 Ω, T = 300 K: √(4·1.38·10⁻²³·300·50) = 0.91 nV/√Hz. C = 1 pF: √(kT/C) = 64 µV.
+> Tăng R mười lần: phổ cao lên nhưng hẹp lại, giá trị hiệu dụng giữ nguyên. ||| Make R ten times larger: the spectrum rises and narrows, the rms value stays the same.
+! Các nguồn nhiễu độc lập cộng theo công suất: 3 µV và 4 µV cho 5 µV, không phải 7 µV. ||| Independent noise sources add in power: 3 µV and 4 µV give 5 µV, not 7 µV.
+
+# mos_ota | Mạch khuếch đại một tầng và tốc độ quét | One-stage op amp and slewing | RZ 5.3, 9.8
+. Cặp vi sai M1–M2 với gương dòng M3–M4 làm tải là mạch khuếch đại thuật toán đơn giản nhất. Gương dòng cộng tín hiệu của hai nhánh vào một đầu ra. ||| A differential pair M1–M2 loaded by the mirror M3–M4 is the simplest op amp. The mirror adds the signals of both branches at a single output.
+. Với bước vào nhỏ, đầu ra tiến tới đích theo hàm mũ. Với bước lớn, một nhánh tắt hẳn, chỉ còn I_SS nạp C_L, và đầu ra đi theo đường thẳng. ||| For a small input step the output settles exponentially. For a large one, one side turns off, only I_SS charges C_L, and the output moves in a straight line.
+= A_v = g_m·(r_o2 ∥ r_o4) | độ lợi vòng hở | open-loop gain
+= SR = I_SS/C_L | tốc độ quét | slew rate
+* I_SS = 100 µA, C_L = 5 pF: SR = 20 V/µs. g_m = √(2 mA/V²·100 µA) = 0,447 mS, r_o = 1/(0,1·50 µA) = 200 kΩ, A_v = 0,447·100 = 45. ||| I_SS = 100 µA, C_L = 5 pF: SR = 20 V/µs. g_m = √(2 mA/V²·100 µA) = 0.447 mS, r_o = 1/(0.1·50 µA) = 200 kΩ, A_v = 0.447·100 = 45.
+> Bước vào 0,02 V rồi 1 V: so hình dạng đáp ứng và dòng ID2. ||| Use a step of 0.02 V, then 1 V: compare the response and the current ID2.
+! Tăng W/L làm mạch nhanh hơn với tín hiệu nhỏ nhưng không làm tăng SR. Chỉ I_SS và C_L quyết định SR. ||| A larger W/L speeds up small signals but does not raise SR. Only I_SS and C_L set SR.
+
+# mos_on_dinh | Ổn định và bù Miller | Stability and Miller compensation | RZ 10.1–10.5
+. Hồi tiếp âm trở thành hồi tiếp dương nếu pha của độ lợi vòng trễ thêm 180° trong khi độ lớn vẫn từ 1 trở lên. Mạch khi đó dao động. ||| Negative feedback becomes positive if the loop gain lags by a further 180° while its magnitude is still 1 or more. The circuit then oscillates.
+. Biên pha là phần còn cách −180° tại tần số có độ lợi vòng bằng 1. Biên 60° cho đáp ứng bước hầu như không vọt lố. ||| Phase margin is the distance from −180° at the frequency where the loop gain is 1. A margin of 60° gives a step response with almost no overshoot.
+. Tụ C_C nối qua tầng hai được nhân lên bởi hiệu ứng Miller. Nó kéo cực thứ nhất xuống thấp và đẩy cực thứ hai lên cao. ||| The capacitor C_C across the second stage is multiplied by the Miller effect. It pulls the first pole down and pushes the second pole up.
+= PM = 180° + ∠βH(ω_1) | tại ω_1 có |βH| = 1 | at ω_1, where |βH| = 1
+= GBW ≈ g_m1/(2πC_C) | tần số có độ lợi 1 | unity-gain frequency
+= f_z = g_m2/(2πC_C) | điểm không nửa phải, làm giảm biên pha | right-half-plane zero, reduces the margin
+* Hệ một cực thêm một cực thứ hai đúng ở tần số có độ lợi 1: pha −90° − 45° = −135°, biên pha 45°. ||| A one-pole system with a second pole exactly at the unity-gain frequency: phase −90° − 45° = −135°, so the margin is 45°.
+> Bắt đầu với CC = 100 fF: đáp ứng rung dữ dội. Tăng CC tới vài pF và nhìn biên pha. ||| Start at CC = 100 fF: the response rings hard. Raise CC to a few pF and watch the margin.
+> Tăng CL: cực thứ hai xuống thấp, biên pha giảm. ||| Raise CL: the second pole moves down and the margin shrinks.
+! Hồi tiếp càng sâu càng dễ mất ổn định. Mạch lặp có độ lợi 1 là trường hợp khó nhất. ||| Deeper feedback is harder to keep stable. The unity-gain follower is the worst case.
+
+# mos_bandgap | Điện áp chuẩn bandgap | The bandgap reference | RZ 11.1–11.3
+. Điện áp V_BE của một mối nối giảm khoảng 1,5 mV mỗi độ. Hiệu ΔV_BE của hai mối nối có mật độ dòng khác nhau lại tăng đều theo nhiệt độ tuyệt đối. ||| The voltage V_BE of a junction falls about 1.5 mV per degree. The difference ΔV_BE between two junctions with different current densities rises in proportion to absolute temperature.
+. Cộng V_BE với một bội số vừa đủ của ΔV_BE thì hai xu hướng triệt nhau. Kết quả khoảng 1,2 V, gần với bề rộng vùng cấm của silic, nên có tên bandgap. ||| Add the right multiple of ΔV_BE to V_BE and the two trends cancel. The result is about 1.2 V, close to the bandgap of silicon, which gives the circuit its name.
+= ΔV_BE = V_T·ln n | n là tỉ lệ diện tích | n is the area ratio
+= V_out = V_BE2 + V_T·ln n·(1 + R_2/R_3) | mạch dùng op-amp | op amp circuit
+= (1 + R_2/R_3)·ln n ≈ 17,2 | điều kiện triệt trôi nhiệt | condition for zero temperature drift
+* n = 31, R_2/R_3 = 4: 5·ln 31 = 17,17. ΔV_BE ở 300 K bằng 25,85 mV·3,434 = 88,8 mV. ||| n = 31, R_2/R_3 = 4: 5·ln 31 = 17.17. ΔV_BE at 300 K is 25.85 mV·3.434 = 88.8 mV.
+> Đổi R2/R3 xuống 2 rồi lên 8: đường điện áp dốc xuống rồi dốc lên theo nhiệt độ. ||| Set R2/R3 to 2, then to 8: the curve slopes down, then up with temperature.
+! Mạch có một trạng thái cân bằng nữa: mọi dòng bằng 0. Chip thật cần mạch khởi động để thoát khỏi đó. ||| The circuit has a second equilibrium with every current at 0. A real chip needs a start-up circuit to leave it.

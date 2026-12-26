@@ -5,7 +5,7 @@ Mỗi module ứng với một chương của Giáo trình CTDL&GT INT1306 (GT),
 thêm từ Algorithms Notes for Professionals (AN); phần nhập môn theo
 Learn Python The Hard Way (LP), Python Crash Course (PC), Serious Python (SP), Learn C the Hard Way (LC),
 A Tour of C++ (TC) và Effective Modern C++ (EM); kiến trúc máy tính theo Patterson & Hennessy (PH) và Patt & Patel (PP);
-phần Hacking theo CEH v13 (EH). Mỗi module khai báo DANH_MUC:
+phần Hacking theo CEH v13 (EH) và các chuẩn 2025–2026 của OWASP, NIST, IETF (OW, OA, NI, NQ, RF). Mỗi module khai báo DANH_MUC:
     khoá -> (tên hiển thị, nhóm, nguồn, [(tham số, nhãn, mặc định)], hàm chạy)
 Hàm chạy nhận dict tham số (chuỗi) và trả về dict kết quả với các khoá:
     so_luong, cong_thuc, ket_qua, và tuỳ chọn ghi_chu, bang, luoi.
@@ -33,6 +33,7 @@ _CAC_CHUONG = [
     ("Kiến trúc máy tính", "kien_truc"),
     ("Hacking · Linux, mạng và bảo mật", "hacking"),
     ("Hacking · Tấn công và phòng thủ theo CEH", "hacking_ceh"),
+    ("Hacking · Rủi ro và chuẩn mới 2025–2026", "hacking_moi"),
 ]
 
 CHUONG = []        # [(tên chương, {khoá: mục})]

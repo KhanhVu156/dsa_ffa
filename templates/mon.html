@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    {% set ten_mon, mo_ta, chuong, cac_ma = mon[ma] %}
+    <title>{{ t(ten_mon) }} · {{ ten_trang }}</title>
+    <meta name="description" content="{{ t(mo_ta) }}" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t(ten_mon) }}</h1>
+      <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t(mo_ta) }}</p>
+
+      <section class="mt-10">
+        <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Đi theo lộ trình") }}</h2>
+        {% include "_ds_lo_trinh.html" %}
+      </section>
+
+      <section class="mt-12">
+        <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Hoặc chọn từng bài") }}</h2>
+        <div class="mt-3 divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          {% for ten_chuong, dm in chuong %}
+          <details class="group"{% if loop.first or ma == 'electrical-engineering' %} open{% endif %}>
+            <summary class="flex cursor-pointer list-none items-baseline justify-between gap-3 py-4 text-lg font-semibold text-slate-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-200">
+              <span><span class="mr-2 inline-block text-slate-400 transition-transform group-open:rotate-90">›</span>{{ t(ten_chuong) }}</span>
+              <span class="text-sm font-normal whitespace-nowrap text-slate-500 dark:text-slate-400"><span data-bai="{{ dm|join(' ') }}">{{ dm|length }}</span> {{ t("bài") }}</span>
+            </summary>
+            <ul class="grid gap-x-8 pb-5 pl-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              {% for k in dm %}{% set ten, _, url = muc_hoc(k) %}
+              <li><a class="block py-1.5 text-slate-700 hover:text-brand-700 hover:underline dark:text-slate-300 dark:hover:text-brand-200" href="{{ url }}">{{ t(ten) }}<span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã học") }}</span></span></a></li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section id="luyen-tap" class="mt-12">
+        <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Luyện tập") }}</h2>
+        {% if ma == 'it' %}
+        <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_bai_tap }} {{ t("bài tập có bộ test ngẫu nhiên. Viết Python ngay trên trang, hoặc dùng ngôn ngữ khác rồi dán output để so.") }}</p>
+        <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('danh_sach_bai_tap') }}" class="btn-control btn-primary px-6">{{ t("Làm bài tập") }}</a><a href="{{ url_for('cai_dat') }}" class="btn-control">{{ t("Hướng dẫn cài đặt IDE và môi trường") }}</a><a href="{{ url_for('chinh_hop') }}" class="btn-control">{{ t("Xem cây đệ quy sinh chỉnh hợp") }}</a></p>
+        {% elif ma == 'an-ninh-mang' %}
+        <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_ctf }} {{ t("thử thách bảo mật chạy ngay trên trình duyệt: đọc nhật ký, giải mã, tìm lỗ hổng trong ứng dụng giả lập rồi tự vá.") }}</p>
+        <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('danh_sach_ctf') }}" class="btn-control btn-primary px-6">{{ t("Thử thách CTF") }}</a>{% if co_tai_khoan %}<a href="{{ url_for('bang_xep_hang') }}" class="btn-control">{{ t("Bảng xếp hạng CTF") }}</a>{% endif %}</p>
+        {% else %}
+        <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ bai_tap_ic|length }} {{ t("bài tính toán. Mỗi lần mở là một bộ số mới, máy chấm và chỉ ra lỗi sai dấu hay sai bậc của đơn vị.") }}</p>
+        {% for ten_chuong, dm in chuong_ic.items() %}
+        <h3 class="mt-6 font-semibold text-slate-900 dark:text-white">{{ t(ten_chuong) }}</h3>
+        <ul class="mt-2 grid gap-x-8 border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
+          {% for bai in dm %}{% for k in bai_theo_bai.get(bai, []) %}{% set b, url = bai_tap_ic[k], url_for('bai_tap_ic', khoa=k) %}{% include "_muc_bai.html" %}{% endfor %}{% endfor %}
+        </ul>
+        {% endfor %}
+        {% endif %}
+      </section>
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>
