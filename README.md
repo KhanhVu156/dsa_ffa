@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 3771 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 3773 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -457,10 +457,10 @@ Thiếu `BREVO_API_KEY` hoặc `EMAIL_GUI` thì vẫn đặt được lịch nh�
 
 Phần `chinh-hop-app` trong địa chỉ `onrender.com` cố định từ lúc tạo service. Có hai cách:
 
-1. **Tạo service mới** trên Render với tên mong muốn, nối cùng kho GitHub và chép toàn bộ biến môi trường. Web mới chạy ổn thì xoá service cũ.
+1. **Tạo service mới** trên Render với tên mong muốn, nối cùng kho GitHub và chép toàn bộ biến môi trường. Web mới chạy ổn thì đặt `DIA_CHI_WEB` ở service cũ là địa chỉ mới để liên kết cũ tự chuyển sang, vài tuần sau xoá service cũ.
 2. **Gắn tên miền riêng**: mua tên miền, vào service → **Settings → Custom Domains → Add Custom Domain**, thêm bản ghi DNS theo hướng dẫn rồi bấm **Verify**.
 
-Sau đó đặt `DIA_CHI_WEB` là địa chỉ mới, sửa redirect URI ở Google Cloud và các liên kết trong tệp này. Triển khai ngoài Render cũng đặt `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
+Mở được địa chỉ mới rồi mới đặt `DIA_CHI_WEB` là địa chỉ đó (từ lúc này địa chỉ `onrender.com` tự chuyển sang), sửa redirect URI ở Google Cloud và các liên kết trong tệp này. Triển khai ngoài Render cũng đặt `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
 
 ## 👨‍💻 Tác giả
 
