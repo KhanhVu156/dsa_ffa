@@ -15,6 +15,7 @@
         <li>{{ t("Khi bạn đặt lịch học: thứ, giờ, nội dung và việc bạn có đồng ý nhận email nhắc hay không.") }}</li>
         <li>{{ t("Khi bạn đặt tên hiển thị hoặc đăng bài hỏi đáp: tên, điểm CTF và nội dung bài đăng hiện công khai.") }}</li>
         <li>{{ t("Khi bạn báo lỗi: nội dung, trang có lỗi và email nếu bạn để lại. Chỉ giữ 500 tin mới nhất.") }}</li>
+        <li>{{ t("Khi mã của trang gặp lỗi trên máy bạn: nội dung lỗi, trang gặp lỗi và loại trình duyệt. Không kèm tên, email hay địa chỉ IP. Chỉ giữ 50 lỗi mới nhất.") }}</li>
         <li>{{ t("Khi bạn xin đặt lại mật khẩu, xin email xác nhận hoặc báo lỗi: địa chỉ IP hoặc email cùng số lần xin trong ngày, để chặn gửi thư rác. Dữ liệu này được xoá ở lần đếm đầu tiên của ngày sau.") }}</li>
       </ul>
       <h2 class="mt-10 text-xl font-semibold text-slate-900 dark:text-white">{{ t("Những gì nằm trên trình duyệt") }}</h2>
@@ -26,7 +27,7 @@
       <h2 class="mt-10 text-xl font-semibold text-slate-900 dark:text-white">{{ t("Dịch vụ bên ngoài") }}</h2>
       <ul class="mt-3 max-w-[68ch] list-disc space-y-2 pl-5 leading-relaxed text-slate-700 dark:text-slate-300">
         <li>{{ t("Render chạy trang web và Neon giữ cơ sở dữ liệu. Render có thể ghi nhật ký truy cập, gồm địa chỉ IP.") }}</li>
-        <li>{{ t("Brevo gửi email xác minh, đặt lại mật khẩu, nhắc lịch học và báo sắp xoá tài khoản, nên Brevo biết địa chỉ email nhận thư và cho trang biết thư đã tới nơi chưa.") }}</li>
+        <li>{{ t("Brevo gửi email xác minh, đặt lại mật khẩu, nhắc lịch học và báo sắp xoá tài khoản, nên Brevo biết địa chỉ email nhận thư và cho trang biết thư đã tới nơi chưa. Mỗi tuần bản sao lưu gửi cho người quản trị cũng đi qua Brevo; bản này có email và dữ liệu học, không có mật khẩu.") }}</li>
         <li>{{ t("jsDelivr cung cấp Python và trình biên dịch C/C++ cho trình duyệt. Khi bạn chạy mã lần đầu, trình duyệt tải nó từ jsDelivr nên jsDelivr thấy địa chỉ IP của bạn.") }}</li>
       </ul>
       <h2 class="mt-10 text-xl font-semibold text-slate-900 dark:text-white">{{ t("Xoá dữ liệu") }}</h2>

@@ -114,9 +114,7 @@ XSS = "<script>alert(1)</script>"
 
 def test_khong_chen_duoc_sql_va_ma_script():
     c = app.test_client()
-    assert c.post("/chinh-hop", data={"n": 3, "k": 2, "che_do": SQL}).status_code == 200
-    r = c.get("/chinh-hop")
-    assert r.status_code == 200 and "DROP TABLE" not in r.text
+    assert SQL not in c.get("/chinh-hop", query_string={"n": SQL, "k": XSS}).location
     for khoa, muc in DANH_MUC.items():
         q = {t: XSS for t, _, _ in muc[3]}
         for qs in ({"algo": khoa, "chay": 1, **q}, {"algo": XSS, "lang": XSS}):
@@ -130,10 +128,10 @@ def test_tieu_de_bao_mat_va_chuyen_huong():
     csp = r.headers["Content-Security-Policy"]
     nonce = csp.split("'nonce-")[1].split("'")[0]
     assert f'<script nonce="{nonce}">' in r.text and "'unsafe-inline'" not in csp.split("style-src")[0]
-    assert "onclick=" not in c.get("/chinh-hop?n=3&k=2").text
+    assert "onclick=" not in c.get("/thuat-toan?algo=chinh_hop&n=3&k=2").text
     assert r.headers["X-Content-Type-Options"] == "nosniff"
     r = c.get("/?n=1&endpoint=x&_external=1&_scheme=javascript")
-    assert r.status_code == 302 and r.location.startswith("/chinh-hop?n=1")
-    assert c.post("/chinh-hop", data={"n": "1" * 100_000}).status_code == 413
+    assert r.status_code == 301 and r.location == "/thuat-toan?algo=chinh_hop&n=1&chay=1"
+    assert c.post("/dang-nhap", data={"n": "1" * 100_000}).status_code == 413
     for tep in ("/.env", "/history.db", "/app.py", "/static/../app.py", "/.git/config"):
         assert c.get(tep).status_code == 404

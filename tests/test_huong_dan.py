@@ -38,8 +38,7 @@ def test_doan_he_dieu_hanh(c, may, he):
 def test_tai_lieu(c):
     cac_sach = {vt for nhom in SACH.values() for vt in nhom}
     for k in DANH_MUC:                  # dòng Nguồn của mọi bài trỏ tới một sách có trong trang Tài liệu
-        if k != "chinh_hop":            # trang riêng của đồ án gốc
-            assert re.search(r'href="/tai-lieu#(\w+)"', c.get(f"/thuat-toan?algo={k}&lang=vi").text)[1] in cac_sach, k
+        assert re.search(r'href="/tai-lieu#(\w+)"', c.get(f"/thuat-toan?algo={k}&lang=vi").text)[1] in cac_sach, k
     vi, en = (c.get(f"/tai-lieu?lang={lang}").text for lang in ("vi", "en"))
     assert all(f'<li id="{vt}"' in vi for vt in cac_sach) and all(f"algo={k}\"" in vi for k in DANH_MUC)
     assert {d.strip() for d in chu(en).split("\n") if _VIET.search(d)} <= {"300 bài code thiếu nhi", "· Dương Thiên Tứ"}

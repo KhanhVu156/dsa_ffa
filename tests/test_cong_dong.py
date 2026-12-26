@@ -1,9 +1,13 @@
 """Xác minh và đổi email, đăng nhập Google, xếp hạng, hỏi đáp, trang quản trị, ghi lỗi, sao lưu."""
+import base64
+import io
 import json
 import logging
 import re
 import time
 import uuid
+import zipfile
+from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -114,6 +118,19 @@ def test_google_giu_mat_khau_neu_da_xac_minh_va_duoi_ke_dang_ky_truoc(google):
 def test_google_tu_choi_token_sai(google, sua):
     email = f"{uuid.uuid4().hex}@example.com"
     assert google(may(), email, **sua).status_code == 400 and not tai_khoan.tim(email)
+
+
+def test_google_doi_ma(monkeypatch):
+    """Phần gọi Google thật: đúng địa chỉ, đủ tham số, đọc được id_token không có dấu = ở cuối."""
+    monkeypatch.setattr(ung_dung, "GOOGLE_ID", "id"), monkeypatch.setattr(ung_dung, "GOOGLE_SECRET", "bi-mat")
+    than = base64.urlsafe_b64encode(json.dumps({"email": "đ@example.com"}).encode()).decode().rstrip("=")
+    da_goi = []
+    monkeypatch.setattr(ung_dung.urllib.request, "urlopen", lambda url, du, timeout: da_goi.append((url, parse_qs(du.decode()))) or io.BytesIO(json.dumps({"id_token": f"a.{than}.c"}).encode()))
+    with app.test_request_context():
+        assert ung_dung.doi_ma_google("ma/1") == {"email": "đ@example.com"}
+    (url, q), = da_goi
+    assert url == "https://oauth2.googleapis.com/token"
+    assert q == {"code": ["ma/1"], "client_id": ["id"], "client_secret": ["bi-mat"], "redirect_uri": ["http://localhost/google/ve"], "grant_type": ["authorization_code"]}
 
 
 def test_google_state(google):
@@ -227,6 +244,47 @@ def test_ghi_loi(monkeypatch):
     dong, = tai_khoan.tat_ca("SELECT * FROM loi_he_thong WHERE noi_dung LIKE ?", f"%{chu}%")
     assert "<email>" in dong["noi_dung"] and "ai-do@" not in dong["noi_dung"] and "Traceback" in dong["noi_dung"]
     assert bao == ["Có chuyện"]
+
+
+def test_loi_js(monkeypatch):
+    c, chu = may(), la()
+    monkeypatch.setitem(van_hanh.GIU, "LIKE", 2)
+    may_chu = lambda: tai_khoan.tat_ca("SELECT * FROM loi_he_thong WHERE dau NOT LIKE ?", "js:%")
+    truoc = may_chu()
+    goi = lambda **s: c.post("/api/loi-js", json={"trang": "/dat-lai", "loi": f"{chu} hỏng", "vet": "http://localhost/dat-lai?ma=BI-MAT:3:4 a@example.com", **s})
+    assert [goi().status_code, goi().status_code] == [204, 204]
+    dong, = tai_khoan.tat_ca("SELECT * FROM loi_he_thong WHERE noi_dung LIKE ?", f"%{chu}%")
+    assert dong["so"] == 2 and "BI-MAT" not in dong["noi_dung"] and "a@" not in dong["noi_dung"] and "/dat-lai:3:4" in dong["noi_dung"]
+    for x in "abc":
+        assert goi(loi=x + "\0").status_code == 204
+    assert len(tai_khoan.tat_ca("SELECT 1 FROM loi_he_thong WHERE dau LIKE ?", "js:%")) == 2 and may_chu() == truoc     # không đẩy lỗi máy chủ ra
+    assert goi(loi=1).status_code == c.post("/api/loi-js", data="x").status_code == c.post("/api/loi-js", json=[]).status_code == 400
+    assert c.post("/api/loi-js", json={}, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+
+
+def test_sao_luu_hang_tuan(monkeypatch):
+    _, uid, email = nguoi(la())
+    tai_khoan._chay("DELETE FROM luot_dat_lai WHERE ai = 'sao-luu'")
+    than = []
+    monkeypatch.setattr(ung_dung, "QUAN_TRI", "chu@example.com")
+    monkeypatch.setattr(ung_dung, "cau_hinh_email", lambda: ("https://web.example", True))
+    monkeypatch.setattr(tai_khoan.urllib.request, "urlopen", lambda yc, timeout: than.append(json.loads(yc.data)) or io.BytesIO())
+    def hong():
+        raise OSError("mất mạng")
+    with pytest.raises(OSError):
+        van_hanh.sao_luu_dinh_ky(hong)                                  # gửi hỏng thì lần sau thử lại
+    assert van_hanh.sao_luu_dinh_ky(ung_dung.gui_sao_luu)
+    tai_khoan.con_luot_dat_lai("ai-do")                                 # việc dọn hằng ngày không được xoá dấu đã gửi
+    assert not van_hanh.sao_luu_dinh_ky(ung_dung.gui_sao_luu)
+    thu, = than
+    tep, = thu["attachment"]
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(tep["content"]))) as z:
+        dong = [json.loads(d)["dong"] for d in z.read(z.namelist()[0]).decode().splitlines()]
+    toi = next(d for d in dong if d.get("email") == email)
+    assert thu["to"] == [{"email": "chu@example.com"}] and tep["name"].endswith(".zip") and "scrypt" not in str(dong)
+    assert toi["mat_khau"].startswith(tai_khoan.KHONG_MAT_KHAU) and not tai_khoan.dung_mat_khau(toi, MK)
+    monkeypatch.setattr(van_hanh, "date", type("D", (van_hanh.date,), {"today": classmethod(lambda c: van_hanh.date.fromordinal(date.today().toordinal() + 7))}))
+    assert van_hanh.sao_luu_dinh_ky(lambda: None)                       # đúng 7 ngày sau lại gửi
 
 
 def test_sao_luu_roi_khoi_phuc(tmp_path, monkeypatch):

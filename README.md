@@ -20,7 +20,7 @@
 - **MSSV:** N24DCDT039
 - **Lớp:** D24CQDT01-N
 - **Tên dự án:** IT - Electrical Engineering FFA
-- **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3.
+- **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3 (có ràng buộc và nhảy thẳng tới dãy thứ m); địa chỉ cũ `/chinh-hop` tự chuyển sang bài đó.
 - **Hướng dẫn cài đặt IDE và môi trường (`/cai-dat`):** hướng dẫn cho Windows, Ubuntu và macOS: VS Code, extension, MSYS2/GCC/Clang, Python, Miniconda, STM32 và ESP-IDF; mỗi lệnh có nút chép. **Tài liệu tham khảo (`/tai-lieu`):** tên đầy đủ của các sách viết tắt và những bài học dùng từng sách.
 - **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); Python nâng cao theo Python Crash Course, bản 3 (**PC**) và Serious Python (**SP**); C++ hiện đại theo A Tour of C++, bản 2 (**TC**) và Effective Modern C++ (**EM**); kiến trúc máy tính theo Patterson & Hennessy (**PH**) và Patt & Patel (**PP**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
 
@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 3776 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 3771 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -112,7 +112,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Đăng nhập bằng Google** (tuỳ chọn, cần khoá OAuth).
 - **Hỏi đáp (`/hoi-dap`):** đặt câu hỏi gắn với bài học, bài tập hoặc CTF; mỗi người tối đa 20 bài một ngày; người viết và người quản trị xoá được.
 - **Bảng xếp hạng CTF (`/ctf/xep-hang`):** chỉ tính cờ do máy chủ kiểm tra, và chỉ hiện người đã tự đặt tên hiển thị. Bài tập chấm trong trình duyệt nên không tính điểm.
-- **Quản trị (`/quan-tri`):** lỗi máy chủ (gộp lỗi giống nhau, email báo tối đa một lần mỗi ngày cho mỗi lỗi), tin báo lỗi, tải bản sao lưu.
+- **Quản trị (`/quan-tri`):** lỗi JavaScript trên máy người học, lỗi máy chủ (gộp lỗi giống nhau, email báo tối đa một lần mỗi ngày cho mỗi lỗi), tin báo lỗi, tải bản sao lưu.
 - **Báo lỗi (`/bao-loi`):** lưu vào bảng `bao_loi` và gửi tới `EMAIL_GUI` nếu đã cấu hình email.
 - **Riêng tư (`/rieng-tu`)**, `sitemap.xml`, `robots.txt` và ảnh xem trước khi chia sẻ liên kết.
 - **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
@@ -189,7 +189,7 @@ Ghi chú khi đối chiếu sách:
 | **Backend** | Python 3.11, Flask, SQLite3 |
 | **Caching** | Redis (Upstash Cloud), Flask-Caching |
 | **Frontend** | HTML5, Tailwind CSS v4 (Tailwind CLI), JavaScript thuần (mô hình 2D bằng SVG), chế độ sáng/tối |
-| **Database** | PostgreSQL (tài khoản, khi có `DATABASE_URL`) hoặc SQLite; SQLite cho lịch sử trang chỉnh hợp |
+| **Database** | PostgreSQL (tài khoản, khi có `DATABASE_URL`) hoặc SQLite; SQLite khi chạy trên máy |
 | **Testing** | Pytest, GitHub Actions |
 | **Deployment** | Docker, Docker Compose, nginx, gunicorn, Render |
 | **Mô phỏng** | `sys.settrace` của Python, không cần thư viện ngoài |
@@ -224,7 +224,6 @@ chinh_hop_app/
 │   ├── index.html              # Trang giới thiệu (landing page)
 │   ├── bai_tap.html, bai_tap_chi_tiet.html  # Danh sách bài tập, trang làm bài
 │   ├── ctf.html, ctf_chi_tiet.html  # Danh sách CTF, trang làm CTF
-│   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
 │   ├── cai_dat.html, tai_lieu.html  # Cài đặt môi trường, tài liệu tham khảo
 │   ├── tai_khoan.html          # Đăng ký, đăng nhập, quên và đặt lại mật khẩu
 │   ├── hoi_dap.html, chu_de.html, xep_hang.html, quan_tri.html  # Hỏi đáp, xếp hạng, quản trị
@@ -268,7 +267,7 @@ chinh_hop_app/
 │   ├── test_bai_tap.py         # Bài tập: ví dụ, lời giải độc lập, trang, bộ so output
 │   ├── test_bai_tap_tt.py, test_ctf.py  # Bài theo thuật toán (đối chiếu vét cạn), CTF và bài vá
 │   ├── test_tieng_anh_va_hinh.py  # Bản tiếng Anh và dữ liệu mô hình 2D
-│   ├── test_trang_chinh.py     # Trang chủ và trang chỉnh hợp
+│   ├── test_trang_chinh.py     # Trang chủ và bài chỉnh hợp
 │   ├── test_tien_trinh.py      # Lưu tiến trình học (cần Node.js)
 │   ├── test_tai_khoan.py       # Đăng ký, đăng nhập, đặt lại mật khẩu, đồng bộ
 │   ├── test_xoa_tai_khoan.py   # Tự xoá, báo trước rồi dọn tài khoản bỏ không
@@ -403,12 +402,6 @@ Các API ở mục 1–3 nhận thêm `lang=en` để trả về tiếng Anh (m�
 
 Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham số sai hoặc dữ liệu quá nặng trả về `400`, gửi quá nhiều trả về `429`, máy chủ bận trả về `503`.
 
-### 4. Chỉnh hợp (đồ án gốc)
-
-- `GET /api/permutations?n=3&k=2`: liệt kê chỉnh hợp (Có Cache, giới hạn `n ≤ 8`).
-- `GET /api/verify?n=4&k=2`: kiểm tra tính đúng (Có Cache, giới hạn `n ≤ 8`).
-- `GET /api/export?n=10&k=2&co_rang_buoc=0`: xuất CSV theo luồng. **Điều kiện:** `n ≤ 12` (hoặc `n ≤ 8` nếu `co_rang_buoc=1`), tổng số dòng ≤ 2.000.000. Nếu vi phạm trả về mã `400`.
-
 ---
 
 ## ⚠️ Giới hạn & Lưu ý kỹ thuật
@@ -420,10 +413,9 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 - **Mô phỏng C, C++, Rust được ghi sẵn**: Sửa một tệp trong `ma_khac/` thì chạy lại `python cong_cu/ghi_buoc.py` (cần gdb, gcc, g++, rustc), nếu không kiểm thử sẽ báo lỗi. Chỉ theo dõi luồng chính.
 - **C++ trong trình duyệt**: Không dùng được `throw` và `try/catch`.
 - **Thêm nội dung mới**: Câu tiếng Việt mới cần thêm bản dịch vào `thuat_toan/tieng_anh.json`, nếu không trang tiếng Anh sẽ hiện nguyên tiếng Việt.
-- **Trang `/chinh-hop` cũ**: Chỉ có tiếng Việt.
 - **Bài đa luồng**: Mô phỏng chỉ thấy phần mã chạy ở luồng chính.
 - **Tiến trình học thử**: Chỉ có trên trình duyệt đang dùng; đổi máy hoặc xoá dữ liệu trang web là mất. Đăng nhập thì không mất.
-- **Sao lưu làm bằng tay**: Người quản trị tự bấm tải ở `/quan-tri`. Lỗi JavaScript trong trình duyệt người học không được ghi lại.
+- **Sao lưu tự động qua email không có mật khẩu**: Khôi phục từ bản đó thì mọi người phải đặt lại mật khẩu qua email. Bản tải tay ở `/quan-tri` có đủ.
 - **Máy chủ Render**: Tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức". Email nhắc lịch học chỉ gửi được khi web thức; trễ quá giờ học 30 phút thì bỏ buổi đó.
 
 ---
@@ -451,7 +443,9 @@ Render miễn phí xoá ổ đĩa mỗi lần web ngủ và chặn cổng SMTP, 
 
 ### Sao lưu và khôi phục
 
-Tải tệp `.jsonl` ở `/quan-tri`. Tệp có email và mật khẩu đã băm của mọi người dùng, đừng để ở nơi công khai. Khôi phục vào một cơ sở dữ liệu trống:
+Mỗi tuần web gửi một bản sao lưu tới email `QUAN_TRI` (cần cấu hình Brevo). Tệp `.zip` đính kèm có email và tiến trình học, không có mật khẩu; giải nén ra tệp `.jsonl` để khôi phục.
+
+Muốn có bản đầy đủ thì tải tệp `.jsonl` ở `/quan-tri`. Tệp có email và mật khẩu đã băm của mọi người dùng, đừng để ở nơi công khai. Khôi phục vào một cơ sở dữ liệu trống:
 
 ```bash
 DATABASE_URL="postgresql://..." python van_hanh.py khoi-phuc tep.jsonl

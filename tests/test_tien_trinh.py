@@ -73,7 +73,7 @@ def cua(*mon):
     return {k for m in mon for _, ds in MON[m][2] for k in ds}
 
 
-@pytest.mark.parametrize("url, bai", [("/", cua(*MON)), ("/chinh-hop", cua("it")), ("/thuat-toan", cua("it")), ("/thuat-toan?algo=hk_sql", cua("an-ninh-mang")), ("/electrical-engineering/ic_cong", cua("electrical-engineering"))])
+@pytest.mark.parametrize("url, bai", [("/", cua(*MON)), ("/thuat-toan", cua("it")), ("/thuat-toan?algo=hk_sql", cua("an-ninh-mang")), ("/electrical-engineering/ic_cong", cua("electrical-engineering"))])
 def test_trang_co_du_bai_de_dem(url, bai):
     trang = app.test_client().get(url).get_data(as_text=True)
     assert "js/tien_trinh.js" in trang

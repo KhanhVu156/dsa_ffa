@@ -2,6 +2,7 @@
 
 Có DATABASE_URL thì dùng PostgreSQL (Render miễn phí xoá ổ đĩa mỗi lần web ngủ), không có thì dùng tệp SQLite.
 """
+import base64
 import hashlib
 import html
 import json
@@ -279,12 +280,14 @@ def thu_da_toi(nd):
         return False
 
 
-def gui_email(den, tieu_de, loi_dan, lien_ket, chan=None):
-    """Gửi qua API HTTPS của Brevo vì Render miễn phí chặn các cổng SMTP. chan: (chữ, liên kết) nhỏ ở cuối thư."""
+def gui_email(den, tieu_de, loi_dan, lien_ket, chan=None, tep=None):
+    """Gửi qua API HTTPS của Brevo vì Render miễn phí chặn các cổng SMTP. chan: (chữ, liên kết) nhỏ ở cuối thư; tep: (tên, byte) đính kèm."""
     url = html.escape(lien_ket)
     cuoi = f'<p><small><a href="{html.escape(chan[1])}">{html.escape(chan[0])}</a></small></p>' if chan else ''
     than = {'sender': {'email': EMAIL_GUI, 'name': 'IT - Electrical Engineering FFA'}, 'to': [{'email': den}], 'subject': tieu_de,
             'htmlContent': f'<p>{html.escape(loi_dan)}</p><p><a href="{url}">{url}</a></p>{cuoi}'}
+    if tep:
+        than['attachment'] = [{'name': tep[0], 'content': base64.b64encode(tep[1]).decode()}]
     yc = urllib.request.Request('https://api.brevo.com/v3/smtp/email', json.dumps(than).encode(),
                                 {'api-key': BREVO_API_KEY, 'content-type': 'application/json', 'accept': 'application/json'})
-    urllib.request.urlopen(yc, timeout=15).close()
+    urllib.request.urlopen(yc, timeout=60 if tep else 15).close()

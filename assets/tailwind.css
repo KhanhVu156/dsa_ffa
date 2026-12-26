@@ -171,12 +171,6 @@
   .card-title {
     @apply mb-4 text-lg font-semibold text-slate-900 dark:text-white;
   }
-  .sub-card {
-    @apply rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/50;
-  }
-  .sub-title {
-    @apply mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200;
-  }
 
   /* ---------- Biểu mẫu ---------- */
   .label {
@@ -271,61 +265,10 @@
     @apply transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50;
   }
 
-  /* ---------- Trang chính: mô phỏng chỉnh hợp (các lớp do JavaScript sinh ra) ---------- */
-  .pseudo-line {
-    @apply rounded-md border-l-4 border-transparent px-2 py-1 whitespace-pre-wrap text-slate-600 transition-colors dark:text-slate-400;
-  }
-  .pseudo-active {
-    @apply border-brand-500 bg-brand-100 font-semibold text-brand-900 dark:border-brand-400 dark:bg-brand-900/60 dark:text-brand-100;
-  }
-  .vis-box {
-    @apply flex size-11 items-center justify-center rounded-lg border-2 border-slate-200 bg-white font-mono text-base font-bold text-slate-400 shadow-xs transition
-           dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500;
-  }
-  .box-active {
-    @apply -translate-y-0.5 border-brand-500 bg-brand-50 text-brand-800 dark:border-brand-400 dark:bg-brand-950 dark:text-brand-200;
-  }
-  .box-used-true {
-    @apply border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-950 dark:text-emerald-300;
-  }
-  .stack-item {
-    @apply rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-center font-mono text-sm font-medium text-slate-800
-           dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100;
-  }
-  .log-placeholder {
-    @apply py-6 text-center text-sm text-slate-400 italic;
-  }
-  .log-item {
-    @apply rounded-md border-l-4 px-2.5 py-1.5 font-mono text-xs leading-relaxed;
-  }
-  .log-normal {
-    @apply border-slate-300 bg-slate-50 text-slate-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300;
-  }
-  .log-success {
-    @apply border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300;
-  }
-  .log-warning {
-    @apply border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300;
-  }
-  .log-highlight {
-    @apply border-brand-500 bg-brand-50 font-semibold text-brand-800 dark:bg-brand-950/60 dark:text-brand-200;
-  }
+  /* ---------- Câu hỏi luyện tập ---------- */
   .quiz-option {
     @apply mb-2.5 cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm transition
            hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:hover:border-slate-500 dark:hover:bg-slate-800;
-  }
-  .quiz-feedback {
-    @apply mt-3 hidden rounded-xl bg-slate-50 p-3 text-sm leading-relaxed dark:bg-slate-950/60;
-  }
-  .page-link {
-    @apply inline-flex min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-600 transition
-           hover:border-brand-300 hover:text-brand-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:text-brand-200;
-  }
-  .page-item.active .page-link {
-    @apply border-slate-950 bg-slate-950 text-white dark:border-white dark:bg-white dark:text-slate-950;
-  }
-  .page-item.disabled .page-link {
-    @apply pointer-events-none opacity-40;
   }
 
   /* ---------- Mô phỏng từng dòng ---------- */
