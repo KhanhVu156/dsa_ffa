@@ -2522,3 +2522,5 @@ while chung < min(len(a), len(b)) and a[chung] == b[chung]:
     chung += 1
 print(*reversed(a[chung - 1:]), *b[chung:])
 ''')
+
+from . import bai_tap_tt  # noqa: E402  bài tập theo từng thuật toán, tự thêm vào BAI_TAP

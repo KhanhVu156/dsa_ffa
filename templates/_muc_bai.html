@@ -1,0 +1,2 @@
+{# Một dòng bài tập hoặc CTF. Biến: k (khoá), b (bài), url; chu: chữ nhỏ bên phải #}
+<li><a class="flex items-baseline justify-between gap-3 py-2 text-sm text-slate-700 hover:text-brand-700 hover:underline dark:text-slate-300 dark:hover:text-brand-200" href="{{ url }}"><span>{{ t(b.ten) }}<span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã làm đúng") }}</span></span></span><span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">{{ t(muc[b.muc]) }}</span></a></li>

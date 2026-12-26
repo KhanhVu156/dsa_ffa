@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Thử thách CTF") }} · {{ t("Học thuật toán") }}</title>
+    <meta name="description" content="{{ ctf|length }} {{ t("thử thách bảo mật chạy ngay trên trình duyệt: đọc nhật ký, giải mã, tìm lỗ hổng trong ứng dụng giả lập rồi tự vá.") }}" />
+  </head>
+  <body>
+    {% set trang = 'ctf' %}
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Thử thách CTF") }}</h1>
+      <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Mỗi thử thách giấu một cờ dạng CTF{...}. Tìm ra cờ, nộp để được chấm và đọc cách phòng thủ. Cờ của mỗi người một khác.") }}</p>
+      <p class="mt-2 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Mọi ứng dụng ở đây đều là giả lập. Chỉ thử các kỹ thuật này trên hệ thống của bạn hoặc nơi bạn được phép bằng văn bản.") }}</p>
+      {% for ten in nhom %}{% set so = loop.index0 %}
+      <section class="mt-10">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t(ten) }}</h2>
+        <ul class="mt-3 grid gap-x-8 border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
+          {% for k, b in ctf.items() if b.nhom == so %}{% set url = url_for('trang_ctf', khoa=k) %}{% include "_muc_bai.html" %}{% endfor %}
+        </ul>
+      </section>
+      {% endfor %}
+      <section class="mt-10">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Vá lỗ hổng") }}</h2>
+        <p class="mt-1 max-w-[68ch] text-sm text-slate-600 dark:text-slate-300">{{ t("Bạn nhận một chương trình có lỗi và sửa cho tới khi nó chặn được mọi đầu vào xấu mà vẫn phục vụ đầu vào tốt.") }}</p>
+        <ul class="mt-3 grid gap-x-8 border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
+          {% for k in bai_va %}{% set b, url = bai_tap[k], url_for('trang_bai_tap', khoa=k) %}{% include "_muc_bai.html" %}{% endfor %}
+        </ul>
+      </section>
+    </main>
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>
