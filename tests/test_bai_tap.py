@@ -190,7 +190,10 @@ def test_api_bo_test(c):
 
 
 def test_ma_nguoi_hoc_bi_cach_ly(c):
-    """Worker chỉ tải được Pyodide; trang thường không nới lỏng CSP."""
+    """Worker chỉ tải được máy chạy của nó; trang thường không nới lỏng CSP."""
+    csp = c.get("/static/js/chay_c.js").headers["Content-Security-Policy"]
+    goc = re.search(r'const GOC = "(.+/)bundle.js"', (GOC / "static/js/chay_c.js").read_text(encoding="utf-8"))[1]
+    assert csp == f"default-src 'none'; script-src {goc} 'wasm-unsafe-eval'; connect-src {goc}"
     worker, trang = (c.get(u).headers["Content-Security-Policy"] for u in ("/static/js/chay_python.js", "/bai-tap/bt25"))
     assert "default-src 'none'" in worker and re.findall(r"https?://\S+?(?=[;\s]|$)", worker) == ["https://cdn.jsdelivr.net/pyodide/"] * 2 and "'self'" not in worker
     assert "wasm-unsafe-eval" not in trang and "jsdelivr" not in trang
@@ -212,3 +215,37 @@ def test_so_output():
           ["0.7500", "0.75", False, None], ["0.7500", "0.7501", False, None], ["0.7500", "0.7503", False, 1], ["12", "12.0", False, 1], ["YES", "yes", False, 1], ["  *", "*", True, 1], ["", "", False, None]]
     ma = (GOC / "static/js/cham_bai.js").read_text(encoding="utf-8") + f"\nconsole.log(JSON.stringify({json.dumps(ca)}.map(([m, n, k]) => chamBai.soSanh(m, n, k)?.dong ?? null)))"
     assert json.loads(subprocess.run(["node", "-e", ma], capture_output=True, text=True, check=True).stdout) == [x[3] for x in ca]
+
+
+def _node(ma):
+    if not shutil.which("node"):
+        pytest.skip("máy không có node")
+    js = "\n".join((GOC / "static/js" / t).read_text(encoding="utf-8") for t in ("to_mau.js", "cham_bai.js"))
+    return json.loads(subprocess.run(["node", "-"], input=js + "\n" + ma, capture_output=True, text=True, check=True).stdout)
+
+
+def test_to_mau_giu_nguyen_ma():
+    """Ghép các mảnh lại phải đúng từng ký tự, nếu không chữ màu lệch khỏi con trỏ."""
+    ma = [[m.read_text(encoding="utf-8"), "c"] for d in ("*.c", "*.cpp") for m in (GOC / "thuat_toan/ma_khac").glob(d)]
+    ma += [[b["loi_giai"], "py"] for b in BAI_TAP.values()] + [["s = \"\"\"chưa đóng\nx", "py"], ["/* chưa đóng\nint", "c"], ["'", "py"], ["", "c"]]
+    assert _node(f"console.log(JSON.stringify({json.dumps(ma)}.filter(([m, n]) => toMau.tach(m, n).map((x) => x[1]).join('') !== m)))") == []
+
+
+def test_to_mau_dung_loai():
+    ca = [["if x == 10:  # ghi", "py", [["khoa", "if"], ["so", "10"], ["ct", "# ghi"]]], ['f"a#b" + sum1', "py", [["xau", 'f"a#b"']]],
+          ["#include <a.h>\nint x = 0xFF; // c", "cpp", [["tien", "#include <a.h>"], ["san", "int"], ["so", "0xFF"], ["ct", "// c"]]],
+          ["char c = '\\''; return;", "c", [["san", "char"], ["xau", "'\\''"], ["khoa", "return"]]], ['x = """a\nb"""', "py", [["xau", '"""a\nb"""']]]]
+    assert _node(f"console.log(JSON.stringify({json.dumps(ca)}.map(([m, n]) => toMau.tach(m, n).filter((x) => x[0]))))") == [x[2] for x in ca]
+
+
+def test_lich_su_nop():
+    kq = _node("""const kho = {}; globalThis.localStorage = { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = v; } };
+      for (let i = 0; i < 25; i++) lichSuNop.them("a", { luc: i, nn: "c", dung: 1, tong: 2, ma: "m" + i });
+      lichSuNop.them("a", { luc: 99, nn: "c", dung: 2, tong: 2, ma: "m20" });
+      kho["nop-b"] = "hỏng";
+      const a = lichSuNop.doc("a"); console.log(JSON.stringify([a.length, a[0].luc, a.filter((x) => x.ma === "m20").length, lichSuNop.doc("b")]))""")
+    assert kq == [20, 99, 1, []]
+
+
+def test_trang_bai_va_chi_co_python(c):
+    assert 'id="ngon-ngu"' in c.get("/bai-tap/bt25").text and 'id="ngon-ngu"' not in c.get("/bai-tap/" + next(k for k in BAI_TAP if k.startswith("va_"))).text

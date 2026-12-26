@@ -44,7 +44,7 @@ from thuat_toan import ctf
 from thuat_toan.bai_tap import BAI_TAP, BAI_THEO_NHOM, bo_test
 from thuat_toan.bai_tap_tt import BAI_THEO_BAI_HOC
 from thuat_toan.ctf import CTF, NHOM_CTF
-from thuat_toan.bai_giang import BAI_GIANG, cac_ham, ma_khac, ma_nguon
+from thuat_toan.bai_giang import BAI_GIANG, buoc_ghi_san, cac_ham, ma_khac, ma_nguon
 from thuat_toan.cau_hoi import tao_cau_hoi
 from thuat_toan.dich import dich, dich_ma
 from thuat_toan.lo_trinh import CAN_HOC, LO_TRINH
@@ -224,13 +224,16 @@ def chan_gui_don_dap():
     if request.endpoint in TRANG_TAI_KHOAN and not app.config['TAI_KHOAN']:
         abort(404)
 
+CDN_MAY_CHAY = {'/static/js/chay_python.js': 'https://cdn.jsdelivr.net/pyodide/',
+                '/static/js/chay_c.js': 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/'}
+
 @app.after_request
 def tieu_de_bao_mat(tra_loi):
     tra_loi.headers['Content-Security-Policy'] = (
         f"default-src 'self'; script-src 'self' 'nonce-{g.get('nonce', '')}'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-    if request.path == '/static/js/chay_python.js':     # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của Pyodide
-        cdn = 'https://cdn.jsdelivr.net/pyodide/'
+    cdn = CDN_MAY_CHAY.get(request.path)
+    if cdn:                                             # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của máy chạy đó
         tra_loi.headers['Content-Security-Policy'] = f"default-src 'none'; script-src {cdn} 'wasm-unsafe-eval'; connect-src {cdn}"
     tra_loi.headers['X-Content-Type-Options'] = 'nosniff'
     tra_loi.headers['Referrer-Policy'] = 'same-origin'
@@ -263,7 +266,7 @@ def phien_ban_tep_tinh(endpoint, gia_tri):
     if endpoint == 'api_trace':                     # mã bài đổi thì địa chỉ đổi, trình duyệt không dùng lại bước cũ
         gia_tri.setdefault('v', BAN_BAI_HOC)
 
-BAN_BAI_HOC = int(max(tep.stat().st_mtime for tep in Path(__file__).with_name('thuat_toan').glob('*.*')))
+BAN_BAI_HOC = int(max(tep.stat().st_mtime for tep in Path(__file__).with_name('thuat_toan').rglob('*.*')))
 
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 365 * 24 * 3600
 
@@ -1009,7 +1012,7 @@ def thuat_toan_khac():
             error = dich(str(e), lang)
     return render_template("thuat_toan.html", **ngu_canh_danh_muc(khoa),
                            bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=dich_ma(ma_nguon(DANH_MUC[khoa][4]), lang),
-                           ma_khac=ma_khac(khoa), bai_tap=BAI_TAP, bai_tap_cua_bai=BAI_THEO_BAI_HOC.get(khoa, []),
+                           ma_khac=ma_khac(khoa), ghi_san=list(buoc_ghi_san(khoa)), bai_tap=BAI_TAP, bai_tap_cua_bai=BAI_THEO_BAI_HOC.get(khoa, []),
                            ctf={k: c for k, c in CTF.items() if c['bai'] == khoa}, muc=MUC_KHO, can_hoc=CAN_HOC.get(khoa, []),
                            ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])], so_bai=vi_tri + 1,
                            bai_truoc=thu_tu[vi_tri - 1] if vi_tri else None,
@@ -1051,11 +1054,16 @@ def api_quiz(khoa):
 
 @app.route('/api/algorithms/<khoa>/trace', methods=['GET'])
 def api_trace(khoa):
-    """Các bước chạy từng dòng mã Python; ?ham= để chỉ ghi từ khi hàm đó được gọi."""
+    """Các bước chạy từng dòng mã Python; ?ham= để chỉ ghi từ khi hàm đó được gọi.
+    ?nn=c|cpp|rs: bước đã ghi sẵn của chương trình C, C++, Rust với dữ liệu viết trong mã (cong_cu/ghi_buoc.py)."""
     if khoa not in DANH_MUC:
         return loi_khong_co_bai(khoa)
+    nn = request.args.get('nn')
+    if nn and nn not in buoc_ghi_san(khoa):
+        return jsonify({"error": dich('Bài này không có mô phỏng ở ngôn ngữ đó.', ngon_ngu())}), 404
     try:
-        nen = tinh_co_luu(tinh_toan.mo_phong_nen, khoa, tham_so(khoa), request.args.get('ham') or None, ngon_ngu())
+        nen = (buoc_ghi_san(khoa)[nn].read_bytes() if nn else
+               tinh_co_luu(tinh_toan.mo_phong_nen, khoa, tham_so(khoa), request.args.get('ham') or None, ngon_ngu()))
         tra_loi = Response(mimetype='application/json')
         if 'v' in request.args:
             tra_loi.cache_control.public, tra_loi.cache_control.max_age = True, LUU_KET_QUA

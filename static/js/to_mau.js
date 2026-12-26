@@ -1,0 +1,53 @@
+// Tô màu mã Python và C/C++ trong ô soạn: một <pre> nằm dưới <textarea> chữ trong suốt, cuộn theo nó.
+const toMau = (() => {
+  const TU = {
+    py: ["and as assert async await break class continue def del elif else except False finally for from global if import in is lambda match case None nonlocal not or pass raise return True try while with yield",
+      "abs all any bin bool bytes chr dict divmod enumerate filter float frozenset hex input int isinstance len list map max min next open ord pow print range repr reversed round set sorted str sum super tuple type zip"],
+    c: ["alignas alignof auto break case catch class concept const constexpr const_cast continue decltype default delete do dynamic_cast else enum explicit extern false final for friend goto if inline mutable namespace new noexcept nullptr NULL operator override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this throw true try typedef typename union using virtual volatile while",
+      "bool char double float int int8_t int16_t int32_t int64_t long short signed size_t string uint8_t uint16_t uint32_t uint64_t unsigned void vector map set pair queue stack deque printf scanf puts malloc calloc realloc free cin cout endl std"],
+  };
+  const SO = String.raw`(?<so>\b(?:0[xX][\da-fA-F_']+|0[bB][01_']+|\d[\d_']*(?:\.\d*)?(?:[eE][-+]?\d+)?)\w*)`;
+  const tao = (chuThich, xau, [khoa, san], them = "") =>
+    new RegExp(`(?<ct>${chuThich})|(?<xau>${xau})|${them}${SO}|(?<khoa>\\b(?:${khoa.replaceAll(" ", "|")})\\b)|(?<san>\\b(?:${san.replaceAll(" ", "|")})\\b)`, "gm");
+  const MAU = {
+    py: tao(String.raw`#.*`, String.raw`(?:\b[rbfuRBFU]{1,2})?(?:"""[^]*?(?:"""|$(?![^]))|'''[^]*?(?:'''|$(?![^]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)`, TU.py),
+    c: tao(String.raw`\/\/.*|\/\*[^]*?(?:\*\/|$(?![^]))`, String.raw`"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?`, TU.c, String.raw`(?<tien>^[ \t]*#[ \t]*\w+(?:[ \t]*<[^>\n]*>)?)|`),
+  };
+  // [[loại hoặc "", chữ]], ghép lại đúng bằng mã gốc
+  function tach(ma, nn) {
+    const ra = [];
+    let cuoi = 0;
+    for (const m of ma.matchAll(MAU[nn === "py" ? "py" : "c"])) {
+      if (m.index > cuoi) ra.push(["", ma.slice(cuoi, m.index)]);
+      ra.push([Object.keys(m.groups).find((k) => m.groups[k] !== undefined), m[0]]);
+      cuoi = m.index + m[0].length;
+    }
+    if (cuoi < ma.length) ra.push(["", ma.slice(cuoi)]);
+    return ra;
+  }
+  // Trả về hàm vẽ lại, gọi khi nội dung hoặc ngôn ngữ đổi
+  function gan(o, ngonNgu) {
+    const khung = document.createElement("div"), nen = document.createElement("pre");
+    khung.className = "o-ma";
+    nen.setAttribute("aria-hidden", "true");
+    o.wrap = "off";
+    o.before(khung);
+    khung.append(nen, o);
+    const cuon = () => { nen.scrollTop = o.scrollTop; nen.scrollLeft = o.scrollLeft; };
+    const ve = () => {
+      nen.replaceChildren(...tach(o.value, ngonNgu()).map(([loai, chu]) => {
+        if (!loai) return chu;
+        const s = document.createElement("span");
+        s.className = "mau-" + loai;
+        s.textContent = chu;
+        return s;
+      }), "\n");
+      cuon();
+    };
+    o.addEventListener("input", ve);
+    o.addEventListener("scroll", cuon);
+    ve();
+    return ve;
+  }
+  return { tach, gan };
+})();

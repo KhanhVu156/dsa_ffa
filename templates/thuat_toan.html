@@ -60,7 +60,7 @@
             <a href="#chay-thu" class="btn-control">{{ t("Đổi dữ liệu") }}</a>
           </div>
           {% if ham|length > 1 %}
-          <div class="mt-4 max-w-sm">
+          <div id="mp-khung-ham" class="mt-4 max-w-sm">
             <label class="label" for="mp-ham">{{ t("Theo dõi từ") }}</label>
             <select id="mp-ham" class="field">
               <option value="">{{ t("Đầu chương trình") }}</option>
@@ -96,12 +96,13 @@
                 {% endfor %}
               </div>
               {% for id, ma_nn in ma_khac.items() %}
-              <pre id="ma-{{ id }}" role="tabpanel" aria-labelledby="tab-{{ id }}" tabindex="0" class="ma-dong max-h-[36rem]" hidden><code class="block w-max min-w-full">{% for d in ma_nn.split('\n') %}<span>{{ d }}
+              <pre id="ma-{{ id }}" role="tabpanel" aria-labelledby="tab-{{ id }}" tabindex="0" class="ma-dong relative max-h-[36rem]" hidden><code class="block w-max min-w-full">{% for d in ma_nn.split('\n') %}<span>{{ d }}
 </span>{% endfor %}</code></pre>
               {% endfor %}
               <pre id="ma-py" role="tabpanel" aria-labelledby="tab-py" tabindex="0" class="ma-dong relative max-h-[36rem]"><code class="block w-max min-w-full">{% for d in ma.split('\n') %}<span>{{ d }}
 </span>{% endfor %}</code></pre>
-              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Tab Python là mã được mô phỏng, diễn lại việc Python làm. Tab Chương trình đầy đủ là tệp chạy được ngay: hãy tự gõ lại, chạy trên máy của bạn rồi sửa thử.") if "bai" in ma_khac else t("Mã Python diễn lại việc máy làm để mô phỏng từng bước. Bản C là chương trình đầy đủ: hãy tự gõ lại, biên dịch và chạy trên máy của bạn.") if "c" in ma_khac else t("Mô phỏng chạy trên mã Python. Bản C++ và Rust là chương trình đầy đủ để đọc và chạy trên máy của bạn.") if "rs" in ma_khac else t("Mã Python diễn lại việc máy làm để mô phỏng từng bước. Bản C++ là chương trình đầy đủ: hãy tự gõ lại, biên dịch và chạy trên máy của bạn.") if "cpp" in ma_khac else t("Mô phỏng chạy trên mã Python này.") }}</p>
+              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Tab Python là mã được mô phỏng, diễn lại việc Python làm. Tab Chương trình đầy đủ là tệp chạy được ngay: hãy tự gõ lại, chạy trên máy của bạn rồi sửa thử.") if "bai" in ma_khac else t("Mã Python diễn lại việc máy làm để mô phỏng từng bước. Bản C là chương trình đầy đủ: hãy tự gõ lại, biên dịch và chạy trên máy của bạn.") if "c" in ma_khac else t("Bản C++ và Rust là chương trình đầy đủ để đọc và chạy trên máy của bạn.") if "rs" in ma_khac else t("Mã Python diễn lại việc máy làm để mô phỏng từng bước. Bản C++ là chương trình đầy đủ: hãy tự gõ lại, biên dịch và chạy trên máy của bạn.") if "cpp" in ma_khac else t("Mô phỏng chạy trên mã Python này.") }}{% if ghi_san %} {{ t("Chọn thẻ nào thì mô phỏng chạy trên bản đó.") }}{% endif %}</p>
+              {% if ghi_san %}<p id="mp-ghi-san" class="mt-1 text-xs font-medium text-slate-700 dark:text-slate-300" hidden>{{ t("Các bước này ghi từ lần chạy thật của chương trình, dùng dữ liệu viết trong mã, nên không đổi theo dữ liệu bạn nhập ở phần Chạy thử.") }}</p>{% endif %}
             </div>
           </div>
         </section>
@@ -357,7 +358,7 @@
             if (!b) return;
             const k = tab[(i + b + tab.length) % tab.length];
             k.focus();
-            chon(k.dataset.tab, true);
+            k.click();
           });
         });
         chon(localStorage.getItem("ngon-ngu-ma"));
@@ -367,17 +368,18 @@
       // Mô phỏng: tô dòng mã sắp chạy và hiện mô hình 2D cùng giá trị các biến ở từng bước
       (function () {
         const $ = (id) => document.getElementById(id);
-        const nut = $("mp-chay"), thanh = $("mp-thanh"), ma = $("ma-py"), tt = $("mp-trang-thai");
-        const dong = ma.querySelectorAll("code > span");
+        const nut = $("mp-chay"), thanh = $("mp-thanh"), tt = $("mp-trang-thai"), GHI_SAN = {{ ghi_san|tojson }};
+        const theMo = () => document.querySelector("[data-tab][aria-selected=true]").dataset.tab;
+        let nn = GHI_SAN.includes(theMo()) ? theMo() : "py", ma = $("ma-" + nn);      // bản mã đang mô phỏng
         let buoc = [], chiSo = {}, cat = false, i = 0, hen = null, daTai = null;
         function hien() {
-          const b = buoc[i], d = dong[b.line];
+          const b = buoc[i], d = ma.querySelectorAll("code > span")[b.line];
           ma.querySelector(".dang-chay")?.classList.remove("dang-chay");
           d.classList.add("dang-chay");
           if (d.offsetTop < ma.scrollTop + 20 || d.offsetTop + d.offsetHeight > ma.scrollTop + ma.clientHeight - 20) ma.scrollTop = d.offsetTop - ma.clientHeight / 3;
           moHinh.ve($("mp-hinh"), b, chiSo, {{ khoa|tojson }}, hen ? nhipMs() : 600);
           tt.textContent = {{ t("Bước {i}/{n}, dòng {d}, hàm {h}")|tojson }}.replace("{i}", i + 1).replace("{n}", buoc.length).replace("{d}", b.line + 1).replace("{h}", b.func) + (b.depth > 1 ? {{ t(" (lời gọi lồng mức {m})")|tojson }}.replace("{m}", b.depth) : "")
-            + (b.ret ? `. ${b.ret}` : "") + (cat && i === buoc.length - 1 ? {{ t(". Chỉ ghi {n} bước đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác ở ô Theo dõi từ (nếu có).")|tojson }}.replace("{n}", buoc.length) : "");
+            + (b.ret ? `. ${b.ret}` : "") + (cat && i === buoc.length - 1 ? nn !== "py" ? {{ t(". Chỉ ghi {n} bước đầu.")|tojson }}.replace("{n}", buoc.length) : {{ t(". Chỉ ghi {n} bước đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác ở ô Theo dõi từ (nếu có).")|tojson }}.replace("{n}", buoc.length) : "");
           $("mp-bien").querySelector("tbody").replaceChildren(...Object.entries(b.vars).map(([ten, gt]) => {
             const tr = document.createElement("tr");
             if (ten in b.doi) tr.className = "vua-doi";
@@ -390,7 +392,7 @@
         }
         const nhipMs = () => +document.querySelector("[name=mp-toc-do]:checked").value;
         function dung() { clearTimeout(hen); hen = null; nut.textContent = i && i >= buoc.length - 1 ? {{ t("Chạy lại từ đầu")|tojson }} : {{ t("Chạy mô phỏng")|tojson }}; tt.setAttribute("aria-live", "polite"); }
-        function toi(k) { chonTab("py"); i = Math.max(0, Math.min(buoc.length - 1, k)); dung(); hien(); }
+        function toi(k) { chonTab(nn); i = Math.max(0, Math.min(buoc.length - 1, k)); dung(); hien(); }
         function nhip() {
           hen = setTimeout(() => { if (i >= buoc.length - 1) return dung(); i++; hien(); nhip(); }, nhipMs());
         }
@@ -411,23 +413,39 @@
           tt.textContent = chu;
         }
         function duLieu() {
+          if (nn !== "py") return new URLSearchParams({ nn });
           const q = new URLSearchParams(new FormData(document.querySelector("#chay-thu form")));
           q.delete("algo"); q.delete("chay");
           if ($("mp-ham")?.value) q.set("ham", $("mp-ham").value);
           return q;
         }
+        // Đổi sang bản mã của thẻ vừa chọn; thẻ "Chương trình đầy đủ" không có mô phỏng riêng
+        function doiMa(id) {
+          if (id === nn || !["py", ...GHI_SAN].includes(id)) return false;
+          ma.querySelector(".dang-chay")?.classList.remove("dang-chay");
+          nn = id;
+          ma = $("ma-" + nn);
+          hienGhiSan();
+          return true;
+        }
+        function hienGhiSan() {
+          if ($("mp-ghi-san")) $("mp-ghi-san").hidden = nn === "py";
+          if ($("mp-khung-ham")) $("mp-khung-ham").hidden = nn !== "py";
+        }
+        let lanTai = 0;
         async function tai() {   // lấy các bước với dữ liệu đang có ở phần Chạy thử, dừng ở bước đầu tiên có hình
           dung();
           nut.disabled = $("mp-dieu-khien").disabled = true;
           $("mp-hinh").classList.add("dang-tai");
-          const q = duLieu(), khoaTai = q.toString(), som = window.traSom;
+          const q = duLieu(), khoaTai = q.toString(), som = nn === "py" && window.traSom, lan = ++lanTai;
           window.traSom = null;
           try {
             // trình duyệt có thể điền lại ô nhập cũ khi tải lại trang: khi đó kết quả xin sớm không còn đúng dữ liệu
-            const nguyen = !$("mp-ham")?.value && [...document.querySelector("#chay-thu form").elements].every((o) => !o.name || o.value === o.defaultValue);
+            const nguyen = som && !$("mp-ham")?.value && [...document.querySelector("#chay-thu form").elements].every((o) => !o.name || o.value === o.defaultValue);
             const daCo = nguyen && await som;
             const r = daCo && ![429, 503].includes(daCo.status) ? daCo : await API(nut.dataset.url, q);
             const kq = await r.json();
+            if (lan !== lanTai) return;                        // vừa chọn thẻ khác trong lúc tải
             if (!r.ok) loi({{ t("Lỗi")|tojson }} + ": " + kq.error);
             else if (!kq.steps.length) loi(kq.truncated ? {{ t("Chờ quá lâu mà hàm này chưa được gọi. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm khác.")|tojson }} : {{ t("Hàm này không được gọi với dữ liệu hiện tại. Hãy chọn hàm khác.")|tojson }});
             else {
@@ -438,6 +456,7 @@
               hien();
             }
           } catch {
+            if (lan !== lanTai) return;
             loi({{ t("Không tải được mô phỏng. Hãy thử lại.")|tojson }});
           }
           nut.disabled = false;
@@ -447,9 +466,11 @@
           if (hen) return dung();
           if (daTai !== duLieu().toString()) await tai();
           if (!buoc.length) return;
-          chonTab("py");
+          chonTab(nn);
           chay();
         });
+        document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => { if (doiMa(t.dataset.tab)) tai(); }));
+        hienGhiSan();
         $("mp-ham")?.addEventListener("change", tai);
         tai();
       })();

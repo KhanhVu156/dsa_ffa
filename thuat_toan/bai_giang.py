@@ -305,3 +305,9 @@ def ma_khac(khoa):
     """Các chương trình hoàn chỉnh của bài: {"bai": mã Python} hoặc {"c": mã} ở phần nhập môn, {"cpp": mã, "rs": mã} ở các chương sau."""
     tep = {id: Path(__file__).parent / "ma_khac" / f"{khoa}.{duoi}" for id, duoi in (("bai", "py"), ("c", "c"), ("cpp", "cpp"), ("rs", "rs"))}
     return {id: t.read_text(encoding="utf-8").rstrip() for id, t in tep.items() if t.exists()}
+
+
+def buoc_ghi_san(khoa):
+    """Các bước chạy đã ghi của chương trình C, C++, Rust: {"cpp": đường dẫn tệp .json.gz}. Tạo bằng cong_cu/ghi_buoc.py."""
+    tep = {nn: Path(__file__).parent / "buoc" / f"{khoa}.{nn}.json.gz" for nn in ("c", "cpp", "rs")}
+    return {nn: t for nn, t in tep.items() if t.exists()}
