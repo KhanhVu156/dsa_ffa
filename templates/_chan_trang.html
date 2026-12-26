@@ -1,6 +1,6 @@
 {# Chân trang dùng chung; đặt sau </main> #}
 <footer class="mx-auto mt-10 flex max-w-6xl flex-wrap justify-between gap-x-8 gap-y-3 border-t border-slate-200 px-4 py-8 text-sm text-slate-500 sm:px-6 dark:border-slate-800 dark:text-slate-400">
-  <p class="max-w-[68ch]">{{ t("Nội dung theo giáo trình INT1306 (PTIT), Algorithms Notes for Professionals và các sách ghi ở trang Tài liệu. Thực hiện") }}: {{ t("Vũ Duy Khánh") }}</p>
+  <p class="max-w-[68ch]">{{ t("Nội dung dựa trên giáo trình INT1306 (PTIT) và các sách ghi ở trang Tài liệu tham khảo. Thực hiện") }}: {{ t("Vũ Duy Khánh") }}</p>
   <nav class="flex flex-wrap gap-x-5 gap-y-1" aria-label="{{ t('Chân trang') }}">
     <a class="py-1 hover:underline" href="{{ url_for('bao_loi', trang=request.path ~ ('?algo=' ~ request.args.algo if request.args.algo else '')) }}">{{ t("Báo lỗi") }}</a>
     {% if co_tai_khoan %}<a class="py-1 hover:underline" href="{{ url_for('hoi_dap') }}">{{ t("Hỏi đáp") }}</a>{% endif %}

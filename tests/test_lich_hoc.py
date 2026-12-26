@@ -112,7 +112,7 @@ def test_email_nhac(nd, monkeypatch):
     monkeypatch.setattr(tai_khoan, "EMAIL_GUI", "a@b.c")
     monkeypatch.setattr(tai_khoan, "gui_email", lambda *a: thu.append(a))
     monkeypatch.setenv("DIA_CHI_WEB", "https://that.example/")
-    dau, hai = list(dict(lich_hoc.CHUONG)["Chương 7 · Cây"])[:2]
+    dau, hai = list(dict(lich_hoc.CHUONG_TAT)["Chương 7 · Cây"])[:2]
     c.post("/api/tien-trinh", json={dau: {"xong": True, "luc": 5}})
     c.get("/?lang=en")
     them(c, chuong="Chương 7 · Cây")
@@ -120,7 +120,7 @@ def test_email_nhac(nd, monkeypatch):
     lich_hoc.nhac(gui_nhac, lich_hoc.cua(tk["id"])[0]["bat_dau"])
     den, tieu_de, loi_dan, lien_ket, chan = thu[-1]
     assert (den, tieu_de) == (tk["email"], "Study reminder: Monday, 20:00") and "Next lesson:" in loi_dan
-    assert lien_ket == f"https://that.example/thuat-toan?algo={hai}&lang=en"
+    assert lien_ket == f"https://that.example/thuat-toan?lang=en&algo={hai}"
     assert chan[1].startswith("https://that.example/nhac-lich?ma=")
     may().post(chan[1].removeprefix("https://that.example"))
     assert not lich_hoc.dang_bat(tk["id"])

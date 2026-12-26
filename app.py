@@ -32,6 +32,7 @@ load_dotenv()
 import cong_dong
 import huong_dan
 import lich_hoc
+import mach_ic
 import tai_khoan
 import tinh_toan
 import van_hanh
@@ -39,7 +40,8 @@ from logic import (so_chinh_hop, liet_ke_chinh_hop,
                    liet_ke_chinh_hop_co_trace,
                    kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
                    lay_phan_tu_cua_trang)
-from thuat_toan import CHUONG, DANH_MUC
+from mon import CHUONG_TAT, KHOA_TIENG_ANH, MON, MON_CUA_BAI, MUC, TEN_TRANG
+from thuat_toan import DANH_MUC
 from thuat_toan import ctf
 from thuat_toan.bai_tap import BAI_TAP, BAI_THEO_NHOM, bo_test
 from thuat_toan.bai_tap_tt import BAI_THEO_BAI_HOC
@@ -49,6 +51,7 @@ from thuat_toan.cau_hoi import tao_cau_hoi
 from thuat_toan.dich import dich, dich_ma
 from thuat_toan.lo_trinh import CAN_HOC, LO_TRINH
 from thuat_toan.ma_gia import MA_GIA
+from tieng_anh_ky_su import BAI as TIENG_ANH
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 64 * 1024        # không trang nào cần gửi lên nhiều hơn
@@ -290,7 +293,7 @@ def nho_ngon_ngu(tra_loi):
 def ngu_canh_ngon_ngu():
     lang = ngon_ngu()
     doi = urlencode({**request.args, 'lang': 'vi' if lang == 'en' else 'en'})
-    return {'lang': lang, 't': lambda s: dich(s, lang), 'doi_ngon_ngu': lambda: f"{request.path}?{doi}"}
+    return {'lang': lang, 'ten_trang': TEN_TRANG, 'mon': MON, 'muc_hoc': muc_hoc, 't': lambda s: dich(s, lang), 'doi_ngon_ngu': lambda: f"{request.path}?{doi}"}
 
 # ==============================================================================
 # TÀI KHOẢN
@@ -546,8 +549,8 @@ def gui_nhac(buoi):
     luc = f"{dich(lich_hoc.THU[thu], lang)}, {gio}"
     with app.test_request_context():
         gui_hoac_in(buoi['email'], f"{dich('Nhắc lịch học', lang)}: {luc}",
-                    f"{dich('Buổi học của bạn (giờ Việt Nam):', lang)} {luc}. {dich('Bài kế tiếp:', lang)} {dich(DANH_MUC[khoa][0], lang)}",
-                    url_for('thuat_toan_khac', algo=khoa, lang=lang),
+                    f"{dich('Buổi học của bạn (giờ Việt Nam):', lang)} {luc}. {dich('Bài kế tiếp:', lang)} {dich(MUC[khoa][0], lang)}",
+                    url_for(MUC[khoa][2], lang=lang, **MUC[khoa][3]),
                     (dich('Tắt nhắc qua email', lang), duong_dan_nhac(buoi['nguoi_dung'], 0, lang)))
 
 def bao_loi_he_thong(chu):
@@ -667,14 +670,14 @@ def bang_xep_hang():
 @app.route('/hoi-dap', methods=['GET', 'POST'])
 def hoi_dap():
     bai, loi = request.values.get('bai', ''), None
-    if bai and not (bai in DANH_MUC or bai in BAI_TAP or bai in CTF):
+    if bai and bai not in MUC:
         abort(404)
     if request.method == 'POST':
         ma, loi = dang_bai(bai=bai)
         if ma:
             return redirect(url_for('chu_de', ma=ma))
     ds = cong_dong.cau_hoi(bai, min(max(0, request.args.get('truoc', 0, type=int)), 2 ** 31 - 1))
-    return render_template('hoi_dap.html', bai=bai, cau_hoi=ds, them=ds[-1]['id'] if len(ds) == cong_dong.MOI_TRANG else None, muc_hoc=muc_hoc,
+    return render_template('hoi_dap.html', bai=bai, cau_hoi=ds, them=ds[-1]['id'] if len(ds) == cong_dong.MOI_TRANG else None,
                            loi=loi, noi_dung=request.form.get('noi_dung', '')[:3000], gio=gio_viet_nam), 400 if loi else 200
 
 @app.route('/hoi-dap/<int:ma>', methods=['GET', 'POST'])
@@ -689,7 +692,7 @@ def chu_de(ma):
     ds = cong_dong.chu_de(ma)
     if not ds:
         abort(404)
-    return render_template('chu_de.html', ds=ds, ma=ma, muc_hoc=muc_hoc, loi=loi, noi_dung=request.form.get('noi_dung', '')[:3000], gio=gio_viet_nam,
+    return render_template('chu_de.html', ds=ds, ma=ma, loi=loi, noi_dung=request.form.get('noi_dung', '')[:3000], gio=gio_viet_nam,
                            quan_tri=la_quan_tri(nguoi_dung())), 400 if loi else 200
 
 def dang_bai(**them):
@@ -733,7 +736,7 @@ def trang_lich_hoc():
             return redirect(url_for('trang_lich_hoc'))
     return render_template('lich_hoc.html', trang='lich_hoc', buoi=lich_hoc.cua(uid), dang_bat=lich_hoc.dang_bat(uid), gui_duoc=gui_duoc,
                            loi=loi, lien_ket_tat=duong_dan_nhac(uid, 0, ngon_ngu()), thu_gio=lich_hoc.thu_gio, ten_thu=lich_hoc.THU,
-                           nhac_truoc=lich_hoc.NHAC_TRUOC, chuong=CHUONG), ma_loi if loi else 200
+                           nhac_truoc=lich_hoc.NHAC_TRUOC, chuong=CHUONG_TAT), ma_loi if loi else 200
 
 @app.route('/nhac-lich', methods=['GET', 'POST'])
 def nhac_lich():
@@ -757,15 +760,24 @@ def loi_khong_co_bai(khoa):
 
 def ngu_canh_danh_muc(khoa):
     """Biến mà _danh_muc.html cần để vẽ danh mục và đánh dấu mục đang chọn."""
-    return {"chuong": CHUONG, "danh_muc": DANH_MUC, "khoa": khoa,
-            "ten_chuong": next(ten for ten, dm in CHUONG if khoa in dm)}
+    ma = MON_CUA_BAI[khoa]
+    chuong = MON[ma][2]
+    thu_tu = [k for _, dm in chuong for k in dm]
+    i = thu_tu.index(khoa)
+    return {"trang": ma, "ma_mon": ma, "chuong": chuong, "danh_muc": DANH_MUC, "khoa": khoa, "ten_chuong": next(ten for ten, dm in chuong if khoa in dm),
+            "so_bai": i + 1, "tong_bai": len(thu_tu), "bai_truoc": thu_tu[i - 1] if i else None, "bai_sau": thu_tu[i + 1] if i + 1 < len(thu_tu) else None}
+
+@app.route('/<any("it", "an-ninh-mang", "electrical-engineering"):ma>')
+def trang_mon(ma):
+    return render_template('mon.html', trang=ma, ma=ma, lo_trinh=LO_TRINH, so_bai_tap=len(BAI_TAP), so_ctf=len(CTF),
+                           bai_tap_ic=mach_ic.BAI_TAP_IC, bai_theo_bai=mach_ic.BAI_TAP_THEO_BAI, chuong_ic=mach_ic.CHUONG_IC, muc=MUC_KHO)
 
 @app.route('/', methods=['GET'])
 def index():
     if 'n' in request.args:  # liên kết cũ /?n=..&k=.. từ khi trang chủ là trang chỉnh hợp
         return redirect(url_for('chinh_hop') + '?' + urlencode(list(request.args.items())))   # không đưa tham số lạ vào url_for
     khoa_mau = random.choice(list(DANH_MUC))
-    return render_template('index.html', chuong=CHUONG, danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP), so_ctf=len(CTF), lo_trinh=LO_TRINH)
+    return render_template('index.html', danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP), so_ctf=len(CTF), lo_trinh=LO_TRINH)
 
 @app.route('/chinh-hop', methods=['GET', 'POST'])
 def chinh_hop():
@@ -999,11 +1011,10 @@ def api_export():
 # ==============================================================================
 @app.route('/thuat-toan', methods=['GET'])
 def thuat_toan_khac():
-    thu_tu = list(DANH_MUC)
     khoa = request.args.get('algo')
     if khoa not in DANH_MUC:
-        khoa = thu_tu[0]
-    vi_tri, lang = thu_tu.index(khoa), ngon_ngu()
+        khoa = next(iter(DANH_MUC))
+    lang = ngon_ngu()
     ket_qua, error = None, None
     if request.args.get('chay') == '1':
         try:
@@ -1014,9 +1025,7 @@ def thuat_toan_khac():
                            bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=dich_ma(ma_nguon(DANH_MUC[khoa][4]), lang),
                            ma_khac=ma_khac(khoa), ghi_san=list(buoc_ghi_san(khoa)), bai_tap=BAI_TAP, bai_tap_cua_bai=BAI_THEO_BAI_HOC.get(khoa, []),
                            ctf={k: c for k, c in CTF.items() if c['bai'] == khoa}, muc=MUC_KHO, can_hoc=CAN_HOC.get(khoa, []),
-                           ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])], so_bai=vi_tri + 1,
-                           bai_truoc=thu_tu[vi_tri - 1] if vi_tri else None,
-                           bai_sau=thu_tu[vi_tri + 1] if vi_tri + 1 < len(thu_tu) else None,
+                           ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])],
                            url_trace=url_for('api_trace', khoa=khoa, **{'lang': lang} if lang != 'vi' else {}) + ''.join('&' + urlencode([c]) for c in tham_so(khoa)),
                            params=request.args, ket_qua=ket_qua, error=error)
 
@@ -1084,7 +1093,7 @@ MUC_KHO = {1: 'Dễ', 2: 'Trung bình', 3: 'Khó'}
 @app.route('/bai-tap')
 def danh_sach_bai_tap():
     return render_template('bai_tap.html', bai_tap=BAI_TAP, bai_theo_nhom=BAI_THEO_NHOM, muc=MUC_KHO,
-                           theo_chuong=[(ten, ds) for ten, dm in CHUONG if (ds := [k for b in dm for k in BAI_THEO_BAI_HOC.get(b, ())])])
+                           theo_chuong=[(ten, ds) for ten, dm in CHUONG_TAT if (ds := [k for b in dm for k in BAI_THEO_BAI_HOC.get(b, ())])])
 
 @app.route('/bai-tap/<khoa>')
 def trang_bai_tap(khoa):
@@ -1101,23 +1110,20 @@ def trang_bai_tap(khoa):
 # LỘ TRÌNH HỌC, BÁO LỖI, RIÊNG TƯ, TỆP CHO MÁY TÌM KIẾM
 # ==============================================================================
 def muc_hoc(khoa):
-    """(tên, loại, địa chỉ) của một mục trong lộ trình."""
-    if khoa in DANH_MUC:
-        return DANH_MUC[khoa][0], 'Bài học', url_for('thuat_toan_khac', algo=khoa)
-    if khoa in CTF:
-        return CTF[khoa]['ten'], 'CTF', url_for('trang_ctf', khoa=khoa)
-    return BAI_TAP[khoa]['ten'], 'Bài tập', url_for('trang_bai_tap', khoa=khoa)
+    """(tên, loại, địa chỉ) của một mục học được."""
+    ten, loai, trang, tham = MUC[khoa]
+    return ten, loai, url_for(trang, **tham)
 
 @app.route('/lo-trinh')
 def danh_sach_lo_trinh():
     lang = ngon_ngu()
-    return render_template('lo_trinh.html', lo_trinh=LO_TRINH, ten_bai={k: dich(v[0], lang) for k, v in DANH_MUC.items()})
+    return render_template('lo_trinh.html', lo_trinh=LO_TRINH, bai={k: (dich(MUC[k][0], lang), muc_hoc(k)[2]) for k in MON_CUA_BAI})
 
 @app.route('/lo-trinh/<ma>')
 def trang_lo_trinh(ma):
     if ma not in LO_TRINH:
         abort(404)
-    return render_template('lo_trinh_chi_tiet.html', ma=ma, di=LO_TRINH[ma], muc_hoc=muc_hoc)
+    return render_template('lo_trinh_chi_tiet.html', ma=ma, di=LO_TRINH[ma])
 
 @app.route('/bao-loi', methods=['GET', 'POST'])
 def bao_loi():
@@ -1167,8 +1173,8 @@ def robots():
 
 @app.route('/sitemap.xml')
 def sitemap():
-    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'cai_dat', 'tai_lieu', 'chinh_hop', 'rieng_tu')]
-    trang += [url_for('trang_lo_trinh', ma=m) for m in LO_TRINH] + [muc_hoc(k)[2] for ds in (DANH_MUC, BAI_TAP, CTF) for k in ds]
+    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'danh_sach_tieng_anh', 'cai_dat', 'tai_lieu', 'chinh_hop', 'rieng_tu')]
+    trang += [url_for('trang_mon', ma=m) for m in MON] + [url_for('trang_lo_trinh', ma=m) for m in LO_TRINH] + [muc_hoc(k)[2] for k in MUC]
     dong = ''.join(f'<url><loc>{escape(dia_chi_goc() + t)}</loc></url>\n' for t in trang)
     return Response(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{dong}</urlset>\n', mimetype='application/xml')
 
@@ -1214,6 +1220,59 @@ def api_ctf(khoa, viec):
     return jsonify({'dung': dung, **({'giai': dich(CTF[khoa]['giai'], ngon_ngu())} if dung else {})})
 
 # ==============================================================================
+# VI MẠCH: bài học có mạch chạy được, bài tập tính toán
+# ==============================================================================
+@app.template_filter('chi_so')
+def chi_so(s):
+    return mach_ic.chi_so(s)
+
+@app.route('/electrical-engineering/<khoa>')
+def bai_ic(khoa):
+    if khoa not in mach_ic.BAI_IC:
+        abort(404)
+    return render_template('mach_ic.html', bai=mach_ic.BAI_IC[khoa], bai_tap_ic=mach_ic.BAI_TAP_IC, bai_tap_cua_bai=mach_ic.BAI_TAP_THEO_BAI.get(khoa, []), muc=MUC_KHO, **ngu_canh_danh_muc(khoa))
+
+@app.route('/electrical-engineering/bai-tap/<khoa>')
+def bai_tap_ic(khoa):
+    if khoa not in mach_ic.BAI_TAP_IC:
+        abort(404)
+    hat = request.args.get('hat', type=int)
+    if hat is None or not 0 <= hat < 10 ** 6:
+        hat = random.randrange(10 ** 6)
+    thu_tu = list(mach_ic.BAI_TAP_IC)
+    i = thu_tu.index(khoa)
+    return render_template('mach_ic_bai_tap.html', trang='electrical-engineering', khoa=khoa, hat=hat, bai=mach_ic.BAI_TAP_IC[khoa], de=mach_ic.de_bai(khoa, hat, ngon_ngu()), hoc=mach_ic.BAI_IC, muc=MUC_KHO,
+                           bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
+
+@app.route('/api/electrical-engineering/<khoa>', methods=['POST'])
+def api_bai_tap_ic(khoa):
+    """dap: các câu trả lời; không có dap thì trả lời giải. Đề sinh lại từ hat nên máy chủ không lưu gì."""
+    if khoa not in mach_ic.BAI_TAP_IC:
+        return loi_khong_co_bai(khoa)
+    gui = request.get_json()
+    hat, dap = (gui.get('hat'), gui.get('dap')) if isinstance(gui, dict) else (None, None)
+    if type(hat) is not int or not 0 <= hat < 10 ** 6 or dap is not None and not (isinstance(dap, list) and all(isinstance(d, str) for d in dap)):
+        return jsonify({'error': 'Invalid input.'}), 400
+    return jsonify(mach_ic.cham(khoa, hat, dap, ngon_ngu()))
+
+# ==============================================================================
+# TIẾNG ANH CHO KĨ SƯ
+# ==============================================================================
+@app.route('/tieng-anh')
+def danh_sach_tieng_anh():
+    return render_template('tieng_anh.html', trang='tieng_anh', bai=TIENG_ANH, khoa_ta={k: m for m, k in KHOA_TIENG_ANH.items()})
+
+@app.route('/tieng-anh/<khoa>')
+def bai_tieng_anh(khoa):
+    if khoa not in TIENG_ANH:
+        abort(404)
+    thu_tu = list(TIENG_ANH)
+    i = thu_tu.index(khoa)
+    return render_template('tieng_anh_bai.html', trang='tieng_anh', khoa=next(m for m, k in KHOA_TIENG_ANH.items() if k == khoa), bai=TIENG_ANH[khoa], so_bai=i + 1, cac_bai=TIENG_ANH,
+                           tu=[(t, nghia if ngon_ngu() == 'vi' else '', dn, vd) for t, nghia, dn, vd in TIENG_ANH[khoa]['tu']],
+                           bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
+
+# ==============================================================================
 # TRA CỨU: CÀI ĐẶT MÔI TRƯỜNG, TÀI LIỆU THAM KHẢO
 # ==============================================================================
 @app.route('/cai-dat')
@@ -1226,8 +1285,8 @@ def cai_dat():
 
 @app.route('/tai-lieu')
 def tai_lieu():
-    return render_template('tai_lieu.html', sach=huong_dan.SACH, danh_muc=DANH_MUC, trang_chinh_thuc=huong_dan.TRANG_CHINH_THUC,
-                           bai_theo_sach={vt: [k for k, v in DANH_MUC.items() if vt in re.findall(r'\w+', v[2])]
+    return render_template('tai_lieu.html', sach=huong_dan.SACH, doc_tai=huong_dan.DOC_TAI, trang_chinh_thuc=huong_dan.TRANG_CHINH_THUC,
+                           bai_theo_sach={vt: [k for _, dm in CHUONG_TAT for k, v in dm.items() if vt in re.findall(r'\w+', v[2])]
                                           for nhom in huong_dan.SACH.values() for vt in nhom})
 
 @app.route('/api/exercises/<khoa>/tests')

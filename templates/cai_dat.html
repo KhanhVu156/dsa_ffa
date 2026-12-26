@@ -3,14 +3,14 @@
   {% macro ma(s) %}{% for p in t(s).split('`') %}{% if loop.index0 % 2 %}<code class="font-mono text-[0.92em] break-words text-slate-900 dark:text-white">{{ p }}</code>{% else %}{{ p }}{% endif %}{% endfor %}{% endmacro %}
   <head>
     {% include "_dau_html.html" %}
-    <title>{{ t("Cài đặt môi trường lập trình") }} · {{ t("Học thuật toán") }}</title>
+    <title>{{ t("Hướng dẫn cài đặt IDE và môi trường") }} · {{ ten_trang }}</title>
     <meta name="description" content="{{ t("Cài VS Code, trình biên dịch C/C++, Python, Miniconda, STM32 và ESP-IDF trên Windows, Ubuntu và macOS.") }}" />
   </head>
   <body>
     {% set trang = 'cai_dat' %}
     {% include "_dau_trang.html" %}
     <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Cài đặt môi trường lập trình") }}</h1>
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Hướng dẫn cài đặt IDE và môi trường") }}</h1>
       <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Chọn hệ điều hành của bạn, rồi chỉ cài những mục cần cho việc bạn định học.") }}</p>
 
       <nav class="tab-list" aria-label="{{ t('Hệ điều hành') }}">

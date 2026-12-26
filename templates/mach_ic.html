@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t(bai.ten) }} · {{ ten_trang }}</title>
+    <meta name="description" content="{{ t(bai.y[0])|truncate(200) }}" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    {% macro ds(ten, cac) %}<div><h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ ten }}</h2><ul class="mt-2 list-disc space-y-2 pl-5 leading-relaxed text-slate-700 dark:text-slate-300">{% for c in cac %}<li>{{ t(c)|chi_so }}</li>{% endfor %}</ul></div>{% endmacro %}
+    <div class="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      {% include "_danh_muc.html" %}
+      <main class="min-w-0 space-y-6">
+        <section class="card p-6">
+          <p class="mb-2"><span class="chip">{{ t(ten_chuong) }}</span></p>
+          <h1 class="text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(bai.ten) }}</h1>
+          <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t("Bài") }} {{ so_bai }}/{{ tong_bai }} · {{ t("Nguồn") }}: <a class="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 hover:decoration-current dark:text-slate-300 dark:decoration-slate-600" href="{{ url_for('tai_lieu') }}#{{ bai.nguon.split()[0] }}">{{ bai.nguon }}</a></p>
+          <div class="mt-5 max-w-[72ch] space-y-3 leading-relaxed text-slate-700 dark:text-slate-300">{% for c in bai.y %}<p>{{ t(c)|chi_so }}</p>{% endfor %}</div>
+        </section>
+
+        <section id="mo-phong" class="card p-6">
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Mạch chạy được") }}</h2>
+          <p class="mt-1 max-w-[72ch] text-sm text-slate-500 dark:text-slate-400">{{ t("Đổi giá trị linh kiện, bấm vào ô 0/1 của mạch số hoặc rê chuột trên đồ thị. Máy giải lại phương trình của mạch mỗi lần bạn đổi.") if khoa != 'ic_karnaugh' else t("Bấm vào ô để đổi giữa 0, 1 và X.") }}</p>
+          <div id="canh" class="mach mt-5"></div>
+          <div class="mt-6">{{ ds(t("Hãy thử"), bai.thu) }}</div>
+        </section>
+
+        <section class="card grid gap-x-12 gap-y-8 p-6 xl:grid-cols-2">
+          <div class="min-w-0"><h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Công thức") }}</h2>
+            <dl class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">{% for ct, chu in bai.cong_thuc %}<div class="py-2.5"><dt class="cong-thuc">{{ t(ct)|chi_so }}</dt><dd class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{{ t(chu)|chi_so }}</dd></div>{% endfor %}</dl></div>
+          <div class="min-w-0 space-y-8">
+            <div><h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Ví dụ bằng số") }}</h2>{% for c in bai.vi_du %}<p class="mt-2 leading-relaxed text-slate-700 dark:text-slate-300">{{ t(c)|chi_so }}</p>{% endfor %}</div>
+            {{ ds(t("Hay nhầm"), bai.sai) }}
+          </div>
+        </section>
+
+        {% if bai_tap_cua_bai %}
+        <section id="luyen-tap" class="card p-6">
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Tính thử") }}</h2>
+          <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">{% for k in bai_tap_cua_bai %}{% set b, url = bai_tap_ic[k], url_for('bai_tap_ic', khoa=k) %}{% include "_muc_bai.html" %}{% endfor %}</ul>
+        </section>
+        {% endif %}
+
+        <div class="text-center"><button type="button" id="nut-da-hoc" class="btn-control"><span data-chua="{{ khoa }}">{{ t("Đánh dấu đã học") }}</span><span data-xong="{{ khoa }}" hidden>✓ {{ t("Đã học") }} · {{ t("Bỏ đánh dấu") }}</span></button></div>
+        {% if co_tai_khoan %}<p class="text-center"><a class="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('hoi_dap', bai=khoa) }}">{{ t("Hỏi về bài này") }}</a></p>{% endif %}
+        <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
+          {% if bai_truoc %}<a href="{{ muc_hoc(bai_truoc)[2] }}" class="btn-control">← {{ t(muc_hoc(bai_truoc)[0]) }}</a>{% endif %}
+          {% if bai_sau %}<a href="{{ muc_hoc(bai_sau)[2] }}" class="btn-control btn-primary ml-auto">{{ t(muc_hoc(bai_sau)[0]) }} →</a>{% endif %}
+        </nav>
+      </main>
+    </div>
+    {% include "_chan_trang.html" %}
+    {% for tep in ('tien_trinh', 'mach', 'mach_ve', 'mach_bai') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% endfor %}
+    <script nonce="{{ g.nonce }}">
+      const KHOA = {{ khoa|tojson }};
+      localStorage.setItem("bai-gan-nhat", location.pathname);
+      document.getElementById("nut-da-hoc").addEventListener("click", () => tienTrinh.sua(KHOA, { xong: !tienTrinh.doc()[KHOA]?.xong }));
+      machVe.dung(document.getElementById("canh"), CANH[KHOA]);
+    </script>
+  </body>
+</html>

@@ -2,7 +2,7 @@
 <html lang="{{ lang }}">
   <head>
     {% include "_dau_html.html" %}
-    <title>{{ t("Tài liệu tham khảo") }} · {{ t("Học thuật toán") }}</title>
+    <title>{{ t("Tài liệu tham khảo") }} · {{ ten_trang }}</title>
     <meta name="description" content="{{ t("Các sách dùng để soạn bài học, viết tắt của chúng và những bài học dựa trên từng sách.") }}" />
   </head>
   <body>
@@ -19,11 +19,11 @@
           <li id="{{ vt }}" class="grid scroll-mt-44 sm:scroll-mt-28 grid-cols-[3rem_minmax(0,1fr)] border-b border-slate-200 py-4 target:bg-brand-50 dark:border-slate-800 dark:target:bg-brand-950/60">
             <span class="font-mono font-semibold text-brand-700 dark:text-brand-300">{{ vt }}</span>
             <div class="min-w-0">
-              <p class="font-medium text-slate-900 dark:text-white">{{ t(ten) }}</p>
+              <p class="font-medium text-slate-900 dark:text-white">{% if vt in doc_tai %}<a class="underline decoration-slate-400 underline-offset-4" href="{{ doc_tai[vt] }}" rel="noopener">{{ ten }}</a>{% else %}{{ t(ten) }}{% endif %}</p>
               {% if tac_gia or ghi_chu %}<p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{{ [tac_gia, t(ghi_chu)]|select|join(' · ') }}</p>{% endif %}
               <details class="mt-2 text-sm">
                 <summary class="cursor-pointer text-brand-700 dark:text-brand-300">{{ bai_theo_sach[vt]|length }} {{ t("bài học dùng sách này") }}</summary>
-                <ul class="mt-2 grid gap-x-8 sm:grid-cols-2">{% for k in bai_theo_sach[vt] %}<li><a class="block py-1 text-slate-700 hover:underline dark:text-slate-300" href="{{ url_for('thuat_toan_khac', algo=k) }}">{{ t(danh_muc[k][0]) }}</a></li>{% endfor %}</ul>
+                <ul class="mt-2 grid gap-x-8 sm:grid-cols-2">{% for k in bai_theo_sach[vt] %}<li><a class="block py-1 text-slate-700 hover:underline dark:text-slate-300" href="{{ muc_hoc(k)[2] }}">{{ t(muc_hoc(k)[0]) }}</a></li>{% endfor %}</ul>
               </details>
             </div>
           </li>
@@ -34,6 +34,10 @@
       <section class="mt-10">
         <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Bài tập lập trình") }}</h2>
         <p class="mt-3 border-t border-slate-200 pt-4 text-slate-700 dark:border-slate-800 dark:text-slate-300"><a class="font-medium text-slate-900 hover:underline dark:text-white" href="{{ url_for('danh_sach_bai_tap') }}">300 bài code thiếu nhi</a> · Dương Thiên Tứ</p>
+      </section>
+      <section class="mt-10">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Tiếng Anh cho kĩ sư") }}</h2>
+        <p class="mt-3 border-t border-slate-200 pt-4 text-slate-700 dark:border-slate-800 dark:text-slate-300"><a class="font-medium text-slate-900 hover:underline dark:text-white" href="{{ url_for('danh_sach_tieng_anh') }}">English For Mechanical Engineering And Materials Science</a> · {{ t("Chủ đề của 10 bài đầu; bài đọc và câu ví dụ được viết lại") }}</p>
       </section>
       <section id="trang-chinh-thuc" class="mt-10 scroll-mt-44 sm:scroll-mt-28">
         <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Trang chính thức của các công cụ") }}</h2>

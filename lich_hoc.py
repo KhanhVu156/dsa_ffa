@@ -10,7 +10,8 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import tai_khoan
-from thuat_toan import CHUONG, DANH_MUC
+from mon import CHUONG_TAT
+from thuat_toan import DANH_MUC
 
 TUAN = 7 * 86400
 MAX_BUOI = 14                                        # số buổi mỗi tuần của một tài khoản; Brevo miễn phí chỉ gửi 300 email/ngày
@@ -44,7 +45,7 @@ def them(uid, cac_thu, gio, truoc, chuong, lang):
         return 'Hãy chọn ít nhất một ngày trong tuần.'
     if not re.fullmatch(r'([01][0-9]|2[0-3]):[0-5][0-9]', gio):
         return 'Giờ học không hợp lệ.'
-    if truoc not in NHAC_TRUOC or chuong and chuong not in dict(CHUONG):
+    if truoc not in NHAC_TRUOC or chuong and chuong not in dict(CHUONG_TAT):
         return 'Dữ liệu không hợp lệ.'
     co, moi = cua(uid), {(thu, gio) for thu in cac_thu}
     if len({thu_gio(b) for b in co} | moi) > MAX_BUOI:
@@ -78,7 +79,7 @@ def dat_nhac(uid, bat):
 # ---------- Gửi nhắc ----------
 def bai_ke_tiep(tien_trinh, chuong):
     """Bài đầu tiên chưa học của chương (chuong rỗng: của cả danh mục); học hết rồi thì quay lại bài đầu."""
-    khoa = list(dict(CHUONG).get(chuong) or DANH_MUC)
+    khoa = list(dict(CHUONG_TAT).get(chuong) or DANH_MUC)
     return next((k for k in khoa if not tien_trinh.get(k, {}).get('xong')), khoa[0])
 
 

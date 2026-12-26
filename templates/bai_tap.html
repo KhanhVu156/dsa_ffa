@@ -2,11 +2,11 @@
 <html lang="{{ lang }}">
   <head>
     {% include "_dau_html.html" %}
-    <title>{{ t("Bài tập lập trình") }} · {{ t("Học thuật toán") }}</title>
+    <title>{{ t("Bài tập lập trình") }} · {{ ten_trang }}</title>
     <meta name="description" content="{{ bai_tap|length }} {{ t("bài tập lập trình có chấm tự động: chạy Python ngay trên trang hoặc dán output của chương trình viết bằng ngôn ngữ khác.") }}" />
   </head>
   <body>
-    {% set trang = 'bai_tap' %}
+    {% set trang = 'it' %}
     {% include "_dau_trang.html" %}
     <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Bài tập lập trình") }}</h1>

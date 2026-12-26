@@ -1,0 +1,147 @@
+# oa_vong_kin | Op-amp và mạch không đảo | The op amp and the noninverting amplifier | FR 1.2–1.3
+. Op-amp khuếch đại hiệu hai điện áp vào: vo = a(vP − vN). Độ lợi vòng hở a rất lớn, cỡ 100 000, nhưng thay đổi nhiều giữa các con chip. ||| An op amp amplifies the difference of its two inputs: vo = a(vP − vN). The open-loop gain a is very large, around 100,000, but it varies a lot from chip to chip.
+. Đưa một phần đầu ra về đầu vào đảo gọi là hồi tiếp âm. Đầu ra tự chỉnh cho tới khi vN gần bằng vP. Khi đó độ lợi do tỉ số hai điện trở quyết định, không phụ thuộc a nữa. ||| Feeding part of the output back to the inverting input is negative feedback. The output adjusts itself until vN is almost equal to vP. The gain is then set by a ratio of two resistors and no longer by a.
+. Vì a hữu hạn, luôn còn một sai lệch nhỏ vP − vN = vo/a. ||| Because a is finite, a small difference vP − vN = vo/a always remains.
+= A = (1 + R_2/R_1) / (1 + (1 + R_2/R_1)/a) | độ lợi vòng kín | closed-loop gain
+= A → 1 + R_2/R_1 | khi a rất lớn | when a is very large
+* vi = 1 V, R_1 = 2 kΩ, R_2 = 18 kΩ, độ lợi lý tưởng 10. Với a = 100: vo = 10/(1 + 0,1) = 9,09 V. Với a = 10 000: vo = 10/1,001 = 9,99 V. ||| vi = 1 V, R_1 = 2 kΩ, R_2 = 18 kΩ, ideal gain 10. With a = 100: vo = 10/(1 + 0.1) = 9.09 V. With a = 10,000: vo = 10/1.001 = 9.99 V.
+> Kéo a từ 10 lên 1 000 000. Độ lợi vòng kín tiến tới 1 + R2/R1 rồi đứng yên. ||| Slide a from 10 to 1,000,000. The closed-loop gain approaches 1 + R2/R1 and stops changing.
+> Tăng Vi tới khi đầu ra chạm 13 V. vN không còn bám Vi: hồi tiếp hết tác dụng. ||| Raise Vi until the output reaches 13 V. vN no longer follows Vi: feedback has lost control.
+! Quy tắc vP = vN chỉ đúng khi có hồi tiếp âm và đầu ra chưa bão hoà. ||| The rule vP = vN holds only with negative feedback and an unsaturated output.
+
+# oa_dao | Mạch khuếch đại đảo | The inverting amplifier | FR 1.3
+. Đầu vào không đảo nối đất nên vN cũng ở gần 0 V. Điểm này gọi là đất ảo: điện áp bằng 0 nhưng không có dòng chảy xuống đất. ||| The noninverting input is grounded, so vN also sits near 0 V. This point is called a virtual ground: its voltage is 0 but no current flows into ground there.
+. Dòng vi/R_1 chạy tới đất ảo rồi phải đi tiếp qua R_2, vì chân vào op-amp gần như không nhận dòng. Dòng đó tạo sụt áp trên R_2, nên vo ngược dấu với vi. ||| The current vi/R_1 reaches the virtual ground and has to go on through R_2, because the op amp input takes almost no current. It drops a voltage across R_2, so vo has the opposite sign to vi.
+= vo/vi = −R_2/R_1 | độ lợi | gain
+= R_i = R_1 | điện trở vào | input resistance
+= vo = −R_F(v_1/R_1 + v_2/R_2 + …) | mạch cộng nhiều tín hiệu | summing amplifier
+* vi đỉnh 0,5 V, R_1 = 10 kΩ, R_2 = 50 kΩ. Dòng đỉnh 0,5/10k = 50 µA. Đỉnh ra 50 µA · 50 kΩ = 2,5 V, ngược pha với vào. ||| vi peaks at 0.5 V, R_1 = 10 kΩ, R_2 = 50 kΩ. Peak current is 0.5/10k = 50 µA. The output peak is 50 µA · 50 kΩ = 2.5 V, in antiphase with the input.
+> Theo dõi các chấm dòng điện: chúng đi qua R1 rồi R2, không rẽ vào op-amp. ||| Follow the current dots: they pass R1, then R2, and never turn into the op amp input.
+> Tăng biên độ tới khi đầu ra bị xén, rồi nhìn vN. ||| Raise the amplitude until the output clips, then watch vN.
+! Điện trở vào chỉ bằng R1. Nguồn tín hiệu có điện trở trong lớn sẽ làm độ lợi giảm. ||| The input resistance is only R1. A source with a large internal resistance lowers the gain.
+
+# oa_hieu | Mạch khuếch đại hiệu và CMRR | Difference amplifier and CMRR | FR 2.4
+. Mạch này khuếch đại hiệu v_2 − v_1 và bỏ phần chung của hai tín hiệu. Phần chung gọi là điện áp đồng pha, thường là nhiễu điện lưới bám vào cả hai dây. ||| This circuit amplifies the difference v_2 − v_1 and rejects what the two signals share. The shared part is the common-mode voltage, often mains hum picked up by both wires.
+. Muốn triệt đồng pha hoàn toàn thì hai cặp điện trở phải cùng tỉ số. Lệch 1 % đã để lọt một phần đáng kể. Độ sai lệch được đo bằng tỉ số nén đồng pha CMRR. ||| Perfect rejection needs both resistor pairs to have the same ratio. A 1 % error already lets a noticeable part through. The common-mode rejection ratio, CMRR, measures this.
+= vo = (R_2/R_1)(v_2 − v_1) | khi hai cặp cùng tỉ số | when both pairs have equal ratios
+= A_cm ≈ R_2/(R_1 + R_2) · ε | một điện trở lệch tỉ lệ ε | one resistor off by a fraction ε
+= CMRR ≈ 20 log₁₀ |(1 + R_2/R_1)/ε| | tính bằng dB | in dB
+* R_1 = 10 kΩ, R_2 = 100 kΩ, ε = 0,4 %. A_cm = (100/110)·0,004 = 0,00364. Mức đồng pha 5 V làm đầu ra sai 18 mV. CMRR ≈ 20 log(11/0,004) = 68,8 dB. ||| R_1 = 10 kΩ, R_2 = 100 kΩ, ε = 0.4 %. A_cm = (100/110)·0.004 = 0.00364. A 5 V common-mode level shifts the output by 18 mV. CMRR ≈ 20 log(11/0.004) = 68.8 dB.
+> Giữ ε = 0 và đổi mức đồng pha: Vo đứng yên. Đặt ε = 1 % rồi làm lại. ||| Keep ε = 0 and move the common-mode level: Vo stays put. Set ε = 1 % and repeat.
+! Điện trở của nguồn tín hiệu cộng thêm vào R1 và làm lệch tỉ số. Nguồn không lý tưởng cần tầng đệm ở trước. ||| The source resistance adds to R1 and upsets the ratio. A non-ideal source needs a buffer in front.
+
+# oa_do_luong | Mạch khuếch đại đo lường | The instrumentation amplifier | FR 2.5
+. Ba op-amp ghép lại cho điện trở vào rất lớn, độ lợi chỉnh bằng một điện trở duy nhất R_G, và CMRR cao. Đây là mạch chuẩn cho cảm biến cầu, điện tim, cặp nhiệt điện. ||| Three op amps together give very high input resistance, a gain set by the single resistor R_G, and a high CMRR. It is the standard circuit for bridge sensors, ECG and thermocouples.
+. Nhờ đất ảo, toàn bộ v_2 − v_1 nằm trên R_G. Dòng qua R_G cũng chạy qua hai điện trở R_3, nên hiệu điện áp sau tầng một lớn gấp 1 + 2R_3/R_G lần. Phần đồng pha đi qua tầng một với độ lợi đúng bằng 1. ||| Because of the virtual short, all of v_2 − v_1 appears across R_G. The same current runs through both R_3 resistors, so the difference after stage one is 1 + 2R_3/R_G times larger. The common-mode part passes stage one with a gain of exactly 1.
+= A = (1 + 2R_3/R_G)(R_2/R_1) | mạch ba op-amp | three-op-amp circuit
+= vo = (1 + R_2/R_1)(v_2 − v_1) | mạch hai op-amp | two-op-amp circuit
+* R_3 = 50 kΩ, R_G = 1 kΩ, R_2 = R_1. A = 1 + 100 = 101. Tín hiệu 20 mV cho 2,02 V. ||| R_3 = 50 kΩ, R_G = 1 kΩ, R_2 = R_1. A = 1 + 100 = 101. A signal of 20 mV gives 2.02 V.
+> Kéo mức đồng pha từ −5 V tới 5 V: đầu ra gần như không đổi. ||| Move the common-mode level from −5 V to 5 V: the output hardly changes.
+> Giảm RG tới khi một op-amp tầng đầu bão hoà. Xem điện áp các nút a1, a2. ||| Lower RG until a first-stage op amp saturates. Check nodes a1 and a2.
+! Tầng một có thể bão hoà trước tầng hai, và đầu ra trông vẫn bình thường nhưng sai. ||| Stage one may saturate before stage two, and the output then looks normal but is wrong.
+
+# oa_tich_phan | Mạch tích phân và vi phân | Integrator and differentiator | FR 1.4, 3.2
+. Thay R_2 của mạch đảo bằng tụ điện. Dòng vào vi/R nạp tụ, nên điện áp ra là tích phân của điện áp vào theo thời gian. ||| Replace R_2 of the inverting amplifier by a capacitor. The input current vi/R charges it, so the output is the time integral of the input.
+. Đầu vào không đổi thì đầu ra là đường thẳng. Sóng vuông vào cho sóng tam giác ra. Đổi chỗ R và C ta được mạch vi phân. ||| A constant input gives a straight line. A square wave in gives a triangle wave out. Swap R and C and you get a differentiator.
+= vo(t) = −(1/RC)∫vi dt + vo(0) | mạch tích phân | integrator
+= |Δvo/Δt| = V_i/(RC) | độ dốc khi vi không đổi | slope for a constant input
+= vo = −RC · dvi/dt | mạch vi phân | differentiator
+* R = 10 kΩ, C = 10 nF, sóng vuông ±1 V, 1 kHz. Độ dốc 1/(10⁴·10⁻⁸) = 10 000 V/s. Trong nửa chu kì 0,5 ms đầu ra đi 5 V. ||| R = 10 kΩ, C = 10 nF, ±1 V square wave at 1 kHz. The slope is 1/(10⁴·10⁻⁸) = 10,000 V/s. In half a period, 0.5 ms, the output travels 5 V.
+> Tăng tần số gấp đôi: biên độ tam giác giảm một nửa, độ dốc giữ nguyên. ||| Double the frequency: the triangle halves in height, its slope stays the same.
+! Mạch tích phân thật trôi dần tới bão hoà vì điện áp lệch và dòng phân cực cũng bị tích phân. Cần một điện trở lớn song song với tụ. ||| A real integrator drifts into saturation because the offset voltage and bias current are integrated too. A large resistor in parallel with the capacitor is needed.
+
+# oa_loc1 | Bộ lọc bậc một | First-order filters | FR 3.2
+. Thêm tụ C song song với R_2 của mạch đảo. Ở tần số thấp tụ như hở mạch và độ lợi là R_2/R_1. Ở tần số cao tụ như nối tắt và tín hiệu giảm dần. ||| Add a capacitor C in parallel with R_2 of the inverting amplifier. At low frequency it acts as an open circuit and the gain is R_2/R_1. At high frequency it acts as a short and the signal fades.
+. Ở tần số cắt f_0, biên độ còn 70,7 % và công suất còn một nửa, tức giảm 3 dB. Qua đó độ lợi giảm 20 dB mỗi lần tần số tăng mười lần. ||| At the cutoff frequency f_0 the amplitude is 70.7 % and the power is one half, a drop of 3 dB. Beyond it the gain falls 20 dB for every tenfold increase in frequency.
+= f_0 = 1/(2πR_2·C) | tần số cắt | cutoff frequency
+= |H| = (R_2/R_1)/√(1 + (f/f_0)²) | độ lớn đáp ứng | magnitude response
+* R_1 = 10 kΩ, R_2 = 20 kΩ, C = 10 nF. f_0 = 1/(2π·2·10⁴·10⁻⁸) = 796 Hz. Ở 1 kHz: |H| = 2/√(1 + 1,257²) = 1,25. ||| R_1 = 10 kΩ, R_2 = 20 kΩ, C = 10 nF. f_0 = 1/(2π·2·10⁴·10⁻⁸) = 796 Hz. At 1 kHz: |H| = 2/√(1 + 1.257²) = 1.25.
+> Kéo tần số tín hiệu qua điểm cắt. Đầu ra nhỏ dần và trễ pha dần. ||| Move the signal frequency through the cutoff. The output shrinks and lags more and more.
+! Tần số cắt do R2 và C quyết định, không phải R1. Đổi R1 chỉ đổi độ lợi. ||| R2 and C set the cutoff, not R1. Changing R1 changes only the gain.
+
+# oa_loc2 | Bộ lọc bậc hai KRC | Second-order KRC filters | FR 3.5
+. Ghép hai khâu RC với một mạch khuếch đại có hồi tiếp dương qua tụ, ta được bộ lọc bậc hai dốc 40 dB mỗi decade mà không cần cuộn cảm. ||| Two RC sections and an amplifier with positive feedback through one capacitor make a second-order filter. It falls 40 dB per decade and needs no inductor.
+. Hệ số Q quyết định hình dạng quanh tần số cắt. Q = 0,707 cho đáp ứng phẳng nhất. Q lớn hơn thì có đỉnh cộng hưởng và đáp ứng bước bị rung. ||| Q sets the shape near the cutoff. Q = 0.707 gives the flattest response. A larger Q gives a resonance peak and ringing in the step response.
+= f_0 = 1/(2πRC), Q = 1/(3 − K) | hai R bằng nhau, hai C bằng nhau, độ lợi K | equal R, equal C, amplifier gain K
+= f_0 = 1/(2π√(mn)·RC), Q = √(mn)/(m + 1) | độ lợi 1, điện trở mR và R, tụ nC và C | unity gain, resistors mR and R, capacitors nC and C
+* Cần f_0 = 1 kHz, Q = 5, chọn C = 10 nF. R = 1/(2π·10³·10⁻⁸) = 15,9 kΩ. K = 3 − 1/5 = 2,8, nên R_B/R_A = 1,8. ||| Wanted: f_0 = 1 kHz, Q = 5, with C = 10 nF. R = 1/(2π·10³·10⁻⁸) = 15.9 kΩ. K = 3 − 1/5 = 2.8, so R_B/R_A = 1.8.
+> Đặt Q = 0,71 rồi tăng lên 8. So đáp ứng bước với đỉnh trên đồ thị tần số. ||| Set Q = 0.71 and raise it to 8. Compare the step response with the peak in the frequency plot.
+! K tới gần 3 thì mạch trở thành mạch dao động. Q lớn cũng rất nhạy với sai số điện trở. ||| As K approaches 3 the circuit turns into an oscillator. A large Q is also very sensitive to resistor tolerance.
+
+# oa_gbw | Tích độ lợi và băng thông | Gain-bandwidth product | FR 6.1–6.2
+. Độ lợi vòng hở của op-amp chỉ lớn ở tần số rất thấp, rồi giảm 20 dB mỗi decade. Nó bằng 1 ở tần số chuyển tiếp f_t. ||| The open-loop gain of an op amp is large only at very low frequency. It then falls 20 dB per decade and reaches 1 at the transition frequency f_t.
+. Hồi tiếp đổi độ lợi lấy băng thông. Độ lợi giảm mười lần thì băng thông rộng gấp mười lần. Tích của chúng không đổi và bằng f_t. ||| Feedback trades gain for bandwidth. Ten times less gain gives ten times more bandwidth. Their product is constant and equals f_t.
+= f_t = a_0·f_b | với độ lợi một chiều a_0 và cực f_b | with dc gain a_0 and pole f_b
+= f_B = f_t/A_0 | băng thông mạch không đảo có độ lợi A_0 | bandwidth of a noninverting amplifier of gain A_0
+= t_R = 0,35/f_B | thời gian lên của tín hiệu nhỏ | small-signal rise time
+* Op-amp có f_t = 1 MHz. Một tầng độ lợi 1000 chỉ rộng 1 kHz. Hai tầng 31,62 lần, mỗi tầng rộng 31,6 kHz, ghép lại rộng 31,6·√(√2 − 1) = 20,3 kHz: gấp hai mươi lần. ||| An op amp has f_t = 1 MHz. One stage with a gain of 1000 is only 1 kHz wide. Two stages of 31.62, each 31.6 kHz wide, together give 31.6·√(√2 − 1) = 20.3 kHz: twenty times wider.
+> Đổi độ lợi vòng kín và nhìn điểm fB trượt dọc đường vòng hở. ||| Change the closed-loop gain and watch point fB slide along the open-loop curve.
+! Với mạch đảo, A_0 trong công thức f_t/A_0 là 1 + R2/R1, không phải R2/R1. ||| For the inverting amplifier, the A_0 in f_t/A_0 is 1 + R2/R1, not R2/R1.
+
+# oa_slew | Tốc độ quét | Slew rate | FR 6.4
+. Đầu ra op-amp không đổi nhanh tuỳ ý. Dòng bên trong chip nạp tụ bù có giới hạn, nên tốc độ đổi lớn nhất là SR, tính bằng V/µs. ||| An op amp output cannot change arbitrarily fast. The internal current that charges the compensation capacitor is limited, so the highest rate of change is SR, in V/µs.
+. Giới hạn này khác với băng thông. Băng thông nói về tín hiệu nhỏ. Tốc độ quét nói về tín hiệu lớn và làm sóng sin biến thành sóng tam giác. ||| This limit is different from bandwidth. Bandwidth concerns small signals. Slew rate concerns large ones and turns a sine wave into a triangle.
+= |dvo/dt|_max = 2πf·V_om | độ dốc lớn nhất của sóng sin | steepest slope of a sine wave
+= f_max = SR/(2πV_om) | tần số lớn nhất không méo | highest undistorted frequency
+* Chip 741 có SR = 0,5 V/µs. Với biên độ 13 V: f_max = 0,5·10⁶/(2π·13) = 6,1 kHz, dù băng thông của nó là 1 MHz. ||| A 741 has SR = 0.5 V/µs. With an amplitude of 13 V: f_max = 0.5·10⁶/(2π·13) = 6.1 kHz, although its bandwidth is 1 MHz.
+> Giảm biên độ hoặc tần số cho tới khi đầu ra tròn trở lại. ||| Lower the amplitude or the frequency until the output is a sine again.
+! Kiểm tra cả hai giới hạn khi chọn op-amp: băng thông cho tín hiệu nhỏ, tốc độ quét cho biên độ lớn. ||| Check both limits when choosing an op amp: bandwidth for small signals, slew rate for large amplitudes.
+
+# oa_lech | Sai số một chiều | Dc errors | FR 5.2, 5.4
+. Op-amp thật có điện áp lệch V_OS cỡ vài µV tới vài mV, và chân vào cần dòng phân cực nhỏ. Cả hai tạo ra điện áp ở đầu ra ngay cả khi không có tín hiệu. ||| A real op amp has an offset voltage V_OS of a few µV to a few mV, and its inputs need a small bias current. Both produce an output voltage even without a signal.
+. Thêm điện trở R_p = R_1∥R_2 ở đầu vào không đảo thì ảnh hưởng của hai dòng phân cực triệt nhau. Chỉ còn dòng lệch I_OS, thường nhỏ hơn nhiều lần. ||| Adding R_p = R_1∥R_2 at the noninverting input makes the two bias currents cancel. Only the offset current I_OS is left, usually several times smaller.
+= E_O = (1 + R_2/R_1)·V_OS | do điện áp lệch | due to offset voltage
+= E_O = (1 + R_2/R_1)[(R_1∥R_2)·I_N − R_p·I_P] | do dòng vào | due to input currents
+* R_1 = 22 kΩ, R_2 = 2,2 MΩ, I_B = 80 nA, I_OS = 20 nA. Không có R_p: 101·21,8 kΩ·80 nA ≈ 176 mV. Có R_p: 101·21,8 kΩ·20 nA ≈ 44 mV. ||| R_1 = 22 kΩ, R_2 = 2.2 MΩ, I_B = 80 nA, I_OS = 20 nA. Without R_p: 101·21.8 kΩ·80 nA ≈ 176 mV. With R_p: 101·21.8 kΩ·20 nA ≈ 44 mV.
+> Đặt VOS = 0 rồi bật và tắt Rp. ||| Set VOS = 0, then switch Rp on and off.
+> Giảm cả R1 lẫn R2 mười lần: độ lợi giữ nguyên, sai số do dòng nhỏ đi mười lần. ||| Make both R1 and R2 ten times smaller: the gain stays, the current error becomes ten times smaller.
+! Hệ số nhân của V_OS là 1 + R2/R1 cho cả mạch đảo lẫn không đảo. ||| V_OS is multiplied by 1 + R2/R1 in the inverting circuit as well as the noninverting one.
+
+# oa_so_sanh | Mạch so sánh có trễ (Schmitt) | Comparators and the Schmitt trigger | FR 9.1, 9.3
+. Mạch so sánh cho đầu ra cao hoặc thấp tuỳ điện áp nào lớn hơn. Nếu tín hiệu có nhiễu, đầu ra giật nhiều lần quanh điểm chuyển. ||| A comparator gives a high or a low output depending on which voltage is larger. With a noisy signal the output chatters around the switching point.
+. Hồi tiếp dương tạo ra hai ngưỡng. Khi đầu ra đã lên cao, tín hiệu phải vượt ngưỡng trên mới đổi. Khi đã xuống thấp, tín hiệu phải tụt dưới ngưỡng dưới. Khoảng cách hai ngưỡng là độ rộng trễ. ||| Positive feedback creates two thresholds. With the output high, the signal must pass the upper one to switch it. With the output low, the signal must fall below the lower one. The gap between them is the hysteresis width.
+= V_TH = R_1/(R_1 + R_2)·V_OH | ngưỡng trên | upper threshold
+= V_TL = R_1/(R_1 + R_2)·V_OL | ngưỡng dưới | lower threshold
+* R_1 = 5 kΩ, R_2 = 8 kΩ, đầu ra ±13 V. Ngưỡng ±13·5/13 = ±5 V, độ rộng trễ 10 V. ||| R_1 = 5 kΩ, R_2 = 8 kΩ, output ±13 V. The thresholds are ±13·5/13 = ±5 V and the hysteresis is 10 V wide.
+> Tăng nhiễu và giảm R1: số lần đổi trạng thái tăng vọt khi độ rộng trễ nhỏ hơn nhiễu. ||| Raise the noise and lower R1: the number of transitions jumps once the hysteresis is narrower than the noise.
+! Trong mạch này vP khác vN. Quy tắc đất ảo không áp dụng cho hồi tiếp dương. ||| Here vP and vN differ. The virtual-short rule does not apply to positive feedback.
+
+# oa_chinh_luu | Chỉnh lưu chính xác | Precision rectifiers | FR 9.4
+. Đi-ốt silic cần khoảng 0,6 đến 0,7 V mới dẫn, nên không chỉnh lưu được tín hiệu nhỏ. Đặt đi-ốt vào trong vòng hồi tiếp, op-amp tự bù phần sụt áp đó. ||| A silicon diode needs about 0.6 to 0.7 V before it conducts, so it cannot rectify a small signal. Put the diode inside the feedback loop and the op amp makes up for the drop.
+. Khi vi > 0, đi-ốt dẫn, vòng kín và vo = vi. Khi vi < 0, đi-ốt tắt, vòng hở ra và điện trở tải kéo vo về 0. ||| When vi > 0 the diode conducts, the loop closes and vo = vi. When vi < 0 the diode is off, the loop opens and the load resistor pulls vo to 0.
+= vo = vi khi vi > 0; vo = 0 khi vi < 0 | nửa chu kì | half-wave
+= sụt áp hiệu dụng = V_D/a | nhỏ hơn sụt áp đi-ốt a lần | the diode drop divided by a
+* vi đỉnh 0,5 V. Mạch chính xác cho đỉnh ra 0,5 V. Chỉ có đi-ốt và tải 10 kΩ thì đỉnh ra khoảng 14 mV. ||| vi peaks at 0.5 V. The precision circuit gives a 0.5 V output peak. A diode alone with a 10 kΩ load gives about 14 mV.
+> Giảm biên độ xuống 0,05 V: mạch chính xác vẫn chạy, đi-ốt trần không cho gì. ||| Lower the amplitude to 0.05 V: the precision circuit still works, the bare diode gives nothing.
+! Khi vi < 0 op-amp bão hoà âm. Lúc vi đổi dấu, nó mất thời gian thoát ra, nên mạch này sai ở tần số cao. ||| While vi < 0 the op amp is saturated. When vi changes sign it needs time to recover, so this circuit fails at high frequency.
+
+# oa_555 | Mạch định thời 555 | The 555 timer | FR 10.3
+. Chip 555 có hai mạch so sánh ở VCC/3 và 2VCC/3, một chốt và một transistor xả. Tụ nạp tới 2VCC/3 thì xả, tụt tới VCC/3 thì nạp lại. ||| A 555 holds two comparators at VCC/3 and 2VCC/3, a latch and a discharge transistor. The capacitor charges to 2VCC/3, then discharges to VCC/3, and so on.
+. Tụ nạp qua R_A + R_B nhưng xả chỉ qua R_B, nên thời gian cao luôn dài hơn thời gian thấp. Hai ngưỡng cùng tỉ lệ với VCC nên tần số không phụ thuộc nguồn. ||| It charges through R_A + R_B and discharges through R_B only, so the high time is always longer than the low time. Both thresholds scale with VCC, so the frequency does not depend on the supply.
+= f_0 = 1,44/((R_A + 2R_B)·C) | tần số dao động | oscillation frequency
+= D = (R_A + R_B)/(R_A + 2R_B) | tỉ lệ thời gian cao | duty cycle
+= T = 1,10·R·C | bề rộng xung ở kiểu đơn ổn | pulse width in monostable mode
+* Cần 50 kHz, D = 75 %, C = 1 nF. R_A + 2R_B = 1,44/(5·10⁴·10⁻⁹) = 28,8 kΩ. R_B = (1 − D)·28,8 = 7,2 kΩ, R_A = 14,4 kΩ. ||| Wanted: 50 kHz, D = 75 %, with C = 1 nF. R_A + 2R_B = 1.44/(5·10⁴·10⁻⁹) = 28.8 kΩ. R_B = (1 − D)·28.8 = 7.2 kΩ and R_A = 14.4 kΩ.
+> Đổi VCC từ 5 V lên 15 V: sóng cao lên, chu kì giữ nguyên. ||| Change VCC from 5 V to 15 V: the wave grows taller, the period stays the same.
+! Mạch cơ bản không cho D = 50 % đúng. D gần 50 % khi R_B lớn hơn R_A nhiều. ||| The basic circuit cannot give exactly D = 50 %. D approaches 50 % when R_B is much larger than R_A.
+
+# oa_on_ap | Ổn áp tuyến tính và nguồn xung | Linear regulators and switching supplies | FR 11.4–11.6
+. Ổn áp tuyến tính là một mạch không đảo có đầu vào là điện áp chuẩn. Transistor công suất nằm trong vòng hồi tiếp và gánh phần chênh lệch V_I − V_O. ||| A linear regulator is a noninverting amplifier whose input is a reference voltage. The power transistor sits inside the loop and carries the difference V_I − V_O.
+. Phần chênh lệch đó biến thành nhiệt. Nguồn xung hạ áp bật tắt transistor thật nhanh rồi lọc bằng cuộn cảm và tụ, nên hao ít hơn nhiều. ||| That difference turns into heat. A step-down switching supply switches the transistor on and off quickly and filters with an inductor and a capacitor, so it wastes far less.
+= V_O = (1 + R_2/R_1)·V_REF | điện áp ra | output voltage
+= P_D = (V_I − V_O)·I_O | nhiệt trên transistor | heat in the transistor
+= T_J = T_A + θ_JA·P_D | nhiệt độ mối nối | junction temperature
+= V_O = D·V_I | nguồn xung hạ áp, dòng cuộn cảm liên tục | step-down converter, continuous inductor current
+* V_I = 12 V, V_O = 5 V, I_O = 0,5 A. P_D = 7·0,5 = 3,5 W. Với θ_JA = 20 °C/W ở 30 °C: T_J = 30 + 70 = 100 °C. Nguồn xung cho cùng điện áp cần D = 5/12 = 42 %. ||| V_I = 12 V, V_O = 5 V, I_O = 0.5 A. P_D = 7·0.5 = 3.5 W. With θ_JA = 20 °C/W at 30 °C: T_J = 30 + 70 = 100 °C. A switching supply needs D = 5/12 = 42 % for the same voltage.
+> Hạ VI tới gần VO: đầu ra bắt đầu tụt theo. ||| Lower VI towards VO: the output begins to fall with it.
+! Hiệu suất của ổn áp tuyến tính không thể vượt V_O/V_I, dù chip tốt tới đâu. ||| The efficiency of a linear regulator cannot exceed V_O/V_I, however good the chip is.
+
+# oa_dac | Biến đổi số sang tương tự | Digital-to-analog conversion | FR 12.1–12.2
+. Thang R-2R chỉ dùng hai giá trị điện trở. Nhìn từ mỗi nút về cuối thang, điện trở luôn như nhau, nên dòng chia đôi tại từng nút: I/2, I/4, I/8… ||| An R-2R ladder needs only two resistor values. Looking towards the end of the ladder from any node, the resistance is always the same, so the current halves at each node: I/2, I/4, I/8…
+. Mỗi bit gạt dòng của nhánh mình vào đất ảo của op-amp hoặc xuống đất. Tổng các dòng được đổi thành điện áp ra. ||| Each bit steers its branch current into the op amp's virtual ground or into real ground. The op amp turns the sum of the currents into the output voltage.
+= vo = −(R_f/R)·V_REF·D, D = b_1/2 + b_2/4 + … | đầu ra | output
+= 1 LSB = V_FS/2ⁿ | bước nhỏ nhất | smallest step
+= SNR = 6,02n + 1,76 dB | giới hạn do lượng tử hoá, tín hiệu sin hết thang | quantisation limit for a full-scale sine wave
+* Bốn bit, V_REF = 5 V, R_f = R, mã 1010. D = 1/2 + 1/8 = 0,625. vo = −3,125 V. Một LSB là 5/16 = 0,3125 V. Bộ 12 bit có SNR lý tưởng 74 dB. ||| Four bits, V_REF = 5 V, R_f = R, code 1010. D = 1/2 + 1/8 = 0.625. vo = −3.125 V. One LSB is 5/16 = 0.3125 V. A 12-bit converter has an ideal SNR of 74 dB.
+> Bật từng bit một và so bốn mức điện áp: mỗi bit bằng nửa bit trước. ||| Turn on one bit at a time and compare the four voltages: each bit gives half of the one before.
+! Mã lớn nhất cho 15/16 của thang đo, không phải đủ thang. ||| The largest code gives 15/16 of full scale, not full scale.

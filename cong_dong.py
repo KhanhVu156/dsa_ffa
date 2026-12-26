@@ -4,8 +4,7 @@ import time
 
 import tai_khoan
 from tai_khoan import _chay, tat_ca
-from thuat_toan import DANH_MUC
-from thuat_toan.bai_tap import BAI_TAP
+from mon import MUC
 from thuat_toan.ctf import CTF
 
 DIEM = {1: 10, 2: 20, 3: 30}                         # điểm theo mức khó
@@ -58,7 +57,7 @@ def viet(nd, noi_dung, bai='', cha=0):
         return None, 'Hãy xác minh email và đặt tên hiển thị trước khi đăng.'
     if not 10 <= len(noi_dung) <= 3000 or '\0' in noi_dung:
         return None, 'Nội dung dài từ 10 đến 3000 ký tự.'
-    if bai and bai not in DANH_MUC and bai not in BAI_TAP and bai not in CTF or cha and not chu_de(cha):
+    if bai and bai not in MUC or cha and not chu_de(cha):
         return None, 'Dữ liệu không hợp lệ.'
     if _chay('SELECT COUNT(*) AS so FROM bai_viet')['so'] >= MAX_BAI_VIET:
         return None, 'Phần hỏi đáp đã đầy. Hãy báo cho người quản trị.'

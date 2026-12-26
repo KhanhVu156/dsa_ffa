@@ -1,9 +1,9 @@
-{# Danh mục thuật toán dùng chung. Biến: chuong, danh_muc, khoa, ten_chuong #}
+{# Danh mục bài học của một môn. Biến: ma_mon, chuong, khoa, ten_chuong #}
       <!-- ============ DANH MỤC ============ -->
       <aside class="card relative max-h-80 self-start overflow-y-auto overscroll-contain p-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
         <div class="mb-3 flex items-baseline justify-between">
-          <h2 class="card-title mb-0">{{ t("Bài học") }}</h2>
-          <span class="text-xs text-slate-500 dark:text-slate-400"><span data-bai="{{ danh_muc|join(' ') }}">{{ danh_muc|length }}</span> {{ t("bài") }}</span>
+          <h2 class="card-title mb-0"><a class="hover:underline" href="{{ url_for('trang_mon', ma=ma_mon) }}">{{ t(mon[ma_mon][0]) }}</a></h2>
+          <span class="text-xs text-slate-500 dark:text-slate-400">{% set tat = chuong|map(attribute=1)|map('list')|sum(start=[]) %}<span data-bai="{{ tat|join(' ') }}">{{ tat|length }}</span> {{ t("bài") }}</span>
         </div>
         <label class="relative mb-3 block">
           <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">⌕</span>
@@ -26,7 +26,7 @@
                   {% set nn.nhom = v[1] %}
                   <div class="nhom-thuat-toan mt-2 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">{{ t(v[1]) }}</div>
                 {% endif %}
-                <a href="{{ url_for('thuat_toan_khac', algo=k) }}" class="algo-link {% if k == khoa %}active{% endif %}" data-tim="{{ (v[0] ~ ' ' ~ v[1] ~ ' ' ~ v[2] ~ (' ' ~ t(v[0]) ~ ' ' ~ t(v[1]) if lang != 'vi' else ''))|lower }}">{{ t(v[0]) }}<span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã học") }}</span></span></a>
+                <a href="{{ muc_hoc(k)[2] }}" class="algo-link {% if k == khoa %}active{% endif %}" data-tim="{{ (v[0] ~ ' ' ~ v[1] ~ ' ' ~ v[2] ~ (' ' ~ t(v[0]) ~ ' ' ~ t(v[1]) if lang != 'vi' else ''))|lower }}">{{ t(v[0]) }}<span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã học") }}</span></span></a>
               {% endfor %}
             </div>
           </details>

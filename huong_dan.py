@@ -264,6 +264,24 @@ SACH = {
         "HK": ("Hacking: Beginner to Expert Guide", "", ""),
         "EH": ("Certified Ethical Hacker v13", "EC-Council", "Giáo trình 20 module"),
     },
+    "Chuẩn bảo mật 2025–2026": {
+        "OW": ("OWASP Top 10:2025", "OWASP", ""),
+        "OA": ("OWASP Top 10 for Agentic Applications 2026", "OWASP GenAI Security Project", ""),
+        "NI": ("NIST SP 800-63B-4: Authentication and Authenticator Management", "NIST", "2025"),
+        "RF": ("RFC 9700: Best Current Practice for OAuth 2.0 Security", "IETF", "2025"),
+        "NQ": ("NIST IR 8547: Transition to Post-Quantum Cryptography Standards", "NIST", "2026"),
+    },
+    "Vi mạch và điện tử": {
+        "RL": ("Fundamentals of Logic Design", "Charles H. Roth, Larry L. Kinney", ""),
+        "FR": ("Design with Operational Amplifiers and Analog Integrated Circuits", "Sergio Franco", ""),
+        "RZ": ("Design of Analog CMOS Integrated Circuits", "Behzad Razavi", ""),
+    },
+}
+
+# các chuẩn đọc miễn phí trên mạng
+DOC_TAI = {
+    "OW": "https://top10.owasp.org/2025/", "OA": "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/",
+    "NI": "https://pages.nist.gov/800-63-4/sp800-63b.html", "RF": "https://www.rfc-editor.org/rfc/rfc9700.html", "NQ": "https://csrc.nist.gov/pubs/ir/8547/final",
 }
 
 TRANG_CHINH_THUC = [

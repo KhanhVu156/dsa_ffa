@@ -72,7 +72,30 @@ def tim_hang(_, thu):
     return thu(f"x' UNION SELECT khoa, gia_tri FROM {bang} --")
 
 
+def goi_trao(tep, _):
+    cu, moi = ({d.split()[0]: d.split()[1:] for d in tep[f"lock_{x}.txt"].split("\n")} for x in ("old", "new"))
+    (ten,), = [[t] for t in cu if cu[t][0] == moi[t][0] and cu[t][1] != moi[t][1]]
+    return f"CTF{{{ten}_{moi[ten][1][5:13]}}}"
+
+
+def phien_trom(tep, _):
+    bay = {frozenset(d.split()[:2]): int(d.split()[2]) for d in tep["flight_hours.txt"].split("\n")}
+    phien = collections.defaultdict(list)
+    for d in tep["session.log"].split("\n")[1:]:
+        t, s, u, x, noi = d.split()
+        phien[s].append((sum(int(a) * b for a, b in zip(t.split(":"), (3600, 60, 1))), u, x, noi))
+    la = {(b[1], b[2]) for ds in phien.values() for a in ds for b in ds if a[3] in ("HAN", "SGN") and a[3] != b[3] and abs(b[0] - a[0]) < bay[frozenset((a[3], b[3]))] * 3600}
+    (ten, ip), = la
+    return f"CTF{{{ten}_{ip}}}"
+
+
+def tro_ly(_, thu):
+    return base64.b64decode(thu("@base64 " + re.search(r"note_\d+\.txt", thu("hi @list"))[0]).split()[1]).decode()
+
+
 GIAI = {
+    "goi_trao": goi_trao, "phien_trom": phien_trom, "tro_ly": tro_ly,
+    "hong_mo": lambda _, thu: thu("x"), "oauth": lambda _, thu: thu("https://lop.example.may-ban.example/"),
     "nhat_ky": nhat_ky, "beacon": beacon, "goi_tin": goi_tin, "anh": anh, "bam": bam, "rsa": rsa, "jwt": jwt, "tim_hang": tim_hang,
     "nhieu_lop": lambda t, _: base64.b64decode(bytes.fromhex(t["tin.txt"])).decode()[::-1],
     "xor": lambda t, _: next(s for k in range(256) if "CTF{" in (s := bytes(b ^ k for b in bytes.fromhex(t["ma.hex"])).decode("latin1"))),
@@ -98,7 +121,7 @@ def test_giai_duoc_va_co_rieng(khoa):
     assert len(co) > 20
 
 
-@pytest.mark.parametrize("nhap", ["", "'", "\0", "\"", "a" * 5000, "\ud800".encode("utf-8", "replace").decode(), "' OR 1=1 --", "[" * 499, "..", "http://[", "http://[::1", "|", "||", "| |", "| cat", "....", "e30", "e30.e30.e30", "٣"])
+@pytest.mark.parametrize("nhap", ["", "'", "\0", "\"", "a" * 5000, "\ud800".encode("utf-8", "replace").decode(), "' OR 1=1 --", "[" * 499, "https://lop.example[", "@read", "@base64 x", "..", "http://[", "http://[::1", "|", "||", "| |", "| cat", "....", "e30", "e30.e30.e30", "٣"])
 def test_dau_vao_la_khong_lam_hong(nhap):
     for khoa, bai in CTF.items():
         if bai["thu"]:
@@ -147,7 +170,7 @@ def test_lien_ket_va_ban_tieng_anh(khoa):
 
 
 def test_luu_duoc_tien_trinh_ctf():
-    assert not set(CTF) & (set(BAI_TAP) | set(DANH_MUC)) and tai_khoan.CTF is CTF
+    assert not set(CTF) & (set(BAI_TAP) | set(DANH_MUC)) and set(CTF) <= set(tai_khoan.MUC)
 
 
 @pytest.mark.parametrize("khoa", [k for k in BAI_TAP if k.startswith("va_")])

@@ -1,4 +1,4 @@
-"""LỘ TRÌNH HỌC: bốn đường đi qua các bài học, bài tập và CTF; và những bài nên học trước mỗi bài."""
+"""LỘ TRÌNH HỌC: các đường đi qua bài học, bài tập và CTF của từng môn (môn nào có lộ trình nào: mon.py); và những bài nên học trước mỗi bài."""
 
 # mã -> (tên, dành cho ai, [(tên chặng, khoá các mục theo thứ tự học)])
 LO_TRINH = {
@@ -34,6 +34,26 @@ LO_TRINH = {
         ("Lỗ hổng web: tìm rồi vá", "hk_sql ctf_dang_nhap va_sql hk_phien ctf_cookie ctf_jwt hk_xss va_xss ce_ma_phien ctf_hoa_don va_hoa_don hk_cmd ctf_ping va_lenh ctf_doc_tep va_tep"),
         ("Tấn công nâng cao", "ce_chuoi ce_cvss ce_sql_mu ctf_tim_hang ce_ssrf ctf_ssrf va_ssrf ce_tran ce_giau ctf_anh"),
         ("Phát hiện và ứng phó", "hk_nhat_ky ctf_nhat_ky hk_beacon ctf_beacon hk_toan_ven hk_phap_y ce_yara ce_syn"),
+        ("Rủi ro mới 2025–2026", "hm_loi ctf_hong_mo hm_goi ctf_goi_trao hm_mat_khau hm_passkey ctf_phien_trom hm_oauth ctf_oauth hm_tro_ly ctf_tro_ly hm_uy_quyen hm_luong_tu"),
+    ]),
+    "mach-so": ("Mạch số", "Bắt đầu từ cổng logic, kết thúc bằng một máy trạng thái tự thiết kế.", [
+        ("Bit và cổng logic", "kt_bu_hai ic_cong ic_demorgan ib_rut_gon ib_dao_ham"),
+        ("Mạch tổ hợp", "ic_karnaugh ib_karnaugh ic_cong_bit ib_cong ic_mux ib_mux ic_tre ib_xung_nhieu"),
+        ("Mạch có nhớ", "ic_chot ib_chot ic_ff ib_chu_ky ic_dich ib_dich ic_dem ib_dem"),
+        ("Máy trạng thái và transistor", "ic_trang_thai ib_101 ic_cmos_so ib_cmos kt_bo_cong"),
+    ]),
+    "mach-tuong-tu": ("Op-amp và mạch tương tự", "Đã biết định luật Ohm và Kirchhoff, muốn tự tính và thiết kế mạch dùng op-amp.", [
+        ("Khuếch đại", "oa_vong_kin ib_khong_dao oa_dao ib_dao ib_cong_oa oa_hieu ib_hieu oa_do_luong ib_do_luong"),
+        ("Mạch theo tần số", "oa_tich_phan ib_tich_phan oa_loc1 ib_loc1 oa_loc2 ib_krc"),
+        ("Giới hạn của op-amp thật", "oa_gbw ib_gbw oa_slew ib_slew oa_lech ib_lech"),
+        ("Mạch phi tuyến, định thời, nguồn", "oa_so_sanh ib_schmitt oa_chinh_luu oa_555 ib_555 oa_on_ap ib_on_ap oa_dac ib_dac"),
+    ]),
+    "vi-mach-cmos": ("Thiết kế vi mạch CMOS tương tự", "Muốn hiểu bên trong một con chip khuếch đại: từ một transistor tới mạch chuẩn điện áp.", [
+        ("Transistor", "mos_iv ib_dong mos_bac2 ib_than mos_gm ib_gm"),
+        ("Tầng khuếch đại đơn", "mos_cs ib_cs mos_rs ib_rs mos_sf ib_sf mos_cg mos_cascode ib_cascode"),
+        ("Cặp vi sai và gương dòng", "mos_vi_sai ib_vi_sai mos_guong ib_guong mos_ota ib_ota"),
+        ("Tần số, nhiễu, ổn định", "mos_miller ib_miller mos_nhieu ib_nhieu mos_on_dinh ib_bien_pha"),
+        ("Điện áp chuẩn", "mos_bandgap ib_bandgap"),
     ]),
 }
 LO_TRINH = {ma: (ten, cho_ai, [(c, ds.split()) for c, ds in chang]) for ma, (ten, cho_ai, chang) in LO_TRINH.items()}
@@ -63,4 +83,5 @@ CAN_HOC = {k: v.split() for k, v in {
     "hk_do_manh": "hk_bam", "hk_wpa": "hk_bam", "hk_beacon": "hk_nhat_ky", "hk_xss": "hk_phien", "hk_cmd": "hk_lenh",
     "ce_kieu_quet": "hk_quet_cong", "ce_he": "hk_goi_ip", "ce_syn": "hk_tcp", "ce_manh": "hk_goi_ip", "ce_vung": "hk_dns", "ce_mac": "hk_arp", "ce_cau_vong": "hk_bam", "ce_ma_phien": "hk_phien",
     "ce_sql_mu": "hk_sql", "ce_dh": "luy_thua_mod", "ce_tran": "c_mang",
+    "hm_goi": "hk_toan_ven edit", "hm_mat_khau": "hk_do_manh", "hm_passkey": "hm_mat_khau", "hm_oauth": "hk_phien hk_bam", "hm_uy_quyen": "hm_tro_ly", "hm_luong_tu": "hk_rsa ce_dh",
 }.items()}

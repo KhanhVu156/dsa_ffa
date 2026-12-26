@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from app import app
-from tai_khoan import BAI_TAP as BAI_TAP_DUOC_LUU
+from mon import MUC
 from thuat_toan import DANH_MUC
 from thuat_toan.bai_tap import BAI_TAP, bo_test, chay_loi_giai
 from thuat_toan.dich import _VIET
@@ -200,7 +200,7 @@ def test_ma_nguoi_hoc_bi_cach_ly(c):
 
 
 def test_luu_duoc_tien_trinh_bai_tap():
-    assert BAI_TAP_DUOC_LUU is BAI_TAP and not set(BAI_TAP) & set(DANH_MUC)
+    assert set(BAI_TAP) <= set(MUC) and not set(BAI_TAP) & set(DANH_MUC)
 
 
 def test_trang_chu_hien_bai_ngau_nhien(c):

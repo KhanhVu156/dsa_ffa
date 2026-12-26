@@ -1972,6 +1972,64 @@ TRAO-KHOÁ(p, g)
     An tính k ← B^a mod p
     Bình tính k ← A^b mod p
     return k
+## hm_loi
+CHUYỂN-TIỀN(số dư, các bước)
+    trước ← bản sao của số dư
+    for mỗi bước (tài khoản, số tiền)
+        if gặp lỗi: return trước
+        số dư[tài khoản] ← số dư[tài khoản] + số tiền
+    return số dư
+## hm_goi
+SOÁT-GÓI(gói, đã duyệt)
+    if tên không có trong danh sách đã duyệt
+        if có tên đã duyệt cách đúng một lần sửa: báo tên nhái
+        else: báo chưa duyệt
+    else if phiên bản không phải một số cụ thể: báo chưa ghim
+    else if phiên bản này chưa duyệt: báo chưa duyệt
+    else if mã băm khác lúc duyệt: báo tệp bị đổi
+## hm_tro_ly
+TRỢ-LÝ(các việc, đã duyệt)
+    nhiễm ← sai
+    for mỗi việc theo thứ tự
+        if là đọc nguồn không phải người dùng: nhiễm ← đúng
+        else if nhiễm và công cụ làm thay đổi bên ngoài
+            if (công cụ, đối số) chưa được duyệt: dừng chờ người duyệt
+            else: chạy
+        else: chạy
+## hm_uy_quyen
+QUYỀN-HIỆU-LỰC(các tầng)
+    còn ← quyền của người dùng
+    for mỗi tầng bên dưới
+        ghi lại các quyền có trong còn mà tầng này không có
+        còn ← còn ∩ quyền của tầng
+    return còn
+## hm_passkey
+ĐĂNG-NHẬP-PASSKEY(trang đang mở, trang thật, thử thách)
+    khoá ← khoá trong máy có tên miền khớp trang đang mở
+    if không có khoá: return thất bại
+    chữ ký ← KÝ(khoá, thử thách và trang đang mở)
+    return chữ ký đúng với thử thách và trang thật
+## hm_mat_khau
+XÉT-MẬT-KHẨU(mật khẩu, danh sách cấm, một lớp)
+    chuẩn hoá Unicode mật khẩu
+    cần ← 15 nếu chỉ có một lớp, ngược lại 8
+    if độ dài < cần: return quá ngắn
+    if cả mật khẩu nằm trong danh sách cấm: return bị cấm
+    return nhận
+## hm_oauth
+CẤP-MÃ(nơi nhận, nơi đã đăng ký, thách)
+    if nơi nhận ≠ nơi đã đăng ký: return từ chối
+    lưu thách cùng với mã, gửi mã tới nơi nhận
+
+ĐỔI-MÃ(mã, bí mật)
+    if BASE64URL(SHA-256(bí mật)) ≠ thách đã lưu cùng mã: return từ chối
+    return token
+## hm_luong_tu
+XẾP-CHUYỂN-ĐỔI(các hệ thống, z)
+    for mỗi hệ thống dùng thuật toán khoá công khai cũ
+        if dùng để trao khoá: trễ ← x + y − z
+        else: trễ ← y − z
+    return các hệ thống xếp theo trễ giảm dần
 """
 
 MA_GIA = {}

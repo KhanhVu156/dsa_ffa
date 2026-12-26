@@ -22,7 +22,7 @@ import struct
 import urllib.parse
 
 from logic import liet_ke_chinh_hop, sinh_ke_tiep_chinh_hop_generator
-from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, hacking_ceh as ce, kien_truc as kien
+from . import an_bo_sung as an, ch0_python as p0, ch0_python_nc as pn, ch0_nhap_mon as c0, ch0_cpp as pp, ch1_co_ban as c1, ch2_sap_xep as c2, ch3_liet_ke as c3, hacking as hk, hacking_ceh as ce, hacking_moi as hm, kien_truc as kien
 from . import ch4_mo_hinh as c4, ch5_cau_truc as c5, ch6_do_thi as c6, ch7_cay as c7
 
 KIEM_TRA = collections.defaultdict(list)     # khoá -> [(mô tả, số lần thử, hàm(rng) -> bool)]
@@ -2704,3 +2704,94 @@ def _(r):
     A, B, k1, k2 = ce.trao_khoa(p, g, a, b)
     ka, kb, _, _ = ce.dung_giua(p, g, a, b, m)
     return k1 == k2 == pow(g, a * b, p) and (A, B) == (pow(g, a, p), pow(g, b, p)) and ka == pow(A, m, p) and kb == pow(B, m, p)
+
+
+# ---------- Hacking: rủi ro và chuẩn mới ----------
+@kt("hm_loi", "Hoàn lại thì tổng tiền không đổi dù lỗi ở bước nào; không hoàn lại thì mất đúng phần đã trừ")
+def _(r):
+    dau = {t: r.randint(0, 100) for t in "abcd"}
+    so, hong = r.randint(1, 50), r.randint(0, 2)
+    buoc = [("a", -so), (r.choice("bcd"), so)]
+    kin, xong = hm.chuyen_tien(dict(dau), buoc, hong, True)
+    ho, _ = hm.chuyen_tien(dict(dau), buoc, hong, False)
+    return (sum(kin.values()) == sum(dau.values()) and xong == (hong == 0) and (xong or kin == dau)
+            and sum(dau.values()) - sum(ho.values()) == (so if hong == 2 else 0)
+            and [hm.cho_vao(x, m) for x in (True, False, None) for m in (True, False)] == [True, True, False, False, True, False])
+
+
+@kt("hm_goi", "Khoảng cách tên khớp tìm kiếm vét cạn; mỗi kiểu sửa gói bị báo đúng loại", 60)
+def _(r):
+    a, b = xau(r, 4, "ab"), xau(r, 4, "ab")
+
+    def sua(s):
+        yield from (s[:i] + c + s[i:] for i in range(len(s) + 1) for c in "ab")
+        yield from (s[:i] + s[i + 1:] for i in range(len(s)))
+        yield from (s[:i] + c + s[i + 1:] for i in range(len(s)) for c in "ab")
+        yield from (s[:i] + s[i + 1] + s[i] + s[i + 2:] for i in range(len(s) - 1))
+    mot = set(sua(a))
+    duyet = {("express", "4.19.2"): "aa", ("lodash", "4.17.21"): "bb"}
+    goi = [("express", "4.19.2", "aa"), ("express", "4.19.2", "ab"), ("express", "^4.19.2", "aa"), ("express", "4.19.3", "aa"), (r.choice(["expres", "expresss", "exprses", "exprass"]), "4.19.2", "aa"), ("zzz", "1.0", "aa")]
+    d = hm.khoang_cach_ten(a, b)
+    return ((d == 0) == (a == b) and (d == 1) == (b in mot and a != b) and d == hm.khoang_cach_ten(b, a)
+            and hm.soat_goi(goi, duyet) == ["hợp lệ", "tệp bị đổi", "chưa ghim phiên bản", "chưa duyệt", "tên nhái express", "chưa duyệt"])
+
+
+@kt("hm_tro_ly", "Sau khi đọc nguồn lạ, không lời gọi nào có hại chạy được nếu chưa duyệt đúng đối số; việc khác vẫn chạy")
+def _(r):
+    cc = ["gui_thu", "xoa_tep", "chuyen_tien", "tom_tat", "mo_lich"]
+    viec = [("doc", r.choice(["nguoi_dung", "web", "email"])) if r.random() < .3 else ("goi", r.choice(cc), r.choice("xy")) for _ in range(8)]
+    duyet = {(c, d) for c in cc for d in "xy" if r.random() < .3}
+    kin, ho = hm.tro_ly(viec, duyet, True), hm.tro_ly(viec, duyet, False)
+    for i, v in enumerate(viec):
+        la = any(w[0] == "doc" and w[1] != "nguoi_dung" for w in viec[:i])
+        chan = v[0] == "goi" and la and v[1] in cc[:3] and v[1:] not in duyet
+        if kin[i] != ("đã đọc" if v[0] == "doc" else "chờ người duyệt" if chan else "cho chạy"):
+            return False
+    return "chờ người duyệt" not in ho
+
+
+@kt("hm_uy_quyen", "Quyền còn lại đúng bằng phần chung của mọi tầng; quyền mất ghi đúng tầng đầu tiên thiếu nó")
+def _(r):
+    tang = [(str(i), {q for q in "abcdef" if r.random() < .7}) for i in range(r.randint(1, 5))]
+    con, mat = hm.quyen_hieu_luc(tang)
+    dau = {q: next((ai for ai, s in tang if q not in s), None) for q in tang[0][1]}
+    return con == set.intersection(*(s for _, s in tang)) and mat == {q: ai for q, ai in dau.items() if ai}
+
+
+@kt("hm_passkey", "Không trang nào khác trang thật đăng nhập được, dù tên giống tới đâu")
+def _(r):
+    that = xau(r, 6, "abo", 3) + ".example"
+    gia = r.choice([that + ".xau.example", "x" + that, that.replace(".", "-") + ".example", "cu." + that, that[1:]])
+    kho = {that: b"k1", "khac.example": b"k2"}
+    kq = hm.dang_nhap_passkey(kho, that, gia, str(r.random()))
+    return hm.dang_nhap_passkey(kho, that, that, "1") == "vào được" and kq == ("máy chủ từ chối: sai trang" if gia.startswith("cu.") else "trình duyệt không thấy khoá")
+
+
+@kt("hm_mat_khau", "Đủ dài và không bị cấm thì nhận, bất kể loại ký tự; chữ có dấu gõ kiểu tổ hợp vẫn đếm đúng", 300)
+def _(r):
+    mk, mot = "".join(r.choice("aB1! é") for _ in range(r.randint(0, 20))), r.random() < .5
+    cam = {mk.lower()} if r.random() < .3 else {"khac"}
+    dung = "quá ngắn" if len(mk) < (15 if mot else 8) else "trong danh sách cấm" if mk.lower() in cam else "nhận"
+    return hm.xet_mat_khau(mk, cam, mot) == dung == hm.xet_mat_khau(mk.replace("é", "e\u0301"), cam, mot)
+
+
+@kt("hm_oauth", "PKCE ra đúng ví dụ trong RFC 7636; so cả chuỗi chỉ nhận một địa chỉ; bí mật khác thì không đổi được mã")
+def _(r):
+    dk, duoi = "https://app.example/ve", xau(r, 6, "a./?", 1)
+    bi_mat, trom = xau(r, 60, "abc-._~", 43), xau(r, 60, "abc-._~", 43)
+    thach = hm.pkce_s256(bi_mat)
+    return (hm.pkce_s256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" and len(thach) == 43
+            and hm.cap_ma(dk, dk, True) and not hm.cap_ma(dk, dk + duoi, True) and hm.cap_ma(dk, dk + duoi, False)
+            and hm.doi_ma(thach, bi_mat) and hm.doi_ma(thach, trom) == (trom == bi_mat))
+
+
+@kt("hm_luong_tu", "Thứ tự xếp khớp cách mô phỏng từng năm: dữ liệu tạo trước ngày chuyển xong còn phải giữ kín khi máy đã có")
+def _(r):
+    z = r.randint(1, 15)
+    he = [(f"h{i}", r.choice(["ECDH", "ECDSA", "AES-256"]), r.randint(0, 20), r.randint(0, 12)) for i in range(6)]
+    kq = hm.xep_chuyen_doi(he, 2026, 2026 + z)
+    tre = {}
+    for ten, tt, x, y in he:            # đếm số năm kể từ khi có máy mà hệ thống còn hại được
+        if tt != "AES-256":
+            tre[ten] = sum(nam < (y + x if tt == "ECDH" else y) for nam in range(z, 60))
+    return {t: max(0, k) for k, t, _ in kq} == tre and [k for k, *_ in kq] == sorted((k for k, *_ in kq), reverse=True)
