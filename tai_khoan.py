@@ -18,6 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from thuat_toan import DANH_MUC
 from thuat_toan.bai_tap import BAI_TAP
+from thuat_toan.ctf import CTF
 
 DATABASE = os.environ.get('DATABASE', 'history.db')
 DATABASE_URL = os.environ.get('DATABASE_URL')
@@ -148,7 +149,7 @@ def luu_tien_trinh(nd, moi):
     """Gộp như dongBo() trong static/js/tien_trinh.js: dấu đã học lấy lần bấm sau, điểm lấy bên làm nhiều câu hơn."""
     tt = json.loads(nd['tien_trinh'])
     for khoa, m in moi.items():
-        if khoa not in DANH_MUC and khoa not in BAI_TAP or not isinstance(m, dict):
+        if not (khoa in DANH_MUC or khoa in BAI_TAP or khoa in CTF) or not isinstance(m, dict):
             continue
         c = tt.setdefault(khoa, {})
         if _so(m.get('luc')) > c.get('luc', 0):

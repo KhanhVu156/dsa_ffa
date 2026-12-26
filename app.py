@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, jsonify, g, Response, redirect, url_for, session, abort
 import gzip
 import hashlib
+import hmac
 import ipaddress
 import json
 import random
@@ -32,7 +33,10 @@ from logic import (so_chinh_hop, liet_ke_chinh_hop,
                    kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
                    lay_phan_tu_cua_trang)
 from thuat_toan import CHUONG, DANH_MUC
+from thuat_toan import ctf
 from thuat_toan.bai_tap import BAI_TAP, BAI_THEO_NHOM, bo_test
+from thuat_toan.bai_tap_tt import BAI_THEO_BAI_HOC
+from thuat_toan.ctf import CTF, NHOM_CTF
 from thuat_toan.bai_giang import BAI_GIANG, cac_ham, ma_khac, ma_nguon
 from thuat_toan.cau_hoi import tao_cau_hoi
 from thuat_toan.dich import dich, dich_ma
@@ -512,7 +516,7 @@ def index():
     if 'n' in request.args:  # liên kết cũ /?n=..&k=.. từ khi trang chủ là trang chỉnh hợp
         return redirect(url_for('chinh_hop') + '?' + urlencode(list(request.args.items())))   # không đưa tham số lạ vào url_for
     khoa_mau = random.choice(list(DANH_MUC))
-    return render_template('index.html', chuong=CHUONG, danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP))
+    return render_template('index.html', chuong=CHUONG, danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP), so_ctf=len(CTF))
 
 @app.route('/chinh-hop', methods=['GET', 'POST'])
 def chinh_hop():
@@ -759,7 +763,8 @@ def thuat_toan_khac():
             error = dich(str(e), lang)
     return render_template("thuat_toan.html", **ngu_canh_danh_muc(khoa),
                            bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=dich_ma(ma_nguon(DANH_MUC[khoa][4]), lang),
-                           ma_khac=ma_khac(khoa),
+                           ma_khac=ma_khac(khoa), bai_tap=BAI_TAP, bai_tap_cua_bai=BAI_THEO_BAI_HOC.get(khoa, []),
+                           ctf={k: c for k, c in CTF.items() if c['bai'] == khoa}, muc=MUC_KHO,
                            ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])], so_bai=vi_tri + 1,
                            bai_truoc=thu_tu[vi_tri - 1] if vi_tri else None,
                            bai_sau=thu_tu[vi_tri + 1] if vi_tri + 1 < len(thu_tu) else None,
@@ -820,9 +825,12 @@ def api_trace(khoa):
 # ==============================================================================
 # BÀI TẬP TỰ CHẤM
 # ==============================================================================
+MUC_KHO = {1: 'Dễ', 2: 'Trung bình', 3: 'Khó'}
+
 @app.route('/bai-tap')
 def danh_sach_bai_tap():
-    return render_template('bai_tap.html', bai_tap=BAI_TAP, bai_theo_nhom=BAI_THEO_NHOM)
+    return render_template('bai_tap.html', bai_tap=BAI_TAP, bai_theo_nhom=BAI_THEO_NHOM, muc=MUC_KHO,
+                           theo_chuong=[(ten, ds) for ten, dm in CHUONG if (ds := [k for b in dm for k in BAI_THEO_BAI_HOC.get(b, ())])])
 
 @app.route('/bai-tap/<khoa>')
 def trang_bai_tap(khoa):
@@ -831,9 +839,48 @@ def trang_bai_tap(khoa):
     thu_tu = list(BAI_TAP)
     i, bai = thu_tu.index(khoa), BAI_TAP[khoa]
     return render_template('bai_tap_chi_tiet.html', khoa=khoa, bai=bai, bai_tap=BAI_TAP,
-                           ten_nhom=next(ten for ten, ds in BAI_THEO_NHOM if khoa in ds),
+                           ten_nhom=next((ten for ten, ds in BAI_THEO_NHOM if khoa in ds), None), muc=MUC_KHO, danh_muc=DANH_MUC,
                            loi_giai=dich_ma(bai['loi_giai'], ngon_ngu()),
                            bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
+
+# ==============================================================================
+# THỬ THÁCH CTF: dữ liệu và cờ riêng cho từng người, máy chủ không lưu gì
+# ==============================================================================
+def hat_ctf():
+    """Hạt sinh dữ liệu của người này. Trộn SECRET_KEY vì mã nguồn công khai: không có nó thì ai cũng tự tính được cờ."""
+    ai = session.get('uid') or session.setdefault('ctf', secrets.token_hex(8))
+    return hmac.new(app.secret_key.encode(), f'ctf:{ai}'.encode(), hashlib.sha256).hexdigest()
+
+@app.route('/ctf')
+def danh_sach_ctf():
+    return render_template('ctf.html', ctf=CTF, nhom=NHOM_CTF, muc=MUC_KHO, bai_tap=BAI_TAP, bai_va=[k for k in BAI_TAP if k.startswith('va_')])
+
+@app.route('/ctf/<khoa>')
+def trang_ctf(khoa):
+    if khoa not in CTF:
+        abort(404)
+    thu_tu, bai = list(CTF), CTF[khoa]
+    i = thu_tu.index(khoa)
+    tra_loi = app.make_response(render_template(
+        'ctf_chi_tiet.html', khoa=khoa, bai=bai, tep=ctf.du_lieu(khoa, hat_ctf())['tep'], nhom=NHOM_CTF, muc=MUC_KHO, ctf=CTF, bai_tap=BAI_TAP, danh_muc=DANH_MUC,
+        bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None))
+    tra_loi.headers['Cache-Control'] = 'no-store'
+    return tra_loi
+
+@app.route('/api/ctf/<khoa>/<any(co, thu):viec>', methods=['POST'])
+def api_ctf(khoa, viec):
+    """co: nộp cờ; thu: gửi một chuỗi vào ứng dụng giả lập của bài."""
+    if khoa not in CTF or viec == 'thu' and not CTF[khoa]['thu']:
+        return loi_khong_co_bai(khoa)
+    gui = request.get_json()
+    nhap = gui.get('nhap') if isinstance(gui, dict) else None
+    if not isinstance(nhap, str):
+        return jsonify({'error': 'Invalid input.'}), 400
+    nhap = nhap.encode('utf-8', 'replace').decode()     # JSON cho phép nửa cặp surrogate, thứ không mã hoá lại được
+    if viec == 'thu':
+        return jsonify({'ra': tinh(ctf.thu, khoa, hat_ctf(), nhap)})
+    dung = ctf.dung_co(khoa, hat_ctf(), nhap)
+    return jsonify({'dung': dung, **({'giai': dich(CTF[khoa]['giai'], ngon_ngu())} if dung else {})})
 
 # ==============================================================================
 # TRA CỨU: CÀI ĐẶT MÔI TRƯỜNG, TÀI LIỆU THAM KHẢO

@@ -2,7 +2,7 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Gồm **242 bài học**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 53 bài **Hacking** (Linux, mạng và bảo mật — mô phỏng, không công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **137 bài tập** tự viết mã, chấm ngay trên trình duyệt. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Gồm **242 bài học**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 53 bài **Hacking** (Linux, mạng và bảo mật — mô phỏng, không công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **213 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **16 thử thách CTF** trên ứng dụng giả lập. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 2842 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 3202 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -92,6 +92,9 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 ### 4. Bài tập tự viết mã (trang `/bai-tap`)
 
+- 70 bài gắn với từng bài học thuật toán: có mức khó, hai gợi ý, liên kết hai chiều với bài học.
+- 6 bài vá lỗ hổng: sửa một chương trình có sẵn lỗi (SQL injection, thoát thư mục, XSS, tiêm lệnh, IDOR, SSRF).
+- **CTF (`/ctf`):** 16 thử thách đọc nhật ký, mật mã và ứng dụng web giả lập; dữ liệu và cờ sinh riêng cho từng người từ `SECRET_KEY`, máy chủ không lưu gì.
 - 137 bài từ "300 bài code thiếu nhi", mỗi bài có đề, mô tả input/output, ví dụ và bộ test ngẫu nhiên.
 - **Viết Python tại chỗ:** Mã chạy ngay trong trình duyệt bằng Pyodide (Web Worker riêng, có giới hạn thời gian), không gửi lên máy chủ. Lần đầu cần tải khoảng 10 MB từ mạng.
 - **Ngôn ngữ khác:** Lấy bộ input của trang, chạy trên máy của bạn rồi dán output vào để so. Trang chỉ ra dòng sai đầu tiên.
@@ -198,6 +201,7 @@ chinh_hop_app/
 │   ├── _danh_muc.html          # Danh mục thuật toán dùng chung (thanh bên)
 │   ├── index.html              # Trang giới thiệu (landing page)
 │   ├── bai_tap.html, bai_tap_chi_tiet.html  # Danh sách bài tập, trang làm bài
+│   ├── ctf.html, ctf_chi_tiet.html  # Danh sách CTF, trang làm CTF
 │   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
 │   ├── cai_dat.html, tai_lieu.html  # Cài đặt môi trường, tài liệu tham khảo
 │   ├── tai_khoan.html          # Đăng ký, đăng nhập, quên và đặt lại mật khẩu
@@ -215,7 +219,9 @@ chinh_hop_app/
 │   ├── cau_hoi.py              # Tạo câu hỏi luyện tập ngẫu nhiên cho từng bài
 │   ├── kiem_tra.py             # Kiểm tra tính đúng: đối chiếu với vét cạn / thư viện chuẩn
 │   ├── _chung.py               # Đọc & kiểm tra tham số từ web
-│   ├── bai_tap.py              # 137 bài tập: đề, lời giải mẫu, bộ sinh test
+│   ├── bai_tap.py              # 137 bài tập nhập môn: đề, lời giải mẫu, bộ sinh test
+│   ├── bai_tap_tt.py           # 70 bài theo từng thuật toán, 6 bài vá lỗ hổng
+│   ├── ctf.py                  # 16 thử thách CTF giả lập trong bộ nhớ
 │   ├── ch0_python.py, ch0_nhap_mon.py  # Nhập môn Python và C
 │   ├── ch0_python_nc.py, ch0_cpp.py    # Python nâng cao và C++ hiện đại
 │   ├── kien_truc.py            # Kiến trúc máy tính
@@ -230,6 +236,7 @@ chinh_hop_app/
 │   ├── test_ch1_co_ban.py … test_ch7_cay.py, test_an_bo_sung.py
 │   ├── test_ma_khac.py         # Chạy bản C++, Rust, C và chương trình Python đầy đủ
 │   ├── test_bai_tap.py         # Bài tập: ví dụ, lời giải độc lập, trang, bộ so output
+│   ├── test_bai_tap_tt.py, test_ctf.py  # Bài theo thuật toán (đối chiếu vét cạn), CTF và bài vá
 │   ├── test_tieng_anh_va_hinh.py  # Bản tiếng Anh và dữ liệu mô hình 2D
 │   ├── test_trang_chinh.py     # Trang chủ và trang chỉnh hợp
 │   ├── test_tien_trinh.py      # Lưu tiến trình học (cần Node.js)
@@ -312,7 +319,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (242 bài học, 137 bài tập, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (242 bài học, 213 bài tập, 16 CTF, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q

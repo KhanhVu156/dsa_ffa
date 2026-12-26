@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t(bai.ten) }} · {{ t("Thử thách CTF") }}</title>
+  </head>
+  <body>
+    {% set trang = 'ctf' %}
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+      <section class="card p-6">
+        <p class="text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('danh_sach_ctf') }}">← {{ t("Tất cả thử thách") }}</a></p>
+        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(bai.ten) }} <span data-xong="{{ khoa }}" class="text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã làm đúng") }}</span></span></h1>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t(nhom[bai.nhom]) }} · {{ t("Độ khó") }}: {{ t(muc[bai.muc]) }} · {{ t("Bài học liên quan") }}: <a class="font-medium text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('thuat_toan_khac', algo=bai.bai) }}">{{ t(danh_muc[bai.bai][0]) }}</a></p>
+        <p class="mt-5 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai.de) }}</p>
+        {% for ten, noi_dung in tep %}
+        <div class="mt-5 min-w-0">
+          <div class="flex items-center justify-between gap-3"><p class="label font-mono">{{ ten }}</p><button type="button" data-chep class="btn-control min-h-9 px-3 py-1.5">{{ t("Chép") }}</button></div>
+          <pre tabindex="0" class="ma-khoi mt-2 max-h-80">{{ "\n" ~ noi_dung }}</pre>
+        </div>
+        {% endfor %}
+        {% for g in bai.goi_y %}
+        <details class="mt-4"><summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">{{ t("Gợi ý") }} {{ loop.index }}</summary><p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t(g) }}</p></details>
+        {% endfor %}
+      </section>
+
+      {% if bai.o_nhap %}
+      <section class="card p-6">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Ứng dụng giả lập") }}</h2>
+        <form id="ung-dung" class="mt-3">
+          <label class="label" for="nhap">{{ t(bai.o_nhap) }}</label>
+          <div class="flex flex-wrap gap-3"><input id="nhap" class="field min-w-0 flex-1 font-mono" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" /><button class="btn-control btn-primary">{{ t("Gửi") }}</button></div>
+        </form>
+        <div role="status" aria-live="polite"><pre id="tra-loi" tabindex="0" class="ma-khoi mt-4 max-h-80 break-all whitespace-pre-wrap" hidden></pre></div>
+      </section>
+      {% endif %}
+
+      {% if tep %}
+      <details class="card p-6">
+        <summary class="cursor-pointer font-semibold text-slate-900 dark:text-white">{{ t("Viết Python tại đây") }}</summary>
+        <label class="label mt-4" for="ma">{{ t("Mã Python của bạn") }}</label>
+        <textarea id="ma" class="field font-mono text-[13px] leading-relaxed" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="ma-ghi-chu">{{ "\n" }}print(TEP["{{ tep[0][0] }}"][:300])</textarea>
+        <p id="ma-ghi-chu" class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Từ điển TEP chứa nội dung các tệp ở trên, khoá là tên tệp. Mã chạy trong trình duyệt của bạn; lần chạy đầu cần tải khoảng 10 MB. Nhấn Esc rồi Tab để rời ô soạn mã.") }}</p>
+        <button type="button" id="chay" class="btn-control mt-3">{{ t("Chạy") }}</button>
+        <p id="trang-thai" role="status" class="mt-3 text-sm font-medium text-slate-900 dark:text-white"></p>
+        <pre id="ra" tabindex="0" class="ma-khoi mt-3 max-h-80 break-all whitespace-pre-wrap" hidden></pre>
+      </details>
+      {% endif %}
+
+      <section class="card p-6">
+        <form id="nop-co">
+          <label class="label" for="co">{{ t("Cờ bạn tìm được") }}</label>
+          <div class="flex flex-wrap gap-3"><input id="co" class="field min-w-0 flex-1 font-mono" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="CTF{...}" required /><button class="btn-control btn-primary">{{ t("Nộp cờ") }}</button></div>
+        </form>
+        <div id="ket-qua" role="status" aria-live="polite" class="mt-4 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300"></div>
+        {% if bai.va %}<p id="bai-va" class="mt-3" hidden><a class="btn-control" href="{{ url_for('trang_bai_tap', khoa=bai.va) }}">{{ t("Giờ hãy vá nó") }}: {{ t(bai_tap[bai.va].ten) }} →</a></p>{% endif %}
+      </section>
+
+      <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
+        {% if bai_truoc %}<a href="{{ url_for('trang_ctf', khoa=bai_truoc) }}" class="btn-control">← {{ t(ctf[bai_truoc].ten) }}</a>{% endif %}
+        {% if bai_sau %}<a href="{{ url_for('trang_ctf', khoa=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ t(ctf[bai_sau].ten) }} →</a>{% endif %}
+      </nav>
+    </main>
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/cham_bai.js') }}"></script>
+    <script nonce="{{ g.nonce }}">
+      (() => {
+        const $ = (id) => document.getElementById(id), KHOA = {{ khoa|tojson }}, TEP = {{ dict(tep)|tojson }};
+        const chu = {{ {'hongTai': t("Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại."), 'quaLau': t("Chạy quá 5 giây nên đã bị dừng. Hãy xem lại các vòng lặp."), 'dangTai': t("Đang tải Python, lần đầu có thể mất nửa phút…"),
+          'dangChay': t("Đang chạy…"), 'coLoi': t("chương trình bị lỗi"), 'chayXong': t("Đã chạy xong."), 'daChep': t("Đã chép"), 'sai': t("Chưa đúng. Hãy kiểm tra cả phần CTF{ } và khoảng trắng."), 'hongMang': t("Không gửi được. Hãy thử lại.")}|tojson }};
+        async function gui(url, nhap) {
+          const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nhap }) }).catch(() => null);
+          const kq = await r?.json().catch(() => null);
+          return kq ?? { error: chu.hongMang };
+        }
+        const guiMau = (id, viec) => $(id)?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const nut = e.target.querySelector("button");
+          nut.disabled = true;
+          try { await viec(); } finally { nut.disabled = false; }
+        });
+        guiMau("ung-dung", async () => {
+          const kq = await gui({{ url_for('api_ctf', khoa=khoa, viec='thu', lang=lang)|tojson }}, $("nhap").value);
+          $("tra-loi").hidden = false;
+          $("tra-loi").textContent = kq.error ?? kq.ra;
+        });
+        guiMau("nop-co", async () => {
+          const kq = await gui({{ url_for('api_ctf', khoa=khoa, viec='co', lang=lang)|tojson }}, $("co").value);
+          $("ket-qua").textContent = kq.error ?? (kq.dung ? "✓ " + kq.giai : chu.sai);
+          if (!kq.dung) return;
+          tienTrinh.sua(KHOA, { xong: true });
+          if ($("bai-va")) $("bai-va").hidden = false;
+        });
+        document.querySelectorAll("[data-chep]").forEach((n) => n.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(n.parentElement.nextElementSibling.textContent);
+          n.textContent = chu.daChep;
+        }));
+        if (!$("ma")) return;
+        const { o, chay, daMo } = oPython({ khoa: KHOA, urlWorker: {{ url_for('static', filename='js/chay_python.js')|tojson }}, chu });
+        $("chay").addEventListener("click", async () => {
+          $("chay").disabled = true;
+          $("trang-thai").textContent = daMo() ? chu.dangChay : chu.dangTai;
+          try {
+            await chay(o.value, [""], (_, { ra, loi }) => {
+              $("trang-thai").textContent = loi ? chu.coLoi : chu.chayXong;
+              $("ra").hidden = false;
+              $("ra").textContent = ra + loi;
+            }, TEP);
+          } catch (e) { $("trang-thai").textContent = e.message; }
+          $("chay").disabled = false;
+        });
+      })();
+    </script>
+  </body>
+</html>

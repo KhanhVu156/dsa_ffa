@@ -22,38 +22,11 @@ const chamBai = (() => {
   return { soSanh };
 })();
 
-function trangBaiTap({ khoa, url, urlWorker, chu }) {
-  const $ = (id) => document.getElementById(id), HAN = 5000;
-  const the = (ten, lop, ...con) => { const e = document.createElement(ten); e.className = lop; e.append(...con); return e; };
-  const khoi = (ten, s) => the("div", "min-w-0", the("p", "label", ten), the("pre", "ma-khoi max-h-60", s === "" ? "∅" : s));
-
-  // ---------- Hai cách làm ----------
-  const nut = [...document.querySelectorAll("[data-cach]")];
-  const chon = (n) => nut.forEach((x) => {
-    x.setAttribute("aria-selected", x === n);
-    x.tabIndex = x === n ? 0 : -1;
-    $(x.getAttribute("aria-controls")).hidden = x !== n;
-  });
-  nut.forEach((n, i) => {
-    n.addEventListener("click", () => chon(n));
-    n.addEventListener("keydown", (e) => {
-      if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-      const m = nut[(i + 1) % nut.length];
-      m.focus();
-      chon(m);
-    });
-  });
-
-  async function layTest() {
-    const r = await fetch(url);
-    const kq = await r.json();
-    if (!r.ok) throw new Error(kq.error);
-    return kq;
-  }
-
-  // ---------- Python ----------
-  const o = $("ma"), nhap = "nhap-" + khoa;
-  try { o.value = localStorage.getItem(nhap) ?? ""; } catch {}
+// Ô soạn mã #ma (nhớ bản nháp) và máy chạy Python trong Web Worker; dùng ở trang bài tập và trang CTF
+function oPython({ khoa, urlWorker, chu }) {
+  const o = document.getElementById("ma"), HAN = 5000, nhap = "nhap-" + khoa;
+  try { o.value = localStorage.getItem(nhap) ?? o.defaultValue; } catch {}
+  document.getElementById("ma-lai")?.addEventListener("click", () => { o.value = o.defaultValue; o.dispatchEvent(new Event("input")); });
   o.addEventListener("input", () => { try { localStorage.setItem(nhap, o.value); } catch {} });
   let thoat = false;                       // Esc rồi Tab để rời ô soạn mã bằng bàn phím
   o.addEventListener("keydown", (e) => {
@@ -84,7 +57,7 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
   }
   function tat() { may?.terminate(); may = null; }
   // Gọi moiTest(i, {ra, loi}) cho từng input; dừng ở test chạy quá HAN mili giây
-  async function chay(ma, cacVao, moiTest) {
+  async function chay(ma, cacVao, moiTest, tep) {
     await moMay();
     await new Promise((xong) => {
       let i = 0, hen;
@@ -96,16 +69,49 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
         if (i === cacVao.length) xong(); else dat();
       };
       dat();
-      may.postMessage({ ma, cacVao });
+      may.postMessage({ ma, cacVao, tep });
     });
   }
+  return { o, chay, daMo: () => !!may };
+}
 
+function trangBaiTap({ khoa, url, urlWorker, chu }) {
+  const $ = (id) => document.getElementById(id);
+  const the = (ten, lop, ...con) => { const e = document.createElement(ten); e.className = lop; e.append(...con); return e; };
+  const khoi = (ten, s) => the("div", "min-w-0", the("p", "label", ten), the("pre", "ma-khoi max-h-60", s === "" ? "∅" : s));
+
+  // ---------- Hai cách làm ----------
+  const nut = [...document.querySelectorAll("[data-cach]")];
+  const chon = (n) => nut.forEach((x) => {
+    x.setAttribute("aria-selected", x === n);
+    x.tabIndex = x === n ? 0 : -1;
+    $(x.getAttribute("aria-controls")).hidden = x !== n;
+  });
+  nut.forEach((n, i) => {
+    n.addEventListener("click", () => chon(n));
+    n.addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      const m = nut[(i + 1) % nut.length];
+      m.focus();
+      chon(m);
+    });
+  });
+
+  async function layTest() {
+    const r = await fetch(url);
+    const kq = await r.json();
+    if (!r.ok) throw new Error(kq.error);
+    return kq;
+  }
+
+  // ---------- Python ----------
+  const { o, chay, daMo } = oPython({ khoa, urlWorker, chu });
   const trangThai = $("trang-thai"), ketQua = $("ket-qua"), cacNut = [$("cham"), $("chay-thu")];
   async function lam(viec) {
     if (!o.value.trim()) { trangThai.textContent = chu.chuaCoMa; return; }
     cacNut.forEach((n) => (n.disabled = true));
     ketQua.replaceChildren();
-    trangThai.textContent = may ? chu.dangChay : chu.dangTai;
+    trangThai.textContent = daMo() ? chu.dangChay : chu.dangTai;
     try { await viec(); } catch (e) { trangThai.textContent = e.message; }
     cacNut.forEach((n) => (n.disabled = false));
   }
