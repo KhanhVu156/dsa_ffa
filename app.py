@@ -67,7 +67,12 @@ LUU_KET_QUA = 24 * 3600                             # kết quả chỉ phụ th
 # - Sử dụng Redis (Cloud) để lưu kết quả. Nếu mất kết nối Redis, tự động 
 #   fallback về SimpleCache (RAM) để không làm sập ứng dụng.
 # ==============================================================================
-redis_url = os.environ.get('REDIS_URL')
+def _dia_chi_redis(s):
+    """Nhận cả khi dán nguyên lệnh `redis-cli --tls -u redis://...` của Upstash; Upstash chỉ nhận kết nối TLS nên đổi sang rediss://."""
+    m = re.search(r'''rediss?://[^\s'"]+''', s or '')
+    return m and (re.sub('^redis:', 'rediss:', m[0]) if 'upstash.io' in m[0] else m[0])
+
+redis_url = _dia_chi_redis(os.environ.get('REDIS_URL'))
 
 try:
     if redis_url:

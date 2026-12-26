@@ -8,7 +8,7 @@ import pytest
 
 import tai_khoan
 import tinh_toan
-from app import app, ky_dat_lai
+from app import _dia_chi_redis, app, ky_dat_lai
 
 MK = "mat-khau-1"
 
@@ -170,3 +170,10 @@ def test_doc_chuoi_ket_noi():
     for dan in (u, f' {u}\n', f"'{u}'", f'"{u}"', f"psql '{u}'", f'DATABASE_URL={u}'):
         assert tai_khoan._dia_chi_db(dan) == u
     assert tai_khoan._dia_chi_db(None) == tai_khoan._dia_chi_db('  ') == ''
+
+
+def test_doc_dia_chi_redis():
+    u = 'rediss://default:mk@a-b.upstash.io:6379'
+    for dan in (u, f'"{u}"', 'redis-cli --tls -u redis://default:mk@a-b.upstash.io:6379'):
+        assert _dia_chi_redis(dan) == u
+    assert _dia_chi_redis('redis://redis:6379/0') == 'redis://redis:6379/0' and not _dia_chi_redis(None)
