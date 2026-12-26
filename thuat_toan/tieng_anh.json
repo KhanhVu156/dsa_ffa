@@ -7618,5 +7618,14 @@
  "Transistor lưỡng cực": "Bipolar transistors",
  "Bên trong op-amp lưỡng cực": "Inside a bipolar op-amp",
  "Điện áp chuẩn và điện áp lệch": "Voltage references and offset",
- "Dao động, PLL, tụ chuyển mạch": "Oscillators, PLLs, switched capacitors"
+ "Dao động, PLL, tụ chuyển mạch": "Oscillators, PLLs, switched capacitors",
+ "Khối số thông dụng": "Common digital blocks",
+ "Verilog: mô tả mạch bằng chữ": "Verilog: describing circuits in text",
+ "Nối mạch số với bên ngoài": "Connecting digital circuits to the outside",
+ "Hồi tiếp và nhiễu": "Feedback and noise",
+ "Mạch lưỡng cực nâng cao": "Advanced bipolar circuits",
+ "Tốc độ của mạch": "Circuit speed",
+ "Nhiễu của mạch MOS": "Noise in MOS circuits",
+ "Op-amp nhiều tầng": "Multistage op amps",
+ "Transistor thật": "Real transistors"
 }

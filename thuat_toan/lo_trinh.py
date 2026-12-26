@@ -44,6 +44,9 @@ LO_TRINH = {
         ("Cổng thật: điện áp, trễ, bus", "ic_muc ib_bien_nhieu ic_tai_tu ib_tai_tu ic_ba_tt ib_tranh_bus ic_dinh_thoi ib_bien_dinh_thoi ic_ban_on ib_mtbf"),
         ("Cộng nhanh, sửa lỗi, bộ nhớ", "ic_nho_truoc ib_nho_truoc ic_hamming ib_hamming ic_sram ib_bo_nho ic_dram ib_dram ic_fpga ib_lut"),
         ("Từ tương tự sang số", "ic_lay_mau ib_chong_pho ic_adc ib_adc ic_sar ib_sar"),
+        ("Khối số thông dụng", "ic_so_sanh ib_so_sanh ic_uu_tien ib_uu_tien ic_nhan ib_nhan ic_dem_nt ib_dem_nt ic_lfsr ib_lfsr"),
+        ("Verilog: mô tả mạch bằng chữ", "vl_gan ib_vl_gan vl_chot ib_vl_chot vl_ff ib_vl_ff vl_fsm ib_vl_fsm vl_kiem ib_vl_kiem"),
+        ("Nối mạch số với bên ngoài", "ic_doi ib_doi ic_ho_mang ib_ho_mang ic_ttl ib_ttl"),
     ]),
     "mach-tuong-tu": ("Op-amp và mạch tương tự", "Đã biết định luật Ohm và Kirchhoff, muốn tự tính và thiết kế mạch dùng op-amp.", [
         ("Khuếch đại", "oa_vong_kin ib_khong_dao oa_dao ib_dao ib_cong_oa oa_hieu ib_hieu oa_do_luong ib_do_luong"),
@@ -52,6 +55,8 @@ LO_TRINH = {
         ("Mạch phi tuyến, định thời, nguồn", "oa_so_sanh ib_schmitt oa_chinh_luu oa_555 ib_555 oa_on_ap ib_on_ap oa_dac ib_dac"),
         ("Transistor lưỡng cực", "bjt_iv ib_vbe bjt_ce ib_ce bjt_re ib_re bjt_cc ib_cc"),
         ("Bên trong op-amp lưỡng cực", "bjt_vi_sai ib_vi_sai_bjt bjt_guong ib_guong_bjt bjt_widlar ib_widlar bjt_day_keo ib_day_keo"),
+        ("Hồi tiếp và nhiễu", "ht_kieu ib_hoi_tiep ht_nyquist ib_nyquist nh_ban ib_nf nh_bang ib_bang_nhieu"),
+        ("Mạch lưỡng cực nâng cao", "bjt_wilson ib_wilson bjt_gilbert ib_gilbert"),
     ]),
     "vi-mach-cmos": ("Thiết kế vi mạch CMOS tương tự", "Muốn hiểu bên trong một con chip khuếch đại: từ một transistor tới mạch chuẩn điện áp.", [
         ("Transistor", "mos_iv ib_dong mos_bac2 ib_than mos_gm ib_gm"),
@@ -60,6 +65,10 @@ LO_TRINH = {
         ("Tần số, nhiễu, ổn định", "mos_miller ib_miller mos_nhieu ib_nhieu mos_on_dinh ib_bien_pha"),
         ("Điện áp chuẩn và điện áp lệch", "mos_bandgap ib_bandgap mos_lech ib_lech_mos"),
         ("Dao động, PLL, tụ chuyển mạch", "mos_vong ib_vong mos_lc ib_lc mos_pll ib_pll mos_tu_ck ib_tu_ck"),
+        ("Tốc độ của mạch", "ts_ft ib_ft ts_zvtc ib_zvtc ts_cascode ib_cascode_ts ts_lap ib_lap_q ts_doi ib_guong_ts"),
+        ("Nhiễu của mạch MOS", "nh_1f ib_1f nh_vao ib_nh_vao nh_vs ib_nh_vs"),
+        ("Op-amp nhiều tầng", "op_ong ib_ong op_gap ib_gap op_tang ib_tang op_hai ib_hai_tang op_bu ib_bu op_psrr ib_psrr op_cmfb ib_cmfb"),
+        ("Transistor thật", "mos_duoi ib_duoi mos_van_toc ib_van_toc mos_tiem ib_tiem mos_phi_tuyen ib_meo mos_chot_len ib_chot_len"),
     ]),
 }
 LO_TRINH = {ma: (ten, cho_ai, [(c, ds.split()) for c, ds in chang]) for ma, (ten, cho_ai, chang) in LO_TRINH.items()}

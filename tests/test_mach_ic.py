@@ -56,6 +56,14 @@ SACH = [
     ("Gray 3.3.1: −7,25 (sách lấy VT = 26 mV)", "bjt_ce", {"ic": 1e-4, "bf": 100, "RC": 5e3, "RL": 1e4, "RS": 2e4, "va": 1e9}, 2, 7.25, 0.01),
     ("Gray 4.2: gương dòng lệch 22 %", "bjt_guong", {"I": 1e-4, "n": 1, "vo": 30, "bf": 200, "va": 130}, 3, 22, 0.05),
     ("Gray 4.4.1: Widlar 5 µA cần 27,4 kΩ", "bjt_widlar", {"R1": 4300, "R2": 27400}, 1, 5e-6, 0.02),
+    ("Razavi vd 7.9: 100/0,5, gm = 10 mS, fC = 500 kHz", "nh_1f", {"W": 1e-4, "L": 5e-7, "I": 5e-3, "K": 1.06e-25}, 2, 500e3, 0.02),
+    ("Razavi 14.1: Vm = 0,2 Vov, nguồn chung méo 5 %", "mos_phi_tuyen", {"l": 0, "a": 0.08, "v": 0.4}, 0, 5, 0.01),
+    ("Razavi 14.1: Vm = 0,2 Vov, cặp vi sai méo 0,125 %", "mos_phi_tuyen", {"l": 1, "a": 0.08, "v": 0.4}, 1, 0.125, 0.03),
+    ("Gray 11.9: f3dB = 27 kHz thì fN = 42 kHz", "nh_bang", {"n": 1, "R": 1e4, "C": 5.895e-10}, 1, 42.4e3, 0.02),
+    ("Gray 4.100: Wilson β = 100 lệch 2/10202", "bjt_wilson", {"I": 1e-4, "bf": 100, "va": 100, "vo": 5}, 0, 200 / 10202, 0.02),
+    ("Gray 1.8: n = 1,5 thì gm/I = 26 µA/V cho mỗi µA", "mos_duoi", {"n": 1.5}, 2, 25.8, 0.02),
+    ("Wakerly 14.5.4: 1,5 kΩ, 100 pF lên với τ = 150 ns", "ic_ho_mang", {"R": 1500, "C": 1e-10, "b": 0}, 1, 150e-9, 0.02),
+    ("Wakerly 14.5.4: 80 Ω, 100 pF xuống với τ ≈ 8 ns", "ic_ho_mang", {"R": 1500, "C": 1e-10, "b": 0}, 2, 8e-9, 0.06),
 ]
 
 
@@ -86,6 +94,7 @@ def test_bai_tap(khoa):
 
 def test_cu_phap_chi_so():
     assert chi_so("V_GS − V_TH, 2^{n}, <b>") == "V<sub>GS</sub> − V<sub>TH</sub>, 2<sup>n</sup>, &lt;b&gt;"
+    assert chi_so("ω_n² + g_m1²") == "ω<sub>n</sub>² + g<sub>m1</sub>²"
     for b in BAI_IC.values():
         for s in re.findall(r"'([^']*)'", str([b["y"], b["cong_thuc"], b["vi_du"], b["thu"], b["sai"]])):
             assert not re.search(r"[_{}^]", str(chi_so(s))), s

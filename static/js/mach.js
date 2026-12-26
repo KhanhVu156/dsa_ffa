@@ -32,6 +32,7 @@ const mach = (() => {
     if (l === "T555") return [[5, 1], [0, 1], [0, 3], [0, 5], [2.5, 6], [2.5, 0]];                                     // OUT, DISCH, THRESH, TRIG, GND, VCC
     if (CONG.includes(l)) return [...cong(d.n ?? 2).map((y) => [0, y]), [3, 0]];
     if (l === "NOT" || l === "BUF") return [[0, 0], [2, 0]];
+    if (l === "PFD") return [[0, 0], [6, 0]];                                                                            // pha vào, dòng bơm ra
     if (l === "TRI") return [[0, 0], [1, 1], [2, 0]];                                                                   // vào, cho phép, ra
     if (l === "FA") return [[-1, -2], [1, -2], [-2, 0], [0, 2], [2, 0]];                                              // A, B, C vào, S, C ra
     if (l === "DFF" || l === "TFF") return [[0, -1], [0, 1], [4, -1], [4, 1]];                                         // D, CK, Q, Q'
@@ -117,7 +118,7 @@ const mach = (() => {
     if (d.buoc !== undefined) return t > (d.luc ?? 0) ? d.buoc : d.dau ?? 0;
     return d.dc ?? 0;
   }
-  // MOSFET theo phương trình bậc hai (Razavi 2.8, 2.9, 2.22, 2.26); (1 + λVDS) đặt ở cả hai vùng cho dòng liền mạch tại biên
+  // MOSFET theo phương trình bậc hai (Razavi chương 2); (1 + λVDS) đặt ở cả hai vùng cho dòng liền mạch tại biên
   function mos(d, p, vd, vg, vs, vb) {
     const s = p ? -1 : 1;
     [vd, vg, vs, vb] = [vd * s, vg * s, vs * s, vb * s];
@@ -126,7 +127,15 @@ const mach = (() => {
     const vds = vd - vs, vsb = Math.max(vs - vb, -0.3), phi = d.phi ?? 0.7, ga = d.ga ?? 0, la = d.la ?? 0;
     const vth = d.vt + ga * (Math.sqrt(phi + vsb) - Math.sqrt(phi)), vov = vg - vs - vth, k = d.k;
     let id = 0, gm = 0, gds = 0, vung = "tat";
-    if (vov > 0) {
+    if (d.nw) {                                               // liền từ dưới ngưỡng tới trên ngưỡng; dưới ngưỡng trùng Gray 1.252, d.nw là hệ số n
+      const vt = NHIET * 300, u = [vov / (d.nw * vt), vov / (d.nw * vt) - vds / vt], F = u.map((x) => (x > 80 ? x / 2 : Math.log1p(Math.exp(x / 2)))), D = u.map((x, i) => F[i] / (1 + Math.exp(-x / 2)));
+      const g0 = 2 * d.nw * k * vt * vt, f = 1 + la * vds, q = F[0] ** 2 - F[1] ** 2;
+      id = g0 * q * f; gm = g0 * (D[0] - D[1]) / (d.nw * vt) * f; gds = g0 * (D[1] / vt * f + q * la); vung = vov < 0 ? "duoi_nguong" : vds < vov / d.nw ? "tuyen_tinh" : "bao_hoa";
+    } else if (d.es && vov > 0) {                             // bão hoà vận tốc, d.es = Ec·L (Gray 1.215, 1.220, 1.223)
+      const E = d.es, r = Math.sqrt(1 + 2 * vov / E), va = E * (r - 1), f = 1 + la * vds;
+      if (vds < va) { vung = "tuyen_tinh"; const m = 1 + vds / E, q = vov * vds - vds * vds / 2; id = k * q / m * f; gm = k * vds / m * f; gds = k * ((vov - vds) / m - q / (E * m * m)) * f + k * q / m * la; }
+      else { vung = "bao_hoa"; id = k / 2 * va * va * f; gm = k * va / r * f; gds = k / 2 * va * va * la; }
+    } else if (vov > 0) {
       const f = 1 + la * vds;
       if (vds < vov) { vung = "tuyen_tinh"; const q = vov * vds - vds * vds / 2; id = k * q * f; gm = k * vds * f; gds = k * (vov - vds) * f + k * q * la; }
       else { vung = "bao_hoa"; id = k / 2 * vov * vov * f; gm = k * vov * f; gds = k / 2 * vov * vov * la; }
@@ -135,7 +144,7 @@ const mach = (() => {
   }
   function diot(d, v, T, chiIs) {
     const vt = NHIET * T * (d.nn ?? 1);
-    // Is theo nhiệt độ (Razavi 11.8, m = -3/2); dt là số lần diện tích
+    // Is theo nhiệt độ (Razavi 12.3, m = −3/2); dt là số lần diện tích
     const is = (d.is ?? 1e-14) * (d.dt ?? 1) * (T / 300) ** 2.5 * Math.exp((1.12 / NHIET) * (1 / 300 - 1 / T));
     if (chiIs) return is;
     const vm = vt * Math.log(10 / is);                        // trên 10 A kéo thẳng để Newton không tràn số
@@ -166,6 +175,13 @@ const mach = (() => {
     const V = (x, i) => (i < 0 ? 0 : x[i]);
     const trangThai = () => pt.map((p) => ({ che: p.d.che ?? 0, cao: p.d.cao ?? 0, v1: p.d.ic ?? 0, v2: 0, i: 0 }));
 
+    // Giữ điện áp tiếp giáp không nhảy quá xa giữa hai lần lặp Newton (như pnjlim của SPICE); hut báo lần lặp này còn bị giữ
+    let hut = false;
+    function han(s, h, v, T) {
+      const vt = NHIET * T, cu = Math.max((s.j ??= [0, 0])[h], 0.6);
+      if (v > cu + 2 * vt) { v = cu + vt * Math.log1p((v - cu) / vt); hut = true; }
+      return (s.j[h] = v);
+    }
     // kieu: "dc" | "qd" (quá độ) | "ac"; h0 v + (h1 v1 + h2 v2) là đạo hàm theo thời gian
     function lap(x, st, c) {
       A.fill(0); b.fill(0); B?.fill(0);
@@ -198,7 +214,7 @@ const mach = (() => {
           const i0 = q.idd - q.gds * (vD - vS) - q.gm * (vs[1] - vS) - q.gmb * (vs[3] - vS);
           if (c.kieu !== "ac") { r(D, -i0); r(S, i0); }
         } else if (p.loai === "Q" || p.loai === "QP") {       // a: C, e: B, o: E
-          const q = bjt(d, p.loai === "QP", V(x, a), V(x, e), V(x, o), T), be = V(x, e) - V(x, o), bc = V(x, e) - V(x, a);
+          const dau0 = p.loai === "QP" ? -1 : 1, [be, bc] = [[o, 0], [a, 1]].map(([j, h]) => dau0 * han(s, h, dau0 * (V(x, e) - V(x, j)), T)), q = bjt(d, dau0 < 0, be - bc, be, 0, T);
           for (const [cuc, G1, G2, i] of [[a, q.gm, q.gmc, q.ic], [e, q.gpi, q.gmu, q.ib]]) for (const [m2, dau] of [[cuc, 1], [o, -1]]) {
             g(m2, e, dau * (G1 + G2)); g(m2, o, -dau * G1); g(m2, a, -dau * G2);
             if (c.kieu !== "ac") r(m2, -dau * (i - G1 * be - G2 * bc));
@@ -215,7 +231,8 @@ const mach = (() => {
             if (c.kieu !== "ac") b[k] += vos;
             if (B && o >= 0) B[k * n + o] += c.w / wt;
           }
-        } else if (p.loai === "SS") { g(o, k, 1); g(k, o, 1); b[k] = s.cao ? d.voh : d.vol; }
+        } else if (p.loai === "PFD") { if (c.kieu === "qd") r(e, s.i); }
+        else if (p.loai === "SS") { g(o, k, 1); g(k, o, 1); b[k] = s.cao ? d.voh : d.vol; }
         else if (p.loai === "T555") {                         // OUT, DISCH, THRESH, TRIG, GND, VCC
           const [ra, xa, , , , cc] = p.nut;
           g(ra, k, 1); g(k, ra, 1);
@@ -243,14 +260,15 @@ const mach = (() => {
     }
     function giai(x, st, c, lan = 150) {
       for (let l = 0; l < lan; l++) {
-        lap(x, st, c);
+        hut = false; lap(x, st, c);
         const y = khu(A, Float64Array.from(b), n);
         let lech = 0;
         for (let i = 0; i < nN; i++) lech = Math.max(lech, Math.abs(y[i] - x[i]));
-        if (phi && lech > 0.5) { const f = 0.5 / lech; for (let i = 0; i < n; i++) x[i] += f * (y[i] - x[i]); continue; }
+        if (phi && (lech > 0.5 || (l > 40 && lech > 0.01))) { const f = Math.min(l > 40 ? 0.3 : 1, 0.5 / lech);   // lặp mãi không yên thì đi bước ngắn lại
+          for (let i = 0; i < n; i++) x[i] += f * (y[i] - x[i]); continue; }
         x.set(y);
         const doi = l < 40 && doiChe(x, st, c);
-        if (!doi && (!phi || lech < 1e-9)) return x;
+        if (!doi && !hut && (!phi || lech < 1e-9)) return x;
       }
       throw new Error("Không hội tụ");
     }
@@ -270,8 +288,12 @@ const mach = (() => {
       for (let l = 0; l < 4; l++) {
         try { giai(x, st, c); } catch (e) {                    // không hội tụ thẳng: để mạch tự bò tới điểm tĩnh theo thời gian giả
           x = new Float64Array(n); st = trangThai();
-          for (let i = 0, neo = 1; neo > 1e-9; i++, neo *= i < 60 ? 0.93 : 0.8) {
-            giai(x, st, { ...c, kieu: "qd", h0: neo * 1e6, h1: -neo * 1e6, h2: 0, neo, x0: Float64Array.from(x) }, 400);
+          for (let i = 0, neo = 1; neo > 1e-9; i++) {
+            const x0 = Float64Array.from(x), st0 = st.map((s) => ({ ...s, j: s.j && [...s.j] }));
+            try { giai(x, st, { ...c, kieu: "qd", h0: neo * 1e6, h1: -neo * 1e6, h2: 0, neo, x0 }); neo *= i < 60 ? 0.93 : 0.8; } catch (loi) {   // bước quá dài: quay lại, đi bước ngắn hơn
+              if (i > 600 || neo > 1e6) throw loi;
+              x = x0; st = st0; neo *= 4; continue;
+            }
             pt.forEach((p, m) => { st[m].v1 = luu(p, x); });
           }
           giai(x, st, c);
@@ -292,21 +314,46 @@ const mach = (() => {
         if (p.loai === "I") return song(d, c.t);
         if (p.loai === "G") return d.gm * (V(x, nut(d.cp)) - (d.cn === undefined ? 0 : V(x, nut(d.cn))));
         if (p.loai === "D") return diot(d, v, T)[0];
+        if (p.loai === "PFD") return st[m].i;
         if (p.loai === "N" || p.loai === "P") return mos(d, p.loai === "P", V(x, a), V(x, e), V(x, o), d.b ? (p.loai === "N" ? 0 : V(x, ban.ten.VDD)) : V(x, o)).id;
         return p.loai === "V" || p.loai === "L" ? x[p.nhanh] : -x[p.nhanh];
       });
       return goc.length ? [...ra, ...goc] : ra;
     }
     const luu = (p, x) => (p.loai === "OA" ? V(x, p.nut[2]) : p.loai === "L" ? x[p.nhanh] : V(x, p.nut[0]) - V(x, p.nut[1]));
+    // Bộ so pha – tần số kèm bơm điện tích: chân vào mang pha(VCO chia N) − pha chuẩn, tính bằng chu kỳ. Trong mỗi bước, thời điểm các sườn được
+    // nội suy nên dòng trung bình của bước đúng cả khi xung bơm ngắn hơn bước tính.
+    function soPha(x, x0, st, t0, t1) {
+      pt.forEach((p, m) => {
+        if (p.loai !== "PFD") return;
+        const d = p.d, s = st[m], a = V(x, p.nut[0]), doc = (a - V(x0, p.nut[0])) / (t1 - t0);
+        if (s.dem === undefined) Object.assign(s, { dem: [0, 0], tt: 0 });
+        const h = t1 - t0, su = [];
+        for (const j of [0, 1]) { const b = (j ? d.f * t0 + a : d.f * t0), c = b + (d.f + (j ? doc : 0)) * h; while (s.dem[j] + 1 <= c && su.length < 1e3) { s.dem[j]++; su.push([Math.max(0, (s.dem[j] - b) / (c - b)), j ? -1 : 1]); } }
+        let truoc = 0, q = 0;
+        for (const [u, dau] of su.sort((A, B) => A[0] - B[0])) { q += s.tt * (u - truoc); truoc = u; s.tt = Math.max(-1, Math.min(1, s.tt + dau)); }
+        s.i = d.ip * (q + s.tt * (1 - truoc));
+      });
+    }
     // Quá độ, công thức lùi bậc hai (BDF2). tuKhong: bắt đầu từ tụ điện ở điện áp ic thay vì điểm tĩnh. bo: thời gian chạy trước, không ghi
     function quaDo(tCuoi, buoc, { tuKhong = false, bo = 0, ghi = 1 } = {}) {
       const h = tCuoi / buoc, kq = { t: [], x: [], i: [] }, tu = -Math.ceil(bo / h);
       let { x, st } = tuKhong ? { x: new Float64Array(n), st: trangThai() } : dc(null, trangThai(), tu * h);
       if (!tuKhong) pt.forEach((p, m) => { st[m].v1 = st[m].v2 = luu(p, x); });
+      let xTruoc = Float64Array.from(x);
       for (let l = tu; l <= buoc; l++) {
+        if (l > tu) { const y = Float64Array.from(x); soPha(x, xTruoc, st, (l - 1) * h, l * h); xTruoc = y; }
         const dau = l === tu, c = { kieu: "qd", t: l * h, gmin: 1e-12, buoc: 1, h0: (dau ? 1 : 1.5) / h, h1: (dau ? -1 : -2) / h, h2: dau ? 0 : 0.5 / h };
         if (dau && tuKhong) { c.h0 *= 1e6; c.h1 *= 1e6; }       // bước đầu cực ngắn: tụ giữ nguyên điện áp ban đầu
-        giai(x, st, c);
+        const truoc = Float64Array.from(x);
+        try { giai(x, st, c); } catch (e) {                    // mạch lật trạng thái đột ngột: neo vào nghiệm trước rồi nới dần
+          x.set(truoc);
+          for (let neo = 1, lan = 0; neo > 1e-9; lan++) {
+            const x0 = Float64Array.from(x);
+            try { giai(x, st, { ...c, neo, x0 }); neo *= 0.5; } catch (loi) { if (lan > 400) throw loi; x.set(x0); neo *= 3; }
+          }
+          giai(x, st, c);
+        }
         const i = dong(x, st, c);
         if (l >= 0 && l % ghi === 0) { kq.t.push(l * h); kq.x.push(Float64Array.from(x)); kq.i.push(i); }
         pt.forEach((p, m) => { st[m].v2 = dau && tuKhong ? luu(p, x) : st[m].v1; st[m].v1 = luu(p, x); });
@@ -335,10 +382,40 @@ const mach = (() => {
       }
       B = null;
       const phuc = (ten) => { const i = nut(ten); return ra.map((y) => (i < 0 ? [0, 0] : [y[i], y[i + n]])); };
-      return { f: fs, phuc, db: (ten) => phuc(ten).map(([a, c]) => 20 * Math.log10(Math.hypot(a, c))),
+      return { f: fs, phuc, dong: (ten) => { const k = pt[chiSo(ten)].nhanh; return ra.map((y) => [y[k], y[k + n]]); }, db: (ten) => phuc(ten).map(([a, c]) => 20 * Math.log10(Math.hypot(a, c))),
         pha: (ten) => { let cu = null; return phuc(ten).map(([a, c]) => { let g = Math.atan2(c, a) * 180 / Math.PI; if (cu !== null) while (g - cu > 180) g -= 360; if (cu !== null) while (cu - g > 180) g += 360; return (cu = g); }); } };
     }
-    return { tinh, quaDo, xoayChieu, pt, n };
+    // Nhiễu ở đầu ra ten (trừ ten2 nếu có), V²/Hz theo tần số: giải ma trận chuyển vị một lần là có hàm truyền từ mọi nguồn dòng nhiễu.
+    // Điện trở 4kT/R; MOSFET 4kTγgm và nhiễu nhấp nháy kf·gm²/f với kf = K/(Cox·W·L); transistor lưỡng cực và diode 2qI. Trả về { tong, phan: {tên: [...]} }
+    function nhieu(fs, ten, ten2) {
+      const { x, st } = dc(), N = 2 * n, kT4 = 4 * 1.380649e-23 * T, q2 = 2 * 1.602177e-19, phan = {}, tong = [];
+      const i = dong(x, st, { kieu: "dc", t: 0 });
+      let goc = pt.length;
+      const nguon = pt.flatMap((p, m) => {
+        const d = p.d, [a, e, o] = p.nut;
+        if (d.sach) return [];
+        if (p.loai === "R") return [[p.ten, a, e, () => kT4 / d.R]];
+        if (p.loai === "D") return [[p.ten, a, e, () => q2 * Math.abs(i[m])]];
+        if (p.loai === "N" || p.loai === "P") { const g = mos(d, p.loai === "P", V(x, a), V(x, e), V(x, o), d.b ? (p.loai === "N" ? 0 : V(x, ban.ten.VDD)) : V(x, o)).gm; return [[p.ten, a, o, (f) => kT4 * (d.gamma ?? 2 / 3) * g + (d.kf ?? 0) * g * g / f]]; }
+        if (p.loai === "Q" || p.loai === "QP") { const ib = i[goc++]; return [[p.ten, a, o, () => q2 * Math.abs(i[m])], [p.ten, e, o, () => q2 * Math.abs(ib)]]; }
+        return [];
+      });
+      B = new Float64Array(n * n);
+      fs.forEach((f, l) => {
+        lap(x, st, { kieu: "ac", gmin: 1e-12, w: 2 * Math.PI * f, t: 0, buoc: 1 });
+        const M = new Float64Array(N * N), y = new Float64Array(N), ra = nut(ten), am = ten2 === undefined ? -1 : nut(ten2);
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { M[r * N + c] = M[(r + n) * N + c + n] = A[c * n + r]; M[r * N + c + n] = -B[c * n + r]; M[(r + n) * N + c] = B[c * n + r]; }
+        if (ra >= 0) y[ra] = 1;
+        if (am >= 0) y[am] = -1;
+        khu(M, y, N);
+        const w = (j) => (j < 0 ? [0, 0] : [y[j], y[j + n]]);
+        tong[l] = 0;
+        for (const [tenLk, a, e, S] of nguon) { const [p1, p2] = [w(a), w(e)], v = ((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2) * S(f); (phan[tenLk] ??= fs.map(() => 0))[l] += v; tong[l] += v; }
+      });
+      B = null;
+      return { f: fs, tong, phan };
+    }
+    return { tinh, quaDo, xoayChieu, nhieu, pt, n };
   }
 
   // Dòng trên từng đoạn dây: mỗi cụm dây là một cây, dòng qua một đoạn bằng tổng dòng bơm vào phía con
@@ -352,6 +429,7 @@ const mach = (() => {
       if (p.loai === "N" || p.loai === "P") { cong(p.diem[0], -v); cong(p.diem[2], v); }
       else if (p.loai === "OA" || p.loai === "SS") cong(p.diem[2], v);
       else if (p.loai === "T555") cong(p.diem[0], v);
+      else if (p.loai === "PFD") cong(p.diem[1], v);
       else if (p.diem.length === 2) { cong(p.diem[0], -v); cong(p.diem[1], v); }
     });
     ban.doan.forEach(({ d }, m) => d.forEach((p, j) => { const k = K(p); if (!ke.has(k)) ke.set(k, []); ke.get(k).push([m, j]); }));
@@ -397,7 +475,7 @@ const mach = (() => {
           else if (p.loai === "XUNG") nay[p.nut[0]] = (t + (p.d.pha ?? 0)) % p.d.ky < p.d.ky / 2 ? 0 : 1;
           else if (HAM[p.loai]) { const v = xua(Math.min(tr, t)), o = p.nut.at(-1); nay[o] = HAM[p.loai](p.nut.slice(0, -1).map((i) => v[i])) ? 1 : 0; }
           else if (p.loai === "TRI") { const v = xua(tr), o = p.nut[2]; if (!lai.has(o)) lai.set(o, 2); if (v[p.nut[1]] === 1) lai.set(o, [2, v[p.nut[0]]].includes(lai.get(o)) ? v[p.nut[0]] : 3); }
-          else if (p.loai === "FA") { const v = xua(tr), s = v[p.nut[0]] + v[p.nut[1]] + v[p.nut[2]]; nay[p.nut[3]] = s & 1; nay[p.nut[4]] = s >> 1; }
+          else if (p.loai === "FA") { const v = xua(tr), s = (v[p.nut[0]] ?? 0) + (v[p.nut[1]] ?? 0) + (v[p.nut[2]] ?? 0); nay[p.nut[3]] = s & 1; nay[p.nut[4]] = s >> 1; }
           else if (st.has(p)) {
             const v = xua(tr), v0 = xua(tr + 1), jk = p.loai === "JK", [ck, q1, q2] = jk ? [p.nut[1], p.nut[3], p.nut[4]] : p.nut.slice(1);
             let q = st.get(p);

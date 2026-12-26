@@ -744,6 +744,9 @@
   .mach figure svg .dam {
     @apply fill-slate-900 font-semibold dark:fill-white;
   }
+  .mach-ma {
+    @apply mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[13px] leading-relaxed text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100;
+  }
   .mach .luoi {
     @apply fill-none stroke-slate-200 dark:stroke-slate-800;
   }

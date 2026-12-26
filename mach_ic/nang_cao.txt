@@ -1,0 +1,73 @@
+# mos_duoi | MOSFET dưới ngưỡng | MOSFETs below threshold | GR 1.8
+. Dưới điện áp ngưỡng, transistor chưa tắt hẳn. Dòng nhỏ dần theo hàm mũ, giống một transistor lưỡng cực, vì hạt dẫn đi qua kênh bằng khuếch tán. ||| Below threshold the transistor is not fully off. The current falls exponentially, like a bipolar transistor, because carriers cross the channel by diffusion.
+. Vùng này cho g_m lớn nhất trên mỗi ampere. Đồng hồ đeo tay, cảm biến chạy pin và máy trợ tim dùng nó. Đổi lại transistor phải rất rộng nên chậm. ||| This region gives the most g_m per ampere. Watches, battery sensors and pacemakers use it. In return the transistors must be very wide and so are slow.
+= I_D = I_0·e^{(V_GS − V_TH)/(nV_T)}·(1 − e^{−V_DS/V_T}) | dưới ngưỡng vài lần nV_T | a few nV_T below threshold
+= S = n·V_T·ln 10 | độ dốc: số vôn để dòng đổi 10 lần | slope: volts per tenfold change in current
+= g_m/I_D = 1/(n·V_T) | lớn nhất có thể | the largest possible
+* n = 1,5 ở 27 °C: S = 1,5·25,85·2,303 = 89 mV. Hạ V_GS 0,45 V thì dòng rò giảm khoảng 10⁵ lần. g_m/I_D = 25,8 V⁻¹, còn vùng bậc hai với V_ov = 0,2 V chỉ có 10 V⁻¹. ||| n = 1.5 at 27 °C: S = 1.5·25.85·2.303 = 89 mV. Lowering V_GS by 0.45 V cuts leakage about 10⁵ times. g_m/I_D = 25.8 V⁻¹, while the square law at V_ov = 0.2 V gives only 10 V⁻¹.
+> Kéo VGS từ 0 lên 1 V và nhìn trục dòng chia theo log: đoạn thẳng là vùng dưới ngưỡng. ||| Slide VGS from 0 to 1 V and look at the log current axis: the straight part is the subthreshold region.
+> Hạ VDS dưới 0,1 V: dòng mới bắt đầu giảm. Ở đây chỉ cần khoảng 4V_T là bão hoà. ||| Lower VDS below 0.1 V: only then does the current fall. Here about 4V_T is enough for saturation.
+! Chip số có hàng tỉ transistor nên dòng rò dưới ngưỡng cộng lại thành nhiều watt. Vì vậy không thể hạ V_TH tuỳ ý để chạy nhanh. ||| A digital chip has billions of transistors, so subthreshold leakage adds up to watts. That is why V_TH cannot simply be lowered for speed.
+
+# mos_van_toc | Bão hoà vận tốc ở kênh ngắn | Velocity saturation in short channels | GR 1.7; RZ 17.2.3
+. Điện trường càng mạnh, electron càng nhanh, nhưng chỉ tới một mức. Ở kênh ngắn, điện trường vượt giá trị tới hạn E_c ngay ở điện áp thường dùng. ||| A stronger field moves electrons faster, but only up to a limit. In a short channel the field passes the critical value E_c at ordinary voltages.
+. Hệ quả: dòng nhỏ hơn quy luật bậc hai, tăng gần tuyến tính theo V_GS, và bão hoà ở V_DS nhỏ hơn V_GS − V_TH. ||| As a result the current is below the square law, grows almost linearly with V_GS, and saturates at a V_DS smaller than V_GS − V_TH.
+= V_{DS(act)} = E_c·L·[√(1 + 2(V_GS − V_TH)/(E_c·L)) − 1] | mép bão hoà thật | the real edge of saturation
+= I_D = (k′/2)·(W/L)·V_{DS(act)}² | dòng bão hoà | saturation current
+* L = 0,2 µm, E_c = 1,5 V/µm nên E_c·L = 0,3 V. V_GS − V_TH = 0,7 V: V_{DS(act)} = 0,3·(√5,67 − 1) = 0,414 V. Dòng chỉ bằng (0,414/0,7)² = 35 % quy luật bậc hai. ||| L = 0.2 µm, E_c = 1.5 V/µm, so E_c·L = 0.3 V. V_GS − V_TH = 0.7 V: V_{DS(act)} = 0.3·(√5.67 − 1) = 0.414 V. The current is only (0.414/0.7)² = 35 % of the square law.
+> Tăng L lên 5 µm: hai đường gần trùng nhau. ||| Raise L to 5 µm: the two curves nearly coincide.
+> Giữ L = 0,1 µm và tăng VGS đều đặn: các bước dòng gần bằng nhau, không còn giãn ra. ||| Keep L = 0.1 µm and raise VGS in equal steps: the current steps are nearly equal instead of widening.
+! Thiết kế kênh ngắn mà dùng quy luật bậc hai sẽ đoán dòng quá cao nhiều lần. Người thiết kế dùng bảng g_m/I_D đo từ mô phỏng thay cho công thức. ||| Using the square law for short channels overestimates the current several times. Designers use g_m/I_D tables taken from simulation instead.
+
+# mos_tiem | Khoá MOS và điện tích tiêm | MOS switches and charge injection | RZ 13.2.3
+. Khoá MOS đang đóng giữ một lớp điện tích trong kênh. Khi ngắt, lớp đó phải chạy ra hai đầu. Phần đi vào tụ lấy mẫu làm điện áp vừa lấy bị lệch. ||| A closed MOS switch holds a sheet of charge in its channel. When it opens, that charge must leave through both ends. The part that enters the sampling capacitor shifts the voltage just sampled.
+. Lượng điện tích phụ thuộc V_in, nên sai lệch gồm một phần cố định và một phần tỉ lệ với tín hiệu. Phần cố định trừ đi được, phần tỉ lệ thành sai số độ lợi. ||| The charge depends on V_in, so the error has a constant part and a part proportional to the signal. The constant part can be subtracted; the proportional part is a gain error.
+= Q_{ch} = W·L·C_ox·(V_DD − V_in − V_TH) | điện tích trong kênh | channel charge
+= ΔV = Q_{ch}/(2C_H) | giả thiết một nửa đi vào tụ | assuming half goes into the capacitor
+* W·L = 10 × 0,5 µm², C_ox = 6,9 fF/µm², V_DD − V_in − V_TH = 1,5 V: Q_ch = 51,8 fC. Với C_H = 1 pF, ΔV = 26 mV. ||| W·L = 10 × 0.5 µm², C_ox = 6.9 fF/µm², V_DD − V_in − V_TH = 1.5 V: Q_ch = 51.8 fC. With C_H = 1 pF, ΔV = 26 mV.
+> Giảm W mười lần: sai lệch giảm mười lần nhưng tụ nạp chậm đi mười lần. ||| Cut W ten times: the error drops ten times but charging takes ten times longer.
+> Đổi Vin và đọc sai lệch: tín hiệu càng cao, sai lệch càng nhỏ. ||| Change Vin and read the error: the higher the signal, the smaller the error.
+! Tỉ lệ một nửa chỉ là giả thiết. Nó phụ thuộc trở kháng hai bên và độ dốc của xung nhịp, rất khó đoán, nên mạch tốt dùng cách lấy mẫu mà sai lệch tự triệt (lấy mẫu bản dưới, mạch vi sai). ||| The half split is only an assumption. It depends on the impedances and the clock slope and is hard to predict, so good circuits sample in a way that cancels the error (bottom-plate sampling, differential circuits).
+
+# bjt_gilbert | Mạch nhân Gilbert | The Gilbert multiplier | GR 10.2; RZ 4.5
+. Một cặp vi sai chia dòng đuôi theo điện áp vào. Cho dòng đuôi đó lại là đầu ra của một cặp vi sai khác, dòng ra tỉ lệ với tích của hai điện áp. ||| A differential pair splits its tail current according to its input. Let that tail current itself come from another differential pair, and the output current is proportional to the product of the two voltages.
+. Hai cặp trên bắt chéo nhau để phần không mong muốn tự triệt: mạch nhân được cả bốn tổ hợp dấu. Trong máy thu vô tuyến, đây là bộ trộn tần. ||| The two upper pairs are cross-coupled so the unwanted part cancels, and all four sign combinations multiply correctly. In radio receivers this circuit is the mixer.
+= ΔI = I_EE·tanh(V_1/2V_T)·tanh(V_2/2V_T) | đúng với mọi biên độ | for any amplitude
+= ΔI ≈ I_EE·V_1·V_2/(4V_T²) | khi V_1, V_2 nhỏ hơn 2V_T nhiều | when V_1 and V_2 are much smaller than 2V_T
+= cos a·cos b = ½[cos(a − b) + cos(a + b)] | nhân hai sóng cho tần số hiệu và tần số tổng | multiplying two waves gives the difference and sum frequencies
+* V_1 = V_2 = 20 mV, I_EE·R_C = 1 V: đầu ra tanh²(0,387) = 0,136 V. Công thức gần đúng cho 0,150 V, cao hơn 10 %. ||| V_1 = V_2 = 20 mV, I_EE·R_C = 1 V: output tanh²(0.387) = 0.136 V. The small-signal formula gives 0.150 V, 10 % too high.
+> Cho tần số V1 gấp 10 lần V2: đầu ra là sóng nhanh có biên độ thay đổi theo sóng chậm. ||| Make V1 ten times faster than V2: the output is a fast wave whose amplitude follows the slow one.
+> Tăng V1 lên 150 mV: đỉnh bị bẹt, mạch chuyển từ nhân sang đảo dấu liên tục. ||| Raise V1 to 150 mV: the peaks flatten, and the circuit stops multiplying and starts switching the sign.
+! Phải cấp mức một chiều cho cả ba tầng transistor chồng nhau. Nguồn thấp quá thì cặp dưới rơi vào bão hoà. ||| Three stacked levels of transistors all need dc headroom. If the supply is too low the bottom pair saturates.
+
+# mos_phi_tuyen | Méo hài | Harmonic distortion | RZ 14.1
+. Đưa sóng sin vào một mạch có đường đặc tính cong, đầu ra chứa thêm các tần số gấp 2, gấp 3 lần. Đó là méo hài. ||| Feed a sine wave to a circuit with a curved characteristic and the output contains extra waves at 2 and 3 times the frequency. This is harmonic distortion.
+. Quy luật bậc hai của MOSFET sinh ra hài bậc 2. Mạch vi sai có đường đặc tính đối xứng nên hài chẵn triệt hết, chỉ còn hài bậc 3 rất nhỏ. ||| The MOSFET's square law makes a second harmonic. A differential circuit has a symmetric characteristic, so even harmonics cancel and only a small third harmonic remains.
+= HD_2 = A/(4V_ov) | nguồn chung, biên độ vào A | common source, input amplitude A
+= HD_3 = A²/(32V_ov²) | cặp vi sai | differential pair
+* V_ov = 0,4 V. Nguồn chung, A = 50 mV: HD_2 = 50/1600 = 3,1 %. Cặp vi sai, A = 100 mV: HD_3 = 0,01/5,12 = 0,2 %. ||| V_ov = 0.4 V. Common source, A = 50 mV: HD_2 = 50/1600 = 3.1 %. Differential pair, A = 100 mV: HD_3 = 0.01/5.12 = 0.2 %.
+> Giảm A một nửa: hài bậc 2 giảm một nửa, hài bậc 3 giảm bốn lần. ||| Halve A: the second harmonic halves and the third falls four times.
+> Tăng Vov: ít méo hơn. Đó là lý do mạch cần tuyến tính phải tốn điện áp và dòng. ||| Raise Vov: less distortion. This is why linear circuits cost voltage and current.
+! Hồi tiếp âm giảm méo khoảng 1 + độ lợi vòng lần, nhưng không cứu được khi đầu ra đã chạm nguồn. ||| Negative feedback cuts distortion by about 1 + loop gain, but cannot help once the output hits the supply.
+
+# bjt_wilson | Gương dòng Wilson | The Wilson current mirror | GR 4.2.6
+. Gương dòng lưỡng cực đơn giản mất hai dòng cực gốc, nên sai khoảng 2/β. Gương Wilson thêm Q3 và dùng hồi tiếp âm để bù lại phần mất đó. ||| A simple bipolar mirror loses two base currents, an error of about 2/β. The Wilson mirror adds Q3 and uses negative feedback to make up the loss.
+. Hồi tiếp ấy cũng làm điện trở ra tăng khoảng β/2 lần. ||| The same feedback raises the output resistance about β/2 times.
+= I_{ra} = I_{ref}·[1 − 2/(β² + 2β + 2)] | gương Wilson, V_A = ∞ | Wilson mirror, V_A = ∞
+= I_{ra} = I_{ref}/(1 + 2/β) | gương đơn giản | simple mirror
+= R_{ra} ≈ β·r_o/2 | điện trở ra của gương Wilson | output resistance of the Wilson mirror
+* β = 100: gương đơn giản sai −1,96 %, gương Wilson sai −0,02 %. I = 0,1 mA, V_A = 100 V: r_o ≈ 1 MΩ, R_ra ≈ 55 MΩ. ||| β = 100: the simple mirror is off by −1.96 %, the Wilson by −0.02 %. I = 0.1 mA, V_A = 100 V: r_o ≈ 1 MΩ, R_ra ≈ 55 MΩ.
+> Giảm β về 20: gương đơn giản sai 9 %, gương Wilson chỉ sai 0,5 %. ||| Lower β to 20: the simple mirror is off by 9 %, the Wilson by only 0.5 %.
+> Kéo Vout xuống dưới 0,9 V: Q3 bão hoà, dòng sụp. ||| Slide Vout below 0.9 V: Q3 saturates and the current collapses.
+! Gương Wilson cần đầu ra trên khoảng 0,9 V, trong khi gương đơn giản chỉ cần 0,2 V. ||| The Wilson mirror needs about 0.9 V at its output, while a simple mirror needs only 0.2 V.
+! V_CE của Q1 và Q2 vẫn khác nhau một V_BE, nên hiệu ứng Early để lại một sai số nhỏ. Thêm transistor thứ tư để cân bằng. ||| Q1 and Q2 still differ in V_CE by one V_BE, so the Early effect leaves a small error. A fourth transistor balances them.
+
+# mos_chot_len | Chốt lên (latch-up) trong CMOS | Latch-up in CMOS | GR 2.10.3; RZ 18.8
+. Đặt NMOS cạnh giếng n của PMOS, ta vô tình có một transistor PNP và một NPN nối vòng: collector con này nuôi cực gốc con kia. Bình thường cả hai tắt. ||| Placing an NMOS next to a PMOS n-well accidentally creates a PNP and an NPN in a loop: each collector feeds the other's base. Normally both are off.
+. Một xung dòng đủ lớn làm một con mở, con này mở con kia, rồi cả hai giữ nhau mở. Nguồn bị nối gần như tắt xuống đất, chip nóng lên và có thể cháy. ||| A large enough current pulse turns one on, it turns on the other, and they hold each other on. The supply is almost shorted to ground and the chip heats up and may burn.
+= β_n·β_p > 1 | điều kiện cần để tự giữ | needed for the pair to hold itself on
+= I_{kích} ≈ 0,7 V/R_{sub} | dòng đủ mở transistor NPN | current that turns the NPN on
+* R_sub = 1 kΩ: chỉ cần 0,7 mA. R_sub = 100 Ω: cần 7 mA. Xung 2 mA làm chốt trường hợp đầu, không làm chốt trường hợp sau. ||| R_sub = 1 kΩ: only 0.7 mA is needed. R_sub = 100 Ω: 7 mA. A 2 mA pulse latches the first and not the second.
+> Để giá trị ban đầu: sau xung, dòng nguồn vẫn ở 0,2 A. ||| Keep the starting values: after the pulse the supply current stays at 0.2 A.
+> Giảm Rsub xuống 100 Ω: hết xung, dòng về 0. ||| Lower Rsub to 100 Ω: after the pulse the current returns to 0.
+! Cách phòng: đặt nhiều tiếp điểm đế và giếng sát transistor để giảm R_sub, R_well; thêm vòng bảo vệ quanh các chân ra vào. ||| Prevention: place many substrate and well contacts close to the transistors to lower R_sub and R_well, and put guard rings around I/O pads.

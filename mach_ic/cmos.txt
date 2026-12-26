@@ -30,7 +30,7 @@
 > Tăng biên độ vgs tới 0,3 V: dòng thật tách khỏi đường tuyến tính hoá. ||| Raise the vgs amplitude to 0.3 V: the actual current parts from the linearised one.
 ! Ba công thức cho cùng một g_m, nhưng xu hướng khác nhau tuỳ đại lượng nào được giữ cố định. Hãy xác định rõ điều đó trước. ||| The three formulas give the same g_m, but the trend depends on which quantity is held fixed. Decide that first.
 
-# mos_cs | Tầng nguồn chung | Common-source stage | RZ 3.2
+# mos_cs | Tầng nguồn chung | Common-source stage | RZ 3.3
 . Điện áp vào điều khiển dòng máng, dòng đó tạo sụt áp trên R_D. Vào tăng thì ra giảm, nên độ lợi mang dấu âm. ||| The input voltage controls the drain current, and that current drops a voltage across R_D. The output falls as the input rises, so the gain is negative.
 . Chọn điểm tĩnh sao cho transistor bão hoà trong cả chu kì: V_out phải luôn lớn hơn V_in − V_TH. ||| Choose the bias point so that the transistor stays saturated through the cycle: V_out must stay above V_in − V_TH.
 = A_v = −g_m·R_D | bỏ qua r_o | ignoring r_o
@@ -41,7 +41,7 @@
 > Tăng RD để có độ lợi lớn hơn. Điểm tĩnh của Vout tụt xuống cùng lúc. ||| Raise RD for more gain. The bias level of Vout falls at the same time.
 ! Tăng R_D không phải lúc nào cũng có lợi: điện áp còn lại cho tín hiệu dao động ít đi. ||| A larger R_D is not free: less voltage is left for the signal swing.
 
-# mos_rs | Suy biến cực nguồn | Source degeneration | RZ 3.2.5
+# mos_rs | Suy biến cực nguồn | Source degeneration | RZ 3.3.6
 . Thêm R_S ở cực nguồn. Khi dòng tăng, điện áp trên R_S tăng theo và kéo V_GS xuống. Đó là hồi tiếp âm ngay trong một transistor. ||| Add R_S at the source. When the current grows, the voltage on R_S grows too and pulls V_GS down. This is negative feedback inside a single stage.
 . Độ lợi nhỏ hơn nhưng tuyến tính hơn và ít phụ thuộc g_m hơn. Khi g_m·R_S lớn, độ lợi chỉ còn là tỉ số hai điện trở. ||| The gain is smaller, more linear and less dependent on g_m. When g_m·R_S is large, the gain is simply a ratio of resistors.
 = A_v = −g_m·R_D/(1 + g_m·R_S) | độ lợi, bỏ qua r_o | gain, ignoring r_o
@@ -51,7 +51,7 @@
 > So hai đường dòng theo Vin: đường có RS gần thẳng hơn. ||| Compare the two current curves: the one with RS is closer to a straight line.
 ! R_S gây thêm sụt áp một chiều và thêm nhiễu. Cái giá của độ tuyến tính là độ lợi và khoảng điện áp. ||| R_S costs dc voltage and adds noise. Linearity is paid for in gain and headroom.
 
-# mos_sf | Mạch lặp nguồn | Source follower | RZ 3.3
+# mos_sf | Mạch lặp nguồn | Source follower | RZ 3.4
 . Đưa tín hiệu vào cực cổng, lấy ra ở cực nguồn. Đầu ra bám đầu vào và thấp hơn một V_GS. Độ lợi nhỏ hơn 1, nhưng điện trở ra thấp nên kéo được tải nặng. ||| Drive the gate and take the output at the source. The output tracks the input, one V_GS lower. The gain is below 1, but the low output resistance can drive a heavy load.
 . Hiệu ứng thân làm V_TH đổi theo V_out, nên độ lợi thực chỉ khoảng 0,8 ngay cả khi R_S rất lớn. ||| The body effect makes V_TH change with V_out, so the real gain is only about 0.8 even when R_S is very large.
 = A_v = g_m·R_S/(1 + (g_m + g_mb)·R_S) | độ lợi | gain
@@ -60,7 +60,7 @@
 > Đặt γ = 0: độ lợi tiến gần 1 khi RS lớn. ||| Set γ = 0: the gain approaches 1 for a large RS.
 ! Mạch lặp nguồn dịch mức một chiều xuống một V_GS và ăn mất khoảng điện áp quý giá ở nguồn thấp. ||| A follower shifts the dc level down by one V_GS and takes headroom that is scarce at low supply voltage.
 
-# mos_cg | Tầng cổng chung | Common-gate stage | RZ 3.4
+# mos_cg | Tầng cổng chung | Common-gate stage | RZ 3.5
 . Cực cổng giữ ở điện áp cố định, tín hiệu vào ở cực nguồn, lấy ra ở cực máng. Độ lợi dương và điện trở vào thấp. ||| The gate stays at a fixed voltage, the signal enters at the source and leaves at the drain. The gain is positive and the input resistance is low.
 . Mạch nhận dòng ở điện trở thấp và trả dòng đó ra ở điện trở cao. Tính chất này được dùng trong cascode và trong đầu thu cáp quang. ||| It accepts a current at low resistance and delivers it at high resistance. This is used in cascodes and in optical-fibre receivers.
 = A_v = (g_m + g_mb)·R_D | từ cực nguồn tới cực máng, bỏ qua r_o | from source to drain, ignoring r_o
@@ -69,7 +69,7 @@
 > Tăng dòng I1: điện trở vào giảm, còn Vout/i vào vẫn bằng RD. ||| Raise I1: the input resistance falls, while Vout/iin stays equal to RD.
 ! Nếu tải ở cực máng rất lớn thì điện trở vào không còn thấp: tải được “nhìn thấy” ở cực nguồn, chia cho g_m·r_o. ||| If the drain load is very large the input resistance is no longer low: the load is seen at the source, divided by g_m·r_o.
 
-# mos_cascode | Cascode | The cascode | RZ 3.5
+# mos_cascode | Cascode | The cascode | RZ 3.6
 . Đặt một tầng cổng chung M2 lên trên tầng nguồn chung M1. M2 giữ điện áp ở nút X gần như cố định, nên V_out đổi mà dòng của M1 hầu như không đổi. ||| Stack a common-gate device M2 on a common-source device M1. M2 holds node X almost constant, so V_out can move while the current of M1 hardly changes.
 . Điện trở ra lớn hơn khoảng g_m·r_o lần. Cái giá là mỗi transistor cần thêm một khoảng điện áp để còn bão hoà. ||| The output resistance grows by a factor of about g_m·r_o. The price is voltage: every device needs its own headroom to stay saturated.
 = R_out = [1 + (g_m2 + g_mb2)·r_o2]·r_o1 + r_o2 | điện trở ra | output resistance
@@ -121,7 +121,7 @@
 > Tăng R mười lần: phổ cao lên nhưng hẹp lại, giá trị hiệu dụng giữ nguyên. ||| Make R ten times larger: the spectrum rises and narrows, the rms value stays the same.
 ! Các nguồn nhiễu độc lập cộng theo công suất: 3 µV và 4 µV cho 5 µV, không phải 7 µV. ||| Independent noise sources add in power: 3 µV and 4 µV give 5 µV, not 7 µV.
 
-# mos_ota | Mạch khuếch đại một tầng và tốc độ quét | One-stage op amp and slewing | RZ 5.3, 9.8
+# mos_ota | Mạch khuếch đại một tầng và tốc độ quét | One-stage op amp and slewing | RZ 5.3, 9.9
 . Cặp vi sai M1–M2 với gương dòng M3–M4 làm tải là mạch khuếch đại thuật toán đơn giản nhất. Gương dòng cộng tín hiệu của hai nhánh vào một đầu ra. ||| A differential pair M1–M2 loaded by the mirror M3–M4 is the simplest op amp. The mirror adds the signals of both branches at a single output.
 . Với bước vào nhỏ, đầu ra tiến tới đích theo hàm mũ. Với bước lớn, một nhánh tắt hẳn, chỉ còn I_SS nạp C_L, và đầu ra đi theo đường thẳng. ||| For a small input step the output settles exponentially. For a large one, one side turns off, only I_SS charges C_L, and the output moves in a straight line.
 = A_v = g_m·(r_o2 ∥ r_o4) | độ lợi vòng hở | open-loop gain
@@ -142,7 +142,7 @@
 > Tăng CL: cực thứ hai xuống thấp, biên pha giảm. ||| Raise CL: the second pole moves down and the margin shrinks.
 ! Hồi tiếp càng sâu càng dễ mất ổn định. Mạch lặp có độ lợi 1 là trường hợp khó nhất. ||| Deeper feedback is harder to keep stable. The unity-gain follower is the worst case.
 
-# mos_bandgap | Điện áp chuẩn bandgap | The bandgap reference | RZ 11.1–11.3
+# mos_bandgap | Điện áp chuẩn bandgap | The bandgap reference | RZ 12.1–12.3
 . Điện áp V_BE của một mối nối giảm khoảng 1,5 mV mỗi độ. Hiệu ΔV_BE của hai mối nối có mật độ dòng khác nhau lại tăng đều theo nhiệt độ tuyệt đối. ||| The voltage V_BE of a junction falls about 1.5 mV per degree. The difference ΔV_BE between two junctions with different current densities rises in proportion to absolute temperature.
 . Cộng V_BE với một bội số vừa đủ của ΔV_BE thì hai xu hướng triệt nhau. Kết quả khoảng 1,2 V, gần với bề rộng vùng cấm của silic, nên có tên bandgap. ||| Add the right multiple of ΔV_BE to V_BE and the two trends cancel. The result is about 1.2 V, close to the bandgap of silicon, which gives the circuit its name.
 = ΔV_BE = V_T·ln n | n là tỉ lệ diện tích | n is the area ratio

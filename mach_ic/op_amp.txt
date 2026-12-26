@@ -1,0 +1,74 @@
+# op_ong | Op-amp cascode ống lồng | Telescopic cascode op amp | RZ 9.2; GR 6.5
+. Độ lợi một tầng bằng g_m nhân điện trở ra. Chồng transistor cascode lên cả phía NMOS và PMOS làm điện trở ra tăng khoảng g_m·r_o lần. Mọi transistor nằm trên một cột, nên gọi là ống lồng. ||| One-stage gain is g_m times the output resistance. Stacking cascode devices on both the NMOS and the PMOS side raises that resistance about g_m·r_o times. All devices sit in one column, hence the name telescopic.
+. Đây là cấu trúc nhanh, ít nhiễu và ít tốn điện nhất. Cái giá là biên độ ra hẹp, vì mỗi transistor trong cột phải giữ riêng một khoảng V_ov. ||| It is the fastest, quietest and most power-efficient topology. The price is a narrow output swing, because each device in the column needs its own V_ov.
+= |A_v| ≈ g_m1·R_{ra} | một nhánh, tín hiệu nhỏ | half circuit, small signal
+= R_{ra} ≈ (g_m3·r_o3·r_o1) ∥ (g_m5·r_o5·r_o7) | hai cascode song song | two cascodes in parallel
+= V_{ra}: 2V_ov → V_DD − 2V_ov | khoảng ra một nhánh, chưa trừ nguồn dòng đuôi | range of one side, before the tail source
+* I = 0,1 mA, V_ov = 0,2 V, λ = 0,1 V⁻¹: g_m = 1 mS, r_o ≈ 100 kΩ. R_ra ≈ 10 MΩ ∥ 10 MΩ = 5 MΩ, độ lợi ≈ 5000 (74 dB). Mô phỏng cho 5,5 MΩ và 75 dB. ||| I = 0.1 mA, V_ov = 0.2 V, λ = 0.1 V⁻¹: g_m = 1 mS, r_o ≈ 100 kΩ. R_ra ≈ 10 MΩ ∥ 10 MΩ = 5 MΩ, gain ≈ 5000 (74 dB). The simulation gives 5.5 MΩ and 75 dB.
+> Kéo Vout tới sát một mép: độ lợi sụp vì có transistor rời vùng bão hoà. ||| Slide Vout close to an edge: the gain collapses as a device leaves saturation.
+> Giảm Vov: khoảng ra rộng hơn, độ lợi cao hơn, nhưng transistor phải to ra nên chậm đi. ||| Lower Vov: more swing and more gain, but the devices must be wider and therefore slower.
+! Nối đầu ra về đầu vào làm mạch lặp thì khoảng ra chỉ còn V_TH − V_ov. Ống lồng không hợp cho mạch lặp. ||| Tie the output back to the input as a follower and the range shrinks to V_TH − V_ov. Telescopic op amps make poor followers.
+
+# op_gap | Op-amp cascode gập | Folded-cascode op amp | RZ 9.2.4; GR 6.6
+. Muốn đầu vào không chồng với đầu ra, cho dòng tín hiệu của transistor vào gập ngược lên một nhánh cascode khác loại. Cần thêm nguồn dòng nuôi cả hai nhánh. ||| To stop the input device being stacked with the output, fold its signal current into a cascode branch of the opposite type. An extra current source feeds both branches.
+. Được: khoảng điện áp vào rộng, có thể chạm một bên nguồn, và nối được thành mạch lặp. Mất: tốn khoảng gấp đôi dòng, độ lợi thấp hơn và nhiễu lớn hơn ống lồng. ||| You gain a wide input range that can reach one supply rail, and the op amp can be used as a follower. You pay about twice the current, less gain and more noise than the telescopic version.
+= R_{ra} ≈ [g_m3·r_o3·(r_o1 ∥ r_o5)] ∥ (g_m7·r_o7·r_o9) | nguồn dòng M5 làm giảm điện trở ra | current source M5 lowers the output resistance
+= |A_v| ≈ g_m1·R_{ra} | thường thấp hơn ống lồng hai tới ba lần | usually two to three times below telescopic
+* Cùng dòng và V_ov như bài ống lồng: r_o1 ∥ r_o5 nhỏ đi vì M5 mang dòng gấp đôi. Mô phỏng: R_ra = 2,9 MΩ, độ lợi 70,4 dB, kém ống lồng 5 dB. ||| Same current and V_ov as in the telescopic lesson: r_o1 ∥ r_o5 is lower because M5 carries twice the current. Simulation: R_ra = 2.9 MΩ, gain 70.4 dB, 5 dB below telescopic.
+> Đọc dòng qua M5: bằng tổng dòng hai nhánh. ||| Read the current in M5: it is the sum of both branches.
+> Kéo Vout: khoảng ra giống ống lồng ở hình này, nhưng khi có nguồn dòng đuôi thì ống lồng mất thêm một V_ov, mạch gập thì không. ||| Slide Vout: the range matches the telescopic circuit here, but once a tail source is added the telescopic one loses another V_ov and the folded one does not.
+! Dòng của M5 phải lớn hơn dòng đuôi của cặp vào. Nếu không, khi mạch trượt, nhánh cascode tắt hẳn và rất lâu mới hồi lại. ||| M5 must carry more than the input pair's tail current. Otherwise the cascode branch shuts off during slewing and takes a long time to recover.
+
+# op_tang | Tăng độ lợi bằng khuếch đại phụ | Gain boosting | RZ 9.4; GR 6.7
+. Transistor cascode giữ nút X gần như đứng yên. Thêm một mạch khuếch đại phụ so nút X với điện áp chuẩn rồi lái cổng của M2, nút X càng đứng yên hơn nữa. ||| A cascode device keeps node X almost still. Add an auxiliary amplifier that compares node X with a reference and drives the gate of M2, and node X becomes stiller yet.
+. Kết quả là điện trở ra tăng thêm khoảng A_1 lần mà không cần chồng thêm transistor, nên không mất thêm biên độ ra. ||| The output resistance rises another A_1 times without stacking more devices, so no extra swing is lost.
+= R_{ra} ≈ (A_1 + 1)·g_m2·r_o2·r_o1 | cascode có khuếch đại phụ | boosted cascode
+= |A_v| ≈ g_m1·R_{ra} | với tải là nguồn dòng lý tưởng | with an ideal current-source load
+* Cascode thường cho 81 dB. Thêm A_1 = 100 (40 dB) được 121 dB, điện trở ra 1,1 GΩ. ||| A plain cascode gives 81 dB. Adding A_1 = 100 (40 dB) gives 121 dB and an output resistance of 1.1 GΩ.
+> Tăng A1 mười lần: độ lợi tăng đúng 20 dB. ||| Raise A1 ten times: the gain rises exactly 20 dB.
+> Kéo Vout xuống dưới 2Vov: mạch phụ hết tác dụng, vì M2 không còn bão hoà. ||| Slide Vout below 2Vov: the boost stops working because M2 is no longer saturated.
+! Mạch phụ tự nó là một vòng hồi tiếp. Nó có cực và điểm không riêng, có thể để lại một đuôi chậm trong đáp ứng bước. ||| The auxiliary amplifier forms its own feedback loop. Its pole and zero can leave a slow tail in the step response.
+
+# op_hai | Op-amp hai tầng | Two-stage op amp | RZ 9.3; GR 6.3
+. Điện áp nguồn thấp thì không chồng được nhiều transistor. Chia việc: tầng một lo độ lợi, tầng hai là nguồn chung đơn giản lo biên độ ra. ||| With a low supply you cannot stack many devices. So share the work: stage one supplies gain and stage two, a simple common-source stage, supplies swing.
+. Khoảng ra gần trọn điện áp nguồn, chỉ mất một V_ov mỗi phía. Đổi lại, mạch có hai cực gần nhau và phải bù tần số. ||| The output reaches almost the whole supply, losing only one V_ov on each side. In return the circuit has two nearby poles and must be compensated.
+= A_v1 = g_m1·(r_o2 ∥ r_o4) | tầng vi sai tải gương | mirror-loaded differential stage
+= A_v2 = g_m6·(r_o6 ∥ r_o7) | tầng nguồn chung | common-source stage
+= A_v = A_v1·A_v2 | hai tầng nối tiếp | stages in cascade
+* Mô phỏng ở giá trị ban đầu: 74,4 × 43,6 = 3240, tức 70,2 dB, chỉ với hai transistor chồng ở đầu ra và 0,9 mW. ||| At the starting values the simulation gives 74.4 × 43.6 = 3240, or 70.2 dB, with only two stacked devices at the output and 0.9 mW.
+> Tăng λ gấp đôi: độ lợi giảm khoảng bốn lần, vì cả hai tầng cùng mất một nửa. ||| Double λ: the gain falls about four times, because each stage loses half.
+> Tăng dòng: độ lợi giảm, vì r_o giảm nhanh hơn g_m tăng. ||| Raise the currents: the gain falls, because r_o drops faster than g_m rises.
+! Dòng của M6 phải khớp dòng của M7 khi đầu vào cân bằng. Nếu tỉ lệ W/L sai, op-amp có điện áp lệch hệ thống dù mọi linh kiện đều hoàn hảo. ||| M6 must carry the same current as M7 when the input is balanced. With wrong W/L ratios the op amp has a systematic offset even if every device is perfect.
+
+# op_bu | Bù Miller cho op-amp hai tầng | Compensating the two-stage op amp | RZ 10.5; GR 9.4.3
+. Đặt tụ C_C bắc qua tầng hai. Nhờ hiệu ứng Miller, nó trông rất lớn ở đầu tầng hai, kéo cực thứ nhất xuống thấp. Đồng thời nó đẩy cực thứ hai lên cao: hai cực tách ra. ||| Place C_C across the second stage. Through the Miller effect it looks very large at that stage's input and pulls the first pole down. At the same time it pushes the second pole up: the poles split.
+. Tụ C_C cũng là đường tắt cho tín hiệu đi thẳng ra. Đường tắt này ngược dấu với M6 nên tạo điểm không ở nửa mặt phẳng phải, vừa giữ độ lợi vừa ăn mất pha. Điện trở R_z nối tiếp dời được điểm không đó. ||| C_C is also a shortcut straight to the output. It has the opposite sign to M6's current, giving a right half-plane zero that holds up the gain while costing phase. A series resistor R_z moves that zero.
+= GBW ≈ g_m1/(2π·C_C) | tích độ lợi và băng thông | gain–bandwidth product
+= f_p2 ≈ g_m6/(2π·C_L) | cực thứ hai | second pole
+= f_z = 1/[2π·C_C·(1/g_m6 − R_z)] | dương: nửa phải, âm: nửa trái | positive: right half-plane, negative: left half-plane
+= SR = I_SS/C_C | tốc độ trượt | slew rate
+* C_C = 1 pF, C_L = 2 pF, g_m6 = 3,2 mS, R_z = 0: f_p2 = 255 MHz, f_z = 509 MHz, biên pha 59°. R_z = 1/g_m6 = 312 Ω đẩy điểm không ra vô cực. R_z = 860 Ω cho biên pha 90°. ||| C_C = 1 pF, C_L = 2 pF, g_m6 = 3.2 mS, R_z = 0: f_p2 = 255 MHz, f_z = 509 MHz, phase margin 59°. R_z = 1/g_m6 = 312 Ω sends the zero to infinity. R_z = 860 Ω gives 90° of phase margin.
+> Giảm CC: băng thông tăng, biên pha giảm, đáp ứng rung. ||| Lower CC: more bandwidth, less phase margin, more ringing.
+> Tăng CL: cực thứ hai tụt xuống. Op-amp hai tầng sợ tải tụ lớn. ||| Raise CL: the second pole comes down. Two-stage op amps dislike large capacitive loads.
+! Op-amp một tầng thì ngược lại: tải tụ lớn làm nó chậm nhưng ổn định hơn, vì cực trội nằm ngay ở đầu ra. ||| A one-stage op amp behaves the other way: a larger load slows it but makes it more stable, because its dominant pole is at the output.
+
+# op_psrr | Nhiễu nguồn và PSRR | Supply noise and PSRR | RZ 9.11; GR 6.3.6
+. Đường nguồn trong chip không bao giờ phẳng. Mạch số bên cạnh làm nó gợn. PSRR cho biết op-amp ưu tiên tín hiệu vào hơn gợn nguồn bao nhiêu lần. ||| On-chip supply lines are never flat; nearby digital circuits make them ripple. PSRR tells how much more the op amp responds to its input than to supply ripple.
+. Ở tần số thấp, gợn đi ra đầu ra với độ lợi dưới 1. Ở tần số cao, C_C nối cổng với máng của M6, biến M6 thành diode treo từ V_DD. Gợn đi thẳng ra ngoài trong khi độ lợi tín hiệu đang giảm. ||| At low frequency the ripple reaches the output with a gain below 1. At high frequency C_C ties the gate of M6 to its drain, making M6 a diode hung from V_DD. Ripple then goes straight through while the signal gain is falling.
+= PSRR = A_v/A_DD | độ lợi tín hiệu chia độ lợi từ nguồn | signal gain over supply gain
+= A_DD ≈ r_o7/(r_o6 + r_o7) | tần số thấp | low frequency
+* Độ lợi 70,2 dB, A_DD = 0,49 (−6,2 dB): PSRR = 76,4 dB. Gợn 100 mV trên V_DD tương đương 15 µV ở đầu vào. ||| Gain 70.2 dB, A_DD = 0.49 (−6.2 dB): PSRR = 76.4 dB. A 100 mV ripple on V_DD acts like 15 µV at the input.
+> Nhìn PSRR giảm theo tần số cùng nhịp với độ lợi vòng hở. ||| See PSRR fall with frequency in step with the open-loop gain.
+> Tăng CC: PSRR bắt đầu giảm ở tần số thấp hơn. ||| Raise CC: PSRR starts to fall at a lower frequency.
+! Tụ lọc nguồn đặt ngoài chip không cứu được gợn tần số cao, vì dây nối vỏ chip có điện cảm. Cần cả tụ ngay trong chip. ||| An off-chip decoupling capacitor cannot remove high-frequency ripple, because package leads are inductive. On-chip capacitance is needed as well.
+
+# op_cmfb | Hồi tiếp đồng pha | Common-mode feedback | RZ 9.7; GR 12.4
+. Mạch vi sai đầy đủ có hai đầu ra. Hồi tiếp thông thường chỉ điều khiển hiệu của chúng. Mức trung bình của hai đầu ra không ai giữ. ||| A fully differential circuit has two outputs. Ordinary feedback controls only their difference. Nothing holds their average.
+. Dòng của tải và dòng đuôi luôn lệch nhau chút ít. Phần lệch chảy vào điện trở ra rất lớn, làm cả hai đầu ra trôi về một phía. Mạch hồi tiếp đồng pha đo mức trung bình rồi chỉnh dòng tải. ||| Load and tail currents always differ slightly. The difference flows into a very large output resistance and both outputs drift to one side. A common-mode feedback circuit senses the average and trims the load current.
+= V_CM = (V_{ra1} + V_{ra2})/2 | mức đồng pha, đo bằng hai điện trở bằng nhau | common mode, sensed with two equal resistors
+= ΔV_CM ≈ ΔI·R_{ra} | trôi khi không có hồi tiếp | drift without feedback
+= V_CM = V_{ref} + V_{G}/A | có hồi tiếp, độ lợi mạch so là A | with feedback, comparator gain A
+* Dòng lệch 3 %. Không có hồi tiếp: đầu ra trôi lên 1,61 V trên nguồn 1,8 V và transistor tải rơi vào vùng tuyến tính. Có hồi tiếp với A = 50: 1,02 V, sát V_ref = 1 V. ||| A 3 % current error. Without feedback the outputs drift to 1.61 V on a 1.8 V supply and the loads fall into triode. With feedback and A = 50: 1.02 V, close to V_ref = 1 V.
+> Tắt hồi tiếp rồi đổi độ lệch từ −3 % sang +3 %: đầu ra chạy từ mép này sang mép kia. ||| Turn feedback off and change the error from −3 % to +3 %: the outputs run from one edge to the other.
+> Bật hồi tiếp và tăng A: sai lệch so với Vref nhỏ dần. ||| Turn it on and raise A: the error against Vref shrinks.
+! Vòng đồng pha cũng là một vòng hồi tiếp, phải kiểm tra ổn định riêng. ||| The common-mode loop is a feedback loop too, and its stability must be checked separately.

@@ -1,0 +1,139 @@
+# vl_gan | Verilog: assign là dây và cổng | Verilog: assign is wires and gates | WK 5.7–5.8
+. Verilog là ngôn ngữ mô tả phần cứng. Nó không ra lệnh cho máy tính làm từng bước mà mô tả một mạch. Công cụ tổng hợp đọc bản mô tả rồi chọn cổng. ||| Verilog is a hardware description language. It does not tell a computer what to do step by step; it describes a circuit. A synthesiser reads the description and picks the gates.
+. Mỗi dòng assign là một khối tổ hợp luôn hoạt động. Hễ một tín hiệu ở vế phải đổi, vế trái đổi theo sau trễ của cổng. Đổi thứ tự hai dòng assign không làm mạch khác đi. ||| Each assign line is a combinational block that is always active. Whenever a signal on the right changes, the left side follows after the gate delay. Swapping two assign lines does not change the circuit.
+= F = S′·A + S·B | S ? B : A là bộ chọn 2 vào | S ? B : A is a two-input multiplexer
+= F = A·B + S | trong Verilog, & là AND và dấu gạch đứng là OR | in Verilog, & is AND and the vertical bar is OR
+= F = A ⊕ B ⊕ S | trong Verilog, dấu mũ là XOR và dấu ngã là NOT | in Verilog, the caret is XOR and the tilde is NOT
+* A = 1, B = 0. Khi S = 0, bộ chọn cho F = 1. Khi S = 1, F = 0. Cần hai cổng AND, một cổng NOT, một cổng OR. ||| A = 1, B = 0. With S = 0 the multiplexer gives F = 1. With S = 1, F = 0. It takes two AND gates, one NOT and one OR.
+> Chọn từng biểu thức và so đoạn Verilog với sơ đồ cổng: mỗi phép toán ứng với một cổng. ||| Try each expression and compare the Verilog with the schematic: every operator maps to a gate.
+> Đổi A, B, S: F phản ứng ngay, không cần xung nhịp. ||| Toggle A, B and S: F reacts at once, with no clock.
+! Viết hai dòng assign cho cùng một tín hiệu là nối chung hai đầu ra. Khi chúng khác nhau, kết quả là X. ||| Two assign lines driving the same signal tie two outputs together. When they disagree the result is X.
+
+# vl_chot | Thiếu else thì sinh ra chốt | A missing else infers a latch | WK 5.9.3
+. Trong khối always @*, một biến phải nhận giá trị ở mọi trường hợp. Nếu có trường hợp không gán gì, nó phải giữ giá trị cũ. Muốn giữ thì cần phần tử nhớ, nên công cụ tạo ra một chốt. ||| Inside always @*, a variable must receive a value in every case. If some case assigns nothing, it has to keep its old value. Keeping a value needs memory, so the synthesiser builds a latch.
+. Chốt ngoài ý muốn làm mạch khó phân tích thời gian và hay sai lúc mới bật nguồn. Cách chắc chắn nhất là gán giá trị mặc định ngay dòng đầu của khối. ||| An unintended latch makes timing analysis hard and often misbehaves at power-up. The safest habit is to assign a default value on the first line of the block.
+= Q = G·D + G′·Q | thiếu else: Q ở cả hai vế, tức là có nhớ | no else: Q appears on both sides, so there is memory
+= Q = G·D | có else gán 0: thuần tổ hợp | with else assigning 0: purely combinational
+* D = 1, G = 1 rồi G về 0 và D về 0. Mạch thiếu else giữ Q = 1. Mạch có else cho Q = 0. ||| Set D = 1, G = 1, then G to 0 and D to 0. The version without else keeps Q = 1. The version with else gives Q = 0.
+> Ở mạch thiếu else, đưa G về 0 rồi đổi D nhiều lần: Q đứng yên. ||| Without else, set G to 0 and toggle D: Q does not move.
+> Chuyển sang mạch có else: sơ đồ chỉ còn một cổng. ||| Switch to the version with else: only one gate is left.
+! Lệnh case thiếu default cũng sinh ra chốt y như if thiếu else. ||| A case statement without default infers a latch just like an if without else.
+
+# vl_ff | Gán chặn và gán không chặn | Blocking and nonblocking assignment | WK 5.9.4, 10.3
+. Dấu = gán ngay: dòng sau thấy giá trị mới. Dấu <= đọc hết vế phải trước rồi mới cập nhật cùng lúc, đúng như các flip-flop cùng nghe một sườn xung nhịp. ||| The = sign assigns at once: the next line sees the new value. The <= sign reads all right-hand sides first and updates together, exactly like flip-flops that share a clock edge.
+. Quy tắc dùng: trong khối always @(posedge CK) luôn dùng <=, trong khối tổ hợp always @* dùng =. Không trộn hai kiểu trong một khối. ||| The rule: use <= in always @(posedge CK) blocks and = in combinational always @* blocks. Do not mix them in one block.
+= Q1⁺ = D, Q2⁺ = Q1 | dùng <=: thanh ghi dịch hai tầng | with <=: a two-stage shift register
+= Q1⁺ = D, Q2⁺ = D | dùng =: hai flip-flop giống nhau | with =: two identical flip-flops
+* D đổi từ 0 lên 1. Dùng <=: Q1 lên 1 ở sườn thứ nhất, Q2 ở sườn thứ hai. Dùng =: cả hai lên 1 ở sườn thứ nhất. ||| D changes from 0 to 1. With <=, Q1 rises at the first edge and Q2 at the second. With =, both rise at the first edge.
+> Chọn từng phép gán rồi đổi D, nhìn khoảng cách giữa Q1 và Q2 trên giản đồ. ||| Pick each assignment, toggle D and look at the gap between Q1 and Q2 in the diagram.
+> So hai sơ đồ: chỉ khác chỗ nối vào D của flip-flop thứ hai. ||| Compare the two schematics: only the wire into the second D differs.
+! Đảo thứ tự hai dòng dùng = lại ra đúng thanh ghi dịch. Mạch phụ thuộc thứ tự dòng như vậy rất dễ hỏng khi người khác sửa. ||| Swapping the two = lines happens to give a shift register again. A design that depends on line order breaks easily when someone edits it.
+
+# vl_fsm | Máy trạng thái viết bằng Verilog | State machines in Verilog | WK 9.6, 12.1
+. Viết máy trạng thái thành ba phần, mỗi phần là một khối trên sơ đồ: nhớ trạng thái (flip-flop), tính trạng thái kế (tổ hợp), tính đầu ra (tổ hợp). ||| Write a state machine in three parts, each a block in the schematic: state memory (flip-flops), next-state logic (combinational) and output logic (combinational).
+. Ví dụ này báo Z = 1 khi hai bit gần nhất đều bằng 1. Đầu ra chỉ phụ thuộc trạng thái, nên đây là máy Moore. ||| This example sets Z = 1 when the last two bits were both 1. The output depends only on the state, so it is a Moore machine.
+= D0 = X·(Q1 + Q0)′ | chỉ tới B khi đang ở A và X = 1 | go to B only from A with X = 1
+= D1 = X·(Q1 + Q0) | tới hoặc ở lại C | go to C or stay there
+= Z = Q1 | Moore: chỉ nhìn trạng thái | Moore: looks at the state only
+* Chuỗi vào 1, 1, 0, 1. Trạng thái đi A → B → C → A → B. Z = 1 chỉ sau bit thứ hai. ||| Input 1, 1, 0, 1. The states go A → B → C → A → B. Z = 1 only after the second bit.
+> Giữ X = 1 qua hai sườn lên: Z bật và ở lại cho tới khi gặp số 0. ||| Hold X = 1 across two rising edges: Z turns on and stays on until a 0 arrives.
+> Đối chiếu bảng trạng thái với từng nhánh của lệnh case. ||| Match the state table with each branch of the case statement.
+! Mã 11 không dùng tới. Dòng default đưa mạch về A; thiếu nó, mạch có thể kẹt khi bị nhiễu lật bit. ||| Code 11 is unused. The default line sends it to A; without it the machine can get stuck after an upset.
+
+# vl_kiem | Mạch kiểm thử tự chấm | Self-checking test benches | WK 5.13
+. Mạch kiểm thử (test bench) đưa đầu vào cho mạch cần kiểm rồi tự so đầu ra với đáp án. Nó không trở thành phần cứng, nên được dùng các lệnh như #10 (chờ) và $display (in). ||| A test bench drives the inputs of the circuit under test and compares its outputs with the right answer by itself. It never becomes hardware, so it may use statements such as #10 (wait) and $display (print).
+. Mạch ít đầu vào thì thử hết mọi tổ hợp. Đáp án nên viết theo cách khác với mạch: ở đây mạch dùng cổng, còn đáp án đếm số bit bằng 1. ||| With few inputs, try every combination. Compute the expected value in a different way from the design: here the circuit uses gates while the check counts the ones.
+= số tổ hợp = 2^{n} | n đầu vào | n inputs
+= ERR = F ⊕ G | F là mạch cần kiểm, G là mẫu | F is the circuit under test, G the golden model
+* Hàm đa số ba đầu vào cần 8 phép thử. Quên tích CA thì chỉ sai ở ABC = 101. Thử ngẫu nhiên 3 tổ hợp khác nhau sẽ bỏ sót lỗi với xác suất 5/8. ||| The three-input majority function needs 8 tests. Forgetting the CA term fails only at ABC = 101. Three random different tests miss the bug with probability 5/8.
+> Chọn mạch quên CA: đèn FAIL bật khi bộ đếm đi tới 101. ||| Choose the version without CA: FAIL lights when the counter reaches 101.
+> Nhìn các xung nhọn trên ERR khi bộ đếm vừa đổi. Đó là lý do phải chờ rồi mới so. ||| Watch the spikes on ERR right after the counter changes. That is why the test waits before comparing.
+! 64 đầu vào có 2^{64} tổ hợp, không thể thử hết. Khi đó dùng các ca biên, ca ngẫu nhiên và chứng minh hình thức. ||| 64 inputs have 2^{64} combinations, too many to try. Then use corner cases, random tests and formal proofs.
+! So bằng !== thay vì != để bắt được cả giá trị X và Z. ||| Compare with !== rather than != so that X and Z values are caught too.
+
+# ic_so_sanh | Mạch so sánh | Comparators | WK 7.4; FL 6-4
+. So hai số giống như so hai dãy chữ số: bắt đầu từ bit cao nhất. Bit cao khác nhau thì xong. Bằng nhau thì mới xét bit thấp hơn. ||| Comparing two numbers is like comparing two strings of digits: start from the highest bit. If those differ, you are done. Only if they are equal does the next bit matter.
+. Cổng XNOR báo hai bit bằng nhau. Mạch lớn hơn ghép nhiều khối nhỏ, truyền kết quả từ khối này sang khối kia. ||| An XNOR gate tells whether two bits are equal. Larger comparators chain small blocks and pass the result along.
+= EQ = (A1 ⊙ B1)·(A0 ⊙ B0) | ⊙ là XNOR | ⊙ is XNOR
+= GT = A1·B1′ + (A1 ⊙ B1)·A0·B0′ | A lớn hơn B | A greater than B
+= LT = (EQ + GT)′ | chỉ còn một khả năng | the only remaining case
+* A = 10 (2), B = 01 (1). A1 = 1, B1 = 0 nên GT = 1 ngay, không cần nhìn bit thấp. ||| A = 10 (2), B = 01 (1). A1 = 1 and B1 = 0, so GT = 1 at once, without looking at the low bit.
+> Cho A1 khác B1 rồi đổi A0, B0: kết quả không đổi. ||| Make A1 differ from B1 and toggle A0 and B0: the result stays.
+> Cho A = B: chỉ đèn EQ sáng. ||| Make A = B: only EQ lights up.
+! Mạch này coi hai số là không dấu. Với số bù hai, bit dấu có nghĩa ngược lại: 1 là số nhỏ hơn. ||| This circuit treats both numbers as unsigned. In two's complement the sign bit works the other way: 1 is the smaller number.
+
+# ic_uu_tien | Bộ mã hoá ưu tiên | Priority encoders | WK 7.2; FL 6-6
+. Nhiều thiết bị cùng xin phục vụ, mỗi thiết bị một đường dây. Bộ mã hoá ưu tiên trả về số thứ tự của yêu cầu cao nhất và bỏ qua các yêu cầu thấp hơn. ||| Several devices ask for service, each on its own line. A priority encoder returns the number of the highest request and ignores the lower ones.
+. Đầu ra V cho biết có yêu cầu nào không. Thiếu V thì không phân biệt được “thiết bị 0 đang gọi” với “không ai gọi”. ||| Output V says whether there is any request at all. Without V, “device 0 is calling” looks the same as “nobody is calling”.
+= A1 = I3 + I2 | bit cao của số thứ tự | high bit of the index
+= A0 = I3 + I2′·I1 | I1 chỉ được tính khi I2 = 0 | I1 counts only when I2 = 0
+= V = I3 + I2 + I1 + I0 | có ít nhất một yêu cầu | at least one request
+* I2 = I1 = 1, I3 = I0 = 0. A1 = 1, A0 = 0 + 0·1 = 0: mã 10, tức thiết bị 2. ||| I2 = I1 = 1, I3 = I0 = 0. A1 = 1, A0 = 0 + 0·1 = 0: code 10, device 2.
+> Bật cả bốn đầu vào: mã ra là 3. Tắt dần từ I3 xuống. ||| Turn on all four inputs: the code is 3. Then switch them off from I3 down.
+> Tắt hết: mã 00 nhưng V = 0. ||| Turn everything off: the code is 00 but V = 0.
+! Bộ mã hoá thường (không ưu tiên) ghép hai yêu cầu bằng OR. I2 và I1 cùng bật sẽ cho mã 3, là thiết bị không hề gọi. ||| A plain encoder without priority ORs the requests together. I2 and I1 at once give code 3, a device that never called.
+
+# ic_nhan | Mạch nhân | Array multipliers | WK 8.3
+. Nhân nhị phân giống nhân tay: mỗi bit của B cho một hàng, hàng đó bằng A hoặc bằng 0, rồi dịch và cộng các hàng. Nhân một bit với một bit chính là cổng AND. ||| Binary multiplication works like long multiplication: each bit of B gives a row equal to A or to 0, and the rows are shifted and added. One bit times one bit is an AND gate.
+. Số n bit nhân số m bit cho kết quả n + m bit. Mạch mảng cần n·m cổng AND, và trễ tăng theo n + m vì nhớ phải đi chéo qua mảng. ||| An n-bit number times an m-bit number has n + m bits. An array multiplier needs n·m AND gates, and its delay grows with n + m because carries travel diagonally across the array.
+= P0 = A0·B0 | cột đơn vị | units column
+= P1 = A1·B0 ⊕ A0·B1 | cộng nửa, nhớ C = A1·A0·B1·B0 | half adder, carry C = A1·A0·B1·B0
+= P2 = A1·B1 ⊕ C, P3 = A1·B1·C | hai bit cao | the two high bits
+* 3 × 3: bốn tích đều bằng 1. P0 = 1, P1 = 1 ⊕ 1 = 0 nhớ 1, P2 = 1 ⊕ 1 = 0, P3 = 1. Kết quả 1001 = 9. ||| 3 × 3: all four products are 1. P0 = 1, P1 = 1 ⊕ 1 = 0 carry 1, P2 = 1 ⊕ 1 = 0, P3 = 1. The result is 1001 = 9.
+> Cho B = 10: kết quả là A dịch trái một bit. ||| Set B = 10: the result is A shifted left by one.
+> Tìm cặp duy nhất làm P3 = 1. ||| Find the only pair that makes P3 = 1.
+! Trong Verilog, tích gán vào biến n bit bị cắt mất nửa trên mà không báo lỗi. Hãy khai báo đủ n + m bit. ||| In Verilog, a product assigned to an n-bit variable silently loses its upper half. Declare all n + m bits.
+
+# ic_dem_nt | Bộ đếm nối tiếp | Ripple counters | WK 11.1.1; FL 9-2
+. Mỗi flip-flop tự đảo ở mỗi sườn vào. Lấy đầu ra tầng trước làm xung nhịp cho tầng sau, ta có bộ đếm nhị phân đơn giản nhất: không cần thêm cổng nào. ||| Each flip-flop toggles on every incoming edge. Feed each stage's output to the next stage's clock and you have the simplest binary counter, with no extra gates.
+. Cái giá là thời gian. Các bit không đổi cùng lúc mà lan dần, nên giữa hai số đúng có những số sai chớp nhoáng. ||| The price is time. The bits do not change together but ripple along, so brief wrong counts appear between the right ones.
+= t_{tệ nhất} = n·t_pd | khi mọi bit cùng đảo | when every bit flips
+= f_max = 1/(n·t_pd + t_{đọc}) | nếu cần đọc số đếm trong mỗi chu kỳ | if the count must be read in every cycle
+* 4 bit, t_pd = 10 ns. Trễ tệ nhất 40 ns. Cần thêm 10 ns để đọc thì f_max = 1/50 ns = 20 MHz. ||| 4 bits, t_pd = 10 ns. The worst delay is 40 ns. With 10 ns more for reading, f_max = 1/50 ns = 20 MHz.
+> Tăng trễ flip-flop rồi nhìn giản đồ lúc 7 → 8: bốn sườn bậc thang nối nhau. ||| Raise the flip-flop delay and look at 7 → 8 in the diagram: four staggered edges.
+> Rút ngắn chu kỳ xung nhịp cho tới khi số đếm đúng không còn kịp hiện. ||| Shorten the clock until the right count no longer has time to appear.
+! Đừng giải mã một số đếm của bộ đếm nối tiếp để làm xung nhịp hay tín hiệu xoá: các số sai chớp nhoáng sẽ kích nhầm. ||| Do not decode a ripple counter's value to make a clock or a clear signal: the brief wrong counts will trigger it.
+
+# ic_lfsr | Thanh ghi dịch hồi tiếp tuyến tính | Linear-feedback shift registers | WK 11.2.5
+. Dịch phải một thanh ghi và đưa XOR của vài bit vào đầu trái. Chọn đúng bit thì thanh ghi đi qua mọi trạng thái khác 0 trước khi lặp lại. ||| Shift a register right and feed the XOR of a few bits into the left end. With the right choice of bits it visits every nonzero state before repeating.
+. Dãy ra trông như ngẫu nhiên nhưng hoàn toàn đoán trước được. Nó dùng để tạo dữ liệu kiểm thử, xáo trộn đường truyền và tính mã CRC. ||| The output looks random but is completely predictable. It is used for test patterns, line scrambling and CRC codes.
+= X3⁺ = X1 ⊕ X0 | n = 4: chu kỳ 15 | n = 4: period 15
+= X2⁺ = X1 ⊕ X0 | n = 3: chu kỳ 7 | n = 3: period 7
+= N = 2^{n} − 1 | chu kỳ dài nhất, vì trạng thái toàn 0 bị kẹt | longest period, because the all-zero state is stuck
+* n = 3, bắt đầu 001: 001 → 100 → 010 → 101 → 110 → 111 → 011 → 001. Đủ 7 trạng thái. ||| n = 3, starting from 001: 001 → 100 → 010 → 101 → 110 → 111 → 011 → 001. All 7 states.
+> Chọn giá trị đầu toàn 0: thanh ghi không bao giờ nhúc nhích. ||| Choose the all-zero seed: the register never moves.
+> Đếm số lần X0 = 1 trong một chu kỳ 15 bước: 8 lần, chỉ hơn số lần bằng 0 một lần. ||| Count how often X0 = 1 in the 15-step cycle: 8 times, just one more than the zeros.
+! Không dùng để sinh khoá mật mã. Biết 2n bit liên tiếp là tính ra được toàn bộ dãy. ||| Never use it to generate cryptographic keys. Knowing 2n consecutive bits is enough to compute the whole sequence.
+
+# ic_doi | Chống nảy phím | Switch debouncing | WK 10.5.1
+. Hai miếng kim loại chạm nhau sẽ nảy lên nảy xuống khoảng 10 tới 20 ms trước khi yên. Mạch số chạy ở hàng MHz thấy hàng chục lần nhấn thay vì một. ||| When two pieces of metal meet they bounce for about 10 to 20 ms before settling. A circuit running at megahertz sees dozens of presses instead of one.
+. Cách thứ nhất: tụ và điện trở san phẳng các xung ngắn, rồi mạch Schmitt với hai ngưỡng tạo lại sườn sạch. Cách thứ hai: công tắc hai vị trí và chốt SR, vì lần chạm đầu tiên đã đặt chốt và nảy không xoá được nó. ||| One way: a resistor and capacitor smooth out short pulses, then a Schmitt trigger with two thresholds restores a clean edge. Another way: a two-position switch and an SR latch, because the first touch sets the latch and bouncing cannot reset it.
+= τ = R·C | phải lớn so với khoảng nghỉ giữa hai lần nảy | must be long compared with the gaps between bounces
+= t = R·C·ln 3 = 1,1·R·C | tụ xả từ 5 V tới ngưỡng dưới 5/3 V | capacitor falls from 5 V to the lower threshold 5/3 V
+* R = 10 kΩ, C = 1 µF: τ = 10 ms. Đầu ra trễ khoảng 11 ms tính từ lúc tiếp điểm nằm yên, người dùng không nhận ra. ||| R = 10 kΩ, C = 1 µF: τ = 10 ms. The output is late by about 11 ms after the contact settles, which nobody notices.
+> Giảm C còn 0,05 µF: đầu ra bắt đầu nảy theo công tắc. ||| Lower C to 0.05 µF: the output starts to bounce with the switch.
+> Tăng R lên 100 kΩ: phím nhả trước khi tụ kịp xả, lần nhấn bị mất. ||| Raise R to 100 kΩ: the key is released before the capacitor discharges and the press is lost.
+! Đưa điện áp trên tụ vào thẳng một cổng thường: sườn quá chậm làm cổng dao động quanh ngưỡng. Phải có Schmitt. ||| Do not feed the capacitor voltage straight into an ordinary gate: the slow edge makes it chatter around the threshold. A Schmitt input is needed.
+
+# ic_ho_mang | Đầu ra hở máng | Open-drain outputs | WK 14.5.4
+. Đầu ra hở máng chỉ có transistor kéo xuống. Khi transistor tắt, đường dây được một điện trở bên ngoài kéo lên. Nhờ vậy nhiều cổng nối chung một dây mà không đánh nhau: bus I²C và dây ngắt làm theo cách này. ||| An open-drain output has only a pull-down transistor. When it is off, an external resistor pulls the line up. Many gates can therefore share one wire without fighting: I²C and interrupt lines work this way.
+. Đường dây chỉ cao khi mọi cổng đều buông, tức là một phép AND bằng dây. Lúc xuống nhanh vì transistor có điện trở nhỏ. Lúc lên chậm vì điện trở kéo lên phải nạp tụ của đường dây. ||| The line is high only when every gate lets go, which is an AND made of wire. It falls fast because the transistor resistance is small. It rises slowly because the pull-up has to charge the line capacitance.
+= τ_{lên} = R·C | hằng số thời gian lúc lên | rise time constant
+= τ_{xuống} = (R_on ∥ R)·C | hằng số thời gian lúc xuống | fall time constant
+= R_min = (V_CC − V_OL)/I_OLmax | nhỏ hơn thì transistor quá dòng | any smaller and the transistor carries too much current
+* R = 1,5 kΩ, C = 100 pF: lên 150 ns. R_on = 80 Ω: xuống khoảng 8 ns. Nhanh chậm khác nhau gần 20 lần. ||| R = 1.5 kΩ, C = 100 pF: rise 150 ns. R_on = 80 Ω: fall about 8 ns. The two differ by almost 20 times.
+> Cho cổng thứ hai kéo xuống: đường dây nằm ở mức thấp dù cổng thứ nhất làm gì. ||| Let the second gate pull low: the line stays low whatever the first does.
+> Tăng R tới 10 kΩ: đầu ra không còn kịp lên cao trong nửa chu kỳ của mạch nhanh. ||| Raise R to 10 kΩ: the rise takes far too long for a fast circuit.
+! Quên điện trở kéo lên thì đường dây không bao giờ lên mức cao, chỉ thả nổi. ||| Forget the pull-up and the line never goes high; it just floats.
+
+# ic_ttl | Bên trong cổng TTL | Inside a TTL gate | FL 15-3
+. Cổng TTL làm bằng transistor lưỡng cực. Transistor vào có nhiều cực phát, mỗi cực là một đầu vào. Chỉ cần một đầu vào thấp là dòng của R1 chảy ra ngoài qua đầu vào đó, và Q2 tắt. ||| A TTL gate is built from bipolar transistors. The input transistor has several emitters, one per input. A single low input lets the R1 current flow out through that pin, and Q2 turns off.
+. Khi mọi đầu vào cao, dòng đó chảy vào Q2 rồi Q4. Q4 bão hoà và kéo đầu ra xuống. Cặp Q3 và Q4 chồng nhau gọi là đầu ra totem-pole. ||| When every input is high, that current flows into Q2 and then Q4. Q4 saturates and pulls the output low. The stacked pair Q3 and Q4 is called a totem-pole output.
+= F = (A·B)′ | hàm của cổng | function of the gate
+= I_IL = (V_CC − V_BE − V_IN)/R_1 | dòng chảy ra khỏi chân vào ở mức thấp | current flowing out of a low input
+= n = I_OLmax/I_IL | số cổng tối đa mắc ở đầu ra | largest number of gates driven
+* V_CC = 5 V, R_1 = 4 kΩ, V_BE = 0,7 V, đầu vào nối đất: I_IL = 4,3/4 = 1,08 mA. Chuẩn ghi tối đa 1,6 mA. Q4 nhận được 16 mA nên kéo được 10 cổng. ||| V_CC = 5 V, R_1 = 4 kΩ, V_BE = 0.7 V, input grounded: I_IL = 4.3/4 = 1.08 mA. The standard allows up to 1.6 mA. Q4 can sink 16 mA, so it drives 10 gates.
+> Kéo A từ 0 lên 5 V: đầu ra giảm dần từ khoảng 0,7 V rồi sụp ở khoảng 1,4 V, bằng hai lần V_BE. ||| Slide A from 0 to 5 V: the output starts to sag near 0.7 V and collapses near 1.4 V, two V_BE drops.
+> Tăng số cổng mắc ở đầu ra: V_OL nhích lên. ||| Raise the number of driven gates: V_OL creeps up.
+! Đầu vào TTL bỏ hở được coi như mức cao, còn đầu vào CMOS bỏ hở thì trôi lung tung. Cả hai trường hợp đều nên nối hẳn vào một mức. ||| An open TTL input reads as high, while an open CMOS input drifts anywhere. Tie unused inputs to a definite level in both cases.
+! V_OH của TTL chỉ bảo đảm 2,4 V, thấp hơn 3,5 V mà CMOS 5 V cần. Nối thẳng TTL sang CMOS phải thêm điện trở kéo lên. ||| TTL guarantees a V_OH of only 2.4 V, below the 3.5 V that 5 V CMOS needs. Driving CMOS from TTL requires a pull-up resistor.

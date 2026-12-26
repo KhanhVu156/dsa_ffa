@@ -6,7 +6,7 @@ const machVe = (() => {
   const U = 20, MAU = ["var(--mc1)", "var(--mc2)", "var(--mc3)", "var(--mc4)"];
   const giamChuyenDong = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const thoat = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const chi = (t) => { const m = !["CK", "SI", "FF", "FF1", "FF2", "PMOS", "NMOS", "BUS", "WL", "BL", "VCO"].includes(t) && /^([A-Za-zβ])([A-Za-z\d]+)$/.exec(t); return m ? `${m[1]}<tspan dy="3" font-size="9">${m[2]}</tspan>` : thoat(t); };
+  const chi = (t) => { const m = !["CK", "SI", "FF", "FF1", "FF2", "PMOS", "NMOS", "BUS", "WL", "BL", "VCO", "ERR", "RN", "GT", "EQ", "LT", "PFD", "FAIL", "FB", "SW", "BE"].includes(t) && /^([A-Za-zβ])([A-Za-z\d]+)$/.exec(t); return m ? `${m[1]}<tspan dy="3" font-size="9">${m[2]}</tspan>` : thoat(t); };
   const DON_VI = { R: "Ω", C: "F", L: "H", V: "V", I: "A" };
 
   // ---------------- Ký hiệu ----------------
@@ -60,6 +60,7 @@ const machVe = (() => {
         + `<path class="dong" data-lk="${m}" d="${n ? "M40,-40 V-20 L26,-7 V7 L40,20 V40" : "M40,40 V20 L26,7 V-7 L40,-20 V-40"}"/></g>`
         + chu(g[0] + s * 48, g[1] + 4, `<tspan font-weight="600">${chi(p.ten)}</tspan>`, neo) + (d.nhan ? chu(g[0] + s * 48, g[1] + 18, thoat(String(d.nhan).replaceAll("_", " ")), `class="phu" ${neo}`) : "");
     }
+    if (l === "PFD") return nhom(`<rect x="10" y="-34" width="100" height="68" rx="4" class="nen" stroke="currentColor" stroke-width="1.8"/>${net("M0,0 H10 M110,0 H120 M-20,-20 H10 m-6,-4 l6,4 l-6,4")}${chu(60, -8, T("So pha", "Phase detector"), 'text-anchor="middle" font-size="11" font-weight="600"')}${chu(60, 12, T("+ bơm điện tích", "+ charge pump"), 'text-anchor="middle" font-size="11"')}${chu(-24, -24, `fref ${mach.gon(d.f, "Hz")}`, 'text-anchor="end" class="phu"')}`);
     if (l === "TRI") return nhom(net("M0,0 H8 M8,-11 L30,0 L8,11 Z M30,0 H40 M20,20 V5.5") + (d.nhan ? chu(26, 18, thoat(d.nhan), 'class="phu"') : ""));
     if (l === "OA" || l === "SS") { const c = d.dao ? 1 : -1; return nhom(`<path d="M12,-40 L72,0 L12,40 Z" class="nen" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>${net(`M0,-20 H12 M0,20 H12 M72,0 H80 M17,${-20 * c * -1} h8 M17,${20 * c * -1} h8 m-4,-4 v8`)}${chu(48, -30, `<tspan font-weight="600">${chi(p.ten)}</tspan>`)}`); }
     if (l === "T555") return nhom(`<rect x="10" y="10" width="80" height="100" rx="4" class="nen" stroke="currentColor" stroke-width="1.8"/>${net("M0,20 H10 M0,60 H10 M0,100 H10 M90,20 H100 M50,0 V10 M50,110 V120")}${chu(15, 24, "DIS", 'font-size="10"')}${chu(15, 64, "THR", 'font-size="10"')}${chu(15, 104, "TRG", 'font-size="10"')}${chu(86, 36, "OUT", 'font-size="10" text-anchor="end"')}${chu(62, 74, "555", 'text-anchor="middle" font-weight="600"')}`);
@@ -121,6 +122,7 @@ const machVe = (() => {
       const gan = (d) => { let a = 0, b = d.x.length - 1; while (b - a > 1) { const g = (a + b) >> 1; if (d.x[g] <= v) a = g; else b = g; } return Math.abs(d.x[a] - v) < Math.abs(d.x[b] - v) ? a : b; };
       doc.textContent = `${mach.gon(v, s.x.dv ?? "")}: ${s.duong.map((d) => `${s.duong.length > 1 ? d.ten + " " : ""}${mach.gon(d.y[gan(d)], s.y.dv ?? "")}`).join(" · ")}`;
     };
+    if (s.xy) return { tai() {} };                               // đường cong khép kín, một hoành độ ứng với nhiều điểm
     svg.addEventListener("pointermove", (e) => {
       const r = svg.getBoundingClientRect(), f = Math.min(1, Math.max(0, ((e.clientX - r.left) / r.width * W - L) / (W - L - R)));
       o.dataset.tay = 1; tai(lg ? x0 * (x1 / x0) ** f : x0 + f * (x1 - x0));
@@ -226,6 +228,7 @@ const machVe = (() => {
       const day = [], tocDo = C.nhip ?? 12;
       const them = (chuHien, ham) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "btn-control min-h-9 px-4 py-1.5", textContent: chuHien }); b.addEventListener("click", ham); oNut.append(b); };
       them(T("Từng nhịp", "One tick"), () => { chay = false; ghiNut(); L.nhip(); ve(); });
+      const oMa = C.ma && document.createElement("figure"); if (oMa) oDo.append(oMa);
       const oSong = document.createElement("figure"); oDo.append(oSong);
       const oBang = document.createElement("div"); oBang.className = "mach-bang"; oDo.append(oBang);
       const RONG = 120;
@@ -249,6 +252,7 @@ const machVe = (() => {
         const cu = L?.vao ?? dat._vao; L = mach.logic(ban);
         if (cu) for (const k in cu) if (k in L.vao) L.vao[k] = cu[k];
         L.nhip(C.truoc ?? 40);
+        if (oMa) oMa.innerHTML = `<figcaption>Verilog</figcaption><pre class="mach-ma">${thoat(C.ma(p))}</pre>`;
         oHinh.innerHTML = (C.veThem?.(p, L) ?? "") + (C.anMach ? "" : soDo(ban, C.ten ?? ""));
         day.splice(0, day.length, ...oHinh.querySelectorAll("[data-day]"));
         oHinh.querySelectorAll("[data-vao]").forEach((e) => {

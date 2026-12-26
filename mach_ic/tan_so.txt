@@ -1,0 +1,127 @@
+# ts_ft | Tần số chuyển tiếp fT | Transition frequency fT | GR 1.4.8, 1.6.8
+. Đưa một dòng nhỏ vào cổng và nối tắt cực máng. Ở tần số thấp, dòng máng lớn hơn dòng cổng rất nhiều. Tần số càng cao, tụ cổng càng ăn nhiều dòng, tới lúc hai dòng bằng nhau. Tần số đó là f_T. ||| Drive a small current into the gate with the drain shorted. At low frequency the drain current is far larger than the gate current. As frequency rises the gate capacitance takes more current, until the two are equal. That frequency is f_T.
+. f_T là thước đo tốc độ của riêng transistor, chưa kể tải. Mạch thật thường chạy chậm hơn f_T từ 10 lần trở lên. ||| f_T measures the speed of the transistor alone, without any load. Real circuits usually run at least 10 times slower than f_T.
+= f_T = g_m/[2π(C_gs + C_gd)] | độ lợi dòng bằng 1 | current gain equals 1
+= C_gs = (2/3)·W·L·C_ox | vùng bão hoà | saturation region
+= f_T ≈ 1,5·μ_n·V_ov/(2πL²) | bỏ qua C_gd: W biến mất | ignoring C_gd, W drops out
+* μ_n = 450 cm²/Vs, V_ov = 0,3 V, L = 1 µm: f_T ≈ 1,5·0,045·0,3/(2π·10⁻¹²) = 3,2 GHz. Tính cả C_gd còn 2,7 GHz. ||| μ_n = 450 cm²/Vs, V_ov = 0.3 V, L = 1 µm: f_T ≈ 1.5·0.045·0.3/(2π·10⁻¹²) = 3.2 GHz. Including C_gd it is 2.7 GHz.
+> Giảm L một nửa: f_T tăng khoảng ba tới bốn lần. ||| Halve L: f_T rises three to four times.
+> Tăng W gấp đôi: đường cong gần như đứng yên. ||| Double W: the curve hardly moves.
+! Tăng V_ov làm transistor nhanh hơn nhưng tốn dòng và thu hẹp biên độ ra. Tốc độ không bao giờ miễn phí. ||| A larger V_ov makes the transistor faster but costs current and output swing. Speed is never free.
+
+# ts_zvtc | Hằng số thời gian hở mạch | Open-circuit time constants | GR 7.3.2; RZ 6.9
+. Mạch có nhiều tụ thì giải chính xác rất dài. Cách ước lượng nhanh: xét từng tụ một, coi các tụ khác là hở, tính điện trở mà tụ đó nhìn thấy. Cộng các tích R·C lại. ||| An exact solution with many capacitors is long. A quick estimate: take one capacitor at a time, treat the others as open, and find the resistance it sees. Add up the R·C products.
+. Kết quả còn cho biết tụ nào gây chậm nhất, tức là phải sửa chỗ nào trước. Một phép tính đúng tuyệt đối không nói rõ điều đó. ||| The result also tells which capacitor slows the circuit most, so you know what to fix first. An exact calculation does not show that directly.
+= f_{−3dB} ≈ 1/[2π(τ_1 + τ_2 + τ_3)] | ước lượng khi có một cực trội | estimate when one pole dominates
+= τ_1 = R_S·C_gs, τ_3 = R_L·C_L | hai tụ nối xuống đất | the two grounded capacitors
+= τ_2 = (R_S + R_L + g_m·R_S·R_L)·C_gd | tụ nối từ vào sang ra | the input-to-output capacitor
+* R_S = 1 kΩ, R_L = 10 kΩ, g_m = 2 mS, C_gs = C_L = 0,1 pF, C_gd = 20 fF. τ = 100 + 620 + 1000 = 1720 ps nên f ≈ 92,5 MHz. Giá trị đúng là 97 MHz. ||| R_S = 1 kΩ, R_L = 10 kΩ, g_m = 2 mS, C_gs = C_L = 0.1 pF, C_gd = 20 fF. τ = 100 + 620 + 1000 = 1720 ps, so f ≈ 92.5 MHz. The exact value is 97 MHz.
+> Tăng RS lên 10 kΩ: Cgd trở thành tụ gây chậm nhất dù nó nhỏ nhất. ||| Raise RS to 10 kΩ: Cgd becomes the slowest although it is the smallest capacitor.
+> So hai đường cong khi một τ áp đảo và khi ba τ gần bằng nhau. ||| Compare the curves when one τ dominates and when all three are similar.
+! Ước lượng thường thấp hơn giá trị thật, sai nhiều khi có cực phức hoặc điểm không ở gần. ||| The estimate is usually on the low side and is poor when there are complex poles or a nearby zero.
+! Chỉ tính các tụ làm giảm độ lợi ở tần số cao. Tụ nối tầng lớn ở đầu vào thuộc về tần số thấp, không cộng vào đây. ||| Include only capacitors that cut the gain at high frequency. Large coupling capacitors belong to the low-frequency end and are not added here.
+
+# ts_cascode | Vì sao cascode nhanh hơn | Why a cascode is faster | RZ 6.5; GR 7.3.4
+. Ở tầng nguồn chung, tụ C_gd nối cổng với một nút dao động ngược chiều và lớn gấp A lần. Nguồn tín hiệu phải nạp một tụ trông lớn gấp 1 + A lần. Đó là hiệu ứng Miller. ||| In a common-source stage, C_gd links the gate to a node that swings the opposite way and A times as far. The source has to charge a capacitor that looks 1 + A times larger. This is the Miller effect.
+. Thêm transistor cascode, cực máng của M1 chỉ nhìn thấy điện trở 1/g_m2 nên hầu như đứng yên. Tụ C_gd không còn bị nhân lên, còn độ lợi toàn tầng vẫn giữ. ||| With a cascode transistor, the drain of M1 sees only 1/g_m2 and barely moves. C_gd is no longer multiplied, yet the overall gain stays.
+= C_{vào} = C_gs + C_gd·(1 + g_m·R_L) | nguồn chung | common source
+= C_{vào} = C_gs + C_gd·(1 + g_m1/g_m2) | cascode | cascode
+* g_m1 = g_m2 = 2 mS, R_L = 10 kΩ, C_gs = 100 fF, C_gd = 20 fF. Nguồn chung: 100 + 20·21 = 520 fF. Cascode: 100 + 20·2 = 140 fF. ||| g_m1 = g_m2 = 2 mS, R_L = 10 kΩ, C_gs = 100 fF, C_gd = 20 fF. Common source: 100 + 20·21 = 520 fF. Cascode: 100 + 20·2 = 140 fF.
+> Chuyển qua lại giữa hai mạch: độ lợi một chiều bằng nhau, băng thông khác hẳn. ||| Switch between the two circuits: the dc gain is equal, the bandwidth is not.
+> Giảm RS về 100 Ω: lợi thế của cascode nhỏ đi, vì tụ vào không còn là chỗ chậm nhất. ||| Lower RS to 100 Ω: the cascode's advantage shrinks, because the input capacitance is no longer the bottleneck.
+! Nút giữa hai transistor cũng có tụ và tạo thêm một cực ở khoảng g_m2/C_X. Cực này thường cao, nhưng vẫn ăn bớt pha khi mạch được dùng trong vòng hồi tiếp. ||| The node between the two transistors has capacitance too and adds a pole near g_m2/C_X. It is usually high, but it still costs phase inside a feedback loop.
+
+# ts_lap | Mạch lặp nguồn cũng có thể rung | Source followers can ring | RZ 6.3
+. Mạch lặp nguồn có độ lợi gần 1 và trông vô hại. Nhưng tụ C_gs, điện trở nguồn R_S và tụ tải C_L tạo ra một hệ bậc hai. ||| A source follower has a gain near 1 and looks harmless. But C_gs, the source resistance R_S and the load C_L together form a second-order system.
+. Nhìn vào cực nguồn, trở kháng tăng theo tần số khi R_S lớn hơn 1/g_m, giống một cuộn cảm. Cuộn cảm đó gặp C_L thì cộng hưởng. ||| Looking into the source terminal, the impedance rises with frequency when R_S exceeds 1/g_m, like an inductor. That inductance resonates with C_L.
+= ω_0 = √(g_m/a), a = R_S·(C_gs·C_L + C_gs·C_gd + C_gd·C_L) | tần số riêng | natural frequency
+= Q = √(g_m·a)/(g_m·R_S·C_gd + C_L + C_gs) | hệ số phẩm chất | quality factor
+* R_S = 10 kΩ, g_m = 2 mS, C_L = 1 pF, C_gs = 0,2 pF, C_gd = 20 fF: f_0 = 150 MHz, Q = 1,3. Đáp ứng bước vọt lố rõ rệt. ||| R_S = 10 kΩ, g_m = 2 mS, C_L = 1 pF, C_gs = 0.2 pF, C_gd = 20 fF: f_0 = 150 MHz, Q = 1.3. The step response overshoots clearly.
+> Giảm RS về 1 kΩ: hết vọt lố. ||| Lower RS to 1 kΩ: the overshoot disappears.
+> Tăng Cgd: Q giảm. Tụ nối cổng xuống đất dập bớt cộng hưởng và cũng làm mạch chậm đi. ||| Raise Cgd: Q falls. Capacitance from gate to ground damps the resonance and also slows the circuit.
+! Q trên 0,5 đã có vọt lố ở đáp ứng bước, còn đỉnh nhô trên đồ thị Bode chỉ xuất hiện khi Q trên 0,707. ||| The step response overshoots once Q exceeds 0.5, while a peak on the Bode plot appears only above 0.707.
+
+# ts_doi | Cặp vi sai tải gương: cực và điểm không | Mirror-loaded pair: a pole and a zero | RZ 6.6.2; GR 7.3.5
+. Cặp vi sai tải gương dòng có hai đường tín hiệu tới đầu ra. Một nửa đi thẳng, nửa kia phải qua gương dòng ở nút E. ||| A differential pair with a current-mirror load has two signal paths to the output. One half goes straight, the other must pass through the mirror at node E.
+. Ở tần số cao, tụ tại nút E làm nửa đi vòng tới muộn rồi mất hẳn. Độ lợi giảm một nửa và pha bị ăn bớt. Trên đồ thị, đó là một cực kèm một điểm không cao gấp đôi. ||| At high frequency the capacitance at node E delays and finally removes the second half. The gain drops by half and phase is lost. On the plot this is a pole followed by a zero at twice the frequency.
+= f_E = g_mP/(2π·C_E) | cực gương | mirror pole
+= f_z = 2·f_E | điểm không | the zero
+= f_{ra} = 1/(2π·R_L·C_L) | cực đầu ra, thường là cực trội | output pole, normally dominant
+* g_mP = 0,5 mS, C_E = 0,1 pF: f_E = 796 MHz, f_z = 1,59 GHz. R_L = 100 kΩ, C_L = 1 pF: f_ra = 1,59 MHz. ||| g_mP = 0.5 mS, C_E = 0.1 pF: f_E = 796 MHz, f_z = 1.59 GHz. R_L = 100 kΩ, C_L = 1 pF: f_ra = 1.59 MHz.
+> Tăng CE: chỗ lõm trên đồ thị pha dịch về tần số thấp. ||| Raise CE: the dip in the phase plot moves to lower frequency.
+> Tăng gmP: cực gương lùi xa. Nhưng transistor tải có g_m lớn lại thêm nhiễu. ||| Raise gmP: the mirror pole moves away. But a load device with a large g_m adds noise.
+! Mạch vi sai đầy đủ không có cực gương. Đây là một lý do nó nhanh hơn mạch ra một đầu. ||| A fully differential circuit has no mirror pole. That is one reason it is faster than a single-ended one.
+
+# ht_kieu | Hồi tiếp đổi trở kháng và băng thông | Feedback reshapes impedance and bandwidth | RZ 8.2; GR 8.4
+. Hồi tiếp âm đổi độ lợi thừa lấy sự ổn định. Độ lợi vòng kín gần bằng 1/β, chỉ phụ thuộc mạng hồi tiếp làm bằng điện trở. ||| Negative feedback trades spare gain for stability. The closed-loop gain is close to 1/β and depends only on a resistor network.
+. Cùng một hệ số 1 + βA_0 xuất hiện khắp nơi. Với kiểu lấy mẫu điện áp và trừ nối tiếp ở đầu vào: điện trở vào tăng, điện trở ra giảm, băng thông tăng, đều đúng từng ấy lần. ||| The same factor 1 + βA_0 appears everywhere. When the output voltage is sampled and subtracted in series at the input, the input resistance rises, the output resistance falls and the bandwidth grows, all by that factor.
+= A_{kín} = A_0/(1 + β·A_0) | độ lợi vòng kín | closed-loop gain
+= R_{vào} = R_i·(1 + β·A_0), R_{ra} = R_o/(1 + β·A_0) | lấy mẫu điện áp, trộn nối tiếp | voltage sensing, series mixing
+= f_{kín} = f_0·(1 + β·A_0) | mạch một cực | single-pole amplifier
+* A_0 = 1000, β = 0,1: hệ số 101. Độ lợi 9,90; R_i 10 kΩ thành 1,01 MΩ; R_o 1 kΩ thành 9,9 Ω; băng thông 10 kHz thành 1,01 MHz. ||| A_0 = 1000, β = 0.1: the factor is 101. Gain 9.90; R_i from 10 kΩ to 1.01 MΩ; R_o from 1 kΩ to 9.9 Ω; bandwidth from 10 kHz to 1.01 MHz.
+> Đổi A0 từ 1000 xuống 500: độ lợi vòng kín chỉ giảm khoảng 1 %. ||| Drop A0 from 1000 to 500: the closed-loop gain falls only about 1 %.
+> Tăng β tới 1: độ lợi bằng 1 và băng thông lớn nhất. ||| Raise β to 1: the gain is 1 and the bandwidth is at its widest.
+! Ba kiểu hồi tiếp còn lại cho chiều thay đổi khác. Lấy mẫu dòng làm điện trở ra tăng; trộn song song làm điện trở vào giảm. ||| The other three feedback types change things differently. Sensing current raises the output resistance; mixing in parallel lowers the input resistance.
+
+# ht_nyquist | Tiêu chuẩn Nyquist | The Nyquist criterion | RZ 10.8; GR 9.3
+. Cắt vòng hồi tiếp ra, cho tần số chạy từ −∞ tới +∞ rồi vẽ độ lợi vòng trên mặt phẳng phức. Với mạch vòng hở ổn định, vòng kín ổn định khi đường cong không vòng quanh điểm −1. ||| Break the loop, sweep frequency from −∞ to +∞ and draw the loop gain in the complex plane. If the open loop is stable, the closed loop is stable when the curve does not go round the point −1.
+. Điểm −1 nghĩa là tín hiệu đi hết vòng trở về đúng bằng chính nó. Đường cong đi sát −1 thì mạch ổn định nhưng rung lâu. ||| The point −1 means a signal comes back from the loop exactly equal to itself. A curve that passes close to −1 gives a stable loop that rings for a long time.
+= T(s) = K/(1 + sRC)³ | độ lợi vòng với ba cực trùng nhau | loop gain with three equal poles
+= ω_180 = √3/(RC) | mỗi cực góp 60° | each pole contributes 60°
+= T(jω_180) = −K/8 | ổn định khi K < 8 | stable when K < 8
+* R = 1 kΩ, C = 100 pF. f_180 = √3/(2π·10⁻⁷) = 2,76 MHz. Với K = 5, đường cong cắt trục thực ở −0,625: chưa tới −1 nên ổn định. ||| R = 1 kΩ, C = 100 pF. f_180 = √3/(2π·10⁻⁷) = 2.76 MHz. With K = 5 the curve crosses the real axis at −0.625: short of −1, so the loop is stable.
+> Tăng K từ 5 lên 8 rồi 9: rung lâu dần, dao động đều, rồi lớn dần. ||| Raise K from 5 to 8 and then 9: longer ringing, steady oscillation, then growth.
+> Chọn hai cực: dù K = 20 đường cong cũng không vòng qua −1. ||| Choose two poles: even at K = 20 the curve does not go round −1.
+! “Độ lợi lớn hơn 1 tại pha −180° thì mất ổn định” chỉ đúng khi đường cong cắt trục thực âm một lần. Trường hợp cắt nhiều lần phải đếm số vòng quanh −1. ||| “Gain above 1 at −180° means unstable” holds only when the curve crosses the negative real axis once. With several crossings, count the encirclements of −1.
+
+# nh_1f | Nhiễu 1/f và tần số góc | 1/f noise and the corner frequency | RZ 7.2.2; GR 11.2.3
+. Ở mặt tiếp giáp silic và oxit có những bẫy bắt rồi nhả electron một cách ngẫu nhiên. Chúng tạo ra nhiễu mạnh ở tần số thấp, gọi là nhiễu 1/f hay nhiễu nhấp nháy. ||| Traps at the silicon–oxide interface capture and release electrons at random. They produce noise that is strong at low frequency, called 1/f or flicker noise.
+. Tần số góc f_C là chỗ nhiễu 1/f bằng nhiễu nhiệt. Dưới f_C, tăng dòng không giúp được bao nhiêu; phải tăng diện tích cổng. ||| The corner f_C is where 1/f noise equals thermal noise. Below f_C more current hardly helps; you need more gate area.
+= V_n² = K/(C_ox·W·L·f) | nhiễu 1/f quy về cổng, trên mỗi Hz | 1/f noise referred to the gate, per Hz
+= f_C = K·g_m/(4kTγ·C_ox·W·L) | tần số góc | corner frequency
+* K = 10⁻²⁵ V²·F, W·L = 10 × 0,5 µm², C_ox = 3,84 fF/µm². Ở 1 kHz: √(10⁻²⁵/(1,92·10⁻¹⁴·10³)) = 72 nV/√Hz, lớn hơn nhiễu nhiệt 5 nV/√Hz khoảng 14 lần. ||| K = 10⁻²⁵ V²·F, W·L = 10 × 0.5 µm², C_ox = 3.84 fF/µm². At 1 kHz: √(10⁻²⁵/(1.92·10⁻¹⁴·10³)) = 72 nV/√Hz, about 14 times the 5 nV/√Hz of thermal noise.
+> Tăng cả W và L gấp đôi: nhiễu 1/f giảm một nửa, nhiễu nhiệt giữ nguyên. ||| Double both W and L: 1/f noise halves and thermal noise stays.
+> Tăng ID: nhiễu nhiệt giảm nhưng tần số góc chạy lên cao. ||| Raise ID: thermal noise falls but the corner moves up.
+! K phụ thuộc công nghệ, chênh nhau nhiều lần giữa các nhà máy. Số ở đây chỉ để tập tính. ||| K depends on the process and varies many times between foundries. The value here is only for practice.
+
+# nh_vao | Nhiễu quy về đầu vào | Input-referred noise | RZ 7.4.1
+. Mạch có độ lợi lớn thì nhiễu ra cũng lớn, nhưng tín hiệu ra cũng lớn theo. Muốn so công bằng, chia nhiễu ra cho độ lợi: được nhiễu quy về đầu vào. ||| A high-gain circuit has large output noise, but its signal is larger too. For a fair comparison divide output noise by the gain: that is the input-referred noise.
+. Con số đó cho biết tín hiệu nhỏ nhất mà mạch còn phân biệt được. ||| That number tells you the smallest signal the circuit can still make out.
+= V_{n,ra}² = 4kT·(γ·g_m + 1/R_D)·R_D² | tầng nguồn chung, trên mỗi Hz | common-source stage, per Hz
+= V_{n,vào}² = 4kT·[γ/g_m + 1/(g_m²·R_D)] | chia cho (g_m·R_D)² | divide by (g_m·R_D)²
+* I_D = 0,1 mA, W/L = 50, R_D = 8 kΩ, k′ = 50 µA/V²: g_m = 0,707 mS, độ lợi 5,7. Nhiễu vào = √(1,66·10⁻²⁰·(943 + 250)) = 4,45 nV/√Hz. ||| I_D = 0.1 mA, W/L = 50, R_D = 8 kΩ, k′ = 50 µA/V²: g_m = 0.707 mS, gain 5.7. Input noise = √(1.66·10⁻²⁰·(943 + 250)) = 4.45 nV/√Hz.
+> Tăng RD: nhiễu ra tăng nhưng nhiễu quy về đầu vào giảm. ||| Raise RD: output noise goes up but input-referred noise goes down.
+> Tăng W/L với dòng giữ nguyên: g_m lớn hơn, nhiễu vào nhỏ hơn. ||| Raise W/L at the same current: g_m grows and the input noise shrinks.
+! Khi nguồn tín hiệu có điện trở lớn hoặc ở tần số cao, chỉ một nguồn nhiễu điện áp là chưa đủ, phải thêm cả nguồn nhiễu dòng ở đầu vào. ||| With a high source resistance or at high frequency a single noise voltage is not enough; an input noise current is needed as well.
+
+# nh_ban | Nhiễu bắn và hệ số nhiễu | Shot noise and noise figure | GR 11.2.1, 11.5, 11.10
+. Dòng qua lớp tiếp giáp gồm từng electron nhảy qua một cách ngẫu nhiên. Sự lổn nhổn đó là nhiễu bắn, tỉ lệ với căn bậc hai của dòng. ||| Junction current is made of single electrons crossing at random. That graininess is shot noise, proportional to the square root of the current.
+. Hệ số nhiễu F so nhiễu tổng ở đầu ra với phần chỉ do điện trở nguồn gây ra. F = 1 là mạch hoàn hảo. NF là F tính bằng dB, cũng là số dB tỉ số tín hiệu trên nhiễu bị mất. ||| Noise factor F compares the total output noise with the part caused by the source resistance alone. F = 1 is perfect. NF is F in dB, which is also how many dB of signal-to-noise ratio are lost.
+= i_n = √(2q·I_C) | nhiễu bắn, A/√Hz | shot noise, A/√Hz
+= F ≈ 1 + r_b/R_S + 1/(2g_m·R_S) + g_m·(R_S + r_b)²/(2β·R_S) | tầng phát chung, tần số trung bình | common-emitter stage, midband
+= R_{S,tốt nhất} ≈ √(β·(1 + 2g_m·r_b))/g_m | nhiễu điện áp và nhiễu dòng góp bằng nhau | voltage and current noise contribute equally
+* I_C = 1 mA, β = 100, r_b = 100 Ω, R_S = 1 kΩ, g_m = 38,7 mS. F ≈ 1 + 0,1 + 0,013 + 0,234 = 1,35, tức NF = 1,3 dB. Tín hiệu vào có SNR 50 dB thì ra còn 48,7 dB. ||| I_C = 1 mA, β = 100, r_b = 100 Ω, R_S = 1 kΩ, g_m = 38.7 mS. F ≈ 1 + 0.1 + 0.013 + 0.234 = 1.35, so NF = 1.3 dB. A 50 dB input SNR leaves as 48.7 dB.
+> Quét RS: đường NF có đáy. Lệch về hai phía đều tệ hơn. ||| Sweep RS: the NF curve has a minimum and gets worse on both sides.
+> Cho RS = 100 kΩ rồi giảm IC: đáy dịch về phía RS lớn. ||| Set RS = 100 kΩ and lower IC: the minimum moves to larger RS.
+! Đừng thêm điện trở nối tiếp để đạt R_S tốt nhất. Điện trở thêm vào tự nó sinh nhiễu. Hãy dùng biến áp hoặc đổi dòng. ||| Do not add a series resistor to reach the best R_S. The added resistor makes noise itself. Use a transformer or change the current.
+
+# nh_bang | Băng thông nhiễu | Noise bandwidth | RZ 7.8; GR 11.9
+. Nhiễu trắng trải đều trên mọi tần số, nên nhiễu tổng phụ thuộc băng thông. Bộ lọc thật không cắt thẳng đứng, phần đuôi vẫn cho thêm nhiễu lọt qua. ||| White noise is spread evenly over frequency, so total noise depends on bandwidth. A real filter does not cut off vertically, and its tail lets extra noise through.
+. Băng thông nhiễu là bề rộng của bộ lọc chữ nhật cho lọt cùng lượng nhiễu. Có nó, chỉ cần một phép nhân thay cho tích phân. ||| The noise bandwidth is the width of a rectangular filter that passes the same noise. With it, one multiplication replaces an integral.
+= B = (π/2)·f_{−3dB} = 1,57·f_{−3dB} | bộ lọc một cực | one-pole filter
+= B = 1,22·f_{−3dB} | hai cực trùng nhau | two equal poles
+= V_n = √(4kT·R·B) | nhiễu tổng, giá trị hiệu dụng | total noise, rms
+* R = 10 kΩ, C = 1 nF: f_{−3dB} = 15,9 kHz, B = 25 kHz. Nhiễu của một điện trở 1 kΩ qua bộ lọc này: √(1,66·10⁻²⁰·10³·25·10³) = 0,64 µV. ||| R = 10 kΩ, C = 1 nF: f_{−3dB} = 15.9 kHz, B = 25 kHz. Noise of a 1 kΩ resistor through this filter: √(1.66·10⁻²⁰·10³·25·10³) = 0.64 µV.
+> So một cực với hai cực: tổng nhiễu giảm vì cả f_{−3dB} lẫn phần đuôi đều nhỏ đi. ||| Compare one pole with two: total noise drops because both f_{−3dB} and the tail shrink.
+> Tăng C gấp 100: nhiễu hiệu dụng giảm 10 lần. ||| Raise C 100 times: rms noise falls 10 times.
+! Hệ số 1,57 chỉ dành cho nhiễu trắng. Nhiễu 1/f phải tính tích phân riêng. ||| The factor 1.57 is only for white noise. 1/f noise needs its own integral.
+
+# nh_vs | Nhiễu của cặp vi sai và op-amp | Noise in differential pairs and op amps | RZ 7.6, 9.12
+. Trong op-amp một tầng, bốn transistor góp nhiễu: hai transistor vào và hai transistor tải. Các transistor cascode góp rất ít vì dòng nhiễu của chúng chạy vòng tại chỗ. ||| Four transistors make the noise in a one-stage op amp: the two inputs and the two loads. Cascode devices add very little because their noise current circulates locally.
+. Nhiễu của tải bị chia cho g_m của cặp vào. Vì vậy cần cặp vào có g_m lớn và tải có g_m nhỏ. ||| The load's noise is divided by the input pair's g_m. So you want a large g_m in the input pair and a small one in the loads.
+= V_{n,vào}² = 8kTγ·(1/g_mN + g_mP/g_mN²) | nhiễu nhiệt, trên mỗi Hz | thermal noise, per Hz
+= g_mP = 2·I_D/|V_ovP| | dòng cố định: tăng V_ov của tải thì g_mP giảm | at fixed current a larger load V_ov lowers g_mP
+* I_SS = 0,2 mA, W/L = 100 và 40, k′_n = 50, k′_p = 20 µA/V²: g_mN = 1 mS, g_mP = 0,4 mS. Nhiễu = √(8kT·(2/3)·1400) = 5,56 nV/√Hz. Cặp vào góp 1/1,4 = 71 %. ||| I_SS = 0.2 mA, W/L = 100 and 40, k′_n = 50, k′_p = 20 µA/V²: g_mN = 1 mS, g_mP = 0.4 mS. Noise = √(8kT·(2/3)·1400) = 5.56 nV/√Hz. The input pair contributes 1/1.4 = 71 %.
+> Giảm W/L của tải: nhiễu giảm. ||| Lower the load W/L: noise falls.
+> Tăng ISS gấp bốn: g_m chỉ gấp đôi, nhiễu chỉ giảm √2 lần. ||| Raise ISS four times: g_m only doubles, so noise falls only by √2.
+! Giảm g_m của tải bằng cách tăng V_ov sẽ ăn vào biên độ ra. Nhiễu và biên độ luôn kéo nhau. ||| Lowering the load's g_m by raising its V_ov eats into the output swing. Noise and swing always pull against each other.
