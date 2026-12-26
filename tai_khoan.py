@@ -5,10 +5,12 @@ Có DATABASE_URL thì dùng PostgreSQL (Render miễn phí xoá ổ đĩa mỗi 
 import hashlib
 import html
 import json
+import logging
 import os
 import re
 import sqlite3
 import threading
+import time
 import urllib.request
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
@@ -61,14 +63,27 @@ def _tao_bang():
                       (id {ma}, nguoi_dung INTEGER NOT NULL, bat_dau BIGINT NOT NULL, truoc INTEGER NOT NULL,
                        chuong TEXT NOT NULL, lang TEXT NOT NULL)""")
         c.execute('CREATE TABLE IF NOT EXISTS nhac_lich (nguoi_dung INTEGER PRIMARY KEY)')    # người đã đồng ý nhận email nhắc
+        c.execute(f'''CREATE TABLE IF NOT EXISTS bao_loi
+                      (id {ma}, luc BIGINT NOT NULL, trang TEXT NOT NULL, noi_dung TEXT NOT NULL, lien_he TEXT NOT NULL)''')
+        # lan_cuoi: lần dùng gần nhất khi đang đăng nhập; so_nhac, nhac_luc: số email báo sắp xoá đã gửi và lúc gửi email cuối
+        co = () if _ho else {d['name'] for d in c.execute('PRAGMA table_info(nguoi_dung)')}
+        for cot in ('lan_cuoi', 'so_nhac', 'nhac_luc'):
+            if cot not in co:
+                c.execute(f"ALTER TABLE nguoi_dung ADD COLUMN {'IF NOT EXISTS ' if _ho else ''}{cot} BIGINT NOT NULL DEFAULT 0")
+        # tài khoản có từ trước khi có cột này: bắt đầu tính từ bây giờ
+        c.execute(_dau_hoi('UPDATE nguoi_dung SET lan_cuoi = ? WHERE lan_cuoi = 0'), (int(time.time()),))
         c.execute('CREATE TABLE IF NOT EXISTS luot_dat_lai (ai TEXT, ngay TEXT, so INTEGER NOT NULL, PRIMARY KEY (ai, ngay))')
+
+
+def _dau_hoi(sql):
+    return sql.replace('?', '%s') if _ho else sql
 
 
 def tat_ca(sql, *gia_tri):
     """Chạy một câu SQL, trả về mọi dòng."""
     _tao_bang()
     with _ket_noi() as c:
-        cur = c.execute(sql.replace('?', '%s') if _ho else sql, gia_tri)
+        cur = c.execute(_dau_hoi(sql), gia_tri)
         return cur.fetchall() if cur.description else []
 
 
@@ -110,34 +125,89 @@ def tim(email):
 
 def tao(email, mat_khau):
     """Tài khoản mới, hoặc None nếu email đã được dùng."""
-    return _chay('INSERT INTO nguoi_dung (email, mat_khau) VALUES (?, ?) ON CONFLICT (email) DO NOTHING RETURNING *',
-                 email, _bam(mat_khau))
+    return _chay('INSERT INTO nguoi_dung (email, mat_khau, lan_cuoi) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING *',
+                 email, _bam(mat_khau), int(time.time()))
 
 
 def dang_nhap(email, mat_khau):
     nd = tim(email)
+    return nd if dung_mat_khau(nd, mat_khau) else None
+
+
+def dung_mat_khau(nd, mat_khau):
     bam = nd['mat_khau'] if nd else _khong_co()      # vẫn băm để thời gian trả lời không lộ email nào có tài khoản
     with _luot_bam:
-        dung = check_password_hash(bam, mat_khau)
-    return nd if nd and dung else None
+        return check_password_hash(bam, mat_khau) and nd is not None
 
 
 def doi_mat_khau(ma, mat_khau):
     return _chay('UPDATE nguoi_dung SET mat_khau = ? WHERE id = ? RETURNING *', _bam(mat_khau), ma)
 
 
-def con_luot_dat_lai(ai):
-    """Đếm thêm một lần xin đặt lại mật khẩu; False nếu hôm nay (giờ Việt Nam) đã quá MAX_DAT_LAI.
+def con_luot_dat_lai(ai, toi_da=MAX_DAT_LAI):
+    """Đếm thêm một lần xin đặt lại mật khẩu; False nếu hôm nay (giờ Việt Nam) đã quá toi_da.
     Đếm trong cơ sở dữ liệu vì bộ nhớ mất mỗi lần Render cho web ngủ."""
     ngay = datetime.now(timezone(timedelta(hours=7))).date().isoformat()
     _chay('DELETE FROM luot_dat_lai WHERE ngay < ?', ngay)
     return _chay('INSERT INTO luot_dat_lai (ai, ngay, so) VALUES (?, ?, 1) '
-                 'ON CONFLICT (ai, ngay) DO UPDATE SET so = luot_dat_lai.so + 1 RETURNING so', ai, ngay)['so'] <= MAX_DAT_LAI
+                 'ON CONFLICT (ai, ngay) DO UPDATE SET so = luot_dat_lai.so + 1 RETURNING so', ai, ngay)['so'] <= toi_da
 
 
 def dau(nd):
     """Dấu của mật khẩu hiện tại: đổi mật khẩu là mọi phiên và liên kết đặt lại cũ hết hiệu lực."""
     return hashlib.sha256(nd['mat_khau'].encode()).hexdigest()[:16]
+
+
+# ---------- Xoá tài khoản, tài khoản bỏ không ----------
+NGAY = 86400
+# Sau 23 ngày không đăng nhập gửi email thứ nhất, 6 ngày sau gửi email thứ hai, thêm 1 ngày nữa mới xoá.
+# Mỗi mốc tính từ lúc email trước gửi xong, nên web ngủ hay lỗi gửi thư chỉ làm việc xoá chậm lại.
+NGAY_BAO, NGAY_NHAC_LAI, NGAY_CUOI = 23, 6, 1
+NGAY_BO_KHONG = NGAY_BAO + NGAY_NHAC_LAI + NGAY_CUOI
+MAX_THU_DON = 100                                    # số email báo xoá mỗi ngày, chừa phần còn lại của 300 email Brevo cho việc khác
+
+
+def xoa(ma, dieu_kien='', *gia_tri):
+    """Xoá tài khoản cùng lịch học và lựa chọn nhận nhắc của nó trong một giao dịch. True nếu đã xoá."""
+    _tao_bang()
+    with _ket_noi() as c:
+        if not c.execute(_dau_hoi(f'DELETE FROM nguoi_dung WHERE id = ? {dieu_kien} RETURNING id'), (ma, *gia_tri)).fetchall():
+            return False
+        for bang in ('lich_hoc', 'nhac_lich'):
+            c.execute(_dau_hoi(f'DELETE FROM {bang} WHERE nguoi_dung = ?'), (ma,))
+    return True
+
+
+def ghi_hoat_dong(nd):
+    """Mỗi ngày ghi nhiều nhất một lần để không đánh thức cơ sở dữ liệu ở từng trang; đang bị báo xoá thì ghi ngay."""
+    nay = int(time.time())
+    if nay - nd['lan_cuoi'] > NGAY or nd['so_nhac']:
+        _chay('UPDATE nguoi_dung SET lan_cuoi = ?, so_nhac = 0, nhac_luc = 0 WHERE id = ?', nay, nd['id'])
+
+
+def don_bo_khong(gui, bay_gio):
+    """Báo trước hai lần bằng email rồi mới xoá tài khoản bỏ không. gui(nd, số ngày còn lại) ném lỗi nếu gửi hỏng."""
+    nay = int(bay_gio)
+    for so, tu, cho, con in ((0, 'lan_cuoi', NGAY_BAO, NGAY_NHAC_LAI + NGAY_CUOI), (1, 'nhac_luc', NGAY_NHAC_LAI, NGAY_CUOI)):
+        for nd in tat_ca(f'SELECT * FROM nguoi_dung WHERE so_nhac = ? AND {tu} <= ? ORDER BY lan_cuoi LIMIT ?', so, nay - cho * NGAY, MAX_THU_DON):
+            if not con_luot_dat_lai('don-tai-khoan', MAX_THU_DON):
+                break
+            # Gửi xong mới ghi: thà gửi trùng còn hơn xoá một tài khoản chưa được báo. lan_cuoi đổi nghĩa là chủ vừa quay lại
+            try:
+                gui(nd, con)
+            except Exception:                        # địa chỉ hỏng không được chặn những người sau; chưa báo được thì chưa xoá
+                logging.exception('Không gửi được email báo xoá tài khoản')
+                continue
+            _chay('UPDATE nguoi_dung SET so_nhac = ?, nhac_luc = ? WHERE id = ? AND so_nhac = ? AND lan_cuoi = ?', so + 1, nay, nd['id'], so, nd['lan_cuoi'])
+    han = (nay - NGAY_BO_KHONG * NGAY, nay - NGAY_CUOI * NGAY)
+    return sum(xoa(nd['id'], 'AND so_nhac = 2 AND lan_cuoi <= ? AND nhac_luc <= ?', *han)
+               for nd in tat_ca('SELECT id FROM nguoi_dung WHERE so_nhac = 2 AND lan_cuoi <= ? AND nhac_luc <= ?', *han))
+
+
+# ---------- Báo lỗi nội dung ----------
+def them_bao_loi(trang, noi_dung, lien_he):
+    ma = _chay('INSERT INTO bao_loi (luc, trang, noi_dung, lien_he) VALUES (?, ?, ?, ?) RETURNING id', int(time.time()), trang, noi_dung, lien_he)['id']
+    _chay('DELETE FROM bao_loi WHERE id <= ?', ma - 500)     # chỉ giữ 500 tin mới nhất
 
 
 # ---------- Tiến trình học: {khoá bài: {xong, luc, dung, tong}} ----------

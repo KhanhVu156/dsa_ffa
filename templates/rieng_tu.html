@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Chính sách riêng tư") }} · {{ t("Học thuật toán") }}</title>
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Chính sách riêng tư") }}</h1>
+      <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Trang này là đồ án học tập, chỉ lưu những gì cần để giữ tiến trình học của bạn.") }}</p>
+      <h2 class="mt-10 text-xl font-semibold text-slate-900 dark:text-white">{{ t("Trang web lưu gì về bạn") }}</h2>
+      <ul class="mt-3 max-w-[68ch] list-disc space-y-2 pl-5 leading-relaxed text-slate-700 dark:text-slate-300">
+        <li>{{ t("Khi bạn đăng ký: email, mật khẩu đã băm bằng scrypt (không ai đọc lại được mật khẩu gốc), những bài đã học, điểm câu hỏi và lần dùng gần nhất.") }}</li>
+        <li>{{ t("Khi bạn đặt lịch học: thứ, giờ, nội dung và việc bạn có đồng ý nhận email nhắc hay không.") }}</li>
+        <li>{{ t("Khi bạn báo lỗi: nội dung, trang có lỗi và email nếu bạn để lại. Chỉ giữ 500 tin mới nhất.") }}</li>
+        <li>{{ t("Khi bạn xin đặt lại mật khẩu, xin email xác nhận hoặc báo lỗi: địa chỉ IP hoặc email cùng số lần xin trong ngày, để chặn gửi thư rác. Dữ liệu này được xoá ở lần đếm đầu tiên của ngày sau.") }}</li>
+      </ul>
+      <h2 class="mt-10 text-xl font-semibold text-slate-900 dark:text-white">{{ t("Những gì nằm trên trình duyệt") }}</h2>
+      <ul class="mt-3 max-w-[68ch] list-disc space-y-2 pl-5 leading-relaxed text-slate-700 dark:text-slate-300">
+        <li>{{ t("Cookie đăng nhập, cookie ngôn ngữ và một mã ngẫu nhiên để tạo dữ liệu CTF riêng cho bạn.") }}</li>
+        <li>{{ t("Bộ nhớ trình duyệt giữ tiến trình học, giao diện sáng hay tối và bản nháp mã Python. Mã bài tập của bạn chạy trên máy bạn, không gửi lên máy chủ.") }}</li>
+        <li>{{ t("Trang không có quảng cáo và không dùng công cụ theo dõi.") }}</li>
+      </ul>
+      <h2 class="mt-10 text-xl font-semibold text-slate-900 dark:text-white">{{ t("Dịch vụ bên ngoài") }}</h2>
+      <ul class="mt-3 max-w-[68ch] list-disc space-y-2 pl-5 leading-relaxed text-slate-700 dark:text-slate-300">
+        <li>{{ t("Render chạy trang web và Neon giữ cơ sở dữ liệu. Render có thể ghi nhật ký truy cập, gồm địa chỉ IP.") }}</li>
+        <li>{{ t("Brevo gửi email đặt lại mật khẩu, nhắc lịch học và báo sắp xoá tài khoản, nên Brevo biết địa chỉ email nhận thư.") }}</li>
+        <li>{{ t("jsDelivr cung cấp Python cho trình duyệt. Khi bạn chạy mã lần đầu, trình duyệt tải nó từ jsDelivr nên jsDelivr thấy địa chỉ IP của bạn.") }}</li>
+      </ul>
+      <h2 class="mt-10 text-xl font-semibold text-slate-900 dark:text-white">{{ t("Xoá dữ liệu") }}</h2>
+      <ul class="mt-3 max-w-[68ch] list-disc space-y-2 pl-5 leading-relaxed text-slate-700 dark:text-slate-300">
+        <li>{{ t("Bạn tự xoá tài khoản ở trang Tài khoản của tôi. Email, mật khẩu, tiến trình và lịch học bị xoá ngay khỏi cơ sở dữ liệu; bản sao lưu ngắn hạn của Neon hết hạn sau đó.") }}</li>
+        <li>{{ t("Tài khoản không đăng nhập trong {n} ngày sẽ tự bị xoá. Bạn nhận hai email báo trước, mỗi email có nút giữ lại tài khoản.").replace("{n}", ngay|string) }}</li>
+      </ul>
+      <p class="mt-10 max-w-[68ch] leading-relaxed">{{ t("Có câu hỏi về dữ liệu của bạn?") }} <a class="font-medium text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('bao_loi', trang=url_for('rieng_tu')) }}">{{ t("Gửi tin cho người quản trị") }}</a></p>
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>

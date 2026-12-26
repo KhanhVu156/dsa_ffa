@@ -37,6 +37,16 @@
 
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
 
+      <!-- ============ LỘ TRÌNH ============ -->
+      <section class="pt-16">
+        <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Bạn học để làm gì?") }}</h2>
+        <ul class="mt-6 grid gap-x-10 sm:grid-cols-2">
+          {% for ma, (ten, cho_ai, chang) in lo_trinh.items() %}
+          <li class="border-t border-slate-200 dark:border-slate-800"><a class="group block py-4" href="{{ url_for('trang_lo_trinh', ma=ma) }}"><span class="font-semibold text-slate-900 group-hover:text-brand-700 group-hover:underline dark:text-white dark:group-hover:text-brand-200">{{ t(ten) }}</span><span class="mt-1 block text-sm text-slate-600 dark:text-slate-300">{{ t(cho_ai) }}</span></a></li>
+          {% endfor %}
+        </ul>
+      </section>
+
       <!-- ============ CÁC CHƯƠNG ============ -->
       <section id="chuong" class="py-16">
         <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Chọn chương để bắt đầu") }}</h2>
@@ -93,11 +103,9 @@
         </div>
       </section>
 
-      <footer class="border-t border-slate-200 py-8 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        {{ t("Nội dung theo giáo trình INT1306 (PTIT), Algorithms Notes for Professionals và các sách ghi ở trang Tài liệu; bài tập theo 300 bài code thiếu nhi. Thực hiện") }}: Vũ Duy Khánh.
-      </footer>
       </div>
     </main>
+    {% include "_chan_trang.html" %}
     <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
     <script src="{{ url_for('static', filename='js/mo_hinh.js') }}"></script>
     <script nonce="{{ g.nonce }}">

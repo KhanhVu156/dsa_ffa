@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 3202 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 3230 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -104,6 +104,10 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
 - Trang chủ có nút **Học tiếp bài gần nhất**.
 - **Học thử:** Khách học được cả 242 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
+- **Lộ trình (`/lo-trinh`):** 4 lộ trình (Người mới, Thi cuối kỳ INT1306, Phỏng vấn, An toàn thông tin), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
+- **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chưa cấu hình email hoặc email gửi hỏng thì không xoá.
+- **Báo lỗi (`/bao-loi`):** lưu vào bảng `bao_loi` và gửi tới `EMAIL_GUI` nếu đã cấu hình email.
+- **Riêng tư (`/rieng-tu`)**, `sitemap.xml`, `robots.txt` và ảnh xem trước khi chia sẻ liên kết.
 - **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
 - **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Mỗi email và mỗi địa chỉ IP xin được tối đa 5 lần một ngày. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
 - **Lịch học:** Trang `/lich-hoc` đặt tối đa 14 buổi lặp lại hằng tuần (giờ Việt Nam), chọn nội dung và nhắc trước 10 phút tới 1 ngày. Email nhắc kèm bài kế tiếp chưa học. Phải bấm xác nhận trong email một lần thì mới được nhắc; mỗi email nhắc có liên kết tắt.
@@ -222,6 +226,7 @@ chinh_hop_app/
 │   ├── bai_tap.py              # 137 bài tập nhập môn: đề, lời giải mẫu, bộ sinh test
 │   ├── bai_tap_tt.py           # 70 bài theo từng thuật toán, 6 bài vá lỗ hổng
 │   ├── ctf.py                  # 16 thử thách CTF giả lập trong bộ nhớ
+│   ├── lo_trinh.py             # 4 lộ trình học, bài nên học trước
 │   ├── ch0_python.py, ch0_nhap_mon.py  # Nhập môn Python và C
 │   ├── ch0_python_nc.py, ch0_cpp.py    # Python nâng cao và C++ hiện đại
 │   ├── kien_truc.py            # Kiến trúc máy tính
@@ -241,6 +246,8 @@ chinh_hop_app/
 │   ├── test_trang_chinh.py     # Trang chủ và trang chỉnh hợp
 │   ├── test_tien_trinh.py      # Lưu tiến trình học (cần Node.js)
 │   ├── test_tai_khoan.py       # Đăng ký, đăng nhập, đặt lại mật khẩu, đồng bộ
+│   ├── test_xoa_tai_khoan.py   # Tự xoá, báo trước rồi dọn tài khoản bỏ không
+│   ├── test_lo_trinh_va_viec_nho.py  # Lộ trình, báo lỗi, riêng tư, sitemap
 │   ├── test_lich_hoc.py        # Lịch học, xác nhận và email nhắc
 │   ├── test_chiu_tai.py        # Trần CPU/RAM, hàng đợi, giới hạn theo IP, SQL injection, XSS
 │   └── test_danh_muc.py        # Mọi bài: chạy được, mô phỏng, câu hỏi, kiểm tra, trang & API

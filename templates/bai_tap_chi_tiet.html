@@ -71,6 +71,7 @@
         {% if bai_sau %}<a href="{{ url_for('trang_bai_tap', khoa=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ t(bai_tap[bai_sau].ten) }} →</a>{% endif %}
       </nav>
     </main>
+    {% include "_chan_trang.html" %}
     <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
     <script src="{{ url_for('static', filename='js/cham_bai.js') }}"></script>
     <script nonce="{{ g.nonce }}">

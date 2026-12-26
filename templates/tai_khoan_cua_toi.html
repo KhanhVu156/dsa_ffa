@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Tài khoản của tôi") }} · {{ t("Học thuật toán") }}</title>
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-md space-y-6 px-4 py-12">
+      <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Tài khoản của tôi") }}</h1>
+      {% if da_xoa %}
+      <p role="status" class="leading-relaxed">{{ t("Đã xoá tài khoản, tiến trình học và lịch học của bạn.") }}</p>
+      <a class="btn-control" href="{{ url_for('index') }}">{{ t("Về trang chủ") }}</a>
+      {% else %}
+      <section class="card p-6">
+        <p class="label">Email</p><p class="break-all">{{ nd['email'] }}</p>
+        <p class="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Tài khoản không đăng nhập trong {n} ngày sẽ bị xoá, sau hai email báo trước.").replace("{n}", ngay|string) }}</p>
+      </section>
+      <section class="card p-6">
+        <h2 class="font-semibold text-slate-900 dark:text-white">{{ t("Xoá tài khoản") }}</h2>
+        <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Xoá ngay email, mật khẩu, tiến trình học và lịch học. Không khôi phục được.") }}</p>
+        {% if loi %}<p role="alert" class="mt-3 text-sm font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% endif %}
+        <form method="POST" class="mt-4 space-y-4">
+          <div><label class="label" for="mat-khau">{{ t("Nhập mật khẩu để xác nhận") }}</label><input id="mat-khau" name="mat_khau" type="password" maxlength="128" autocomplete="current-password" required class="field" /></div>
+          <button class="btn-control btn-danger w-full">{{ t("Xoá vĩnh viễn tài khoản") }}</button>
+        </form>
+      </section>
+      {% endif %}
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>
