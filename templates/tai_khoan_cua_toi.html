@@ -12,17 +12,32 @@
       <p role="status" class="leading-relaxed">{{ t("Đã xoá tài khoản, tiến trình học và lịch học của bạn.") }}</p>
       <a class="btn-control" href="{{ url_for('index') }}">{{ t("Về trang chủ") }}</a>
       {% else %}
+      {% if loi %}<p role="alert" class="font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% elif xong %}<p role="status" class="font-medium text-brand-700 dark:text-brand-300">{{ t(xong) }}</p>{% endif %}
+      {% if quan_tri %}<a class="btn-control" href="{{ url_for('quan_tri') }}">{{ t("Trang quản trị") }}</a>{% endif %}
       <section class="card p-6">
-        <p class="label">Email</p><p class="break-all">{{ nd['email'] }}</p>
+        <h2 class="font-semibold text-slate-900 dark:text-white">Email</h2>
+        <p class="mt-2 break-all">{{ nd['email'] }}</p>
+        <p class="mt-1 text-sm {{ 'text-brand-700 dark:text-brand-300' if nd['da_xac_minh'] else 'text-amber-800 dark:text-amber-300' }}">{{ t("Đã xác minh") if nd['da_xac_minh'] else t("Chưa xác minh") }}</p>
+        {% if not nd['da_xac_minh'] %}<form method="POST" class="mt-3"><button name="viec" value="xac_minh" class="btn-control">{{ t("Gửi liên kết xác minh") }}</button></form>{% endif %}
         <p class="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Tài khoản không đăng nhập trong {n} ngày sẽ bị xoá, sau hai email báo trước.").replace("{n}", ngay|string) }}</p>
+        <details class="mt-4"{% if viec == 'email' and loi %} open{% endif %}><summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">{{ t("Đổi email") }}</summary>
+        <form method="POST" class="mt-3 space-y-4">
+          <div><label class="label" for="email-moi">{{ t("Email mới") }}</label><input id="email-moi" name="email" type="email" maxlength="254" autocomplete="email" required class="field" /></div>
+          <div><label class="label" for="mk-email">{{ t("Nhập mật khẩu để xác nhận") if co_mat_khau else t("Gõ lại email của bạn để xác nhận") }}</label><input id="mk-email" name="mat_khau" type="{{ 'password' if co_mat_khau else 'email' }}" maxlength="254" autocomplete="{{ 'current-password' if co_mat_khau else 'off' }}" required class="field" /></div>
+          <button name="viec" value="email" class="btn-control w-full">{{ t("Gửi liên kết tới email mới") }}</button>
+        </form></details>
+      </section>
+      <section class="card p-6">
+        <h2 class="font-semibold text-slate-900 dark:text-white">{{ t("Tên hiển thị") }}</h2>
+        <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Tên này hiện công khai ở bảng xếp hạng CTF và phần hỏi đáp. Để trống thì bạn không có mặt trên bảng xếp hạng. Đừng dùng họ tên đầy đủ nếu không muốn người khác nhận ra.") }}</p>
+        <form method="POST" class="mt-4 flex gap-3"><label class="sr-only" for="ten">{{ t("Tên hiển thị") }}</label><input id="ten" name="ten" maxlength="30" value="{{ nd['ten_hien'] }}" autocomplete="nickname" class="field min-w-0 flex-1" /><button name="viec" value="ten" class="btn-control">{{ t("Lưu") }}</button></form>
       </section>
       <section class="card p-6">
         <h2 class="font-semibold text-slate-900 dark:text-white">{{ t("Xoá tài khoản") }}</h2>
-        <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Xoá ngay email, mật khẩu, tiến trình học và lịch học. Không khôi phục được.") }}</p>
-        {% if loi %}<p role="alert" class="mt-3 text-sm font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% endif %}
+        <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Xoá ngay email, mật khẩu, tiến trình học, lịch học, điểm CTF và mọi bài bạn đã đăng, cùng các trả lời dưới câu hỏi của bạn. Không khôi phục được.") }}</p>
         <form method="POST" class="mt-4 space-y-4">
-          <div><label class="label" for="mat-khau">{{ t("Nhập mật khẩu để xác nhận") }}</label><input id="mat-khau" name="mat_khau" type="password" maxlength="128" autocomplete="current-password" required class="field" /></div>
-          <button class="btn-control btn-danger w-full">{{ t("Xoá vĩnh viễn tài khoản") }}</button>
+          <div><label class="label" for="mat-khau">{{ t("Nhập mật khẩu để xác nhận") if co_mat_khau else t("Gõ lại email của bạn để xác nhận") }}</label><input id="mat-khau" name="mat_khau" type="{{ 'password' if co_mat_khau else 'email' }}" maxlength="254" autocomplete="{{ 'current-password' if co_mat_khau else 'off' }}" required class="field" /></div>
+          <button name="viec" value="xoa" class="btn-control btn-danger w-full">{{ t("Xoá vĩnh viễn tài khoản") }}</button>
         </form>
       </section>
       {% endif %}

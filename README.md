@@ -105,7 +105,12 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - Trang chủ có nút **Học tiếp bài gần nhất**.
 - **Học thử:** Khách học được cả 242 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
 - **Lộ trình (`/lo-trinh`):** 4 lộ trình (Người mới, Thi cuối kỳ INT1306, Phỏng vấn, An toàn thông tin), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
-- **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chưa cấu hình email hoặc email gửi hỏng thì không xoá.
+- **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chỉ xoá khi Brevo xác nhận thư báo trước **đã tới hộp thư**; không tới được (gõ sai email) thì giữ tới 180 ngày.
+- **Xác minh email:** đăng ký xong nhận liên kết xác minh. Chưa xác minh thì trang nào cũng hiện dòng nhắc, sửa được email ở `/tai-khoan`.
+- **Đăng nhập bằng Google** (tuỳ chọn, cần khoá OAuth).
+- **Hỏi đáp (`/hoi-dap`):** đặt câu hỏi gắn với bài học, bài tập hoặc CTF; mỗi người tối đa 20 bài một ngày; người viết và người quản trị xoá được.
+- **Bảng xếp hạng CTF (`/ctf/xep-hang`):** chỉ tính cờ do máy chủ kiểm tra, và chỉ hiện người đã tự đặt tên hiển thị. Bài tập chấm trong trình duyệt nên không tính điểm.
+- **Quản trị (`/quan-tri`):** lỗi máy chủ (gộp lỗi giống nhau, email báo tối đa một lần mỗi ngày cho mỗi lỗi), tin báo lỗi, tải bản sao lưu.
 - **Báo lỗi (`/bao-loi`):** lưu vào bảng `bao_loi` và gửi tới `EMAIL_GUI` nếu đã cấu hình email.
 - **Riêng tư (`/rieng-tu`)**, `sitemap.xml`, `robots.txt` và ảnh xem trước khi chia sẻ liên kết.
 - **Tài khoản:** Đăng ký / đăng nhập bằng email và mật khẩu. Tiến trình học thử được gộp vào tài khoản và đồng bộ giữa các máy.
@@ -209,6 +214,7 @@ chinh_hop_app/
 │   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
 │   ├── cai_dat.html, tai_lieu.html  # Cài đặt môi trường, tài liệu tham khảo
 │   ├── tai_khoan.html          # Đăng ký, đăng nhập, quên và đặt lại mật khẩu
+│   ├── hoi_dap.html, chu_de.html, xep_hang.html, quan_tri.html  # Hỏi đáp, xếp hạng, quản trị
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
 ├── huong_dan.py                # Nội dung trang Cài đặt và Tài liệu tham khảo
 ├── thuat_toan/                 # Gói 242 bài học
@@ -247,6 +253,7 @@ chinh_hop_app/
 │   ├── test_tien_trinh.py      # Lưu tiến trình học (cần Node.js)
 │   ├── test_tai_khoan.py       # Đăng ký, đăng nhập, đặt lại mật khẩu, đồng bộ
 │   ├── test_xoa_tai_khoan.py   # Tự xoá, báo trước rồi dọn tài khoản bỏ không
+│   ├── test_cong_dong.py       # Xác minh email, Google, hỏi đáp, xếp hạng, sao lưu, ghi lỗi
 │   ├── test_lo_trinh_va_viec_nho.py  # Lộ trình, báo lỗi, riêng tư, sitemap
 │   ├── test_lich_hoc.py        # Lịch học, xác nhận và email nhắc
 │   ├── test_chiu_tai.py        # Trần CPU/RAM, hàng đợi, giới hạn theo IP, SQL injection, XSS
@@ -254,6 +261,8 @@ chinh_hop_app/
 ├── .env                        # Tự tạo khi cần: các biến môi trường ở Bước 2 (Không push lên Git)
 ├── app.py                      # Flask server & APIs
 ├── tai_khoan.py                # Tài khoản, tiến trình học trên máy chủ, email đặt lại mật khẩu
+├── cong_dong.py                # Tên hiển thị, bảng xếp hạng CTF, hỏi đáp
+├── van_hanh.py                 # Ghi lỗi máy chủ, sao lưu và khôi phục dữ liệu
 ├── lich_hoc.py                 # Lịch học hằng tuần, luồng nền gửi email nhắc
 ├── tinh_toan.py                # Chạy phần nặng trong tiến trình con, giới hạn theo IP
 ├── gunicorn.conf.py            # Số luồng, thời gian chờ (gunicorn tự đọc)
@@ -391,7 +400,7 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 - **Trang `/chinh-hop` cũ**: Chỉ có tiếng Việt.
 - **Bài đa luồng**: Mô phỏng chỉ thấy phần mã chạy ở luồng chính.
 - **Tiến trình học thử**: Chỉ có trên trình duyệt đang dùng; đổi máy hoặc xoá dữ liệu trang web là mất. Đăng nhập thì không mất.
-- **Email chưa được xác minh khi đăng ký**: Gõ sai email thì không nhận được liên kết đặt lại mật khẩu.
+- **Sao lưu làm bằng tay**: Người quản trị tự bấm tải ở `/quan-tri`. Lỗi JavaScript trong trình duyệt người học không được ghi lại.
 - **Máy chủ Render**: Tự động "ngủ đông" (Spin down) nếu không có truy cập trong 15 phút, sử dụng **UptimeRobot** để ping giữ web luôn "thức". Email nhắc lịch học chỉ gửi được khi web thức; trễ quá giờ học 30 phút thì bỏ buổi đó.
 
 ---
@@ -414,6 +423,16 @@ Render miễn phí xoá ổ đĩa mỗi lần web ngủ và chặn cổng SMTP, 
 | `SECRET_KEY` | Chuỗi ngẫu nhiên: `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `BREVO_API_KEY` | API key của Brevo |
 | `EMAIL_GUI` | Địa chỉ người gửi đã xác minh ở Brevo |
+| `QUAN_TRI` | Email tài khoản của người quản trị (đã xác minh trên web), mở được `/quan-tri` và nhận email báo lỗi |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Tuỳ chọn. Tạo OAuth client loại *Web application* ở [Google Cloud](https://console.cloud.google.com/apis/credentials), Authorized redirect URI là `https://<tên-miền>/google/ve` |
+
+### Sao lưu và khôi phục
+
+Tải tệp `.jsonl` ở `/quan-tri`. Tệp có email và mật khẩu đã băm của mọi người dùng, đừng để ở nơi công khai. Khôi phục vào một cơ sở dữ liệu trống:
+
+```bash
+DATABASE_URL="postgresql://..." python van_hanh.py khoi-phuc tep.jsonl
+```
 
 Thiếu `BREVO_API_KEY` hoặc `EMAIL_GUI` thì vẫn đặt được lịch nhưng không có email nhắc. Bảng dữ liệu tự tạo ở lần dùng đầu tiên. Triển khai ngoài Render thì đặt thêm `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
 

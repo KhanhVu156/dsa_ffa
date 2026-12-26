@@ -112,7 +112,8 @@ def test_email_khong_dung_ten_mien_tu_host(c, email, monkeypatch):
     monkeypatch.setenv("DIA_CHI_WEB", "https://that.example/")
     gui(c, "/dang-ky", email=email, mat_khau=MK)
     c.post("/quen-mat-khau", data={"email": email}, headers={"Host": "ke-gian.example"})
-    assert da_gui[0][0] == email and da_gui[0][3].startswith("https://that.example/dat-lai-mat-khau?ma=")
+    assert [x[0] for x in da_gui] == [email] * 2 and da_gui[1][3].startswith("https://that.example/dat-lai-mat-khau?ma=")
+    assert da_gui[0][3].startswith("https://that.example/xac-minh?ma=")
 
 
 def test_dong_bo_tien_trinh(c, email):

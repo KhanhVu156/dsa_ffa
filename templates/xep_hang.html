@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Bảng xếp hạng CTF") }} · {{ t("Học thuật toán") }}</title>
+  </head>
+  <body>
+    {% set trang = 'ctf' %}
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <p class="text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('danh_sach_ctf') }}">← {{ t("Tất cả thử thách") }}</a></p>
+      <h1 class="mt-3 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Bảng xếp hạng CTF") }}</h1>
+      <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Bài dễ 10 điểm, trung bình 20, khó 30. Bằng điểm thì ai đạt trước đứng trước. Chỉ tính những cờ nộp khi đang đăng nhập.") }}</p>
+      {% if hang %}
+      <div class="mt-6 overflow-x-auto"><table class="tbl">
+        <thead><tr><th>{{ t("Hạng") }}</th><th>{{ t("Tên hiển thị") }}</th><th>{{ t("Số bài") }}</th><th>{{ t("Điểm") }}</th></tr></thead>
+        <tbody>{% for h in hang %}<tr{% if nguoi_dung and nguoi_dung['id'] == h['id'] %} class="vua-doi"{% endif %}><td>{{ loop.index }}</td><td class="break-all">{{ h['ten_hien'] }}</td><td>{{ h['so'] }}/{{ so_ctf }}</td><td class="font-semibold">{{ h['diem'] }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="mt-8">{{ t("Chưa có ai trên bảng. Hãy là người đầu tiên.") }}</p>{% endif %}
+      {% if not nguoi_dung %}<p class="mt-6 text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('dang_nhap') }}">{{ t("Đăng nhập để có tên trên bảng") }}</a></p>
+      {% elif not nguoi_dung['ten_hien'] %}<p class="mt-6 text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('tai_khoan_cua_toi') }}">{{ t("Đặt tên hiển thị để có mặt trên bảng") }}</a></p>{% endif %}
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>

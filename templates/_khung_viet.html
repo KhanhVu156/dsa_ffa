@@ -1,0 +1,11 @@
+{# Khung đăng câu hỏi hoặc trả lời. Biến: nhan (nhãn ô), nut (chữ trên nút), loi, noi_dung #}
+{% if not nguoi_dung %}<p><a class="btn-control" href="{{ url_for('dang_nhap') }}">{{ t("Đăng nhập để đăng bài") }}</a></p>
+{% elif not nguoi_dung['ten_hien'] or not nguoi_dung['da_xac_minh'] %}<p class="leading-relaxed">{{ t("Hãy xác minh email và đặt tên hiển thị trước khi đăng.") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('tai_khoan_cua_toi') }}">{{ t("Tài khoản của tôi") }}</a></p>
+{% else %}
+<form method="POST" class="space-y-3">
+  {% if loi %}<p role="alert" class="text-sm font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% endif %}
+  <label class="label" for="noi-dung">{{ t(nhan) }}</label>
+  <textarea id="noi-dung" name="noi_dung" class="field" rows="6" minlength="10" maxlength="3000" required>{{ "\n" ~ noi_dung }}</textarea>
+  <button class="btn-control btn-primary px-6">{{ t(nut) }}</button>
+</form>
+{% endif %}

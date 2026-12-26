@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Trang quản trị") }} · {{ t("Học thuật toán") }}</title>
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-5xl space-y-10 px-4 py-10 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Trang quản trị") }}</h1>
+      <p class="flex flex-wrap gap-x-6 gap-y-1 font-mono text-sm">{% for b, so in dem.items() %}<span>{{ b }}: {{ so }}</span>{% endfor %}</p>
+      <section>
+        <h2 class="text-xl font-semibold text-slate-900 dark:text-white">{{ t("Sao lưu") }}</h2>
+        <p class="mt-2 max-w-[68ch] text-sm leading-relaxed">{{ t("Tệp có email và mật khẩu đã băm của mọi người dùng. Hãy cất ở nơi chỉ bạn mở được, xoá bản cũ hơn 30 ngày, và đừng đưa lên GitHub.") }}</p>
+        {% if loi %}<p role="alert" class="mt-3 text-sm font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% endif %}
+        <form method="POST" class="mt-4 max-w-sm space-y-4"><div><label class="label" for="mat-khau">{{ t("Nhập mật khẩu để xác nhận") if co_mat_khau else t("Gõ lại email của bạn để xác nhận") }}</label><input id="mat-khau" name="mat_khau" type="{{ 'password' if co_mat_khau else 'email' }}" maxlength="254" autocomplete="{{ 'current-password' if co_mat_khau else 'off' }}" required class="field" /></div><button class="btn-control">{{ t("Tải bản sao lưu") }}</button></form>
+      </section>
+      <section>
+        <h2 class="text-xl font-semibold text-slate-900 dark:text-white">{{ t("Lỗi máy chủ") }}</h2>
+        {% for l in loi_he_thong %}<details class="border-b border-slate-200 py-3 dark:border-slate-800"><summary class="cursor-pointer text-sm break-all">{{ gio(l['lan_cuoi']) }} · {{ l['so'] }}× · {{ l['noi_dung'].split('\n')[0][:160] }}</summary><pre tabindex="0" class="ma-khoi mt-3 max-h-96">{{ "\n" ~ l['noi_dung'] }}</pre></details>
+        {% else %}<p class="mt-3">{{ t("Không có lỗi nào.") }}</p>{% endfor %}
+      </section>
+      <section>
+        <h2 class="text-xl font-semibold text-slate-900 dark:text-white">{{ t("Tin báo lỗi") }}</h2>
+        {% for l in bao_loi %}<div class="border-b border-slate-200 py-3 text-sm dark:border-slate-800"><p class="text-slate-500 dark:text-slate-400">{{ gio(l['luc']) }} · <a class="underline" href="{{ l['trang'] }}">{{ l['trang'] }}</a>{% if l['lien_he'] %} · {{ l['lien_he'] }}{% endif %}</p><p class="mt-1 break-words whitespace-pre-wrap">{{ l['noi_dung'] }}</p></div>
+        {% else %}<p class="mt-3">{{ t("Chưa có tin nào.") }}</p>{% endfor %}
+      </section>
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>

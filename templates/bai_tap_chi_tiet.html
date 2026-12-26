@@ -66,6 +66,8 @@
         <pre tabindex="0" class="ma-khoi mt-4"><code>{{ loi_giai }}</code></pre>
       </details>
 
+      {% if co_tai_khoan %}<p class="text-center"><a class="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('hoi_dap', bai=khoa) }}">{{ t("Hỏi về bài này") }}</a></p>{% endif %}
+
       <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
         {% if bai_truoc %}<a href="{{ url_for('trang_bai_tap', khoa=bai_truoc) }}" class="btn-control">← {{ t(bai_tap[bai_truoc].ten) }}</a>{% endif %}
         {% if bai_sau %}<a href="{{ url_for('trang_bai_tap', khoa=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ t(bai_tap[bai_sau].ten) }} →</a>{% endif %}

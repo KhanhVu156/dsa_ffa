@@ -30,6 +30,9 @@
     </div>
   </div>
 </header>
+{% if nhac_xac_minh and request.endpoint not in ('tai_khoan_cua_toi', 'xac_minh') %}
+<p class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200">{{ t("Email của bạn chưa được xác minh, nên có thể bạn sẽ không nhận được thư báo trước khi tài khoản bị xoá.") }} <a class="font-semibold whitespace-nowrap underline" href="{{ url_for('tai_khoan_cua_toi') }}">{{ t("Xác minh hoặc sửa email") }}</a></p>
+{% endif %}
 {% if dong_bo is not none %}<script type="application/json" id="tai-khoan">{{ dong_bo|tojson }}</script>{% endif %}
 <script nonce="{{ g.nonce }}">
   // Điện thoại: menu là một hàng vuốt ngang, đưa mục đang mở vào tầm nhìn
