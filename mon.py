@@ -29,8 +29,8 @@ MON = {
     "an-ninh-mang": ("An ninh mạng", them("Linux, mạng, mật mã, lỗ hổng web và cách phòng thủ. Mọi cuộc tấn công ở đây chạy trên dữ liệu giả lập trong bộ nhớ, không chạm tới máy thật.",
                                           "Linux, networks, cryptography, web vulnerabilities and how to defend against them. Every attack here runs on simulated data in memory and never touches a real machine."),
                      [c for c in CHUONG if c[0].startswith("Hacking")], ["an-toan-thong-tin"]),
-    "electrical-engineering": ("Electrical Engineering", them("Mạch số, op-amp và mạch CMOS tương tự. Mỗi bài là một mạch chạy được: đổi giá trị linh kiện, nhìn dòng điện và so với công thức.",
-                                                              "Digital circuits, op amps and analog CMOS. Every lesson is a working circuit: change the component values, watch the current and compare with the formula."),
+    "electrical-engineering": ("Electrical Engineering", them("Mạch số, op-amp, mạch CMOS tương tự và transistor lưỡng cực. Mỗi bài là một mạch chạy được: đổi giá trị linh kiện, nhìn dòng điện và so với công thức.",
+                                                              "Digital circuits, op amps, analog CMOS and bipolar transistors. Every lesson is a working circuit: change the component values, watch the current and compare with the formula."),
                                _CHUONG_IC, ["mach-so", "mach-tuong-tu", "vi-mach-cmos"]),
 }
 MON_CUA_BAI = {k: ma for ma, (_, _, chuong, _) in MON.items() for _, ds in chuong for k in ds}
