@@ -28,8 +28,8 @@ DATABASE = os.environ.get('DATABASE', 'history.db')
 
 def _dia_chi_db(s):
     """Lấy đúng chuỗi kết nối dù người dùng dán cả dấu nháy, `psql '...'` hay `DATABASE_URL=...` như Neon hiển thị."""
-    m = re.search(r'''postgres(?:ql)?://[^\s'"]+''', s or '')
-    return m[0] if m else (s or '').strip()
+    d = re.findall(r'''postgres(?:ql)?://[^\s'"<>]+''', s or '')
+    return d[-1] if d else (s or '').strip()
 
 
 DATABASE_URL = _dia_chi_db(os.environ.get('DATABASE_URL'))
@@ -60,6 +60,24 @@ def _ket_noi():
         with closing(sqlite3.connect(DATABASE)) as c, c:
             c.row_factory = sqlite3.Row
             yield c
+
+
+def vi_sao_khong_noi(url=None):
+    """Lý do thật khi không nối được database, để ghi vào log. Không bao giờ in mật khẩu hay cả chuỗi kết nối."""
+    if not (url := url or DATABASE_URL):
+        return None
+    import psycopg
+    try:
+        p = psycopg.conninfo.conninfo_to_dict(url)
+    except psycopg.Error:
+        return 'DATABASE_URL không đúng dạng postgresql://người_dùng:mật_khẩu@máy_chủ/tên_database'
+    mk = p.get('password') or ''
+    if not mk or set(mk) == {'*'}:
+        return 'DATABASE_URL thiếu mật khẩu hoặc mật khẩu là các dấu *. Ở Neon bấm Show password rồi chép lại.'
+    try:
+        psycopg.connect(url, connect_timeout=5).close()
+    except psycopg.Error as e:
+        return f"máy chủ {p.get('host')}, người dùng {p.get('user')}: {str(e).replace(mk, '***').strip()}"
 
 
 @lru_cache(maxsize=1)

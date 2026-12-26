@@ -174,6 +174,16 @@ def test_doc_chuoi_ket_noi():
 
 def test_doc_dia_chi_redis():
     u = 'rediss://default:mk@a-b.upstash.io:6379'
-    for dan in (u, f'"{u}"', 'redis-cli --tls -u redis://default:mk@a-b.upstash.io:6379'):
+    for dan in (u, f'"{u}"', 'redis-cli --tls -u redis://default:mk@a-b.upstash.io:6379',
+                'rediss://default:<redis-cli --tls -u redis://default:mk@a-b.upstash.io:6379>@a-b.upstash.io:6379'):
         assert _dia_chi_redis(dan) == u
     assert _dia_chi_redis('redis://redis:6379/0') == 'redis://redis:6379/0' and not _dia_chi_redis(None)
+
+
+def test_vi_sao_khong_noi_khong_lo_mat_khau():
+    vi_sao = tai_khoan.vi_sao_khong_noi
+    assert vi_sao() is None
+    assert 'Show password' in vi_sao('postgresql://u:****@h/db') and 'Show password' in vi_sao('postgresql://u@h/db')
+    assert 'không đúng dạng' in vi_sao('bimat123') and 'bimat123' not in vi_sao('bimat123')
+    ly_do = vi_sao('postgresql://u:bimat123@127.0.0.1:1/db')
+    assert '127.0.0.1' in ly_do and 'bimat123' not in ly_do

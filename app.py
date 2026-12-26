@@ -69,8 +69,8 @@ LUU_KET_QUA = 24 * 3600                             # kết quả chỉ phụ th
 # ==============================================================================
 def _dia_chi_redis(s):
     """Nhận cả khi dán nguyên lệnh `redis-cli --tls -u redis://...` của Upstash; Upstash chỉ nhận kết nối TLS nên đổi sang rediss://."""
-    m = re.search(r'''rediss?://[^\s'"]+''', s or '')
-    return m and (re.sub('^redis:', 'rediss:', m[0]) if 'upstash.io' in m[0] else m[0])
+    d = re.findall(r'''rediss?://[^\s'"<>]+''', s or '')
+    return d and (re.sub('^redis:', 'rediss:', d[-1]) if 'upstash.io' in d[-1] else d[-1])
 
 redis_url = _dia_chi_redis(os.environ.get('REDIS_URL'))
 
@@ -513,6 +513,8 @@ def don_tai_khoan():
                 app.logger.warning('Đã xoá %d tài khoản bỏ không', so)
         except Exception:
             app.logger.exception('Lỗi khi dọn tài khoản bỏ không')
+            if vi_sao := tai_khoan.vi_sao_khong_noi():
+                app.logger.error('Không nối được cơ sở dữ liệu: %s', vi_sao)
         try:
             if QUAN_TRI:
                 van_hanh.sao_luu_dinh_ky(gui_sao_luu)
