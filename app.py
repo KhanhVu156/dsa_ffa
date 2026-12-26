@@ -177,7 +177,19 @@ def qua_tai(e):
 
 def loi_co_so_du_lieu(e):
     app.logger.exception('Lỗi cơ sở dữ liệu')
-    return qua_tai(tinh_toan.QuaTai(503))
+    tra_loi = qua_tai(tinh_toan.QuaTai(503))
+    if (ma := app.config.get('MA_LOI_DB')) and not request.path.startswith('/api/'):
+        tra_loi[0].set_data(f'{tra_loi[0].get_data(as_text=True)} [{ma}]')
+    return tra_loi
+
+MA_LOI_DB = {'Show password': 'DB-THIEU-MAT-KHAU', 'không đúng dạng': 'DB-SAI-DANG', 'password authentication': 'DB-SAI-MAT-KHAU',
+             'resolve host': 'DB-SAI-MAY-CHU', 'timeout expired': 'DB-HET-GIO'}
+
+def kiem_tra_db():
+    """In lý do ngay lúc khởi động. Dùng print vì bộ ghi lỗi hệ thống cũng cần database nên sẽ bị kẹt theo."""
+    vi_sao = tai_khoan.vi_sao_khong_noi()
+    app.config['MA_LOI_DB'] = vi_sao and next((ma for chu, ma in MA_LOI_DB.items() if chu in vi_sao), 'DB-LOI-KHAC')
+    print(f"❌ Không nối được cơ sở dữ liệu [{app.config['MA_LOI_DB']}]: {vi_sao}" if vi_sao else '✅ Đã kết nối cơ sở dữ liệu.', flush=True)
 
 for _loi in tai_khoan.LOI_DB:
     app.register_error_handler(_loi, loi_co_so_du_lieu)
@@ -484,6 +496,8 @@ def bao_loi_he_thong(chu):
 
 def khoi_dong_nhac():
     if app.config['TAI_KHOAN']:
+        if tai_khoan.DATABASE_URL:
+            threading.Thread(target=kiem_tra_db, daemon=True, name='kiem-tra-db').start()
         logging.getLogger().addHandler(van_hanh.GhiLoi(bao_loi_he_thong))
     if app.config['TAI_KHOAN'] and (cau_hinh_email()[1] or not TREN_RENDER):
         lich_hoc.chay_nen(gui_nhac)
@@ -513,8 +527,6 @@ def don_tai_khoan():
                 app.logger.warning('Đã xoá %d tài khoản bỏ không', so)
         except Exception:
             app.logger.exception('Lỗi khi dọn tài khoản bỏ không')
-            if vi_sao := tai_khoan.vi_sao_khong_noi():
-                app.logger.error('Không nối được cơ sở dữ liệu: %s', vi_sao)
         try:
             if QUAN_TRI:
                 van_hanh.sao_luu_dinh_ky(gui_sao_luu)

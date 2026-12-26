@@ -8,7 +8,7 @@ import pytest
 
 import tai_khoan
 import tinh_toan
-from app import _dia_chi_redis, app, ky_dat_lai
+from app import _dia_chi_redis, app, kiem_tra_db, ky_dat_lai, loi_co_so_du_lieu
 
 MK = "mat-khau-1"
 
@@ -187,3 +187,13 @@ def test_vi_sao_khong_noi_khong_lo_mat_khau():
     assert 'không đúng dạng' in vi_sao('bimat123') and 'bimat123' not in vi_sao('bimat123')
     ly_do = vi_sao('postgresql://u:bimat123@127.0.0.1:1/db')
     assert '127.0.0.1' in ly_do and 'bimat123' not in ly_do
+
+
+def test_trang_loi_ghi_ma_loi_database(monkeypatch, capsys):
+    monkeypatch.setitem(app.config, 'MA_LOI_DB', None)
+    monkeypatch.setattr(tai_khoan, 'DATABASE_URL', 'postgresql://u:bimat123@khong-co.invalid/db')
+    kiem_tra_db()
+    assert 'DB-SAI-MAY-CHU' in (ra := capsys.readouterr().out) and 'bimat123' not in ra
+    with app.test_request_context('/hoi-dap'):
+        tra_loi, ma, _ = loi_co_so_du_lieu(None)
+    assert ma == 503 and tra_loi.get_data(as_text=True).endswith('[DB-SAI-MAY-CHU]')
