@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 2833 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 2842 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
