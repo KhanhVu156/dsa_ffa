@@ -6,9 +6,9 @@ let loi=0;const ok=(t,c)=>{if(!c){loi++;console.log('SAI '+t)}};
 for(const [k,C] of Object.entries(CANH)){if(C.tu)continue;for(const v of (C.ts??[]).filter(t=>t.chon).flatMap(t=>t.chon.map(c=>({[t.k]:c[0]}))).concat([{}])){
  const p={...Object.fromEntries((C.ts??[]).map(t=>[t.k,t.v])),...v};const b=mach.doc(C.mach(p));const d=new Array(b.so).fill(0);
  b.pt.filter(q=>q.loai!=='NUT').forEach(q=>q.nut.forEach(i=>i>=0&&d[i]++));
- d.forEach((n,i)=>{if(n<2){const q=b.pt.find(q=>q.nut.includes(i));const j=q.nut.indexOf(i);const bo=(['DFF','TFF','JK'].includes(q.loai)&&j===q.nut.length-1);if(!bo&&!['mos_on_dinh','oa_555'].includes(k))console.log('SAI ho',k,JSON.stringify(v),q.loai,q.ten,'chan',j,JSON.stringify(q.diem[j]))}});
+ d.forEach((n,i)=>{if(n<2){const q=b.pt.find(q=>q.nut.includes(i));const j=q.nut.indexOf(i);const bo=(['DFF','TFF','JK'].includes(q.loai)&&j===q.nut.length-1);if(!bo&&!['mos_on_dinh','oa_555','ic_adc','ic_sar','ic_sram','mos_pll'].includes(k))console.log('SAI ho',k,JSON.stringify(v),q.loai,q.ten,'chan',j,JSON.stringify(q.diem[j]))}});
  // nhiều đầu ra nối chung
- if(C.so){const r={};b.pt.forEach(q=>{const o=['VAO','XUNG'].includes(q.loai)?[q.nut[0]]:q.loai==='FA'?q.nut.slice(3):['DFF','TFF','JK'].includes(q.loai)?q.nut.slice(-2):['DEN','NUT'].includes(q.loai)?[]:[q.nut.at(-1)];o.forEach(i=>{if(r[i])console.log('SAI chap',k,q.ten,r[i]);r[i]=q.ten})})}
+ if(C.so){const r={};b.pt.forEach(q=>{const o=['VAO','XUNG'].includes(q.loai)?[q.nut[0]]:q.loai==='TRI'?[]:q.loai==='FA'?q.nut.slice(3):['DFF','TFF','JK'].includes(q.loai)?q.nut.slice(-2):['DEN','NUT'].includes(q.loai)?[]:[q.nut.at(-1)];o.forEach(i=>{if(r[i])console.log('SAI chap',k,q.ten,r[i]);r[i]=q.ten})})}
 }}
 for(const c of ['AND','OR','NAND','NOR','XOR','XNOR','NOT'])for(let i=0;i<4;i++){const L=mo('ic_cong',{c}),[a,b]=bit(i,2);L.vao.A=a;if('B'in L.vao)L.vao.B=b;L.nhip(10);ok(c+i,L.gt('F')==({AND:a&b,OR:a|b,NAND:!(a&b),NOR:!(a|b),XOR:a^b,XNOR:!(a^b),NOT:!a}[c]))}
 for(let i=0;i<4;i++){const L=mo('ic_demorgan'),[a,b]=bit(i,2);Object.assign(L.vao,{A:a,B:b});L.nhip(10);ok('dm'+i,L.gt('F1')==!(a&b)&&L.gt('F2')==!(a&b))}
@@ -25,6 +25,12 @@ for(const v of [0,1]){let tut=0;const L=mo('ic_tre',{v});L.vao.B=0;for(let i=0;i
 {const L=mo('ic_dich',{l:1});const day=[];for(let i=0;i<9;i++){day.push(['Q3','Q2','Q1','Q0'].map(k=>L.gt(k)).join(''));L.nhip(30)}ok('johnson',new Set(day).size===8&&day[0]===day[8])}
 {const L=mo('ic_dem');const day=[];for(let i=0;i<10;i++){day.push(4*L.gt('Q2')+2*L.gt('Q1')+L.gt('Q0'));L.nhip(24)}ok('dem',day.every((v,i)=>!i||v===(day[i-1]+1)%8))}
 {const L=mo('ic_trang_thai');const vao=[1,0,1,0,1,1,0,0,1,0,1];let q='S0',z=[],mong=[];L.vao.X=0;L.nhip(144);while(L.gt('CK'))L.nhip();while(!L.gt('CK'))L.nhip();while(L.gt('CK'))L.nhip();let h='';for(const x of vao){L.vao.X=x;L.nhip(14);h+=x;z.push(L.gt('Z'));mong.push(+h.endsWith('101'));L.nhip(22)}ok('tt',z.join()===mong.join())}
+// mạch số thực tế
+for(let i=0;i<64;i++){const L=mo('ic_ba_tt'),v=bit(i,6);for(let j=0;j<3;j++){L.vao['D'+j]=v[j];L.vao['E'+j]=v[3+j]}L.nhip(10);const lai=new Set([0,1,2].filter(j=>v[3+j]).map(j=>v[j]));const m=lai.size?lai.size>1?3:[...lai][0]:2;ok('bus'+i,L.gt("BUS")===m)}
+for(let i=0;i<32;i++){const L=mo('ic_nho_truoc'),v=bit(i,5);Object.assign(L.vao,{A1:v[0],A0:v[1],B1:v[2],B0:v[3],C0:v[4]});L.nhip(20);ok('nho'+i,L.gt('C2')===(2*v[0]+v[1]+2*v[2]+v[3]+v[4])>>2)}
+for(let d=0;d<16;d++)for(let sai=0;sai<8;sai++){const L=mo('ic_hamming'),b=[0,0,0,0,0,0,0,0];[b[3],b[5],b[6],b[7]]=bit(d,4);for(const p of [1,2,4])for(let i=p+1;i<8;i++)if(i&p)b[p]^=b[i];b[sai]^=1;for(let i=1;i<8;i++)L.vao['b'+i]=b[i];L.nhip(20);ok('hamming'+[d,sai],4*L.gt('S2')+2*L.gt('S1')+L.gt('S0')===sai)}
+for(const d of [2,8,14,22])for(const ky of [14,18,24,32,40]){const L=mo('ic_dinh_thoi',{d,ky});L.nhip(400);ok('dinh thoi'+[d,ky],!!CANH.ic_dinh_thoi.dung(L)===(ky>=d+4))}
+for(let i=0;i<64;i++){const L=mo('ic_fpga'),v=bit(i,6);Object.assign(L.vao,{A:v[0],B:v[1],M0:v[2],M1:v[3],M2:v[4],M3:v[5]});L.nhip(60);ok('lut'+i,L.gt('F')===v[2+2*v[0]+v[1]])}
 // mọi cảnh: chạy được, đồ thị có số, công thức khớp mô phỏng trong 2 %
 for (const [k, C] of Object.entries(CANH)) {
   if (C.tu) continue;

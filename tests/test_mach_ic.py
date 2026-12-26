@@ -50,6 +50,12 @@ SACH = [
     ("Franco vd 10.3, 75 %", "oa_555", {"RA": 14400, "RB": 7210, "C": 1e-9, "vcc": 5}, 1, 75, 0.01),
     ("Razavi: nhiễu của 1 pF ở 300 K là 64,3 µV", "mos_nhieu", {"R": 1000, "C": 1e-12, "T": 300}, 1, 64.3e-6, 0.02),
     ("Razavi: (1 + R2/R3) ln n = 17,2 cho bandgap", "mos_bandgap", {"T": 300, "n": 31, "tl": 4}, 1, 0.75 + 17.2 * 0.026, 0.05),
+    ("Wakerly 14.4: 100 pF qua 100 Ω, 8,5 ns", "ic_tai_tu", {"Rn": 100, "C": 1e-10, "V": 5}, 0, 8.5e-9, 0.02),
+    ("Wakerly 14.4: 100 pF qua 200 Ω, 17 ns", "ic_tai_tu", {"Rp": 200, "C": 1e-10, "V": 5}, 1, 17e-9, 0.02),
+    ("Floyd 12-2: 5,1 V ra 0101", "ic_sar", {"vi": 5.1}, 4, 5, 0.001),
+    ("Gray 3.3.1: −7,25 (sách lấy VT = 26 mV)", "bjt_ce", {"ic": 1e-4, "bf": 100, "RC": 5e3, "RL": 1e4, "RS": 2e4, "va": 1e9}, 2, 7.25, 0.01),
+    ("Gray 4.2: gương dòng lệch 22 %", "bjt_guong", {"I": 1e-4, "n": 1, "vo": 30, "bf": 200, "va": 130}, 3, 22, 0.05),
+    ("Gray 4.4.1: Widlar 5 µA cần 27,4 kΩ", "bjt_widlar", {"R1": 4300, "R2": 27400}, 1, 5e-6, 0.02),
 ]
 
 

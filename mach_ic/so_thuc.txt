@@ -1,0 +1,151 @@
+# ic_muc | Mức điện áp và biên nhiễu | Logic levels and noise margin | WK 14.3; FL 15-1
+. Cổng thật không cho ra đúng 0 V hay 5 V. Nhà sản xuất cam kết bốn con số: đầu ra cao không dưới V_OHmin, đầu ra thấp không quá V_OLmax, đầu vào từ V_IHmin trở lên được hiểu là 1, từ V_ILmax trở xuống được hiểu là 0. ||| A real gate does not output exactly 0 V or 5 V. The manufacturer guarantees four numbers: a HIGH output is at least V_OHmin, a LOW output is at most V_OLmax, an input of V_IHmin or more counts as 1, and an input of V_ILmax or less counts as 0.
+. Khoảng cách giữa mức ra và mức vào là biên nhiễu: lượng nhiễu dây dẫn có thể nhặt thêm mà bit vẫn được đọc đúng. ||| The gap between output and input levels is the noise margin: how much noise the wire may pick up before a bit is misread.
+. Transistor đang dẫn là một điện trở vài chục tới vài trăm ôm. Tải kéo càng nhiều dòng thì điện áp rơi trên nó càng lớn, mức ra càng xa 0 V hoặc V_CC. ||| A conducting transistor is a resistance of tens to hundreds of ohms. The more current the load draws, the more voltage it drops, and the further the output drifts from 0 V or V_CC.
+= NM_H = V_OHmin − V_IHmin | biên nhiễu mức cao | HIGH-state noise margin
+= NM_L = V_ILmax − V_OLmax | biên nhiễu mức thấp | LOW-state noise margin
+= V_OL = V_Th·R_n/(R_n + R_Th) | tải được thay bằng nguồn Thévenin V_Th, R_Th | the load is replaced by its Thevenin equivalent V_Th, R_Th
+= N = min(I_OLmax/I_ILmax, I_OHmax/I_IHmax) | số đầu vào một đầu ra kéo được (fan-out) | number of inputs one output can drive (fan-out)
+* Họ HC ở V_CC = 4,5 V: V_OHmin = 4,4 V, V_IHmin = 3,15 V, V_ILmax = 1,35 V, V_OLmax = 0,1 V. NM_H = 4,4 − 3,15 = 1,25 V, NM_L = 1,35 − 0,1 = 1,25 V. Đầu ra cho phép 20 µA, mỗi đầu vào cần 1 µA, nên fan-out là 20. ||| HC family at V_CC = 4.5 V: V_OHmin = 4.4 V, V_IHmin = 3.15 V, V_ILmax = 1.35 V, V_OLmax = 0.1 V. NM_H = 4.4 − 3.15 = 1.25 V, NM_L = 1.35 − 0.1 = 1.25 V. The output may supply 20 µA and each input needs 1 µA, so the fan-out is 20.
+> Để đầu ra ở mức thấp rồi giảm R1 dần: V_OL bò lên và cuối cùng vượt 1,5 V. ||| Keep the output LOW and lower R1: V_OL creeps up and finally passes 1.5 V.
+> Đổi sang mức cao với cùng tải. PMOS có điện trở lớn hơn, nhưng tải này nghiêng về phía V_CC nên V_OH bị kéo ít hơn. ||| Switch to HIGH with the same load. The PMOS has more resistance, but this load leans towards V_CC, so V_OH is pulled less.
+! Fan-out tính theo dòng một chiều có thể rất lớn với CMOS. Giới hạn thật thường là tốc độ, vì mỗi đầu vào thêm một tụ. ||| The dc fan-out of CMOS can be huge. The real limit is usually speed, because every input adds capacitance.
+
+# ic_tai_tu | Trễ nạp tụ và công suất CMOS | Capacitive delay and CMOS power | WK 14.4; FL 15-1
+. Dây dẫn và đầu vào kế tiếp là một tụ. Muốn đổi mức, transistor phải nạp hoặc xả tụ đó qua điện trở của nó. Đây là nguồn trễ chính của mạch CMOS. ||| The wire and the next inputs form a capacitor. To change level, a transistor must charge or discharge it through its own resistance. This is the main source of delay in CMOS.
+. Khi đầu ra lên, nguồn cấp điện tích C·V_CC. Khi đầu ra xuống, điện tích đó chảy xuống đất. Mỗi chu kỳ nguồn mất năng lượng C·V_CC², dù điện trở lớn hay nhỏ. ||| When the output rises, the supply delivers a charge C·V_CC. When it falls, that charge flows to ground. Each cycle costs the supply an energy C·V_CC², whatever the resistances are.
+= V_out(t) = V_CC·e^{−t/(R_n·C_L)} | đầu ra đi xuống | falling output
+= t_f = R_n·C_L·ln(0.7/0.3) ≈ 0.85·R_n·C_L | từ 70 % xuống 30 % V_CC | from 70 % to 30 % of V_CC
+= t_r ≈ 0.85·R_p·C_L | từ 30 % lên 70 % V_CC | from 30 % to 70 % of V_CC
+= P = C_L·V_CC²·f | công suất động; f là tần số của đầu ra | dynamic power; f is the output frequency
+* R_n = 100 Ω, R_p = 200 Ω, C_L = 100 pF, V_CC = 5 V. Hằng số thời gian là 10 ns và 20 ns, nên t_f = 8,5 ns, t_r = 17 ns. Ở 2 MHz: P = 100 pF·25·2 MHz = 5 mW. ||| R_n = 100 Ω, R_p = 200 Ω, C_L = 100 pF, V_CC = 5 V. The time constants are 10 ns and 20 ns, so t_f = 8.5 ns and t_r = 17 ns. At 2 MHz: P = 100 pF·25·2 MHz = 5 mW.
+> Hạ V_CC từ 5 V xuống 2,5 V: công suất còn một phần tư, thời gian lên và xuống không đổi trong mô hình này. ||| Lower V_CC from 5 V to 2.5 V: power falls to a quarter, while rise and fall times stay the same in this model.
+> Đổi R_p: thời gian lên đổi, công suất không đổi. ||| Change R_p: the rise time changes and the power does not.
+> Tăng tần số tới khi tụ không kịp nạp đầy. ||| Raise the frequency until the capacitor can no longer fill up.
+! Transistor thật có điện trở tăng khi V_CC giảm, nên chip chạy điện áp thấp thì chậm hơn. Mô phỏng này giữ điện trở cố định để tách riêng từng yếu tố. ||| In a real transistor the resistance rises as V_CC falls, so a low-voltage chip is slower. This simulation keeps the resistance fixed to isolate each effect.
+
+# ic_ba_tt | Đầu ra ba trạng thái và bus | Three-state outputs and buses | WK 7.1, 14.5
+. Bình thường không được nối hai đầu ra với nhau. Đầu ra ba trạng thái có thêm trạng thái Z: cả hai transistor cùng tắt, như thể cổng không nối vào dây. ||| Two ordinary outputs must never be tied together. A three-state output adds a state Z: both transistors are off, as if the gate were not connected.
+. Nhờ vậy nhiều thiết bị dùng chung một dây gọi là bus. Mạch điều khiển phải bảo đảm mỗi lúc chỉ có một thiết bị được phép lái bus. ||| Many devices can then share one wire, called a bus. The control logic must guarantee that only one device drives it at a time.
+= E = 1: Y = D | được phép: ra theo vào | enabled: the output follows the input
+= E = 0: Y = Z | không được phép: trở kháng cao | disabled: high impedance
+= I = V_CC/(R_p + R_n) | dòng khi hai cổng đánh nhau | current when two drivers fight
+* Hai cổng cùng bật, một cổng kéo lên qua 200 Ω, một cổng kéo xuống qua 100 Ω, V_CC = 5 V. Dòng là 5/300 = 16,7 mA và bus nằm ở 1,67 V: không phải 0, cũng không phải 1. ||| Two drivers are on: one pulls up through 200 Ω, the other pulls down through 100 Ω, with V_CC = 5 V. The current is 5/300 = 16.7 mA and the bus sits at 1.67 V, which is neither 0 nor 1.
+> Tắt cả ba E: đèn báo Z. ||| Turn all three E inputs off: the lamp shows Z.
+> Bật hai E có D khác nhau: đèn báo X, đường dây chuyển đỏ. ||| Turn on two E inputs with different D: the lamp shows X and the wire turns red.
+! Z không phải là mức 0. Đầu vào nối với bus đang thả nổi có thể đọc ra bất cứ giá trị nào và còn làm tầng vào tốn dòng. ||| Z is not a 0. An input connected to a floating bus may read anything, and its input stage can waste current.
+! Khi chuyển quyền lái bus, nên để một khoảng ngắn không cổng nào bật. ||| When handing the bus from one driver to another, leave a short gap with no driver on.
+
+# ic_nho_truoc | Bộ cộng nhớ trước | Carry-lookahead adder | WK 8.1; FL 6-3
+. Trong bộ cộng nối tiếp, bit nhớ phải lan qua từng tầng. Bộ cộng nhớ trước tính mọi bit nhớ thẳng từ các đầu vào. ||| In a ripple adder the carry crosses every stage. A carry-lookahead adder computes every carry directly from the inputs.
+. Mỗi cột tự biết hai điều mà không cần chờ: nó sinh ra nhớ (g = 1 khi cả hai bit bằng 1), hoặc nó cho nhớ đi qua (p = 1 khi ít nhất một bit bằng 1). ||| Each column knows two things without waiting: whether it generates a carry (g = 1 when both bits are 1) and whether it lets one pass (p = 1 when at least one bit is 1).
+= g_i = a_i·b_i | cột tự sinh nhớ | the column generates a carry
+= p_i = a_i + b_i | cột cho nhớ đi qua | the column propagates a carry
+= c_{i+1} = g_i + p_i·c_i | công thức truy hồi | recursion
+= c_2 = g_1 + p_1·g_0 + p_1·p_0·c_0 | khai triển hết: chỉ còn hai lớp AND–OR | fully expanded: just two AND–OR levels
+* a = 01, b = 10, c_0 = 1. Cột 0: g_0 = 0, p_0 = 1. Cột 1: g_1 = 0, p_1 = 1. c_2 = 0 + 1·0 + 1·1·1 = 1. Kiểm lại: 1 + 2 + 1 = 4 = 100₂. ||| a = 01, b = 10, c_0 = 1. Column 0: g_0 = 0, p_0 = 1. Column 1: g_1 = 0, p_1 = 1. c_2 = 0 + 1·0 + 1·1·1 = 1. Check: 1 + 2 + 1 = 4 = 100₂.
+> Đặt p1 = p0 = 1, g1 = g0 = 0 rồi bật tắt C0: C2 đi theo C0. ||| Set p1 = p0 = 1 and g1 = g0 = 0, then toggle C0: C2 follows it.
+> Tăng số bit ở thanh trượt: so số lớp cổng của hai cách nhớ. ||| Raise the width slider and compare the gate levels of the two schemes.
+! Không thể nhớ trước cho 32 bit bằng một biểu thức: cổng sẽ cần hơn 30 đầu vào. Người ta chia thành nhóm 4 bit rồi nối các nhóm. ||| Lookahead over 32 bits in one expression is impractical: the gates would need more than 30 inputs. Designers use 4-bit groups and link the groups.
+
+# ic_hamming | Bit chẵn lẻ và mã Hamming | Parity and Hamming codes | WK 2.15, 7.3; FL 2-12, 6-10
+. Thêm một bit sao cho tổng số bit 1 là chẵn. Lật một bit bất kỳ thì tổng thành lẻ, nên phát hiện được lỗi nhưng không biết bit nào sai. ||| Add one bit so that the number of 1s is even. Flip any bit and the count becomes odd: the error is detected but not located.
+. Mã Hamming đặt bit kiểm tra ở các vị trí 1, 2, 4. Mỗi bit kiểm tra canh những vị trí có số thứ tự chứa bit đó trong hệ nhị phân. Ba phép kiểm tra ghép lại thành số thứ tự của bit sai. ||| A Hamming code puts check bits at positions 1, 2 and 4. Each guards the positions whose number contains that binary digit. The three checks together spell the number of the wrong bit.
+= S_1 = b_1 ⊕ b_3 ⊕ b_5 ⊕ b_7 | các vị trí lẻ | odd positions
+= S_2 = b_2 ⊕ b_3 ⊕ b_6 ⊕ b_7 | vị trí có hàng 2 bằng 1 | positions whose 2s digit is 1
+= S_4 = b_4 ⊕ b_5 ⊕ b_6 ⊕ b_7 | vị trí có hàng 4 bằng 1 | positions whose 4s digit is 1
+= n = 2^{i} − 1, k = 2^{i} − 1 − i | i bit kiểm tra bảo vệ k bit dữ liệu | i check bits protect k data bits
+* Dữ liệu b_3 b_5 b_6 b_7 = 1 0 1 1. b_1 = 1⊕0⊕1 = 0, b_2 = 1⊕1⊕1 = 1, b_4 = 0⊕1⊕1 = 0. Từ mã là 0110011. Nếu nhận 0110111 (bit 5 bị lật) thì S_4 S_2 S_1 = 101 = 5. ||| Data b_3 b_5 b_6 b_7 = 1 0 1 1. b_1 = 1⊕0⊕1 = 0, b_2 = 1⊕1⊕1 = 1, b_4 = 0⊕1⊕1 = 0. The code word is 0110011. If 0110111 arrives (bit 5 flipped), S_4 S_2 S_1 = 101 = 5.
+> Lật từng bit một: ba đèn luôn báo đúng số thứ tự của bit đó. ||| Flip one bit at a time: the three lamps always show its number.
+> Lật hai bit cùng lúc: mạch “sửa” nhầm một bit thứ ba. ||| Flip two bits at once: the circuit “corrects” a third, wrong bit.
+! Khoảng cách tối thiểu của mã là 3: sửa được một lỗi, hoặc phát hiện được hai lỗi, không làm được cả hai. Bộ nhớ ECC thêm một bit chẵn lẻ chung để có khoảng cách 4. ||| The minimum distance is 3: the code corrects one error or detects two, but not both. ECC memory adds an overall parity bit to reach distance 4.
+
+# ic_dinh_thoi | Thời gian thiết lập, thời gian giữ, tần số tối đa | Setup time, hold time and maximum frequency | WK 13.1; FL 7-3
+. Flip-flop chỉ lấy mẫu đúng khi D đứng yên trước sườn xung nhịp một khoảng t_su (thiết lập) và sau sườn một khoảng t_h (giữ). ||| A flip-flop samples correctly only if D is still for t_su (setup) before the clock edge and for t_h (hold) after it.
+. Dữ liệu rời flip-flop thứ nhất, đi qua mạch tổ hợp và phải tới flip-flop thứ hai kịp trước sườn kế tiếp. Đường chậm nhất trong chip quyết định tần số xung nhịp. ||| Data leaves the first flip-flop, crosses the combinational logic and must reach the second one before the next edge. The slowest path on the chip sets the clock frequency.
+= T_min = t_pd(max) + t_comb(max) + t_su | chu kỳ ngắn nhất | shortest period
+= f_max = 1/T_min | tần số cao nhất | highest frequency
+= t_pd(min) + t_comb(min) ≥ t_h | điều kiện giữ, không phụ thuộc chu kỳ | hold condition, independent of the period
+* t_pd = 9 ns, t_comb = 21 ns, t_su = 5 ns. T_min = 35 ns nên f_max = 28,6 MHz. Chạy ở 25 MHz (40 ns) thì biên thiết lập là 5 ns. ||| t_pd = 9 ns, t_comb = 21 ns, t_su = 5 ns. T_min = 35 ns, so f_max = 28.6 MHz. At 25 MHz (40 ns) the setup margin is 5 ns.
+> Tăng trễ mạch tổ hợp tới khi biên thiết lập âm: Q2 bắt đầu ngược với Q1. ||| Raise the combinational delay until the setup margin turns negative: Q2 becomes the opposite of Q1.
+> Khi đó kéo dài chu kỳ: mạch đúng trở lại. ||| Then lengthen the period: the circuit works again.
+! Vi phạm thời gian thiết lập sửa được bằng cách chạy chậm lại. Vi phạm thời gian giữ thì không: phải thêm trễ vào đường quá nhanh. ||| A setup violation can be cured by a slower clock. A hold violation cannot: you must add delay to the path that is too fast.
+
+# ic_ban_on | Trạng thái nửa vời và mạch đồng bộ | Metastability and synchronizers | WK 10.1, 13.4
+. Phần tử nhớ là hai cổng đảo nối vòng. Nó có hai trạng thái bền và một điểm cân bằng ở giữa, giống viên bi đặt trên đỉnh đồi. ||| A memory element is two inverters in a ring. It has two stable states and one balance point in the middle, like a ball on top of a hill.
+. Nếu dữ liệu đổi đúng lúc lấy mẫu, hai nút dừng gần điểm giữa. Chênh lệch sau đó lớn lên theo hàm mũ, nên thời gian thoát ra phụ thuộc logarit của chênh lệch ban đầu và không có giới hạn trên. ||| If the data changes exactly at the sampling instant, the two nodes stop near the middle. The difference then grows exponentially, so the escape time depends on the logarithm of the initial difference and has no upper bound.
+. Mạch đồng bộ dùng hai flip-flop nối tiếp: flip-flop thứ nhất có trọn một chu kỳ để thoát ra trước khi flip-flop thứ hai lấy mẫu. ||| A synchronizer uses two flip-flops in series: the first has a full cycle to settle before the second one samples it.
+= ΔV(t) = ΔV_0·e^{t/τ} | τ = C/(g_mN + g_mP) với hai cổng đảo CMOS | τ = C/(g_mN + g_mP) for two CMOS inverters
+= MTBF = e^{t_r/τ}/(T_0·f·a) | t_r: thời gian cho phép thoát ra; f: xung nhịp; a: số lần đầu vào đổi mỗi giây | t_r: time allowed to resolve; f: clock; a: input changes per second
+* 74LS74 có T_0 = 0,4 s, τ = 1,5 ns, đầu vào đổi 10⁵ lần mỗi giây. Ở 10 MHz, t_r = 80 ns: MTBF = 3,6·10¹¹ s, hơn một trăm thế kỉ. Ở 16 MHz, t_r còn 42,5 ns: MTBF = 3,1 s. ||| The 74LS74 has T_0 = 0.4 s and τ = 1.5 ns, with 10⁵ input changes per second. At 10 MHz, t_r = 80 ns: MTBF = 3.6·10¹¹ s, over a hundred centuries. At 16 MHz, t_r is only 42.5 ns: MTBF = 3.1 s.
+> Giảm lệch ban đầu từng 10 lần: đường cong dịch sang phải những khoảng đều nhau. ||| Reduce the initial imbalance by factors of 10: the curve shifts right by equal steps.
+> Tăng k của transistor hoặc giảm tụ: τ nhỏ đi, mạch quyết định nhanh hơn. ||| Raise the transistor k or lower the capacitance: τ shrinks and the circuit decides faster.
+! Không có flip-flop nào miễn nhiễm. Mạch đồng bộ chỉ làm cho hỏng hóc hiếm tới mức chấp nhận được. ||| No flip-flop is immune. A synchronizer only makes failure rare enough to accept.
+! Mỗi tín hiệu không đồng bộ chỉ được đồng bộ tại một chỗ. Hai mạch đồng bộ cho cùng một tín hiệu có thể ra hai giá trị khác nhau. ||| Synchronize an asynchronous signal in one place only. Two synchronizers on the same signal may disagree.
+
+# ic_sram | Ô nhớ SRAM | The SRAM cell | WK 15.3; FL 11-2
+. Ô SRAM sáu transistor gồm hai cổng đảo nối vòng giữ bit và hai transistor truy cập nối ô với cặp đường bit BL và BL′. ||| A six-transistor SRAM cell is two inverters in a ring that hold the bit, plus two access transistors that connect the cell to the bit lines BL and BL′.
+. Đường từ WL ở mức cao thì ô nối vào đường bit: lúc đó mới đọc hoặc ghi được. WL thấp thì ô tự giữ, chừng nào còn điện. ||| When the word line WL is high the cell is connected to the bit lines and can be read or written. When WL is low the cell holds its value for as long as it has power.
+. Ghi là một cuộc giằng co: transistor truy cập phải kéo thắng PMOS đang giữ nút ở mức cao. ||| Writing is a tug of war: the access transistor must win against the PMOS that holds a node high.
+= N_bit = 2^{a}·w | a đường địa chỉ, mỗi từ w bit | a address lines, w bits per word
+= k_N > k_A > k_P | đọc không làm lật ô, ghi thì lật được | a read does not flip the cell, a write does
+* Bộ nhớ 32K × 8: 32K = 2¹⁵ nên cần 15 đường địa chỉ, chứa 32 768·8 = 262 144 bit. Với ô sáu transistor, riêng mảng nhớ đã có gần 1,6 triệu transistor. ||| A 32K × 8 memory: 32K = 2¹⁵, so it needs 15 address lines and holds 32,768·8 = 262,144 bits. With six-transistor cells the array alone has almost 1.6 million transistors.
+> Chọn bit cần ghi khác bit đang nhớ: Q lật khi WL lên cao, rồi đứng yên dù BL đổi ở 6 ns. ||| Choose a bit different from the stored one: Q flips while WL is high, then stays put although BL changes at 6 ns.
+> Giảm độ mạnh của transistor truy cập xuống 0,5: việc ghi hỏng. ||| Lower the access strength to 0.5: the write fails.
+! SRAM mất dữ liệu khi mất điện. Chữ “tĩnh” chỉ có nghĩa là không cần làm tươi. ||| SRAM loses its data without power. “Static” only means that it needs no refresh.
+
+# ic_dram | Ô nhớ DRAM và làm tươi | The DRAM cell and refresh | WK 15.4; FL 11-2
+. Ô DRAM chỉ có một transistor và một tụ rất nhỏ. Tụ có điện là 1, tụ rỗng là 0. Vì nhỏ gọn nên cùng diện tích chứa được nhiều bit hơn SRAM. ||| A DRAM cell is one transistor and one tiny capacitor. A charged capacitor is 1, an empty one is 0. The small cell packs far more bits into the same area than SRAM.
+. Để đọc, đường bit được nạp trước tới V_DD/2 rồi nối với ô. Điện tích chia nhau giữa tụ ô nhỏ và tụ đường bit lớn, nên đường bit chỉ nhích một chút. Bộ khuếch đại cảm biến đọc chiều nhích đó. ||| To read, the bit line is precharged to V_DD/2 and then connected to the cell. Charge is shared between the small cell capacitor and the large bit-line capacitance, so the line moves only slightly. A sense amplifier detects the direction.
+. Đọc làm mất dữ liệu trong ô, nên phải ghi lại ngay. Tụ còn tự rò, nên mỗi hàng phải được đọc và ghi lại đều đặn, thường là mỗi 64 ms. ||| Reading destroys the cell's data, so it is written back at once. The capacitor also leaks, so every row must be read and rewritten regularly, typically every 64 ms.
+= ΔV_BL = (V_S − V_DD/2)·C_S/(C_S + C_BL) | mức nhích của đường bit | bit-line swing
+= t = C_S·ΔV/I | thời gian để dòng rò I làm tụ tụt ΔV | time for a leakage I to drop the cell by ΔV
+* C_S = 30 fF, C_BL = 300 fF, V_DD = 2,5 V, ô đang nhớ 1. ΔV_BL = 1,25·30/330 = 114 mV. Chip có 8192 hàng, làm tươi hết trong 64 ms, nên cứ 7,8 µs phải làm tươi một hàng. ||| C_S = 30 fF, C_BL = 300 fF, V_DD = 2.5 V, cell storing 1. ΔV_BL = 1.25·30/330 = 114 mV. With 8192 rows refreshed every 64 ms, one row must be refreshed every 7.8 µs.
+> Đổi bit đang nhớ: đường bit nhích lên hay nhích xuống so với 1,25 V. ||| Change the stored bit: the bit line moves up or down from 1.25 V.
+> Tăng C_BL (đường bit dài hơn): tín hiệu đọc nhỏ lại. ||| Increase C_BL (a longer bit line): the read signal shrinks.
+> Tăng dòng rò: xem 64 ms còn đủ an toàn hay không. ||| Increase the leakage and see whether 64 ms is still safe.
+! Làm tươi không tốn nhiều thời gian: mỗi lần làm tươi cả một hàng, nên bộ nhớ vẫn rảnh hơn 99 % thời gian. ||| Refresh costs little time: a whole row is refreshed at once, so the memory is still available over 99 % of the time.
+
+# ic_fpga | Bảng tra và FPGA | Lookup tables and FPGAs | WK 6.1, 15.5; FL 10-4
+. Mọi hàm logic n biến là một bảng 2ⁿ bit. Cất bảng đó vào bộ nhớ, dùng các biến làm địa chỉ, ta có một mạch làm được mọi hàm: bảng tra (LUT). ||| Any logic function of n variables is a table of 2ⁿ bits. Store the table in memory and use the variables as the address: the result is a circuit that can be any function, a lookup table (LUT).
+. FPGA là hàng nghìn tới hàng trăm nghìn LUT, mỗi LUT đi kèm flip-flop, nối với nhau bằng dây lập trình được. “Lập trình” FPGA là nạp nội dung các ô nhớ này. ||| An FPGA holds thousands to hundreds of thousands of LUTs, each paired with flip-flops and joined by programmable wiring. “Programming” an FPGA means loading these memory cells.
+= F = M_0·A′B′ + M_1·A′B + M_2·AB′ + M_3·AB | LUT hai biến là một bộ dồn kênh có đầu vào cố định | a two-variable LUT is a multiplexer with stored inputs
+= 2^{2ⁿ} | số hàm khác nhau một LUT n biến làm được | number of different functions of an n-input LUT
+* LUT 6 đầu vào có 2⁶ = 64 ô nhớ, làm được 2⁶⁴ hàm. Mạch chọn kênh 4–1 có 6 đầu vào (4 dữ liệu, 2 địa chỉ) nên vừa đúng một LUT 6. ||| A 6-input LUT has 2⁶ = 64 cells and can be any of 2⁶⁴ functions. A 4-to-1 multiplexer has 6 inputs (4 data, 2 select), so it fits exactly one 6-input LUT.
+> Đặt M3 M2 M1 M0 = 1000 rồi đổi A, B: đó là cổng AND. Đổi thành 1110 để có OR. ||| Set M3 M2 M1 M0 = 1000 and change A, B: that is an AND gate. Change to 1110 for OR.
+> So F với Q: F đổi ngay theo A, B; Q chỉ đổi ở sườn lên của CK. ||| Compare F and Q: F follows A, B at once, while Q changes only on the rising edge of CK.
+! Trễ của LUT không phụ thuộc hàm dài hay ngắn, chỉ phụ thuộc số LUT nối tiếp và dây nối. Rút gọn Karnaugh trong một LUT không làm mạch nhanh hơn. ||| A LUT's delay does not depend on the complexity of its function, only on how many LUTs are chained and on the wiring. Karnaugh simplification inside one LUT does not make it faster.
+! FPGA dùng SRAM mất cấu hình khi tắt điện, nên cần một bộ nhớ không bay hơi để nạp lại lúc khởi động. ||| An SRAM-based FPGA loses its configuration at power-off and needs a non-volatile memory to reload it at start-up.
+
+# ic_lay_mau | Lấy mẫu và chồng phổ | Sampling and aliasing | FL 12-1
+. Mạch lấy mẫu và giữ gồm một công tắc và một tụ. Công tắc đóng chớp nhoáng, tụ chép lại điện áp rồi giữ yên cho bộ chuyển đổi làm việc. ||| A sample-and-hold is a switch and a capacitor. The switch closes briefly, the capacitor copies the voltage and holds it while the converter works.
+. Muốn dựng lại tín hiệu, tần số lấy mẫu phải lớn hơn hai lần tần số cao nhất có trong tín hiệu. Ngược lại, tần số cao đội lốt một tần số thấp: đó là chồng phổ. ||| To rebuild a signal, the sampling rate must exceed twice the highest frequency in it. Otherwise a high frequency masquerades as a low one: this is aliasing.
+. Đã chồng phổ rồi thì không gỡ ra được. Vì vậy phải đặt bộ lọc thông thấp trước mạch lấy mẫu. ||| Aliasing cannot be undone afterwards. That is why a low-pass filter goes in front of the sampler.
+= f_s > 2·f_max | điều kiện lấy mẫu | sampling condition
+= f_Nyquist = f_s/2 | tần số cao nhất dùng được | highest usable frequency
+= f_a = |f − n·f_s| | tần số giả, n là số nguyên gần f/f_s nhất | alias frequency, n is the integer nearest f/f_s
+* f_s = 8 kHz, tín hiệu 7 kHz. f_s/2 = 4 kHz nên bị chồng phổ: f_a = |7 − 8| = 1 kHz. Các mẫu giống hệt mẫu của sóng 1 kHz đảo pha. ||| f_s = 8 kHz, signal 7 kHz. f_s/2 = 4 kHz, so it aliases: f_a = |7 − 8| = 1 kHz. The samples are identical to those of an inverted 1 kHz wave.
+> Giữ fs = 8 kHz, kéo tần số tín hiệu từ 1 lên 7 kHz: sóng giả lại chậm dần từ 4 kHz về 1 kHz. ||| Keep fs = 8 kHz and move the signal from 1 to 7 kHz: the alias slows back down from 4 kHz to 1 kHz.
+> Đặt tín hiệu 7 kHz rồi tăng fs tới 16 kHz: chồng phổ biến mất. ||| Set the signal to 7 kHz and raise fs to 16 kHz: the aliasing disappears.
+! Lấy mẫu đúng bằng hai lần tần số tín hiệu là chưa đủ: các mẫu có thể rơi đúng vào điểm 0 của sóng. ||| Sampling at exactly twice the signal frequency is not enough: the samples may all fall on the zeros of the wave.
+
+# ic_adc | Lượng tử hoá và ADC song song | Quantisation and the flash ADC | FL 12-1, 12-2
+. ADC chia khoảng từ 0 tới V_REF thành 2ⁿ bậc và trả về số thứ tự của bậc chứa điện áp vào. Bề rộng một bậc là 1 LSB. ||| An ADC divides the range from 0 to V_REF into 2ⁿ steps and returns the number of the step that holds the input. One step is 1 LSB wide.
+. ADC song song so điện áp vào với mọi ngưỡng cùng lúc. Dãy điện trở tạo ra các ngưỡng, mỗi ngưỡng có một bộ so sánh, và mạch mã hoá đếm xem có bao nhiêu bộ lên cao. ||| A flash ADC compares the input with every threshold at once. A resistor string makes the thresholds, each has its own comparator, and an encoder counts how many are high.
+= LSB = V_REF/2^{n} | bề rộng một bậc | width of one step
+= 2^{n} − 1 | số bộ so sánh cần có | number of comparators needed
+= |e| < 1 LSB | sai số lượng tử khi làm tròn xuống | quantisation error when rounding down
+* 3 bit, V_REF = 8 V: 1 LSB = 1 V, cần 7 bộ so sánh. Vào 5,3 V thì năm bộ dưới cùng lên cao, mã là 101. Với 8 bit cần 255 bộ so sánh. ||| 3 bits, V_REF = 8 V: 1 LSB = 1 V and 7 comparators are needed. For a 5.3 V input the lowest five are high and the code is 101. For 8 bits, 255 comparators are needed.
+> Kéo Vin từ 0 lên: các đầu ra T1, T2, T3 lên cao lần lượt như cột thuỷ ngân. ||| Slide Vin up from 0: T1, T2 and T3 go high one after another, like mercury in a thermometer.
+> Nhìn đồ thị sai số: nó lặp lại hình răng cưa cao đúng 1 LSB. ||| Look at the error plot: a repeating sawtooth exactly 1 LSB high.
+! Thêm một bit thì sai số giảm một nửa nhưng số bộ so sánh gấp đôi. ADC song song nhanh nhất, và cũng tốn chip nhất. ||| One more bit halves the error and doubles the comparators. The flash ADC is the fastest type, and the most expensive in chip area.
+
+# ic_sar | ADC xấp xỉ liên tiếp | Successive-approximation ADC | FL 12-2
+. Cách làm giống cân bằng quả cân: thử quả nặng nhất trước, nếu vượt quá thì bỏ ra, nếu chưa đủ thì giữ lại, rồi tới quả nhẹ hơn. ||| It works like weighing with a set of masses: try the heaviest first, take it off if it is too much, keep it if not, then move to the next lighter one.
+. Mạch chỉ cần một bộ so sánh, một DAC và một thanh ghi. Mỗi bit tốn một nhịp, nên n bit tốn n nhịp, dù điện áp vào là bao nhiêu. ||| The circuit needs only one comparator, one DAC and a register. Each bit takes one clock, so n bits take n clocks whatever the input is.
+= V_DAC = V_REF·D/2^{n} | điện áp thử của mã D | trial voltage for code D
+= t_c = n·T_CK | thời gian chuyển đổi | conversion time
+* 4 bit, các bit nặng 8, 4, 2, 1 V, vào 5,1 V. Thử 8: quá, bỏ. Thử 4: giữ. Thử 4 + 2 = 6: quá, bỏ. Thử 4 + 1 = 5: giữ. Kết quả 0101. ||| 4 bits weighing 8, 4, 2 and 1 V, input 5.1 V. Try 8: too much, drop. Try 4: keep. Try 4 + 2 = 6: too much, drop. Try 4 + 1 = 5: keep. The result is 0101.
+> Đổi Vin rồi theo dõi đường DAC: nó nhảy quanh Vin với bước nhỏ dần một nửa. ||| Change Vin and follow the DAC trace: it hops around Vin with steps that halve each time.
+> Thử Vin = 7,9 V và 8,0 V: cả bốn bit đổi cùng lúc. ||| Try Vin = 7.9 V and 8.0 V: all four bits change at once.
+! Điện áp vào phải đứng yên suốt n nhịp. Vì vậy trước ADC loại này luôn có mạch lấy mẫu và giữ. ||| The input must stay constant for all n clocks. That is why this ADC always has a sample-and-hold in front.

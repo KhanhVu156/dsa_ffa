@@ -36,24 +36,30 @@ LO_TRINH = {
         ("Phát hiện và ứng phó", "hk_nhat_ky ctf_nhat_ky hk_beacon ctf_beacon hk_toan_ven hk_phap_y ce_yara ce_syn"),
         ("Rủi ro mới 2025–2026", "hm_loi ctf_hong_mo hm_goi ctf_goi_trao hm_mat_khau hm_passkey ctf_phien_trom hm_oauth ctf_oauth hm_tro_ly ctf_tro_ly hm_uy_quyen hm_luong_tu"),
     ]),
-    "mach-so": ("Mạch số", "Bắt đầu từ cổng logic, kết thúc bằng một máy trạng thái tự thiết kế.", [
+    "mach-so": ("Mạch số", "Bắt đầu từ cổng logic, qua máy trạng thái và bộ nhớ, tới bộ chuyển đổi tương tự sang số.", [
         ("Bit và cổng logic", "kt_bu_hai ic_cong ic_demorgan ib_rut_gon ib_dao_ham"),
         ("Mạch tổ hợp", "ic_karnaugh ib_karnaugh ic_cong_bit ib_cong ic_mux ib_mux ic_tre ib_xung_nhieu"),
         ("Mạch có nhớ", "ic_chot ib_chot ic_ff ib_chu_ky ic_dich ib_dich ic_dem ib_dem"),
         ("Máy trạng thái và transistor", "ic_trang_thai ib_101 ic_cmos_so ib_cmos kt_bo_cong"),
+        ("Cổng thật: điện áp, trễ, bus", "ic_muc ib_bien_nhieu ic_tai_tu ib_tai_tu ic_ba_tt ib_tranh_bus ic_dinh_thoi ib_bien_dinh_thoi ic_ban_on ib_mtbf"),
+        ("Cộng nhanh, sửa lỗi, bộ nhớ", "ic_nho_truoc ib_nho_truoc ic_hamming ib_hamming ic_sram ib_bo_nho ic_dram ib_dram ic_fpga ib_lut"),
+        ("Từ tương tự sang số", "ic_lay_mau ib_chong_pho ic_adc ib_adc ic_sar ib_sar"),
     ]),
     "mach-tuong-tu": ("Op-amp và mạch tương tự", "Đã biết định luật Ohm và Kirchhoff, muốn tự tính và thiết kế mạch dùng op-amp.", [
         ("Khuếch đại", "oa_vong_kin ib_khong_dao oa_dao ib_dao ib_cong_oa oa_hieu ib_hieu oa_do_luong ib_do_luong"),
         ("Mạch theo tần số", "oa_tich_phan ib_tich_phan oa_loc1 ib_loc1 oa_loc2 ib_krc"),
         ("Giới hạn của op-amp thật", "oa_gbw ib_gbw oa_slew ib_slew oa_lech ib_lech"),
         ("Mạch phi tuyến, định thời, nguồn", "oa_so_sanh ib_schmitt oa_chinh_luu oa_555 ib_555 oa_on_ap ib_on_ap oa_dac ib_dac"),
+        ("Transistor lưỡng cực", "bjt_iv ib_vbe bjt_ce ib_ce bjt_re ib_re bjt_cc ib_cc"),
+        ("Bên trong op-amp lưỡng cực", "bjt_vi_sai ib_vi_sai_bjt bjt_guong ib_guong_bjt bjt_widlar ib_widlar bjt_day_keo ib_day_keo"),
     ]),
     "vi-mach-cmos": ("Thiết kế vi mạch CMOS tương tự", "Muốn hiểu bên trong một con chip khuếch đại: từ một transistor tới mạch chuẩn điện áp.", [
         ("Transistor", "mos_iv ib_dong mos_bac2 ib_than mos_gm ib_gm"),
         ("Tầng khuếch đại đơn", "mos_cs ib_cs mos_rs ib_rs mos_sf ib_sf mos_cg mos_cascode ib_cascode"),
         ("Cặp vi sai và gương dòng", "mos_vi_sai ib_vi_sai mos_guong ib_guong mos_ota ib_ota"),
         ("Tần số, nhiễu, ổn định", "mos_miller ib_miller mos_nhieu ib_nhieu mos_on_dinh ib_bien_pha"),
-        ("Điện áp chuẩn", "mos_bandgap ib_bandgap"),
+        ("Điện áp chuẩn và điện áp lệch", "mos_bandgap ib_bandgap mos_lech ib_lech_mos"),
+        ("Dao động, PLL, tụ chuyển mạch", "mos_vong ib_vong mos_lc ib_lc mos_pll ib_pll mos_tu_ck ib_tu_ck"),
     ]),
 }
 LO_TRINH = {ma: (ten, cho_ai, [(c, ds.split()) for c, ds in chang]) for ma, (ten, cho_ai, chang) in LO_TRINH.items()}

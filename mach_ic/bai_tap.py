@@ -664,6 +664,273 @@ def _(n, V, I):
             "giai": [(f"ΔV_BE = 25.85 mV·ln {n} = {g(dv, 'V')}. R_3 = ΔV_BE/I = {g(dv / I, 'Ω')}.",) * 2, (f"R_2/R_3 = 17.2/{g(math.log(n))} − 1 = {g(r)}. V_out = {V} + 17.2·25.85 mV = {g(V + V_T * 17.2)} V.",) * 2], "ts": {"n": n, "tl": r, "T": 300}}
 
 
+# ==================== MẠCH SỐ THỰC TẾ ====================
+@bai("ib_bien_nhieu", "Biên nhiễu và fan-out", "Noise margins and fan-out", DE, "ic_muc", None,
+     h=[(4.4, 3.15, 1.35, 0.1), (2.4, 2.0, 0.8, 0.4), (2.7, 2.0, 0.8, 0.5), (2.9, 2.1, 0.9, 0.1)], io=[(20, 20), (400, 8000), (4000, 4000)], ii=[(1, 1), (20, 400), (40, 200)])
+def _(h, io, ii):
+    voh, vih, vil, vol = h
+    nh, nl = io[0] // ii[0], io[1] // ii[1]
+    return {"de": (f"Một họ cổng logic có V_OHmin = {voh} V, V_IHmin = {vih} V, V_ILmax = {vil} V, V_OLmax = {vol} V. Một đầu ra cấp được {io[0]} µA ở mức cao và hút được {io[1]} µA ở mức thấp. Mỗi đầu vào cần {ii[0]} µA ở mức cao và {ii[1]} µA ở mức thấp.",
+                   f"A logic family has V_OHmin = {voh} V, V_IHmin = {vih} V, V_ILmax = {vil} V and V_OLmax = {vol} V. An output can source {io[0]} µA when HIGH and sink {io[1]} µA when LOW. Each input needs {ii[0]} µA when HIGH and {ii[1]} µA when LOW."),
+            "hoi": [so(("Biên nhiễu mức cao", "HIGH-state noise margin"), voh - vih, "V"), so(("Biên nhiễu mức thấp", "LOW-state noise margin"), vil - vol, "V"), so(("Fan-out", "Fan-out"), min(nh, nl), "", 0.001)],
+            "goi": [("Biên nhiễu là khoảng cách giữa mức đầu ra bảo đảm và mức đầu vào đòi hỏi.", "A noise margin is the gap between what the output guarantees and what the input requires."), ("Tính fan-out riêng cho hai mức, làm tròn xuống, rồi lấy số nhỏ hơn.", "Work out the fan-out for each state, round down, then take the smaller.")],
+            "giai": [(f"NM_H = {voh} − {vih} = {voh - vih:.3g} V. NM_L = {vil} − {vol} = {vil - vol:.3g} V.",) * 2, (f"Mức cao: {io[0]}/{ii[0]} → {nh}. Mức thấp: {io[1]}/{ii[1]} → {nl}. Fan-out = {min(nh, nl)}.", f"HIGH: {io[0]}/{ii[0]} → {nh}. LOW: {io[1]}/{ii[1]} → {nl}. Fan-out = {min(nh, nl)}.")]}
+
+
+@bai("ib_tai_tu", "Thời gian chuyển mức và công suất", "Transition time and power", VUA, "ic_tai_tu", "ic_tai_tu", Rn=[50, 100, 150], C=[50, 100, 200], V=[1.8, 3.3, 5], f=[1, 1.5, 2])
+def _(Rn, C, V, f):
+    t, P = Rn * C * 1e-3, C * 1e-12 * V * V * f * 1e6
+    return {"de": (f"Cổng CMOS có R_n = {Rn} Ω, V_CC = {V} V, kéo tải C_L = {C} pF. Đầu ra đổi ở tần số {f} MHz.", f"A CMOS gate with R_n = {Rn} Ω and V_CC = {V} V drives C_L = {C} pF. The output switches at {f} MHz."),
+            "hoi": [so(("Thời gian xuống từ 70 % tới 30 % V_CC", "Fall time from 70 % to 30 % of V_CC"), t * math.log(7 / 3), "ns"), so(("Công suất động", "Dynamic power"), P * 1e3, "mW"), so(("Công suất nếu V_CC giảm một nửa", "Power if V_CC is halved"), P * 250, "mW")],
+            "goi": [("V_out = V_CC·e^{−t/RC}, nên thời gian giữa hai mức là RC·ln(0.7/0.3).", "V_out = V_CC·e^{−t/RC}, so the time between the two levels is RC·ln(0.7/0.3)."), ("P = C_L·V_CC²·f.",) * 2],
+            "giai": [(f"R_n·C_L = {g(t)} ns. t_f = 0.847·{g(t)} = {g(t * math.log(7 / 3))} ns.",) * 2, (f"P = {C} pF·{V}²·{f} MHz = {g(P, 'W')}. V_CC giảm một nửa thì P còn một phần tư: {g(P / 4, 'W')}.", f"P = {C} pF·{V}²·{f} MHz = {g(P, 'W')}. Halving V_CC leaves a quarter: {g(P / 4, 'W')}.")],
+            "ts": {"C": C * 1e-12, "Rn": Rn, "Rp": Rn, "V": V, "f": f * 1e6}}
+
+
+@bai("ib_tranh_bus", "Hai cổng tranh nhau một bus", "Two drivers fighting over a bus", DE, "ic_ba_tt", None, V=[3.3, 5], Rn=[50, 100, 150], Rp=[100, 200, 300])
+def _(V, Rn, Rp):
+    i, v = V / (Rn + Rp), V * Rn / (Rn + Rp)
+    return {"de": (f"Do lỗi điều khiển, hai cổng ba trạng thái cùng lái một bus: một cổng kéo lên V_CC = {V} V qua R_p = {Rp} Ω, một cổng kéo xuống đất qua R_n = {Rn} Ω.", f"A control error lets two three-state gates drive one bus: one pulls up to V_CC = {V} V through R_p = {Rp} Ω, the other pulls down to ground through R_n = {Rn} Ω."),
+            "hoi": [so(("Dòng chạy qua hai cổng", "Current through both gates"), i * 1e3, "mA"), so(("Điện áp trên bus", "Bus voltage"), v, "V"), so(("Công suất toả ra", "Power dissipated"), V * i * 1e3, "mW"), chon(("Khi cả hai cổng bị tắt, bus ở trạng thái", "With both gates disabled, the bus is"), 2, ("Mức 0", "LOW"), ("Mức 1", "HIGH"), ("Thả nổi (Z)", "Floating (Z)"))],
+            "goi": [("Hai điện trở mắc nối tiếp giữa V_CC và đất.", "The two resistances are in series between V_CC and ground.")],
+            "giai": [(f"I = {V}/({Rp} + {Rn}) = {g(i, 'A')}. V_bus = I·R_n = {g(v)} V.",) * 2, (f"P = V_CC·I = {g(V * i, 'W')}. Tắt cả hai thì không cổng nào lái dây: trạng thái Z.", f"P = V_CC·I = {g(V * i, 'W')}. With both off nothing drives the wire: state Z.")]}
+
+
+@bai("ib_nho_truoc", "Tính bit nhớ bằng g và p", "Carries from g and p", VUA, "ic_nho_truoc", None, a=range(3, 16), b=range(3, 16), c0=[0, 1])
+def _(a, b, c0):
+    c = [c0]
+    for i in range(4):
+        c.append(a >> i & b >> i & 1 | (a | b) >> i & 1 & c[-1])
+    return {"de": (f"Bộ cộng nhớ trước bốn bit nhận a = {a:04b}, b = {b:04b}, c_0 = {c0}. Dùng g_i = a_i·b_i và p_i = a_i + b_i.", f"A 4-bit carry-lookahead adder receives a = {a:04b}, b = {b:04b} and c_0 = {c0}. Use g_i = a_i·b_i and p_i = a_i + b_i."),
+            "hoi": [bit("g_3g_2g_1g_0", f"{a & b:04b}"), bit("p_3p_2p_1p_0", f"{a | b:04b}"), bit("c_4c_3c_2c_1", "".join(map(str, c[:0:-1])))],
+            "goi": [("g là AND từng bit, p là OR từng bit.", "g is the bitwise AND, p the bitwise OR."), ("c_{i+1} = g_i + p_i·c_i.",) * 2],
+            "giai": [(f"g = {a & b:04b}, p = {a | b:04b}.",) * 2, (f"Lần lượt c_1 = {c[1]}, c_2 = {c[2]}, c_3 = {c[3]}, c_4 = {c[4]}. Kiểm lại: {a} + {b} + {c0} = {a + b + c0}.", f"In turn c_1 = {c[1]}, c_2 = {c[2]}, c_3 = {c[3]}, c_4 = {c[4]}. Check: {a} + {b} + {c0} = {a + b + c0}.")]}
+
+
+@bai("ib_hamming", "Tìm và sửa bit sai", "Locate and correct the wrong bit", VUA, "ic_hamming", "ic_hamming", dl=range(16), sai=range(1, 8))
+def _(dl, sai):
+    b = [0] * 8
+    b[3], b[5], b[6], b[7] = (dl >> i & 1 for i in (3, 2, 1, 0))
+    for p in (1, 2, 4):
+        b[p] = sum(b[i] for i in range(1, 8) if i & p and i != p) % 2
+    dung = "".join(map(str, b[1:]))
+    b[sai] ^= 1
+    nhan = "".join(map(str, b[1:]))
+    return {"de": (f"Nhận được từ mã Hamming b_1b_2…b_7 = {nhan}. Bit kiểm tra ở vị trí 1, 2, 4, kiểm tra chẵn. Có nhiều nhất một bit sai.", f"The Hamming word b_1b_2…b_7 = {nhan} is received. Check bits are at positions 1, 2 and 4 with even parity. At most one bit is wrong."),
+            "hoi": [bit("S_4S_2S_1", f"{sai:03b}"), so(("Vị trí bit sai", "Position of the wrong bit"), sai, "", 0.001), bit(("Bốn bit dữ liệu đúng b_3b_5b_6b_7", "The four correct data bits b_3b_5b_6b_7"), f"{dl:04b}")],
+            "goi": [("S_1 xét các vị trí 1, 3, 5, 7. S_2 xét 2, 3, 6, 7. S_4 xét 4, 5, 6, 7.", "S_1 covers positions 1, 3, 5, 7. S_2 covers 2, 3, 6, 7. S_4 covers 4, 5, 6, 7."), ("Đọc S_4S_2S_1 như một số nhị phân.", "Read S_4S_2S_1 as a binary number.")],
+            "giai": [(f"S_4S_2S_1 = {sai:03b} = {sai}, nên bit {sai} sai.", f"S_4S_2S_1 = {sai:03b} = {sai}, so bit {sai} is wrong."), (f"Lật lại bit {sai}: {dung}. Dữ liệu là {dl:04b}.", f"Flip bit {sai} back: {dung}. The data is {dl:04b}.")],
+            "ts": {"_vao": {f"b{i}": b[i] for i in range(1, 8)}}}
+
+
+@bai("ib_bien_dinh_thoi", "Biên thiết lập và biên giữ", "Setup and hold margins", KHO, "ic_dinh_thoi", None, tp=[(3, 9), (4, 11), (2, 7)], tc=[(2, 21), (4, 30), (6, 16)], su=[2, 3, 5], th=[1, 3, 5], T=[50, 60, 80])
+def _(tp, tc, su, th, T):
+    Tm, hold = tp[1] + tc[1] + su, tp[0] + tc[0] - th
+    return {"de": (f"Flip-flop có t_pd từ {tp[0]} tới {tp[1]} ns, t_su = {su} ns, t_h = {th} ns. Mạch tổ hợp giữa hai flip-flop trễ từ {tc[0]} tới {tc[1]} ns. Chu kỳ xung nhịp là {T} ns.", f"A flip-flop has t_pd from {tp[0]} to {tp[1]} ns, t_su = {su} ns and t_h = {th} ns. The logic between two flip-flops takes {tc[0]} to {tc[1]} ns. The clock period is {T} ns."),
+            "hoi": [so(("Biên thiết lập", "Setup margin"), T - Tm, "ns"), so(("Biên giữ", "Hold margin"), hold, "ns"), so(("Tần số tối đa", "Maximum frequency"), 1e3 / Tm, "MHz")],
+            "goi": [("Thiết lập dùng các trễ lớn nhất, giữ dùng các trễ nhỏ nhất.", "Setup uses the largest delays, hold the smallest.")],
+            "giai": [(f"{T} − {tp[1]} − {tc[1]} − {su} = {T - Tm} ns.",) * 2, (f"{tp[0]} + {tc[0]} − {th} = {hold} ns.",) * 2, (f"T_min = {Tm} ns, f_max = {g(1e9 / Tm, 'Hz')}.",) * 2]}
+
+
+@bai("ib_mtbf", "Bao lâu mạch đồng bộ hỏng một lần", "How often a synchronizer fails", KHO, "ic_ban_on", None, f=[14, 15, 16], a=[1e4, 1e5, 1e6], them_ns=[3, 6, 9])
+def _(f, a, them_ns):
+    tr = round(1e3 / f - 20, 1)
+    m = math.exp(tr / 1.5) / (0.4 * f * 1e6 * a)
+    return {"de": (f"Flip-flop 74LS74 có T_0 = 0.4 s, τ = 1.5 ns, t_su = 20 ns. Nó đồng bộ một tín hiệu đổi {a:.0f} lần mỗi giây ở xung nhịp {f} MHz. Lấy t_r = T_CK − t_su = {tr} ns.", f"A 74LS74 flip-flop has T_0 = 0.4 s, τ = 1.5 ns and t_su = 20 ns. It synchronizes a signal that changes {a:.0f} times per second with a {f} MHz clock. Take t_r = T_CK − t_su = {tr} ns."),
+            "hoi": [so("MTBF", m, "s", 0.05), so((f"MTBF tăng bao nhiêu lần nếu t_r dài thêm {them_ns} ns", f"Factor by which MTBF grows if t_r is {them_ns} ns longer"), math.exp(them_ns / 1.5), "", 0.03)],
+            "goi": [("MTBF = e^{t_r/τ}/(T_0·f·a). Giữ đủ chữ số ở số mũ.", "MTBF = e^{t_r/τ}/(T_0·f·a). Keep enough digits in the exponent.")],
+            "giai": [(f"e^{{{tr}/1.5}} = {math.exp(tr / 1.5):.3g}. T_0·f·a = {0.4 * f * 1e6 * a:.3g} s⁻¹. MTBF = {m:.3g} s.",) * 2, (f"Thêm {them_ns} ns nhân MTBF với e^{{{them_ns}/1.5}} = {math.exp(them_ns / 1.5):.3g}.", f"Another {them_ns} ns multiplies MTBF by e^{{{them_ns}/1.5}} = {math.exp(them_ns / 1.5):.3g}.")]}
+
+
+@bai("ib_bo_nho", "Dung lượng và đường địa chỉ", "Capacity and address lines", DE, "ic_sram", None, k=[13, 15, 17, 20], w=[8, 16, 32], m=[4, 8, 16])
+def _(k, w, m):
+    ten = f"{2 ** k // 1024}K" if k < 20 else "1M"
+    return {"de": (f"Một chip SRAM tổ chức {ten} × {w}, mỗi bit là một ô sáu transistor. Cần ghép các chip này thành bộ nhớ {ten} × {w * m}.", f"An SRAM chip is organised as {ten} × {w} with six-transistor cells. Several chips are combined into a {ten} × {w * m} memory."),
+            "hoi": [so(("Số đường địa chỉ của một chip", "Address lines of one chip"), k, "", 0.001), so(("Số bit trong một chip", "Bits in one chip"), 2 ** k * w, "bit", 0.005), so(("Số transistor của mảng nhớ, tính bằng triệu", "Transistors in the array, in millions"), 6 * 2 ** k * w / 1e6, ""), so(("Số chip cần ghép", "Chips needed"), m, "", 0.001)],
+            "goi": [("n đường địa chỉ chọn được 2ⁿ từ. 1K = 1024.", "n address lines select 2ⁿ words. 1K = 1024."), ("Ghép song song để tăng bề rộng từ, địa chỉ dùng chung.", "Put chips in parallel to widen the word; they share the address.")],
+            "giai": [(f"{ten} = 2^{{{k}}} nên cần {k} đường địa chỉ.", f"{ten} = 2^{{{k}}}, so {k} address lines are needed."), (f"2^{{{k}}}·{w} = {2 ** k * w} bit, nhân 6 được {g(6 * 2 ** k * w / 1e6)} triệu transistor.", f"2^{{{k}}}·{w} = {2 ** k * w} bits; times 6 gives {g(6 * 2 ** k * w / 1e6)} million transistors."), (f"{w * m}/{w} = {m} chip.", f"{w * m}/{w} = {m} chips.")]}
+
+
+@bai("ib_dram", "Tín hiệu đọc và làm tươi DRAM", "DRAM read signal and refresh", VUA, "ic_dram", "ic_dram", cs=[20, 30, 40], cb=[200, 300, 400], h=[4096, 8192, 16384])
+def _(cs, cb, h):
+    dv = 1.25 * cs / (cs + cb)
+    return {"de": (f"DRAM có C_S = {cs} fF, C_BL = {cb} fF, V_DD = 2.5 V. Đường bit nạp trước tới V_DD/2, ô nhớ đang giữ V_DD. Chip có {h} hàng, mỗi hàng phải làm tươi trong 64 ms.", f"A DRAM has C_S = {cs} fF, C_BL = {cb} fF and V_DD = 2.5 V. The bit line is precharged to V_DD/2 and the cell holds V_DD. The chip has {h} rows, each refreshed every 64 ms."),
+            "hoi": [so(("Đường bit nhích lên", "Bit-line swing"), dv * 1e3, "mV"), so(("Điện áp còn trong ô sau khi đọc", "Cell voltage after the read"), 1.25 + dv, "V"), so(("Khoảng cách giữa hai lần làm tươi", "Time between two refreshes"), 64e3 / h, "µs")],
+            "goi": [("Điện tích bảo toàn: C_S·V_DD + C_BL·V_DD/2 = (C_S + C_BL)·V.", "Charge is conserved: C_S·V_DD + C_BL·V_DD/2 = (C_S + C_BL)·V.")],
+            "giai": [(f"ΔV = 1.25·{cs}/{cs + cb} = {g(dv, 'V')}. Ô và đường bit cùng ở {g(1.25 + dv, '', 4)} V, nên phải ghi lại.", f"ΔV = 1.25·{cs}/{cs + cb} = {g(dv, 'V')}. Cell and bit line both end at {g(1.25 + dv, '', 4)} V, so the cell must be rewritten."), (f"64 ms/{h} = {g(.064 / h, 's')}.",) * 2],
+            "ts": {"D": 1, "cs": cs * 1e-15, "cb": cb * 1e-15}}
+
+
+@bai("ib_lut", "Nạp nội dung cho LUT", "Fill in a LUT", VUA, "ic_fpga", None,
+     d=[("(A ^ B) + C", "ABC"), ("AB + BC + AC", "ABC"), ("A ^ B ^ C", "ABC"), ("A'B + AC", "ABC"), ("(A + B)C'", "ABC"), ("A(B + C)'", "ABC"), ("A'B' + BC", "ABC")])
+def _(d):
+    f, dep = doc_ham(*d)[0], d[0].replace("'", "′").replace("^", "⊕")
+    tra = "".join(str(int(i in f)) for i in range(7, -1, -1))
+    return {"de": (f"Cài F = {dep} bằng một LUT ba đầu vào. Ô M_i được chọn khi ABC, đọc như số nhị phân, bằng i.", f"Implement F = {dep} in a 3-input LUT. Cell M_i is selected when ABC, read as a binary number, equals i."),
+            "hoi": [bit(("Nội dung M_7M_6…M_1M_0", "Contents M_7M_6…M_1M_0"), tra), so(("LUT này làm được bao nhiêu hàm khác nhau", "Number of different functions this LUT can perform"), 256, "", 0.001)],
+            "goi": [("Lập bảng chân trị tám dòng, dòng i là giá trị của M_i.", "Write the eight-row truth table; row i is the value of M_i."), ("Mỗi ô có hai lựa chọn.", "Each cell has two choices.")],
+            "giai": [(f"F = 1 ở các dòng {', '.join(map(str, sorted(f)))}, nên M_7…M_0 = {tra}.", f"F = 1 in rows {', '.join(map(str, sorted(f)))}, so M_7…M_0 = {tra}."), ("2⁸ = 256.",) * 2]}
+
+
+@bai("ib_chong_pho", "Tần số giả sau khi lấy mẫu", "The alias frequency", DE, "ic_lay_mau", "ic_lay_mau", f=[1000, 3000, 5000, 5500, 6500, 7000], fs=[8000, 9000, 10000])
+def _(f, fs):
+    fa = abs(f - round(f / fs) * fs)
+    return {"de": (f"Tín hiệu sin {g(f, 'Hz')} được lấy mẫu ở {g(fs, 'Hz')}, không có bộ lọc trước.", f"A {g(f, 'Hz')} sine is sampled at {g(fs, 'Hz')} with no filter in front."),
+            "hoi": [so(("Tần số Nyquist", "Nyquist frequency"), fs / 2e3, "kHz"), so(("Tần số dựng lại được từ các mẫu", "Frequency recovered from the samples"), fa / 1e3, "kHz"), chon(("Có chồng phổ không?", "Is there aliasing?"), int(f > fs / 2), ("Không", "No"), ("Có", "Yes"))],
+            "goi": [("So tần số tín hiệu với f_s/2.", "Compare the signal frequency with f_s/2."), ("f_a = |f − n·f_s| với n nguyên sao cho f_a không vượt f_s/2.", "f_a = |f − n·f_s| with the integer n that keeps f_a within f_s/2.")],
+            "giai": [(f"f_s/2 = {g(fs / 2, 'Hz')}. n = {round(f / fs)}, f_a = {g(fa, 'Hz')}.",) * 2], "ts": {"f": f, "fs": fs}}
+
+
+@bai("ib_adc", "Mã của ADC song song", "Flash ADC code", DE, "ic_adc", None, n=[3, 4, 6, 8], vr=[2.56, 5, 10], x=[0.13, 0.37, 0.52, 0.68, 0.91])
+def _(n, vr, x):
+    v, l = round(vr * x, 2), vr / 2 ** n
+    ma = math.floor(v / l + 1e-9)
+    return {"de": (f"ADC song song {n} bit có V_REF = {vr} V, điện áp vào {v} V. Mã là phần nguyên của V_in/LSB.", f"A {n}-bit flash ADC has V_REF = {vr} V and input {v} V. The code is the integer part of V_in/LSB."),
+            "hoi": [so("1 LSB", l * 1e3, "mV"), so(("Số bộ so sánh", "Number of comparators"), 2 ** n - 1, "", 0.001), bit(("Mã ra", "Output code"), f"{ma:0{n}b}")],
+            "goi": [("LSB = V_REF/2ⁿ.",) * 2, ("Mỗi ngưỡng cần một bộ so sánh, và có 2ⁿ − 1 ngưỡng.", "Each threshold needs a comparator, and there are 2ⁿ − 1 thresholds.")],
+            "giai": [(f"LSB = {vr}/{2 ** n} = {g(l, 'V', 4)}. Cần {2 ** n - 1} bộ so sánh.", f"LSB = {vr}/{2 ** n} = {g(l, 'V', 4)}. {2 ** n - 1} comparators are needed."), (f"{v}/LSB = {v / l:.2f} → {ma} = {ma:0{n}b}.",) * 2]}
+
+
+@bai("ib_sar", "Bốn lần thử của ADC xấp xỉ liên tiếp", "Four trials of a SAR ADC", VUA, "ic_sar", "ic_sar", vi=[1.3, 2.6, 3.4, 5.1, 6.7, 9.2, 10.8, 11.5, 13.3, 14.6])
+def _(vi):
+    ma, thu, buoc = 0, [], []
+    for b in (8, 4, 2, 1):
+        v = ma + b
+        thu.append(v)
+        if v <= vi:
+            ma = v
+        buoc.append((f"Thử {v} V: {'giữ' if v <= vi else 'quá, bỏ'}.", f"Try {v} V: {'keep' if v <= vi else 'too much, drop'}."))
+    return {"de": (f"ADC xấp xỉ liên tiếp bốn bit có các bit nặng 8, 4, 2, 1 V. Điện áp vào là {vi} V, xung nhịp 1 MHz, mỗi bit một nhịp.", f"A 4-bit successive-approximation ADC has bit weights of 8, 4, 2 and 1 V. The input is {vi} V and the clock is 1 MHz, one bit per clock."),
+            "hoi": [so(("Điện áp DAC ở lần thử thứ hai", "DAC voltage in the second trial"), thu[1], "V", 0.001), so(("Điện áp DAC ở lần thử thứ tư", "DAC voltage in the fourth trial"), thu[3], "V", 0.001), bit(("Mã ra", "Output code"), f"{ma:04b}"), so(("Thời gian chuyển đổi", "Conversion time"), 4, "µs", 0.001)],
+            "goi": [("Thử bit nặng nhất trước. Tổng vượt điện áp vào thì bỏ bit đó.", "Try the heaviest bit first. Drop it if the total exceeds the input.")], "giai": [*buoc, (f"{ma} V = {ma:04b}.",) * 2], "ts": {"vi": vi}}
+
+
+# ==================== TRANSISTOR LƯỠNG CỰC ====================
+@bai("ib_vbe", "Dòng góp theo V_BE", "Collector current from V_BE", DE, "bjt_iv", "bjt_iv", vbe=[0.6, 0.62, 0.64, 0.66, 0.68], bf=[50, 100, 200], lan=[2, 5, 10, 20])
+def _(vbe, bf, lan):
+    i = 1e-15 * math.exp(vbe / V_T)
+    return {"de": (f"Transistor npn có I_S = 10⁻¹⁵ A, β = {bf}, V_BE = {vbe} V, V_T = 25.85 mV. Bỏ qua hiệu ứng Early.", f"An npn transistor has I_S = 10⁻¹⁵ A, β = {bf} and V_BE = {vbe} V, with V_T = 25.85 mV. Ignore the Early effect."),
+            "hoi": [so("I_C", i * 1e6, "µA", 0.03), so("I_B", i / bf * 1e6, "µA", 0.03), so((f"V_BE phải tăng bao nhiêu để I_C gấp {lan}", f"Increase in V_BE for {lan} times the I_C"), V_T * math.log(lan) * 1e3, "mV")],
+            "goi": [("I_C = I_S·e^{V_BE/V_T}.",) * 2, ("Tỉ số hai dòng chỉ phụ thuộc hiệu hai V_BE.", "The ratio of two currents depends only on the difference in V_BE.")],
+            "giai": [(f"I_C = 10⁻¹⁵·e^{{{g(vbe / V_T, '', 4)}}} = {g(i, 'A')}. I_B = {g(i / bf, 'A')}.",) * 2, (f"ΔV_BE = V_T·ln {lan} = {g(V_T * math.log(lan), 'V')}.",) * 2], "ts": {"vbe": vbe, "bf": bf, "va": 1000}}
+
+
+@bai("ib_ce", "Độ lợi của tầng cực phát chung", "Common-emitter gain", VUA, "bjt_ce", "bjt_ce", ic=[5e-5, 1e-4, 2e-4], bf=[100, 200], RC=[5e3, 1e4], RS=[5e3, 1e4, 2e4], RL=[1e4, 2e4])
+def _(ic, bf, RC, RS, RL):
+    gm = ic / V_T
+    rpi, rt = bf / gm, RC * RL / (RC + RL)
+    a = rpi / (rpi + RS) * gm * rt
+    return {"de": (f"Tầng cực phát chung có I_C = {g(ic, 'A')}, β = {bf}, R_C = {g(RC, 'Ω')}, tải R_L = {g(RL, 'Ω')}, nguồn tín hiệu có R_S = {g(RS, 'Ω')}. V_T = 25.85 mV, bỏ qua r_o.", f"A common-emitter stage has I_C = {g(ic, 'A')}, β = {bf}, R_C = {g(RC, 'Ω')}, load R_L = {g(RL, 'Ω')} and source resistance R_S = {g(RS, 'Ω')}. V_T = 25.85 mV; ignore r_o."),
+            "hoi": [so("g_m", gm * 1e3, "mS"), so("r_π", rpi / 1e3, "kΩ"), so(("Độ lợi v_out/v_s (có dấu)", "Gain v_out/v_s (with sign)"), -a, "V/V", 0.03)],
+            "goi": [("g_m = I_C/V_T, r_π = β/g_m.",) * 2, ("R_S và r_π tạo thành bộ chia áp ở đầu vào.", "R_S and r_π form a voltage divider at the input.")],
+            "giai": [(f"g_m = {g(gm, 'S')}, r_π = {g(rpi, 'Ω')}, R_C∥R_L = {g(rt, 'Ω')}.",) * 2, (f"A_v = −{g(rpi / (rpi + RS))}·{g(gm * rt)} = −{g(a)}.",) * 2], "ts": {"ic": ic, "bf": bf, "RC": RC, "RS": RS, "RL": RL, "va": 1000, "a": 0.002}}
+
+
+@bai("ib_re", "Điện trở cực phát đổi độ lợi lấy tuyến tính", "Emitter resistance trades gain for linearity", VUA, "bjt_re", "bjt_re", ic=[1e-4, 2e-4], RE=[200, 500, 1000], RC=[5e3, 8e3], bf=[100, 200])
+def _(ic, RE, RC, bf):
+    gm = ic / V_T
+    x = 1 + gm * RE
+    return {"de": (f"Tầng cực phát chung có I_C = {g(ic, 'A')}, R_C = {g(RC, 'Ω')}, R_E = {g(RE, 'Ω')}, β = {bf}, V_T = 25.85 mV. Dùng G_m = g_m/(1 + g_m·R_E), bỏ qua r_o.", f"A common-emitter stage has I_C = {g(ic, 'A')}, R_C = {g(RC, 'Ω')}, R_E = {g(RE, 'Ω')}, β = {bf} and V_T = 25.85 mV. Use G_m = g_m/(1 + g_m·R_E) and ignore r_o."),
+            "hoi": [so(("Độ lớn độ lợi khi không có R_E", "Gain magnitude without R_E"), gm * RC, "V/V"), so(("Độ lớn độ lợi khi có R_E", "Gain magnitude with R_E"), gm * RC / x, "V/V", 0.03), so(("Điện trở vào khi có R_E", "Input resistance with R_E"), (bf / gm + (bf + 1) * RE) / 1e3, "kΩ")],
+            "goi": [("Độ lợi giảm 1 + g_m·R_E lần.", "The gain falls by a factor 1 + g_m·R_E."), ("R_i = r_π + (β + 1)·R_E.",) * 2],
+            "giai": [(f"g_m = {g(gm, 'S')}, g_m·R_C = {g(gm * RC)}, 1 + g_m·R_E = {g(x)}.",) * 2, (f"|A_v| = {g(gm * RC / x)}, R_i = {g(bf / gm + (bf + 1) * RE, 'Ω')}.",) * 2], "ts": {"ic": ic, "RE": RE, "RC": RC, "bf": bf, "a": 0.01}}
+
+
+@bai("ib_cc", "Mạch lặp cực phát kéo tải nặng", "Emitter follower with a heavy load", VUA, "bjt_cc", None, RS=[5e3, 1e4, 2e4], RL=[500, 1000, 2000], bf=[50, 100, 200], ic=[1e-3, 2e-3])
+def _(RS, RL, bf, ic):
+    r = bf * V_T / ic
+    ri = r + (bf + 1) * RL
+    return {"de": (f"Nguồn có nội trở {g(RS, 'Ω')} kéo tải {g(RL, 'Ω')} qua mạch lặp cực phát, I_C = {g(ic, 'A')}, β = {bf}, V_T = 25.85 mV.", f"A source with resistance {g(RS, 'Ω')} drives a {g(RL, 'Ω')} load through an emitter follower with I_C = {g(ic, 'A')}, β = {bf} and V_T = 25.85 mV."),
+            "hoi": [so(("Độ lợi khi nối thẳng, không có transistor", "Gain when connected directly, no transistor"), RL / (RL + RS), "V/V"), so(("Điện trở vào của mạch lặp", "Input resistance of the follower"), ri / 1e3, "kΩ"), so(("Độ lợi khi có mạch lặp", "Gain with the follower"), (bf + 1) * RL / (ri + RS), "V/V"), so(("Điện trở ra nhìn vào cực phát", "Output resistance looking into the emitter"), (r + RS) / (bf + 1), "Ω")],
+            "goi": [("Nhìn từ cực gốc, tải lớn lên β + 1 lần.", "Seen from the base, the load is β + 1 times larger."), ("Nhìn từ cực phát, r_π + R_S nhỏ đi β + 1 lần.", "Seen from the emitter, r_π + R_S is β + 1 times smaller.")],
+            "giai": [(f"r_π = {g(r, 'Ω')}, R_i = r_π + {bf + 1}·{g(RL, 'Ω')} = {g(ri, 'Ω')}.",) * 2, (f"A_v = {bf + 1}·R_L/(R_i + R_S) = {g((bf + 1) * RL / (ri + RS))}. R_o = {g((r + RS) / (bf + 1), 'Ω')}.",) * 2]}
+
+
+@bai("ib_vi_sai_bjt", "Cặp vi sai lưỡng cực lệch bao nhiêu thì cạn", "Steering a bipolar pair", VUA, "bjt_vi_sai", "bjt_vi_sai", I=[1e-4, 2e-4, 4e-4], RC=[2e3, 5e3], vd=[10, 20, 40, 60])
+def _(I, RC, vd):
+    t = math.tanh(vd / 2e3 / V_T)
+    return {"de": (f"Cặp vi sai npn có I_TAIL = {g(I, 'A')}, R_C = {g(RC, 'Ω')}, đầu vào lệch V_id = {vd} mV. Coi β rất lớn, V_T = 25.85 mV, không có R_E.", f"An npn differential pair has I_TAIL = {g(I, 'A')}, R_C = {g(RC, 'Ω')} and input difference V_id = {vd} mV. Take β as very large, V_T = 25.85 mV and no R_E."),
+            "hoi": [so("I_C1", I * (1 + t) / 2 * 1e6, "µA"), so(("Độ lớn của V_od", "Magnitude of V_od"), I * RC * t, "V"), so(("Độ lớn độ lợi quanh V_id = 0", "Gain magnitude around V_id = 0"), I * RC / 2 / V_T, "V/V")],
+            "goi": [("I_C1/I_C2 = e^{V_id/V_T}, và I_C1 + I_C2 = I_TAIL.", "I_C1/I_C2 = e^{V_id/V_T}, and I_C1 + I_C2 = I_TAIL."), ("|V_od| = I_TAIL·R_C·tanh(V_id/2V_T).",) * 2],
+            "giai": [(f"I_C1 = {g(I, 'A')}/(1 + e^{{−{g(vd / 1e3 / V_T)}}}) = {g(I * (1 + t) / 2, 'A')}.",) * 2, (f"|V_od| = {g(I * RC)}·{g(t)} = {g(I * RC * t, 'V')}. |A_dm| = {g(I * RC / 2 / V_T)}.",) * 2], "ts": {"I": I, "RC": RC, "vd": vd / 1e3, "RE": 1e-3, "bf": 500}}
+
+
+@bai("ib_guong_bjt", "Sai số của gương dòng lưỡng cực", "Error of a bipolar mirror", VUA, "bjt_guong", "bjt_guong", I=[5e-5, 1e-4, 2e-4], n=[1, 2, 4], vo=[5, 10, 20], bf=[100, 200], va=[80, 130])
+def _(I, n, vo, bf, va):
+    r = (1 + (vo - 0.65) / va) / (1 + (1 + n) / bf)
+    return {"de": (f"Gương dòng npn có I_IN = {g(I, 'A')}, Q2 lớn gấp {n} lần Q1, β = {bf}, V_A = {va} V, V_CE1 = 0.65 V, V_CE2 = {vo} V.", f"An npn mirror has I_IN = {g(I, 'A')}, Q2 is {n} times the size of Q1, β = {bf}, V_A = {va} V, V_CE1 = 0.65 V and V_CE2 = {vo} V."),
+            "hoi": [so(("Số hạng sai số do β, (1 + n)/β", "β error term (1 + n)/β"), 100 * (1 + n) / bf, "%"), so(("Sai số do Early", "Early error"), 100 * (vo - 0.65) / va, "%"), so("I_OUT", n * I * r * 1e6, "µA", 0.01)],
+            "goi": [("I_OUT = n·I_IN·(1 + (V_CE2 − V_CE1)/V_A)/(1 + (1 + n)/β).",) * 2],
+            "giai": [(f"Do β: {1 + n}/{bf}. Do Early: {vo - 0.65:.2f}/{va}.", f"From β: {1 + n}/{bf}. From Early: {vo - 0.65:.2f}/{va}."), (f"I_OUT = {g(n * I, 'A')}·{1 + (vo - 0.65) / va:.4f}/{1 + (1 + n) / bf:.4f} = {g(n * I * r, 'A', 4)}.",) * 2], "ts": {"I": I, "n": n, "vo": vo, "bf": bf, "va": va}}
+
+
+@bai("ib_widlar", "Chọn điện trở cho nguồn Widlar", "Size the Widlar resistor", KHO, "bjt_widlar", "bjt_widlar", Ii=[2e-4, 5e-4, 1e-3], Io=[5e-6, 1e-5, 2e-5])
+def _(Ii, Io):
+    dv = V_T * math.log(Ii / Io)
+    return {"de": (f"Cần nguồn dòng I_OUT = {g(Io, 'A')} từ V_CC = 5 V với I_IN = {g(Ii, 'A')}. Lấy V_BE1 = 0.7 V, V_T = 25.85 mV, β rất lớn, hai transistor giống nhau.", f"A current source of I_OUT = {g(Io, 'A')} is needed from V_CC = 5 V with I_IN = {g(Ii, 'A')}. Take V_BE1 = 0.7 V, V_T = 25.85 mV, very large β and identical transistors."),
+            "hoi": [so("R_1", 4.3 / Ii / 1e3, "kΩ"), so(("Điện áp trên R_2", "Voltage across R_2"), dv * 1e3, "mV"), so("R_2", dv / Io / 1e3, "kΩ"), so(("R_1 của gương thường cho cùng dòng ra (V_BE = 0.7 V)", "R_1 of a plain mirror for the same output (V_BE = 0.7 V)"), 4.3 / Io / 1e3, "kΩ")],
+            "goi": [("R_1 = (V_CC − V_BE1)/I_IN.",) * 2, ("Điện áp trên R_2 là hiệu hai V_BE: V_T·ln(I_IN/I_OUT).", "The voltage across R_2 is the difference of the two V_BE: V_T·ln(I_IN/I_OUT).")],
+            "giai": [(f"R_1 = 4.3/{g(Ii, 'A')} = {g(4.3 / Ii, 'Ω')}.",) * 2, (f"V_T·ln {g(Ii / Io)} = {g(dv, 'V')}. R_2 = {g(dv / Io, 'Ω')}.",) * 2, (f"Gương thường cần {g(4.3 / Io, 'Ω')}.", f"A plain mirror needs {g(4.3 / Io, 'Ω')}.")], "ts": {"R1": 4.3 / Ii, "R2": dv / Io}}
+
+
+@bai("ib_day_keo", "Hiệu suất tầng ra lớp B", "Class-B efficiency", VUA, "bjt_day_keo", None, V=[10, 12, 15], RL=[8, 16, 50], x=[0.4, 0.6, 0.8])
+def _(V, RL, x):
+    v = round(V * x, 1)
+    pl, ps = v * v / 2 / RL, 2 * V * v / math.pi / RL
+    return {"de": (f"Tầng đẩy kéo lớp B dùng hai nguồn ±{V} V, tải {RL} Ω, sóng sin ra có biên độ đỉnh {v} V. Bỏ qua méo điểm không.", f"A class-B push–pull stage runs from ±{V} V into {RL} Ω with a sine output of {v} V peak. Ignore crossover distortion."),
+            "hoi": [so(("Công suất trên tải", "Load power"), pl, "W"), so(("Công suất lấy từ hai nguồn", "Power from the supplies"), ps, "W"), so(("Hiệu suất", "Efficiency"), 100 * pl / ps, "%"), so(("Công suất nóng trên mỗi transistor", "Heat in each transistor"), (ps - pl) / 2, "W", 0.04)],
+            "goi": [("P_L = V̂²/(2R_L), P_supply = 2V_CC·V̂/(πR_L).",) * 2, ("Phần chênh lệch chia đều cho hai transistor.", "The difference is shared equally by the two transistors.")],
+            "giai": [(f"P_L = {v}²/{2 * RL} = {g(pl, 'W')}. P_supply = 2·{V}·{v}/(π·{RL}) = {g(ps, 'W')}.",) * 2, (f"η = {g(100 * pl / ps)} %. Mỗi transistor toả {g((ps - pl) / 2, 'W')}.", f"η = {g(100 * pl / ps)} %. Each transistor dissipates {g((ps - pl) / 2, 'W')}.")]}
+
+
+# ==================== DAO ĐỘNG, PLL, TỤ CHUYỂN MẠCH ====================
+@bai("ib_lech_mos", "Độ lệch chuẩn của điện áp lệch", "Standard deviation of the offset", KHO, "mos_lech", None, vov=[0.1, 0.2, 0.3, 0.4], sr=[0.5, 1, 2], sw=[1, 2, 3], sv=[1, 2, 3, 5])
+def _(vov, sr, sw, sv):
+    a = vov / 2 * math.hypot(sr, sw) * 10
+    return {"de": (f"Cặp vi sai có V_GS − V_TH = {vov} V. Độ lệch chuẩn của ΔR_D/R_D là {sr} %, của Δ(W/L)/(W/L) là {sw} %, của ΔV_TH là {sv} mV. Ba sai số độc lập với nhau.", f"A differential pair has V_GS − V_TH = {vov} V. The standard deviations are {sr} % for ΔR_D/R_D, {sw} % for Δ(W/L)/(W/L) and {sv} mV for ΔV_TH. The three errors are independent."),
+            "hoi": [so(("Phần do điện trở và W/L", "Part from resistors and W/L"), a, "mV"), so(("Độ lệch chuẩn của V_OS", "Standard deviation of V_OS"), math.hypot(a, sv), "mV")],
+            "goi": [("Sai số độc lập thì cộng bình phương rồi lấy căn.", "Independent errors add as squares, then take the root."), ("Phần thứ nhất nhân với (V_GS − V_TH)/2.", "The first part is multiplied by (V_GS − V_TH)/2.")],
+            "giai": [(f"{g(vov / 2)} V·√({sr}² + {sw}²) % = {g(a)} mV.",) * 2, (f"√({g(a)}² + {sv}²) = {g(math.hypot(a, sv))} mV.",) * 2]}
+
+
+@bai("ib_vong", "Tần số của mạch dao động vòng", "Ring oscillator frequency", DE, "mos_vong", None, n=[3, 5, 7, 9], td=[10, 20, 25, 50], f2=[1, 2, 4])
+def _(n, td, f2):
+    f = 1e3 / (2 * n * td)
+    return {"de": (f"Mạch dao động vòng có {n} cổng đảo, mỗi cổng trễ {td} ps.", f"A ring oscillator has {n} inverters with a delay of {td} ps each."),
+            "hoi": [so(("Chu kỳ", "Period"), 2 * n * td, "ps"), so(("Tần số", "Frequency"), f, "GHz"), so((f"Trễ mỗi cổng để cùng số cổng chạy ở {f2} GHz", f"Delay per gate for the same ring to run at {f2} GHz"), 1e3 / (2 * n * f2), "ps")],
+            "goi": [("Một sườn phải đi hai vòng mới đủ một chu kỳ.", "An edge must go round twice to make a full period.")],
+            "giai": [(f"T = 2·{n}·{td} = {2 * n * td} ps, f = {g(f)} GHz.",) * 2, (f"T_D = 1/(2·{n}·{f2} GHz) = {g(1e3 / (2 * n * f2))} ps.",) * 2]}
+
+
+@bai("ib_lc", "Điều kiện khởi động của mạch dao động LC", "LC oscillator start-up", VUA, "mos_lc", "mos_lc", L=[2e-9, 5e-9, 1e-8], C=[2e-13, 5e-13, 1e-12], Q=[5, 8, 12], I=[5e-4, 1e-3, 2e-3])
+def _(L, C, Q, I):
+    w = 1 / math.sqrt(L * C)
+    Rp, gm = Q * w * L, math.sqrt(1e-2 * I)
+    return {"de": (f"Mạch dao động LC bắt chéo có mỗi bên L = {g(L, 'H')}, C = {g(C, 'F')}, hệ số phẩm chất Q = {Q}. Hai transistor có μ_n·C_ox·W/L = 10 mA/V², chia nhau I_SS = {g(I, 'A')}.", f"A cross-coupled LC oscillator has L = {g(L, 'H')}, C = {g(C, 'F')} and Q = {Q} per side. The two transistors have μ_n·C_ox·W/L = 10 mA/V² and share I_SS = {g(I, 'A')}."),
+            "hoi": [so("f_0", w / 2 / math.pi / 1e9, "GHz"), so("R_P", Rp, "Ω"), so("g_m·R_P", gm * Rp, "", 0.03), chon(("Mạch có tự dao động không?", "Does it start?"), int(gm * Rp >= 1), ("Không", "No"), ("Có", "Yes"))],
+            "goi": [("f_0 = 1/(2π√(LC)), R_P = Q·ω_0·L.",) * 2, ("Lúc cân bằng mỗi transistor mang I_SS/2, nên g_m = √(μ_nC_ox(W/L)·I_SS).", "At balance each device carries I_SS/2, so g_m = √(μ_nC_ox(W/L)·I_SS).")],
+            "giai": [(f"ω_0 = {w:.3g} rad/s, f_0 = {g(w / 2 / math.pi, 'Hz')}, R_P = {g(Rp, 'Ω')}.",) * 2, (f"g_m = {g(gm, 'S')}, g_m·R_P = {g(gm * Rp)}. Cần từ 1 trở lên.", f"g_m = {g(gm, 'S')}, g_m·R_P = {g(gm * Rp)}. It must be at least 1.")], "ts": {"L": L, "C": C, "RP": Rp, "I": I, "wl": 100}}
+
+
+@bai("ib_pll", "Chọn điện trở cho vòng khoá pha", "Size the PLL loop resistor", KHO, "mos_pll", "mos_pll", Ip=[5e-5, 1e-4, 2e-4], Cp=[5e-11, 1e-10, 2e-10], Kv=[5e7, 1e8, 2e8], z=[0.7, 1])
+def _(Ip, Cp, Kv, z):
+    w = math.sqrt(Ip * Kv / Cp)
+    R = 2 * z / (w * Cp)
+    return {"de": (f"Vòng khoá pha bơm điện tích có I_P = {g(Ip, 'A')}, C_P = {g(Cp, 'F')}, K_VCO = 2π·{g(Kv, 'Hz')}/V. Cần hệ số tắt dần ζ = {z}.", f"A charge-pump PLL has I_P = {g(Ip, 'A')}, C_P = {g(Cp, 'F')} and K_VCO = 2π·{g(Kv, 'Hz')}/V. A damping factor ζ = {z} is wanted."),
+            "hoi": [so(("Tần số tự nhiên ω_n", "Natural frequency ω_n"), w / 1e6, "Mrad/s"), so("R_P", R / 1e3, "kΩ"), so(("Điểm không 1/(R_P·C_P)", "Zero 1/(R_P·C_P)"), 1 / (R * Cp) / 1e6, "Mrad/s", 0.03)],
+            "goi": [("ω_n = √(I_P·K_VCO/(2πC_P)). Thừa số 2π trong K_VCO triệt với mẫu.", "ω_n = √(I_P·K_VCO/(2πC_P)). The 2π in K_VCO cancels the one below."), ("ζ = R_P·C_P·ω_n/2.",) * 2],
+            "giai": [(f"ω_n = {g(w / 1e6)} Mrad/s.",) * 2, (f"R_P = 2ζ/(ω_n·C_P) = {g(R, 'Ω')}. Điểm không bằng ω_n/(2ζ) = {g(w / 2 / z / 1e6)} Mrad/s.", f"R_P = 2ζ/(ω_n·C_P) = {g(R, 'Ω')}. The zero is at ω_n/(2ζ) = {g(w / 2 / z / 1e6)} Mrad/s.")], "ts": {"Ip": Ip, "Cp": Cp, "Kv": Kv, "Rp": R}}
+
+
+@bai("ib_tu_ck", "Mạch tích phân tụ chuyển mạch", "Switched-capacitor integrator", VUA, "mos_tu_ck", "mos_tu_ck", C1=[0.5, 1, 2], C2=[5, 10, 20], f=[0.5, 1, 2], vi=[-0.5, 0.2, 0.4])
+def _(C1, C2, f, vi):
+    b = -vi * C1 / C2
+    return {"de": (f"Mạch tích phân tụ chuyển mạch đảo có C_1 = {C1} pF, C_2 = {C2} pF, f_CK = {f} MHz, V_in = {vi} V không đổi, V_out ban đầu bằng 0.", f"An inverting switched-capacitor integrator has C_1 = {C1} pF, C_2 = {C2} pF, f_CK = {f} MHz, constant V_in = {vi} V and V_out initially 0."),
+            "hoi": [so(("Điện trở tương đương", "Equivalent resistance"), 1 / (C1 * f), "MΩ"), so(("Thay đổi của V_out mỗi chu kỳ (có dấu)", "Change in V_out per cycle (with sign)"), b * 1e3, "mV"), so(("V_out sau 10 chu kỳ", "V_out after 10 cycles"), 10 * b, "V")],
+            "goi": [("Mỗi chu kỳ chuyển điện tích C_1·V_in vào C_2.", "Each cycle moves a charge C_1·V_in into C_2.")],
+            "giai": [(f"R_eq = 1/(C_1·f_CK) = {g(1 / (C1 * f))} MΩ.",) * 2, (f"ΔV_out = −V_in·C_1/C_2 = {g(b * 1e3)} mV. Sau 10 chu kỳ: {g(10 * b)} V.", f"ΔV_out = −V_in·C_1/C_2 = {g(b * 1e3)} mV. After 10 cycles: {g(10 * b)} V.")], "ts": {"C1": C1 * 1e-12, "C2": C2 * 1e-12, "f": f * 1e6, "vi": vi}}
+
+
 BAI_TAP_THEO_BAI = {}
 for _k, _b in BAI_TAP_IC.items():
     BAI_TAP_THEO_BAI.setdefault(_b["bai"], []).append(_k)

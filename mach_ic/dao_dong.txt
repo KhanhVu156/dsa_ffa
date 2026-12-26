@@ -1,0 +1,58 @@
+# mos_lech | Lệch linh kiện và điện áp lệch đầu vào | Mismatch and input offset | RZ 14.2
+. Hai transistor vẽ giống hệt nhau trên chip vẫn khác nhau chút ít: số nguyên tử tạp chất, mép khắc, độ dày oxit đều có sai số ngẫu nhiên. ||| Two transistors drawn identically still differ slightly on the chip: dopant count, etched edges and oxide thickness all vary at random.
+. Cặp vi sai vì thế cho đầu ra khác 0 khi hai đầu vào bằng nhau. Quy về đầu vào, đó là điện áp lệch V_OS: phải lệch đầu vào từng ấy thì đầu ra mới bằng 0. ||| A differential pair therefore gives a non-zero output for equal inputs. Referred to the input this is the offset V_OS: the input difference needed to bring the output to zero.
+= V_OS ≈ [(V_GS − V_TH)/2]·[ΔR_D/R_D + Δ(W/L)/(W/L)] − ΔV_TH | dấu theo quy ước nhánh 2 lớn hơn nhánh 1 | sign convention: branch 2 larger than branch 1
+= σ²(V_OS) = [(V_GS − V_TH)/2]²·[σ²(ΔR_D/R_D) + σ²(Δ(W/L)/(W/L))] + σ²(ΔV_TH) | các sai số ngẫu nhiên độc lập thì cộng bình phương | independent random errors add as squares
+* V_GS − V_TH = 0,3 V, điện trở lệch 1 %, W/L lệch 2 %, V_TH lệch 3 mV (độ lệch chuẩn). Phần đầu: 0,15·√(0,01² + 0,02²) = 3,35 mV. Tổng: √(3,35² + 3²) = 4,5 mV. ||| V_GS − V_TH = 0.3 V, 1 % resistor mismatch, 2 % W/L mismatch, 3 mV V_TH mismatch (standard deviations). First part: 0.15·√(0.01² + 0.02²) = 3.35 mV. Total: √(3.35² + 3²) = 4.5 mV.
+> Chỉ để ΔVTH = 5 mV, còn lại bằng 0: điện áp lệch đúng 5 mV dù dòng bao nhiêu. ||| Leave only ΔVTH = 5 mV and zero the rest: the offset is 5 mV whatever the current.
+> Chỉ để ΔRD = 5 %, rồi tăng W/L: điện áp lệch giảm vì VGS − VTH nhỏ đi. ||| Leave only ΔRD = 5 % and raise W/L: the offset falls because VGS − VTH shrinks.
+! Transistor diện tích lớn gấp bốn thì ΔV_TH chỉ giảm một nửa, vì sai số ngẫu nhiên tỉ lệ nghịch với căn bậc hai của diện tích. ||| Four times the area only halves ΔV_TH, because random errors scale with one over the square root of the area.
+
+# mos_vong | Mạch dao động vòng | Ring oscillator | RZ 15.1–15.2
+. Mắc một số lẻ cổng đảo thành vòng thì không có trạng thái nào thoả mãn mọi cổng. Mạch chạy đuổi theo chính nó mãi mãi. ||| Connect an odd number of inverters in a ring and no state satisfies every gate. The circuit chases itself for ever.
+. Muốn dao động, tại một tần số nào đó tín hiệu đi hết vòng phải trở về cùng pha và không nhỏ đi. Đó là điều kiện Barkhausen. ||| To oscillate, a signal that goes once round the loop must return in phase and no smaller at some frequency. This is the Barkhausen criterion.
+. Với ba tầng nguồn chung, mỗi tầng phải thêm 60° ngoài phần đảo dấu. Điều đó cần độ lợi mỗi tầng ít nhất bằng 2. ||| With three common-source stages, each must add 60° besides its inversion. That needs a gain of at least 2 per stage.
+= |H(jω_0)| ≥ 1, ∠H(jω_0) = 180° | điều kiện Barkhausen với hồi tiếp âm | Barkhausen criterion with negative feedback
+= T = 2·N·T_D | biên độ lớn: N tầng, mỗi tầng trễ T_D | large signal: N stages with delay T_D each
+= ω_osc = √3·ω_0, A_0 = 2 | ba tầng, lúc vừa đủ dao động; ω_0 là cực của mỗi tầng | three stages at the edge of oscillation; ω_0 is the pole of each stage
+* Vòng 5 cổng, mỗi cổng trễ 20 ps. T = 2·5·20 = 200 ps nên f = 5 GHz. ||| A 5-stage ring with 20 ps per stage: T = 2·5·20 = 200 ps, so f = 5 GHz.
+> Đổi 3 tầng thành 5 tầng: tần số giảm còn khoảng 3/5. ||| Change 3 stages to 5: the frequency drops to about 3/5.
+> Hạ VDD: mỗi tầng chậm đi, tần số giảm. Đó là cách biến vòng này thành mạch dao động điều khiển bằng điện áp. ||| Lower VDD: each stage slows and the frequency falls. That is one way to turn the ring into a voltage-controlled oscillator.
+! Hai tầng đảo mắc vòng không dao động: mạch đứng yên ở một trong hai trạng thái, thành ra chính là ô nhớ SRAM. ||| Two inverters in a ring do not oscillate: they sit in one of two states, which makes an SRAM cell.
+! Tần số nhỏ lúc mới khởi động (tính theo mô hình tín hiệu nhỏ) không nhất thiết bằng tần số khi biên độ đã lớn. ||| The start-up frequency from the small-signal model need not equal the frequency at full swing.
+
+# mos_lc | Mạch dao động LC bắt chéo | Cross-coupled LC oscillator | RZ 15.3
+. Cuộn cảm và tụ chuyền năng lượng qua lại ở tần số cộng hưởng. Điện trở tổn hao R_P làm dao động tắt dần. ||| An inductor and a capacitor pass energy back and forth at the resonant frequency. The loss resistance R_P makes the oscillation die away.
+. Hai transistor bắt chéo, cực cổng con này nối cực máng con kia, hành xử như một điện trở âm. Khi nó mạnh hơn tổn hao, dao động lớn dần cho tới khi dòng I_SS bị gạt hẳn từ bên này sang bên kia. ||| Two cross-coupled transistors, each gate tied to the other drain, behave like a negative resistance. When this outweighs the loss, the oscillation grows until I_SS is fully steered from side to side.
+= f_0 = 1/(2π·√(L·C)) | tần số dao động | oscillation frequency
+= g_m·R_P ≥ 1 | điều kiện khởi động cho mỗi bên | start-up condition per side
+= R_P = Q·ω_0·L | Q là hệ số phẩm chất của khung | Q is the quality factor of the tank
+* L = 5 nH, C = 0,5 pF: f_0 = 1/(2π·√(2,5·10⁻²¹)) = 3,18 GHz. Q = 10 thì R_P = 10·2π·3,18 GHz·5 nH = 1 kΩ, nên cần g_m ≥ 1 mS. ||| L = 5 nH, C = 0.5 pF: f_0 = 1/(2π·√(2.5·10⁻²¹)) = 3.18 GHz. With Q = 10, R_P = 10·2π·3.18 GHz·5 nH = 1 kΩ, so g_m ≥ 1 mS is needed.
+> Giảm RP tới khi gm·RP dưới 1: dao động tắt dần thay vì lớn lên. ||| Lower RP until gm·RP drops below 1: the oscillation dies instead of growing.
+> Tăng ISS: biên độ tăng. Vout vượt lên trên VDD vì cuộn cảm không giữ được sụt áp một chiều. ||| Raise ISS: the amplitude grows. The output swings above VDD, because an inductor cannot hold a dc drop.
+! Điều kiện g_m·R_P = 1 chỉ vừa đủ. Người thiết kế thường chọn lớn hơn vài lần để chắc chắn khởi động ở mọi nhiệt độ. ||| g_m·R_P = 1 is only just enough. Designers choose several times more, so that it starts at every temperature.
+
+# mos_pll | Vòng khoá pha | Phase-locked loop | RZ 16.1–16.2; GR 10.3
+. Vòng khoá pha so pha của mạch dao động với pha của tín hiệu chuẩn, rồi chỉnh điện áp điều khiển cho tới khi hai pha chạy cùng nhau. Nhờ vậy chip tạo ra xung nhịp hàng GHz từ thạch anh vài chục MHz. ||| A phase-locked loop compares the oscillator's phase with a reference phase and adjusts the control voltage until the two run together. This is how a chip makes a GHz clock from a crystal of tens of MHz.
+. Mạch bơm điện tích đổi sai pha thành dòng nạp cho tụ C_P. Bản thân mạch dao động cũng cộng dồn: tần số là tốc độ tăng của pha. Vòng có hai khâu tích phân nên dễ rung. ||| The charge pump turns phase error into current for C_P. The oscillator accumulates too: frequency is the rate of change of phase. Two integrators in the loop make it prone to ringing.
+. Điện trở R_P nối tiếp với tụ thêm một điểm không, kéo pha lên và làm vòng ổn định. ||| The resistor R_P in series with the capacitor adds a zero, which lifts the phase and stabilises the loop.
+= H(s) = [I_P·K_VCO/(2πC_P)]·(R_P·C_P·s + 1)/(s² + 2ζω_n·s + ω_n²) | hàm truyền pha vòng kín | closed-loop phase transfer
+= ω_n = √(I_P·K_VCO/(2π·C_P)) | tần số tự nhiên | natural frequency
+= ζ = (R_P/2)·√(I_P·C_P·K_VCO/(2π)) | hệ số tắt dần | damping factor
+* I_P = 100 µA, K_VCO = 2π·100 MHz/V, C_P = 100 pF, R_P = 1,4 kΩ. ω_n = √(10⁻⁴·10⁸/10⁻¹⁰) = 10⁷ rad/s. ζ = 700·√(10⁻⁴·10⁻¹⁰·10⁸) = 0,7. ||| I_P = 100 µA, K_VCO = 2π·100 MHz/V, C_P = 100 pF, R_P = 1.4 kΩ. ω_n = √(10⁻⁴·10⁸/10⁻¹⁰) = 10⁷ rad/s. ζ = 700·√(10⁻⁴·10⁻¹⁰·10⁸) = 0.7.
+> Đặt RP = 0: pha dao động mãi quanh giá trị đúng. ||| Set RP = 0: the phase swings around the right value for ever.
+> Tăng dần RP: dao động tắt nhanh hơn, Vc nhảy cao hơn lúc đầu. ||| Raise RP gradually: the ringing dies faster and Vc jumps higher at the start.
+! Khi vòng đã khoá, sai pha bằng 0 dù Vc khác 0: tụ giữ điện áp mà không cần dòng nào chảy vào. ||| Once locked, the phase error is zero although Vc is not: the capacitor holds the voltage with no current flowing in.
+! Mô phỏng này dùng mô hình tuyến tính theo pha: điện áp ở nút ra biểu diễn radian. Mô hình đúng khi vòng chạy chậm hơn tần số vào khoảng 10 lần trở lên. ||| This simulation uses the linear phase model: the output node voltage stands for radians. It holds when the loop is about 10 times slower than the input frequency or more.
+
+# mos_tu_ck | Mạch tụ chuyển mạch | Switched-capacitor circuits | RZ 13.1, 13.4; GR 6.1.7
+. Điện trở lớn và chính xác khó làm trên chip CMOS, còn tụ và công tắc thì dễ. Một tụ lần lượt nối bên này rồi bên kia mang theo mỗi nhịp một lượng điện tích, nên trung bình nó giống một điện trở. ||| Large accurate resistors are hard to make in CMOS, while capacitors and switches are easy. A capacitor connected first to one side and then to the other carries a packet of charge each cycle, so on average it acts like a resistor.
+. Thay điện trở của mạch tích phân bằng tụ chuyển mạch, tốc độ chỉ phụ thuộc tỉ số hai tụ và tần số xung nhịp. Cả hai đều chính xác. ||| Replace the integrator's resistor with a switched capacitor and the speed depends only on a capacitor ratio and the clock frequency. Both are accurate.
+= I = C_S·f_CK·(V_A − V_B) | dòng trung bình từ A sang B | average current from A to B
+= R_eq = 1/(C_S·f_CK) | điện trở tương đương | equivalent resistance
+= ΔV_out = −V_in·C_1/C_2 | mỗi chu kỳ của mạch tích phân | per cycle of the integrator
+* C_1 = 1 pF, f_CK = 1 MHz: R_eq = 1 MΩ. Với C_2 = 10 pF, V_in = 0,5 V, đầu ra giảm 50 mV mỗi µs. Hằng số thời gian tương đương là 1 MΩ·10 pF = 10 µs. ||| C_1 = 1 pF, f_CK = 1 MHz: R_eq = 1 MΩ. With C_2 = 10 pF and V_in = 0.5 V, the output falls 50 mV every µs. The equivalent time constant is 1 MΩ·10 pF = 10 µs.
+> Tăng gấp đôi C1 và C2 cùng lúc: bước nhảy không đổi. Sai số chung của các tụ tự triệt nhau. ||| Double C1 and C2 together: the step does not change. Errors common to both capacitors cancel.
+> Đổi dấu Vin: bậc thang đi lên. ||| Reverse the sign of Vin: the staircase climbs.
+! Hai pha xung nhịp không được chồng lên nhau. Nếu hai công tắc cùng đóng, đầu vào nối thẳng vào đất ảo và điện tích thoát mất. ||| The two clock phases must not overlap. If both switches close together, the input connects straight to the virtual ground and charge is lost.
+! Mạch này lấy mẫu tín hiệu, nên cũng cần điều kiện f_CK lớn hơn nhiều so với tần số tín hiệu. ||| The circuit samples its input, so f_CK must be much higher than the signal frequency.

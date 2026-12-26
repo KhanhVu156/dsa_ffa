@@ -2,7 +2,7 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Ba mảng: **IT**, **An ninh mạng** và **Electrical Engineering**. Gồm **250 bài học có mã**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **213 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần vi mạch có **42 bài** mô phỏng bằng mạch điện (không phải mã) và **41 bài tập** tính mạch. Có thêm **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Ba mảng: **IT**, **An ninh mạng** và **Electrical Engineering**. Gồm **250 bài học có mã**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **213 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần vi mạch có **68 bài** mô phỏng bằng mạch điện (không phải mã) và **67 bài tập** tính mạch. Có thêm **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 3773 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 3851 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -121,8 +121,8 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 ### 6. Electrical Engineering và tiếng Anh
 
-- **Vi mạch (`/electrical-engineering`):** 42 bài về mạch số, op-amp và CMOS tương tự. Người học bấm công tắc, đổi điện trở, tụ điện, transistor rồi xem dòng điện chạy, số đo và đồ thị đổi theo. Mọi phép tính nằm ở `static/js/mach.js`.
-- **Bài tập tính mạch:** 41 bài, số liệu ngẫu nhiên; có lời giải từng bước và mạch dựng đúng số của đề để kiểm lại.
+- **Vi mạch (`/electrical-engineering`):** 68 bài về mạch số, op-amp, CMOS tương tự và transistor lưỡng cực. Người học bấm công tắc, đổi điện trở, tụ điện, transistor rồi xem dòng điện chạy, số đo và đồ thị đổi theo. Mọi phép tính nằm ở `static/js/mach.js`.
+- **Bài tập tính mạch:** 67 bài, số liệu ngẫu nhiên; có lời giải từng bước và mạch dựng đúng số của đề để kiểm lại.
 - **Tiếng Anh cho kĩ sư (`/tieng-anh`):** 12 bài đọc kèm thuật ngữ, phát âm bằng giọng đọc của trình duyệt, bài chọn từ và điền từ.
 
 ### 7. Kiểm tra tính đúng đắn (Validation)
@@ -169,7 +169,7 @@ Gói `thuat_toan/` cài đặt **250 bài**: 62 bài lập trình Python, C và 
 | Hacking · Linux, mạng và bảo mật (32) | `hacking.py` | Kế hoạch kiểm thử có phép, lệnh Linux (grep/cut/sort/uniq), path traversal, quyền rwx & umask, tiến trình & tín hiệu kill, biến Bash, soát passwd/shadow, mạng con IP, bắt tay TCP, header IP, quét cổng, ARP spoofing, tường lửa, băm mật khẩu & từ điển, độ mạnh mật khẩu, WEP dùng lại IV, RSA & mã hoá lai, chống phát lại, SQL injection, URL lừa đảo, dò mật khẩu từ log, toàn vẹn tệp (rpm -V), SELinux, leo thang đặc quyền, beacon mã độc, tiến trình ẩn; mạng không dây: phát hiện deauth, lỗ hổng PIN WPS, dò từ điển bắt tay WPA2, giả mạo DNS, XSS, tiêm lệnh hệ thống — **toàn bộ mô phỏng trong bộ nhớ, không tác động mạng/hệ thống thật** | Black Hat Python 2e (BH), Linux Bible 11e (LB), Hacking: Beginner to Expert Guide (HK) |
 | Hacking · Tấn công và phòng thủ theo CEH (21) | `hacking_ceh.py` | Chuỗi tấn công 7 giai đoạn, lần vết email, đoán hệ điều hành qua TTL, nhận ra kiểu quét cổng, chuyển vùng DNS, CVSS, bảng cầu vồng, tràn bộ đệm & canary, giấu tin trong ảnh, luật YARA, tràn bảng CAM & port security, SYN flood & SYN cookie, phân mảnh gói tin & IDS, mã phiên đoán được, SSRF, SQL injection mù, quyền ứng dụng điện thoại, Modbus, IAM trên đám mây, ECB & CBC, Diffie–Hellman — **toàn bộ mô phỏng trong bộ nhớ** | Certified Ethical Hacker v13 (EH) |
 | Hacking · Rủi ro và chuẩn mới 2025–2026 (8) | `hacking_moi.py` | Lỗi thì đóng hay mở, soát gói thư viện, lệnh giấu lừa trợ lý AI, quyền của tác tử AI, passkey, luật mật khẩu NIST, OAuth và PKCE, chuyển sang mật mã hậu lượng tử | OWASP Top 10:2025, OWASP Agentic 2026, NIST SP 800-63B-4, RFC 9700, NIST IR 8547; PKCE khớp ví dụ trong RFC 7636 |
-| Vi mạch: mạch số (12), op-amp (15), CMOS tương tự (15) | `mach_ic/` | Cổng logic, Karnaugh, chốt, flip-flop, máy trạng thái; khuếch đại, lọc, 555, ổn áp; transistor MOS, tầng khuếch đại, cặp vi sai, ổn định, bandgap | Ví dụ in trong RL, FR và RZ |
+| Vi mạch: mạch số (25), op-amp (15), CMOS tương tự (20), transistor lưỡng cực (8) | `mach_ic/` | Cổng logic, Karnaugh, chốt, flip-flop, máy trạng thái; khuếch đại, lọc, 555, ổn áp; transistor MOS, tầng khuếch đại, cặp vi sai, ổn định, bandgap; mức điện áp, định thời, SRAM/DRAM, FPGA, ADC; tầng lưỡng cực, nguồn Widlar, lớp B; dao động, PLL, tụ chuyển mạch | Ví dụ in trong RL, FR, RZ, GR, WK và FL |
 
 Ghi chú khi đối chiếu sách:
 
@@ -215,7 +215,7 @@ chinh_hop_app/
 │       ├── cham_bai.js         # So output, chấm bài tập, lịch sử chấm
 │       ├── chon.js             # Ô chọn tự vẽ thay cho <select>
 │       ├── tien_trinh.js       # Lưu tiến trình học trong trình duyệt
-│       ├── mach.js, mach_ve.js, mach_bai.js  # Tính mạch điện, vẽ linh kiện, 42 mạch của phần vi mạch
+│       ├── mach.js, mach_ve.js, mach_bai.js  # Tính mạch điện, vẽ linh kiện, 68 mạch của phần vi mạch
 │       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
 ├── templates/
 │   ├── _dau_html.html          # <head> dùng chung
@@ -230,7 +230,7 @@ chinh_hop_app/
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
 ├── huong_dan.py                # Nội dung trang Cài đặt và Tài liệu tham khảo
 ├── mon.py                      # Ba môn: IT, An ninh mạng, Electrical Engineering
-├── mach_ic/                    # 42 bài vi mạch, 41 bài tập tính mạch
+├── mach_ic/                    # 68 bài vi mạch, 67 bài tập tính mạch
 ├── tieng_anh_ky_su.py          # 12 bài tiếng Anh cho kĩ sư
 ├── thuat_toan/                 # Gói 250 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
@@ -356,7 +356,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (250 bài học có mã, 42 bài vi mạch, 213 bài tập viết mã, 41 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (250 bài học có mã, 68 bài vi mạch, 213 bài tập viết mã, 67 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q

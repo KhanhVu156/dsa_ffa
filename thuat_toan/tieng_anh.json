@@ -7298,7 +7298,7 @@
  "Op-amp và mạch tương tự": "Op amps and analog circuits",
  "Mạch CMOS tương tự": "Analog CMOS circuits",
  "Thiết kế vi mạch CMOS tương tự": "Analog CMOS design",
- "Bắt đầu từ cổng logic, kết thúc bằng một máy trạng thái tự thiết kế.": "Start with logic gates and finish with a state machine you design yourself.",
+ "Bắt đầu từ cổng logic, qua máy trạng thái và bộ nhớ, tới bộ chuyển đổi tương tự sang số.": "From logic gates through state machines and memory to analog-to-digital converters.",
  "Đã biết định luật Ohm và Kirchhoff, muốn tự tính và thiết kế mạch dùng op-amp.": "You know Ohm's and Kirchhoff's laws and want to calculate and design op amp circuits yourself.",
  "Muốn hiểu bên trong một con chip khuếch đại: từ một transistor tới mạch chuẩn điện áp.": "You want to understand the inside of an amplifier chip, from one transistor to a voltage reference.",
  "Bit và cổng logic": "Bits and logic gates",
@@ -7611,5 +7611,12 @@
  "Mỗi tuần web tự gửi một bản tới email của bạn. Bản đó không có mật khẩu: nếu phải khôi phục từ nó, mọi người đặt lại mật khẩu qua email.": "Every week the site emails you a copy. It contains no passwords: if you have to restore from it, everyone resets their password by email.",
  "Lỗi máy chủ và trình duyệt": "Server and browser errors",
  "Khi mã của trang gặp lỗi trên máy bạn: nội dung lỗi, trang gặp lỗi và loại trình duyệt. Không kèm tên, email hay địa chỉ IP. Chỉ giữ 50 lỗi mới nhất.": "When the site's own code fails on your device: the error text, the page and the type of browser. Your name, email and IP address are not included. Only the 50 latest errors are kept.",
- "Brevo gửi email xác minh, đặt lại mật khẩu, nhắc lịch học và báo sắp xoá tài khoản, nên Brevo biết địa chỉ email nhận thư và cho trang biết thư đã tới nơi chưa. Mỗi tuần bản sao lưu gửi cho người quản trị cũng đi qua Brevo; bản này có email và dữ liệu học, không có mật khẩu.": "Brevo sends the emails for verification, password resets, study reminders and deletion warnings, so Brevo knows the address each email goes to and tells the site whether it was delivered. The weekly backup sent to the administrator also goes through Brevo; it contains emails and study data, no passwords."
+ "Brevo gửi email xác minh, đặt lại mật khẩu, nhắc lịch học và báo sắp xoá tài khoản, nên Brevo biết địa chỉ email nhận thư và cho trang biết thư đã tới nơi chưa. Mỗi tuần bản sao lưu gửi cho người quản trị cũng đi qua Brevo; bản này có email và dữ liệu học, không có mật khẩu.": "Brevo sends the emails for verification, password resets, study reminders and deletion warnings, so Brevo knows the address each email goes to and tells the site whether it was delivered. The weekly backup sent to the administrator also goes through Brevo; it contains emails and study data, no passwords.",
+ "Cổng thật: điện áp, trễ, bus": "Real gates: voltage, delay, buses",
+ "Cộng nhanh, sửa lỗi, bộ nhớ": "Fast adders, error correction, memory",
+ "Từ tương tự sang số": "From analog to digital",
+ "Transistor lưỡng cực": "Bipolar transistors",
+ "Bên trong op-amp lưỡng cực": "Inside a bipolar op-amp",
+ "Điện áp chuẩn và điện áp lệch": "Voltage references and offset",
+ "Dao động, PLL, tụ chuyển mạch": "Oscillators, PLLs, switched capacitors"
 }

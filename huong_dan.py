@@ -275,6 +275,9 @@ SACH = {
         "RL": ("Fundamentals of Logic Design", "Charles H. Roth, Larry L. Kinney", ""),
         "FR": ("Design with Operational Amplifiers and Analog Integrated Circuits", "Sergio Franco", ""),
         "RZ": ("Design of Analog CMOS Integrated Circuits", "Behzad Razavi", ""),
+        "WK": ("Digital Design: Principles and Practices, 5th ed.", "John F. Wakerly", ""),
+        "FL": ("Digital Fundamentals, 11th ed.", "Thomas L. Floyd", ""),
+        "GR": ("Analysis and Design of Analog Integrated Circuits, 5th ed.", "Paul R. Gray, Paul J. Hurst, Stephen H. Lewis, Robert G. Meyer", ""),
     },
 }
 
