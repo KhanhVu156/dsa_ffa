@@ -140,6 +140,23 @@ def test_google_state(google):
     assert may().get("/google/ve?code=x").status_code == 400
 
 
+def test_nut_google_o_ca_hai_khung(monkeypatch):
+    monkeypatch.setattr(ung_dung, "GOOGLE_ID", "id"), monkeypatch.setattr(ung_dung, "GOOGLE_SECRET", "bi-mat")
+    assert all('href="/google"' in may().get(u).text for u in ("/dang-nhap", "/dang-ky"))
+
+
+def test_dia_chi_cu_dan_sang_ten_mien_moi(monkeypatch):
+    lay = lambda may_chu, u="/thuat-toan?algo=lis&lang=en": app.test_client().get(u, base_url="https://" + may_chu)
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "cu.onrender.com")
+    assert lay("cu.onrender.com").status_code == 200                              # chưa đổi tên miền
+    monkeypatch.setenv("DIA_CHI_WEB", "https://moi.example/")
+    assert lay("cu.onrender.com").location == "https://moi.example/thuat-toan?algo=lis&lang=en"
+    assert lay("cu.onrender.com", "//xau.example/a").location.startswith("https://moi.example/")
+    assert lay("moi.example").status_code == 200
+    monkeypatch.setenv("DIA_CHI_WEB", "https://cu.onrender.com")
+    assert lay("cu.onrender.com").status_code == 200                              # không tự dẫn vòng về chính nó
+
+
 def test_khong_cau_hinh_google_thi_an():
     assert may().get("/google").status_code == 404 and "Google" not in may().get("/dang-nhap?lang=vi").text
 

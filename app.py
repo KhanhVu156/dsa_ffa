@@ -15,7 +15,7 @@ import base64
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 # NÂNG CẤP: Thư viện Cache phân tán và Quản lý biến môi trường
 from flask_caching import Cache
@@ -134,6 +134,10 @@ def tham_so(khoa):
 @app.before_request
 def chan_gui_don_dap():
     g.nonce = secrets.token_urlsafe(16)
+    # Đã đổi tên miền: địa chỉ onrender.com cũ dẫn sang DIA_CHI_WEB. Ở lại địa chỉ cũ thì đăng nhập Google hỏng vì cookie nằm ở tên miền khác
+    moi = os.environ.get('DIA_CHI_WEB', '').strip().rstrip('/')
+    if moi and request.method == 'GET' and request.host == os.environ.get('RENDER_EXTERNAL_HOSTNAME') != urlsplit(moi).netloc:
+        return redirect(moi + request.full_path.rstrip('?'))
     if tinh_toan.BAT and request.endpoint != 'static':
         tinh_toan.tru(ip_khach(), tinh_toan.GIA_YEU_CAU)
     # Chống giả mạo yêu cầu (CSRF): trình duyệt tự ghi tiêu đề này, trang khác không sửa được
@@ -220,7 +224,7 @@ ky_dat_lai = URLSafeTimedSerializer(app.secret_key, salt='dat-lai-mat-khau')
 ky_nhac_lich = URLSafeSerializer(app.secret_key, salt='nhac-lich')
 ky_giu = URLSafeTimedSerializer(app.secret_key, salt='giu-tai-khoan')
 ky_xac_minh = URLSafeTimedSerializer(app.secret_key, salt='xac-minh')
-GOOGLE_ID, GOOGLE_SECRET = os.environ.get('GOOGLE_CLIENT_ID'), os.environ.get('GOOGLE_CLIENT_SECRET')     # thiếu thì ẩn nút Google
+GOOGLE_ID, GOOGLE_SECRET = (os.environ.get(ten, '').strip() for ten in ('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'))     # thiếu thì ẩn nút Google
 QUAN_TRI = os.environ.get('QUAN_TRI', '').strip().lower()       # email của người quản trị; phải là tài khoản đã xác minh
 
 def nguoi_dung():
@@ -299,7 +303,7 @@ def dang_xuat():
 def cau_hinh_email():
     """(địa chỉ gốc của trang hoặc None, có gửi được email không)."""
     # Không lấy tên miền từ tiêu đề Host khi gửi email: kẻ gian giả Host sẽ khiến liên kết trỏ về trang của chúng
-    goc = os.environ.get('DIA_CHI_WEB') or os.environ.get('RENDER_EXTERNAL_URL')
+    goc = os.environ.get('DIA_CHI_WEB', '').strip() or os.environ.get('RENDER_EXTERNAL_URL')
     return goc and goc.rstrip('/'), bool(goc and tai_khoan.BREVO_API_KEY and tai_khoan.EMAIL_GUI)
 
 def gui_thu_duoc():
