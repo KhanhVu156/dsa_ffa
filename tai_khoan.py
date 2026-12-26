@@ -24,7 +24,15 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from mon import MUC
 
 DATABASE = os.environ.get('DATABASE', 'history.db')
-DATABASE_URL = os.environ.get('DATABASE_URL')
+
+
+def _dia_chi_db(s):
+    """Lấy đúng chuỗi kết nối dù người dùng dán cả dấu nháy, `psql '...'` hay `DATABASE_URL=...` như Neon hiển thị."""
+    m = re.search(r'''postgres(?:ql)?://[^\s'"]+''', s or '')
+    return m[0] if m else (s or '').strip()
+
+
+DATABASE_URL = _dia_chi_db(os.environ.get('DATABASE_URL'))
 BREVO_API_KEY = os.environ.get('BREVO_API_KEY')
 EMAIL_GUI = os.environ.get('EMAIL_GUI')              # địa chỉ người gửi đã xác minh ở Brevo
 MAX_DAT_LAI = 5                                      # số lần xin đặt lại mật khẩu (hoặc email xác nhận nhắc lịch) mỗi ngày của một email và của một IP

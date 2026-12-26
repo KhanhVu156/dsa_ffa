@@ -163,3 +163,10 @@ def test_tieng_anh(url):
     trang = app.test_client().get(url + "?lang=en").text
     trang = re.sub(r"(?s)<(?:script|a [^>]*hreflang|footer).*?</(?:script|a|footer)>", "", trang)
     assert con_viet(re.sub(r"<[^>]+>", "\n", trang)) == []
+
+
+def test_doc_chuoi_ket_noi():
+    u = 'postgresql://u:p@ep-x-pooler.aws.neon.tech/neondb?sslmode=require&channel_binding=require'
+    for dan in (u, f' {u}\n', f"'{u}'", f'"{u}"', f"psql '{u}'", f'DATABASE_URL={u}'):
+        assert tai_khoan._dia_chi_db(dan) == u
+    assert tai_khoan._dia_chi_db(None) == tai_khoan._dia_chi_db('  ') == ''
