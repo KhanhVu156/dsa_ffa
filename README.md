@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 3230 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 3522 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -83,6 +83,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - Tô sáng dòng Python sắp chạy, hiện giá trị các biến và làm nổi biến vừa thay đổi.
 - **Mô hình 2D:** Vẽ lại dữ liệu ở từng bước: cột và ô của mảng (kèm vị trí các biến chỉ số), bảng quy hoạch động, đồ thị, cây, danh sách liên kết, bàn cờ, tháp Hà Nội, bản đồ. Phần vừa thay đổi được tô màu, cột của mảng trượt từ chỗ cũ sang chỗ mới.
 - **Điều khiển linh hoạt:** Chạy / Tạm dừng / Bước trước / Bước sau, ba mức tốc độ và thanh kéo tới bước bất kỳ.
+- **Cả C, C++ và Rust:** chọn thẻ ngôn ngữ thì mô phỏng chạy trên chính bản đó. 255 chương trình được chạy thật dưới gdb rồi ghi lại từng bước (tối đa 400), dùng dữ liệu viết trong mã nên không đổi theo dữ liệu nhập. Ô chưa có giá trị hiện `?`, con trỏ hiện dạng `&a[2]`.
 - **Theo dõi từ một hàm:** Với bài có nhiều hàm, chọn hàm cần xem để bỏ qua phần chạy trước đó.
 
 ### 3. Luyện tập với câu hỏi ngẫu nhiên
@@ -96,7 +97,8 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - 6 bài vá lỗ hổng: sửa một chương trình có sẵn lỗi (SQL injection, thoát thư mục, XSS, tiêm lệnh, IDOR, SSRF).
 - **CTF (`/ctf`):** 16 thử thách đọc nhật ký, mật mã và ứng dụng web giả lập; dữ liệu và cờ sinh riêng cho từng người từ `SECRET_KEY`, máy chủ không lưu gì.
 - 137 bài từ "300 bài code thiếu nhi", mỗi bài có đề, mô tả input/output, ví dụ và bộ test ngẫu nhiên.
-- **Viết Python tại chỗ:** Mã chạy ngay trong trình duyệt bằng Pyodide (Web Worker riêng, có giới hạn thời gian), không gửi lên máy chủ. Lần đầu cần tải khoảng 10 MB từ mạng.
+- **Viết Python, C hoặc C++ tại chỗ:** Mã chạy ngay trong trình duyệt (Web Worker riêng, có giới hạn thời gian), không gửi lên máy chủ. Python dùng Pyodide, lần đầu tải khoảng 10 MB; C17 và C++20 dùng Clang bản WebAssembly, lần đầu tải khoảng 25 MB. Các bài vá lỗ hổng chỉ có Python.
+- **Ô soạn mã có tô màu**, nhớ bản nháp theo từng ngôn ngữ và giữ 20 lần chấm gần nhất để mở lại.
 - **Ngôn ngữ khác:** Lấy bộ input của trang, chạy trên máy của bạn rồi dán output vào để so. Trang chỉ ra dòng sai đầu tiên.
 
 ### 5. Lưu tiến trình học
@@ -200,7 +202,9 @@ chinh_hop_app/
 │   └── js/
 │       ├── theme.js            # Bật/tắt chế độ tối
 │       ├── chay_python.js      # Chạy mã Python của người học trong Web Worker (Pyodide)
-│       ├── cham_bai.js         # So output, chấm bài tập
+│       ├── chay_c.js           # Dịch và chạy C/C++ của người học trong Web Worker (Clang WebAssembly)
+│       ├── to_mau.js           # Tô màu mã trong ô soạn
+│       ├── cham_bai.js         # So output, chấm bài tập, lịch sử chấm
 │       ├── chon.js             # Ô chọn tự vẽ thay cho <select>
 │       ├── tien_trinh.js       # Lưu tiến trình học trong trình duyệt
 │       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
@@ -224,6 +228,7 @@ chinh_hop_app/
 │   ├── mo_phong.py             # Mô phỏng từng dòng mã đang chạy và giá trị biến
 │   ├── hinh.py                 # Dữ liệu hình 2D của các biến cho mô phỏng
 │   ├── ma_khac/                # Bản C++ và Rust: <khoá>.cpp, <khoá>.rs; phần lập trình: .c, .cpp, .py
+│   ├── buoc/                   # Các bước chạy đã ghi của bản C, C++, Rust
 │   ├── dich.py                 # Dịch sang tiếng Anh theo từ điển
 │   ├── tieng_anh.json          # Từ điển Việt – Anh
 │   ├── cau_hoi.py              # Tạo câu hỏi luyện tập ngẫu nhiên cho từng bài
@@ -240,6 +245,7 @@ chinh_hop_app/
 │   ├── an_bo_sung.py           # Phần bổ sung từ Algorithms Notes
 │   ├── hacking.py              # Hacking: Linux, mạng và bảo mật (mô phỏng)
 │   └── hacking_ceh.py          # Hacking: tấn công và phòng thủ theo CEH v13 (mô phỏng)
+├── cong_cu/ghi_buoc.py         # Ghi các bước chạy của bản C, C++, Rust bằng gdb
 ├── docs/
 │   └── anh_ket_qua/            # 14 ảnh của đồ án gốc
 ├── tests/
@@ -253,6 +259,7 @@ chinh_hop_app/
 │   ├── test_tien_trinh.py      # Lưu tiến trình học (cần Node.js)
 │   ├── test_tai_khoan.py       # Đăng ký, đăng nhập, đặt lại mật khẩu, đồng bộ
 │   ├── test_xoa_tai_khoan.py   # Tự xoá, báo trước rồi dọn tài khoản bỏ không
+│   ├── test_ghi_buoc.py        # Bước đã ghi khớp với mã C, C++, Rust
 │   ├── test_cong_dong.py       # Xác minh email, Google, hỏi đáp, xếp hạng, sao lưu, ghi lỗi
 │   ├── test_lo_trinh_va_viec_nho.py  # Lộ trình, báo lỗi, riêng tư, sitemap
 │   ├── test_lich_hoc.py        # Lịch học, xác nhận và email nhắc
@@ -368,7 +375,7 @@ python benchmark.py
 
 `GET /api/algorithms/<khoa>/trace?<tham số>`
 
-- Trả về các bước chạy kèm những biến mới hoặc vừa đổi ở mỗi bước, tối đa 1000 bước (`truncated` là `true` nếu bị cắt). Thêm `ham=<tên hàm>` để chỉ theo dõi từ khi hàm đó được gọi.
+- Trả về các bước chạy kèm những biến mới hoặc vừa đổi ở mỗi bước, tối đa 1000 bước (`truncated` là `true` nếu bị cắt). Thêm `ham=<tên hàm>` để chỉ theo dõi từ khi hàm đó được gọi. Thêm `nn=c`, `nn=cpp` hoặc `nn=rs` để lấy bước đã ghi của bản C, C++, Rust.
 - `draw` ở mỗi bước là phần hình 2D vừa đổi, `index` cho biết biến nào là chỉ số của mảng nào.
 
 ### 3. Luyện tập và kiểm tra tính đúng
@@ -395,7 +402,8 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 - **Tấn công DDoS lớn**: Ứng dụng chặn được một số ít IP gửi dồn dập. Tấn công từ hàng nghìn IP phải chặn ở tầng mạng (Cloudflare, nhà cung cấp máy chủ).
 - **Chỉnh giới hạn**: Biến môi trường `SO_TIEN_TRINH`, `HAN_CPU`, `RAM_MB`. Chạy sau proxy khác thì đặt `IP_HEADER` là tiêu đề mà proxy ghi địa chỉ khách.
 - **Mô phỏng tối đa 1000 bước**: Bài chạy dài (n quân hậu, TSP, Sudoku) chỉ ghi phần đầu. Hãy nhập dữ liệu nhỏ hơn hoặc chọn hàm ở ô "Theo dõi từ".
-- **Mô phỏng chỉ có ở Python**: Bản C, C++ và Rust để đọc và chạy trên máy của bạn.
+- **Mô phỏng C, C++, Rust được ghi sẵn**: Sửa một tệp trong `ma_khac/` thì chạy lại `python cong_cu/ghi_buoc.py` (cần gdb, gcc, g++, rustc), nếu không kiểm thử sẽ báo lỗi. Chỉ theo dõi luồng chính.
+- **C++ trong trình duyệt**: Không dùng được `throw` và `try/catch`.
 - **Thêm nội dung mới**: Câu tiếng Việt mới cần thêm bản dịch vào `thuat_toan/tieng_anh.json`, nếu không trang tiếng Anh sẽ hiện nguyên tiếng Việt.
 - **Trang `/chinh-hop` cũ**: Chỉ có tiếng Việt.
 - **Bài đa luồng**: Mô phỏng chỉ thấy phần mã chạy ở luồng chính.

@@ -22,6 +22,9 @@ const tienTrinh = (function () {
     // Đã đăng xuất hoặc đổi tài khoản: không để tiến trình của người trước lại cho người sau
     if (chu && chu !== String(taiKhoan.id)) ["tien-trinh", "tien-trinh-cua", "bai-gan-nhat"].forEach((k) => localStorage.removeItem(k));
     if (!taiKhoan.id) return;
+    // Bản nháp và các lần chấm không có trên máy chủ: đăng xuất vẫn giữ, chỉ xoá khi người khác đăng nhập
+    if (![null, String(taiKhoan.id)].includes(localStorage.getItem("ma-cua"))) Object.keys(localStorage).filter((k) => /^(nhap|nop)-/.test(k)).forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem("ma-cua", taiKhoan.id);
     const tt = taiKhoan.tien_trinh, moi = {};
     for (const [khoa, m] of Object.entries(doc())) {
       const c = tt[khoa] ?? {};

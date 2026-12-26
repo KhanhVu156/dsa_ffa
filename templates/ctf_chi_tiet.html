@@ -65,6 +65,7 @@
     </main>
     {% include "_chan_trang.html" %}
     <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/to_mau.js') }}"></script>
     <script src="{{ url_for('static', filename='js/cham_bai.js') }}"></script>
     <script nonce="{{ g.nonce }}">
       (() => {
@@ -99,7 +100,7 @@
           n.textContent = chu.daChep;
         }));
         if (!$("ma")) return;
-        const { o, chay, daMo } = oPython({ khoa: KHOA, urlWorker: {{ url_for('static', filename='js/chay_python.js')|tojson }}, chu });
+        const { o, chay, daMo } = oSoanMa({ khoa: KHOA, urlWorker: { py: {{ url_for('static', filename='js/chay_python.js')|tojson }} }, chu });
         $("chay").addEventListener("click", async () => {
           $("chay").disabled = true;
           $("trang-thai").textContent = daMo() ? chu.dangChay : chu.dangTai;

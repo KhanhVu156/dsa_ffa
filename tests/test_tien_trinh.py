@@ -11,8 +11,9 @@ from thuat_toan import DANH_MUC
 
 JS = Path(__file__).parent.parent / "static/js/tien_trinh.js"
 KIEM = """
-const assert = require("assert"), kho = {}, nghe = {};
-const localStorage = { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = String(v); }, removeItem: (k) => { delete kho[k]; } };
+const assert = require("assert"), nghe = {};
+// như trình duyệt: Object.keys(localStorage) là các khoá đã lưu
+const kho = Object.create({ getItem(k) { return Object.hasOwn(this, k) ? this[k] : null; }, setItem(k, v) { this[k] = String(v); }, removeItem(k) { delete this[k]; } }), localStorage = kho;
 const addEventListener = (ten, ham) => { nghe[ten] = ham; };
 const tich = { dataset: { xong: "a" } }, chua = { dataset: { chua: "a" } }, dem = { dataset: { bai: "a b c" } };
 let the = null;
@@ -52,6 +53,13 @@ assert.deepEqual(vao(8, {}).doc(), {});                   // người khác đă
 vao(7, gop);
 assert.deepEqual(vao(null).doc(), {});                    // đăng xuất: dọn khỏi máy
 assert.equal(kho["bai-gan-nhat"], undefined);
+
+// Bản nháp mã và các lần chấm: đăng xuất rồi vào lại vẫn còn, người khác vào thì xoá
+kho["nhap-bt1"] = "print(1)"; kho["nop-bt1"] = "[]";
+vao(7, gop); vao(null); vao(7, gop);
+assert.deepEqual([kho["nhap-bt1"], kho["nop-bt1"]], ["print(1)", "[]"]);
+vao(8, {});
+assert.deepEqual([kho["nhap-bt1"], kho["nop-bt1"]], [undefined, undefined]);
 """
 
 

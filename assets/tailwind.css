@@ -407,6 +407,29 @@
            dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200;
   }
 
+  /* Ô soạn mã có tô màu (static/js/to_mau.js): <pre> nằm dưới, <textarea> chữ trong suốt nằm trên, hai bên phải cùng phông và lề */
+  .o-ma {
+    @apply relative rounded-lg bg-white dark:bg-slate-950;
+  }
+  .o-ma pre {
+    @apply pointer-events-none absolute inset-0 m-0 overflow-hidden border border-transparent px-3 pt-2 pb-8 font-mono text-[13px] leading-relaxed whitespace-pre text-slate-900 dark:text-slate-100;
+    tab-size: 4;
+  }
+  .o-ma textarea {
+    @apply relative bg-transparent text-transparent caret-slate-900 dark:bg-transparent dark:text-transparent dark:caret-white;
+    tab-size: 4;
+  }
+  .mau-ct { @apply text-slate-500 dark:text-slate-400; }
+  .mau-xau { @apply text-brand-700 dark:text-brand-300; }
+  .mau-so { @apply text-amber-700 dark:text-amber-300; }
+  .mau-khoa { @apply text-purple-700 dark:text-purple-300; }
+  .mau-san { @apply text-sky-700 dark:text-sky-300; }
+  .mau-tien { @apply text-rose-700 dark:text-rose-300; }
+  @media (forced-colors: active) {
+    .o-ma pre { display: none; }
+    .o-ma textarea { color: CanvasText; caret-color: CanvasText; }
+  }
+
   /* ---------- Thẻ chọn ngôn ngữ lập trình ---------- */
   .tab-list {
     @apply mt-5 mb-3 flex gap-6 border-b border-slate-200 dark:border-slate-800;

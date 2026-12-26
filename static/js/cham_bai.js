@@ -22,12 +22,50 @@ const chamBai = (() => {
   return { soSanh };
 })();
 
-// Ô soạn mã #ma (nhớ bản nháp) và máy chạy Python trong Web Worker; dùng ở trang bài tập và trang CTF
-function oPython({ khoa, urlWorker, chu }) {
-  const o = document.getElementById("ma"), HAN = 5000, nhap = "nhap-" + khoa;
-  try { o.value = localStorage.getItem(nhap) ?? o.defaultValue; } catch {}
-  document.getElementById("ma-lai")?.addEventListener("click", () => { o.value = o.defaultValue; o.dispatchEvent(new Event("input")); });
-  o.addEventListener("input", () => { try { localStorage.setItem(nhap, o.value); } catch {} });
+const KHUNG_MA = {
+  c: `#include <stdio.h>
+
+int main(void) {
+    
+    return 0;
+}
+`,
+  cpp: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    
+    return 0;
+}
+`,
+};
+
+// Ô soạn mã #ma (nhớ bản nháp, tô màu) và máy chạy trong Web Worker; dùng ở trang bài tập và trang CTF.
+// urlWorker: {py, c}. Trang có nhóm nút #ngon-ngu thì chọn được Python, C, C++; không có thì chỉ Python.
+function oSoanMa({ khoa, urlWorker, chu }) {
+  const o = document.getElementById("ma"), nhom = document.getElementById("ngon-ngu"), HAN = 5000, HAN_DICH = 60000;
+  const doc = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const ghi = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const nhap = () => "nhap-" + khoa + (nn === "py" ? "" : "-" + nn), banDau = () => KHUNG_MA[nn] ?? o.defaultValue;
+  const nho = nhom && doc("ngon-ngu-ma");
+  let nn = nho in KHUNG_MA ? nho : "py";
+  o.value = doc(nhap()) ?? banDau();
+  const ve = toMau.gan(o, () => nn);
+  function doi(moi, ma) {
+    nn = moi;
+    if (nhom) {
+      nhom.querySelector(`[value=${nn}]`).checked = true;
+      ghi("ngon-ngu-ma", nn);
+      document.querySelectorAll("[data-nn]").forEach((e) => (e.hidden = !e.dataset.nn.split(" ").includes(nn)));
+    }
+    o.value = ma ?? doc(nhap()) ?? banDau();
+    if (ma !== undefined) ghi(nhap(), ma);
+    ve();
+  }
+  if (nhom) doi(nn);
+  nhom?.addEventListener("change", (e) => doi(e.target.value));
+  document.getElementById("ma-lai")?.addEventListener("click", () => { o.value = banDau(); o.dispatchEvent(new Event("input")); });
+  o.addEventListener("input", () => ghi(nhap(), o.value));
   let thoat = false;                       // Esc rồi Tab để rời ô soạn mã bằng bàn phím
   o.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { thoat = true; return; }
@@ -38,42 +76,56 @@ function oPython({ khoa, urlWorker, chu }) {
     } else if (e.key === "Enter" && !e.isComposing) {
       const dong = o.value.slice(o.value.lastIndexOf("\n", o.selectionStart - 1) + 1, o.selectionStart);
       e.preventDefault();
-      o.setRangeText("\n" + dong.match(/^ */)[0] + (/:\s*$/.test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
+      o.setRangeText("\n" + dong.match(/^ */)[0] + ((nn === "py" ? /:\s*$/ : /\{\s*$/).test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
       o.dispatchEvent(new Event("input"));
     }
     if (e.key !== "Shift") thoat = false;
   });
 
-  let may = null, san = null;
+  const hong = (loi, chiTiet) => Object.assign(new Error(loi), { chiTiet });
+  let may = null, san = null, loaiMay = null;
+  const loaiCan = () => (nn === "py" ? "py" : "c");
   function moMay() {
-    if (may) return san;
-    may = new Worker(urlWorker);
-    const m = may;
-    san = new Promise((xong, hong) => {
-      m.onmessage = ({ data }) => data.san ? xong() : hong(new Error(chu.hongTai));
-      m.onerror = () => hong(new Error(chu.hongTai));
+    if (may && loaiMay === loaiCan()) return san;
+    tat();
+    loaiMay = loaiCan();
+    const m = may = new Worker(urlWorker[loaiMay], loaiMay === "c" ? { type: "module" } : {}), loi = loaiMay === "c" ? chu.hongTaiC : chu.hongTai;
+    san = new Promise((xong, hongTai) => {
+      m.onmessage = ({ data }) => data.san ? xong() : hongTai(hong(loi));
+      m.onerror = () => hongTai(hong(loi));
     }).catch((e) => { tat(); throw e; });
     return san;
   }
   function tat() { may?.terminate(); may = null; }
-  // Gọi moiTest(i, {ra, loi}) cho từng input; dừng ở test chạy quá HAN mili giây
+  // Gọi moiTest(i, {ra, loi}) cho từng input; dừng ở test chạy quá HAN mili giây. Lỗi biên dịch: ném Error có chiTiet.
   async function chay(ma, cacVao, moiTest, tep) {
     await moMay();
-    await new Promise((xong) => {
+    await new Promise((xong, nem) => {
       let i = 0, hen;
       const dat = () => { hen = setTimeout(() => { tat(); moiTest(i, { ra: "", loi: chu.quaLau }); xong(); }, HAN); };
       may.onmessage = ({ data }) => {
         clearTimeout(hen);
+        if (data.dich) return data.loi ? nem(hong(chu.loiDich, data.loi)) : dat();
         moiTest(data.i, data);
         i = data.i + 1;
         if (i === cacVao.length) xong(); else dat();
       };
-      dat();
-      may.postMessage({ ma, cacVao, tep });
+      if (loaiMay === "c") hen = setTimeout(() => { tat(); nem(hong(chu.dichLau)); }, HAN_DICH); else dat();
+      may.postMessage({ ma, cacVao, tep, nn });
     });
   }
-  return { o, chay, daMo: () => !!may };
+  return { o, chay, daMo: () => !!may && loaiMay === loaiCan(), nn: () => nn, doi };
 }
+
+// Các lần chấm của một bài, mới nhất đứng đầu, chỉ lưu trong trình duyệt: [{luc, nn, dung, tong, ma}]
+const lichSuNop = {
+  doc(khoa) { try { return JSON.parse(localStorage.getItem("nop-" + khoa)) ?? []; } catch { return []; } },
+  them(khoa, lan) {
+    if (lan.ma.length > 50_000) return;
+    const cu = this.doc(khoa).filter((x) => x.ma !== lan.ma || x.nn !== lan.nn);      // nộp lại đúng mã cũ thì chỉ giữ lần mới
+    try { localStorage.setItem("nop-" + khoa, JSON.stringify([lan, ...cu].slice(0, 20))); } catch {}
+  },
+};
 
 function trangBaiTap({ khoa, url, urlWorker, chu }) {
   const $ = (id) => document.getElementById(id);
@@ -104,15 +156,18 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
     return kq;
   }
 
-  // ---------- Python ----------
-  const { o, chay, daMo } = oPython({ khoa, urlWorker, chu });
-  const trangThai = $("trang-thai"), ketQua = $("ket-qua"), cacNut = [$("cham"), $("chay-thu")];
+  // ---------- Viết mã tại chỗ ----------
+  const { o, chay, daMo, nn, doi } = oSoanMa({ khoa, urlWorker, chu });
+  const trangThai = $("trang-thai"), ketQua = $("ket-qua"), cacNut = [$("cham"), $("chay-thu"), $("ngon-ngu")].filter(Boolean);
   async function lam(viec) {
     if (!o.value.trim()) { trangThai.textContent = chu.chuaCoMa; return; }
     cacNut.forEach((n) => (n.disabled = true));
     ketQua.replaceChildren();
-    trangThai.textContent = daMo() ? chu.dangChay : chu.dangTai;
-    try { await viec(); } catch (e) { trangThai.textContent = e.message; }
+    trangThai.textContent = daMo() ? chu.dangChay : nn() === "py" ? chu.dangTai : chu.dangTaiC;
+    try { await viec(); } catch (e) {
+      trangThai.textContent = e.message;
+      if (e.chiTiet) ketQua.append(khoi(chu.loi, e.chiTiet));
+    }
     cacNut.forEach((n) => (n.disabled = false));
   }
   $("chay-thu").addEventListener("click", () => lam(() => chay(o.value, [$("vao-thu").value], (_, { ra, loi }) => {
@@ -121,9 +176,9 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
     if (loi) ketQua.append(khoi(chu.loi, loi));
   })));
   $("cham").addEventListener("click", () => lam(async () => {
-    const bo = await layTest();
+    const bo = await layTest(), ma = o.value;
     let dung = 0;
-    await chay(o.value, bo.tests.map((t) => t.vao), (i, { ra, loi }) => {
+    await chay(ma, bo.tests.map((t) => t.vao), (i, { ra, loi }) => {
       const t = bo.tests[i], khac = loi ? {} : chamBai.soSanh(t.ra, ra, bo.khoang_trang);
       dung += !khac;
       const tom = the("summary", "cursor-pointer py-1 font-medium " + (khac ? "text-rose-700 dark:text-rose-300" : "text-brand-700 dark:text-brand-300"),
@@ -135,7 +190,30 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
       trangThai.textContent = `${chu.dangChay} ${i + 1}/${bo.tests.length}`;
     });
     ketThuc(trangThai, dung, bo.tests.length);
+    lichSuNop.them(khoa, { luc: Date.now(), nn: nn(), dung, tong: bo.tests.length, ma });
+    veLichSu();
   }));
+
+  const TEN = { py: "Python", c: "C", cpp: "C++" };
+  function veLichSu() {
+    const ds = lichSuNop.doc(khoa);
+    $("da-nop").hidden = !ds.length;
+    $("cac-lan-nop").replaceChildren(...ds.map((x) => {
+      const mo = the("button", "btn-control min-h-9 px-3 py-1.5", chu.moLai);
+      mo.type = "button";
+      mo.disabled = !$("ngon-ngu") && x.nn !== "py";
+      mo.addEventListener("click", () => {
+        if (cacNut[0].disabled) return;                 // đang chấm
+        if (o.value !== x.ma && o.value.trim() && !lichSuNop.doc(khoa).some((y) => y.ma === o.value) && !confirm(chu.ghiDe)) return;
+        doi(x.nn, x.ma);
+        o.focus();
+      });
+      return the("li", "flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 py-2 dark:border-slate-800",
+        the("span", x.dung === x.tong ? "font-medium text-brand-700 dark:text-brand-300" : "font-medium text-rose-700 dark:text-rose-300", `${x.dung === x.tong ? "✓" : "✗"} ${x.dung}/${x.tong}`),
+        the("span", "", TEN[x.nn]), the("span", "text-slate-500 dark:text-slate-400", new Date(x.luc).toLocaleString(document.documentElement.lang)), the("span", "ml-auto", mo));
+    }));
+  }
+  veLichSu();
 
   function ketThuc(noi, dung, tong) {
     noi.textContent = (dung === tong ? chu.datHet : chu.datMotPhan).replace("{1}", dung).replace("{2}", tong);
