@@ -4,16 +4,19 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import logging
 import random
 import re
 import secrets
 import sqlite3
 import threading
 import time
+import urllib.request
+import base64
 import csv
 import io
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -26,10 +29,12 @@ from itsdangerous import BadData, URLSafeSerializer, URLSafeTimedSerializer
 # Tự động nạp các biến từ file .env (chứa link Redis Upstash)
 load_dotenv()
 
+import cong_dong
 import huong_dan
 import lich_hoc
 import tai_khoan
 import tinh_toan
+import van_hanh
 from logic import (so_chinh_hop, liet_ke_chinh_hop, 
                    liet_ke_chinh_hop_co_trace,
                    kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
@@ -287,11 +292,15 @@ def ngu_canh_ngon_ngu():
 # ==============================================================================
 # TÀI KHOẢN
 # ==============================================================================
-TRANG_TAI_KHOAN = {'dang_ky', 'dang_nhap', 'dang_xuat', 'quen_mat_khau', 'dat_lai_mat_khau', 'api_tien_trinh', 'trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan'}
+TRANG_TAI_KHOAN = {'dang_ky', 'dang_nhap', 'dang_xuat', 'quen_mat_khau', 'dat_lai_mat_khau', 'api_tien_trinh', 'trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan',
+                   'xac_minh', 'vao_google', 'google_ve', 'bang_xep_hang', 'hoi_dap', 'chu_de', 'xoa_bai_viet', 'quan_tri'}
 HAN_DAT_LAI = 3600                                  # giây hiệu lực của liên kết đặt lại mật khẩu
 ky_dat_lai = URLSafeTimedSerializer(app.secret_key, salt='dat-lai-mat-khau')
 ky_nhac_lich = URLSafeSerializer(app.secret_key, salt='nhac-lich')
 ky_giu = URLSafeTimedSerializer(app.secret_key, salt='giu-tai-khoan')
+ky_xac_minh = URLSafeTimedSerializer(app.secret_key, salt='xac-minh')
+GOOGLE_ID, GOOGLE_SECRET = os.environ.get('GOOGLE_CLIENT_ID'), os.environ.get('GOOGLE_CLIENT_SECRET')     # thiếu thì ẩn nút Google
+QUAN_TRI = os.environ.get('QUAN_TRI', '').strip().lower()       # email của người quản trị; phải là tài khoản đã xác minh
 
 def nguoi_dung():
     """Người đang đăng nhập hoặc None."""
@@ -304,10 +313,11 @@ def nguoi_dung():
 
 @app.context_processor
 def ngu_canh_tai_khoan():
-    bien = {'co_tai_khoan': app.config['TAI_KHOAN'], 'nguoi_dung': None, 'dong_bo': None}
+    bien = {'co_tai_khoan': app.config['TAI_KHOAN'], 'nguoi_dung': None, 'dong_bo': None, 'co_google': bool(GOOGLE_ID and GOOGLE_SECRET), 'nhac_xac_minh': False}
     if app.config['TAI_KHOAN']:
         try:
             nd = bien['nguoi_dung'] = nguoi_dung()
+            bien['nhac_xac_minh'] = bool(nd and not nd['da_xac_minh'] and gui_thu_duoc())
             bien['dong_bo'] = {'id': nd['id'], 'tien_trinh': json.loads(nd['tien_trinh']),
                                'url': url_for('api_tien_trinh')} if nd else {'id': None}
         except tai_khoan.LOI_DB:                    # vẫn cho học như khách; không có dong_bo nên trình duyệt giữ nguyên tiến trình
@@ -342,6 +352,7 @@ def dang_ky():
         if not loi:
             nd = tai_khoan.tao(email, mat_khau)
             if nd:
+                gui_xac_minh(nd, email)
                 return vao_tai_khoan(nd)
             loi = 'Email này đã có tài khoản. Hãy đăng nhập.'
     return trang_tai_khoan('dang_ky', 'Đăng ký', 'Tạo tài khoản', loi)
@@ -369,6 +380,79 @@ def cau_hinh_email():
     # Không lấy tên miền từ tiêu đề Host khi gửi email: kẻ gian giả Host sẽ khiến liên kết trỏ về trang của chúng
     goc = os.environ.get('DIA_CHI_WEB') or os.environ.get('RENDER_EXTERNAL_URL')
     return goc and goc.rstrip('/'), bool(goc and tai_khoan.BREVO_API_KEY and tai_khoan.EMAIL_GUI)
+
+def gui_thu_duoc():
+    return cau_hinh_email()[1] or not TREN_RENDER              # máy phát triển in liên kết ra cửa sổ dòng lệnh
+
+def gui_xac_minh(nd, email):
+    """Gửi liên kết xác minh tới email (email hiện tại hoặc email muốn đổi sang). Trả về thông báo lỗi hoặc None."""
+    if not gui_thu_duoc():
+        return 'Trang web chưa cấu hình gửi email. Hãy liên hệ người quản trị.'
+    if not (tai_khoan.con_luot_dat_lai('xac-minh:' + email) and tai_khoan.con_luot_dat_lai('xac-minh-ip:' + mang_khach(), 30)):
+        return 'Bạn đã xin email xác minh quá nhiều lần hôm nay. Hãy thử lại vào ngày mai.'
+    lang = ngon_ngu()
+    duong_dan = url_for('xac_minh', ma=ky_xac_minh.dumps([nd['id'], nd['email'], email]), lang=lang)
+    def gui():
+        try:
+            gui_hoac_in(email, dich('Xác minh email', lang), dich('Mở liên kết dưới đây và bấm nút để xác minh email này cho tài khoản học thuật toán. '
+                        'Nếu bạn không đăng ký, hãy bỏ qua email này.', lang), duong_dan)
+        except Exception:
+            app.logger.exception('Không gửi được email xác minh')
+    threading.Thread(target=gui, args=()).start()
+
+@app.route('/xac-minh', methods=['GET', 'POST'])
+def xac_minh():
+    try:
+        uid, cu, moi = ky_xac_minh.loads(request.args.get('ma', ''), max_age=7 * tai_khoan.NGAY)
+        nd = tai_khoan.lay(uid)
+    except BadData:
+        nd = None
+    trang = lambda **bien: render_template('nhac_lich.html', tieu_de='Xác minh email', **bien)
+    if not nd or nd['email'] != cu or request.method == 'POST' and not tai_khoan.xac_minh(uid, cu, moi):
+        return trang(hong=True, chu='Liên kết đã hết hạn, đã được dùng hoặc email đã thuộc tài khoản khác.'), 400
+    if request.method == 'POST':
+        g.pop('nguoi_dung', None)
+        return trang(email=moi, chu='Đã xác minh email:')
+    return trang(email=moi, chu='Xác nhận đây là email của bạn:', nut='Xác minh email')
+
+# ---------- Đăng nhập bằng Google (OpenID Connect, luồng authorization code) ----------
+def dia_chi_ve_google():
+    return (cau_hinh_email()[0] or request.host_url.rstrip('/')) + url_for('google_ve')
+
+@app.route('/google')
+def vao_google():
+    if not (GOOGLE_ID and GOOGLE_SECRET):
+        abort(404)
+    session['google'] = [secrets.token_urlsafe(16), secrets.token_urlsafe(16)]
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
+        'client_id': GOOGLE_ID, 'redirect_uri': dia_chi_ve_google(), 'response_type': 'code', 'scope': 'openid email',
+        'state': session['google'][0], 'nonce': session['google'][1], 'prompt': 'select_account'}))
+
+def doi_ma_google(ma):
+    """Đổi mã lấy thông tin trong id_token. Token đến thẳng từ Google qua HTTPS nên không cần kiểm tra lại chữ ký."""
+    than = urlencode({'code': ma, 'client_id': GOOGLE_ID, 'client_secret': GOOGLE_SECRET, 'redirect_uri': dia_chi_ve_google(), 'grant_type': 'authorization_code'})
+    with urllib.request.urlopen('https://oauth2.googleapis.com/token', than.encode(), timeout=10) as r:
+        phan = json.load(r)['id_token'].split('.')[1]
+    return json.loads(base64.urlsafe_b64decode(phan + '=' * (-len(phan) % 4)))
+
+@app.route('/google/ve')
+def google_ve():
+    trang_thai, nonce = session.pop('google', None) or (None, None)
+    if not (GOOGLE_ID and GOOGLE_SECRET):
+        abort(404)
+    han_che(ip_khach(), 1)
+    loi = 'Không đăng nhập được bằng Google. Hãy thử lại.'
+    if not trang_thai or not hmac.compare_digest(trang_thai.encode(), request.args.get('state', '').encode()) or 'code' not in request.args:
+        return trang_tai_khoan('dang_nhap', 'Đăng nhập', 'Đăng nhập', loi)
+    try:
+        nguoi = doi_ma_google(request.args['code'])
+        dung = (nguoi['aud'] == GOOGLE_ID and nguoi['iss'] in ('https://accounts.google.com', 'accounts.google.com')
+                and nguoi['nonce'] == nonce and nguoi['exp'] > time.time() and nguoi['email_verified'] is True)
+        email = nguoi['email'].strip().lower()
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        app.logger.warning('Google từ chối đăng nhập', exc_info=True)
+        dung = False
+    return vao_tai_khoan(tai_khoan.vao_bang_google(email)) if dung else trang_tai_khoan('dang_nhap', 'Đăng nhập', 'Đăng nhập', loi)
 
 def gui_lien_ket(email, lien_ket, lang):
     try:
@@ -416,6 +500,7 @@ def dat_lai_mat_khau():
         mat_khau = request.form.get('mat_khau', '')
         loi = tai_khoan.kiem_mat_khau(mat_khau)
         if not loi:
+            tai_khoan.xac_minh(uid, nd['email'], nd['email'])   # mở được thư nghĩa là đúng chủ email
             return vao_tai_khoan(tai_khoan.doi_mat_khau(uid, mat_khau))
     return trang_tai_khoan('dat_lai', 'Đặt lại mật khẩu', 'Lưu mật khẩu mới', loi)
 
@@ -462,7 +547,14 @@ def gui_nhac(buoi):
                     url_for('thuat_toan_khac', algo=khoa, lang=lang),
                     (dich('Tắt nhắc qua email', lang), duong_dan_nhac(buoi['nguoi_dung'], 0, lang)))
 
+def bao_loi_he_thong(chu):
+    """Email cho người quản trị khi có lỗi mới; chi tiết nằm ở trang quản trị, không gửi qua email."""
+    if QUAN_TRI and cau_hinh_email()[1]:
+        tai_khoan.gui_email(QUAN_TRI, 'Trang học gặp lỗi mới', chu, cau_hinh_email()[0] + '/quan-tri')
+
 def khoi_dong_nhac():
+    if app.config['TAI_KHOAN']:
+        logging.getLogger().addHandler(van_hanh.GhiLoi(bao_loi_he_thong))
     if app.config['TAI_KHOAN'] and (cau_hinh_email()[1] or not TREN_RENDER):
         lich_hoc.chay_nen(gui_nhac)
     if app.config['TAI_KHOAN'] and cau_hinh_email()[1]:         # không báo trước được thì không bao giờ xoá
@@ -480,7 +572,7 @@ def gui_bao_xoa(nd, con):
 def don_tai_khoan():
     while True:
         try:
-            if so := tai_khoan.don_bo_khong(gui_bao_xoa, time.time()):
+            if so := tai_khoan.don_bo_khong(gui_bao_xoa, time.time(), tai_khoan.thu_da_toi):
                 app.logger.warning('Đã xoá %d tài khoản bỏ không', so)
         except Exception:
             app.logger.exception('Lỗi khi dọn tài khoản bỏ không')
@@ -497,24 +589,120 @@ def giu_tai_khoan():
         return render_template('nhac_lich.html', tieu_de='Giữ tài khoản', hong=True, chu='Liên kết không hợp lệ hoặc tài khoản đã bị xoá.'), 400
     if request.method == 'POST':
         tai_khoan.ghi_hoat_dong({**dict(nd), 'lan_cuoi': 0})
+        tai_khoan.xac_minh(nd['id'], nd['email'], nd['email'])
         return render_template('nhac_lich.html', tieu_de='Giữ tài khoản', email=nd['email'], chu='Đã giữ lại tài khoản:')
     return render_template('nhac_lich.html', tieu_de='Giữ tài khoản', email=nd['email'], chu='Giữ lại tài khoản và tiến trình học của:', nut='Giữ tài khoản')
 
 @app.route('/tai-khoan', methods=['GET', 'POST'])
 def tai_khoan_cua_toi():
-    nd, loi = nguoi_dung(), None
+    nd, loi, xong, viec = nguoi_dung(), None, None, request.form.get('viec')
     if not nd:
         return redirect(url_for('dang_nhap'))
     if request.method == 'POST':
         han_che(ip_khach(), 1)
-        han_che(('dang-nhap', ip_khach(), nd['email']), 6)
-        if tai_khoan.dung_mat_khau(nd, request.form.get('mat_khau', '')[:129]):
+        if viec == 'ten':
+            loi = cong_dong.dat_ten(nd['id'], request.form.get('ten', ''))
+            xong = 'Đã lưu tên hiển thị.'
+        elif viec == 'xac_minh':
+            loi = None if nd['da_xac_minh'] else gui_xac_minh(nd, nd['email'])
+            xong = 'Đã gửi liên kết xác minh. Hãy xem cả mục thư rác.'
+        elif not dung_la_chu(nd):
+            loi = 'Mật khẩu không đúng.' if co_mat_khau(nd) else 'Email không khớp.'
+        elif viec == 'email':
+            moi = o_email()
+            loi = tai_khoan.kiem_nhap(moi, 'x' * 8) or ('Email này đã có tài khoản. Hãy đăng nhập.' if tai_khoan.tim(moi) else gui_xac_minh(nd, moi))
+            xong = 'Đã gửi liên kết tới email mới. Email chỉ đổi sau khi bạn bấm nút trong thư đó.'
+        elif viec == 'xoa':
             tai_khoan.xoa(nd['id'])
             session.clear()
             g.nguoi_dung = None
             return render_template('tai_khoan_cua_toi.html', da_xoa=True)
-        loi = 'Mật khẩu không đúng.'
-    return render_template('tai_khoan_cua_toi.html', loi=loi, nd=nd, ngay=tai_khoan.NGAY_BO_KHONG), 400 if loi else 200
+        g.pop('nguoi_dung', None)
+        nd = nguoi_dung()
+    return render_template('tai_khoan_cua_toi.html', loi=loi, xong=not loi and xong, viec=viec, nd=nd, ngay=tai_khoan.NGAY_BO_KHONG, co_mat_khau=co_mat_khau(nd),
+                           quan_tri=la_quan_tri(nd)), 400 if loi else 200
+
+def co_mat_khau(nd):
+    return not nd['mat_khau'].startswith(tai_khoan.KHONG_MAT_KHAU)
+
+def dung_la_chu(nd):
+    """Xác nhận trước việc quan trọng: mật khẩu, hoặc gõ lại email nếu tài khoản chỉ vào bằng Google."""
+    if not co_mat_khau(nd):
+        return request.form.get('mat_khau', '').strip().lower() == nd['email']
+    han_che(('dang-nhap', ip_khach(), nd['email']), 6)
+    return tai_khoan.dung_mat_khau(nd, request.form.get('mat_khau', '')[:129])
+
+def la_quan_tri(nd):
+    return bool(nd and QUAN_TRI and nd['email'] == QUAN_TRI and nd['da_xac_minh'])
+
+@app.route('/quan-tri', methods=['GET', 'POST'])
+def quan_tri():
+    """Lỗi máy chủ, tin báo lỗi và sao lưu. Người khác thấy 404 như trang không có."""
+    nd, loi = nguoi_dung(), None
+    if not la_quan_tri(nd):
+        abort(404)
+    if request.method == 'POST':
+        if dung_la_chu(nd):
+            return Response(van_hanh.sao_luu(), mimetype='application/x-ndjson',
+                            headers={'Content-Disposition': f'attachment; filename=sao-luu-{time.strftime("%Y-%m-%d")}.jsonl', 'Cache-Control': 'no-store'})
+        loi = 'Mật khẩu không đúng.' if co_mat_khau(nd) else 'Email không khớp.'
+    return render_template('quan_tri.html', loi=loi, co_mat_khau=co_mat_khau(nd), gio=gio_viet_nam,
+                           dem={b: tai_khoan._chay(f'SELECT COUNT(*) AS so FROM {b}')['so'] for b in van_hanh.BANG},
+                           loi_he_thong=tai_khoan.tat_ca('SELECT * FROM loi_he_thong ORDER BY lan_cuoi DESC LIMIT 50'),
+                           bao_loi=tai_khoan.tat_ca('SELECT * FROM bao_loi ORDER BY id DESC LIMIT 100')), 400 if loi else 200
+
+def gio_viet_nam(luc):
+    return datetime.fromtimestamp(luc, lich_hoc.VN).strftime('%d/%m/%Y %H:%M')
+
+# ==============================================================================
+# CỘNG ĐỒNG: XẾP HẠNG CTF, HỎI ĐÁP
+# ==============================================================================
+@app.route('/ctf/xep-hang')
+def bang_xep_hang():
+    return render_template('xep_hang.html', hang=cong_dong.xep_hang(), so_ctf=len(CTF))
+
+@app.route('/hoi-dap', methods=['GET', 'POST'])
+def hoi_dap():
+    bai, loi = request.values.get('bai', ''), None
+    if bai and not (bai in DANH_MUC or bai in BAI_TAP or bai in CTF):
+        abort(404)
+    if request.method == 'POST':
+        ma, loi = dang_bai(bai=bai)
+        if ma:
+            return redirect(url_for('chu_de', ma=ma))
+    ds = cong_dong.cau_hoi(bai, min(max(0, request.args.get('truoc', 0, type=int)), 2 ** 31 - 1))
+    return render_template('hoi_dap.html', bai=bai, cau_hoi=ds, them=ds[-1]['id'] if len(ds) == cong_dong.MOI_TRANG else None, muc_hoc=muc_hoc,
+                           loi=loi, noi_dung=request.form.get('noi_dung', '')[:3000], gio=gio_viet_nam), 400 if loi else 200
+
+@app.route('/hoi-dap/<int:ma>', methods=['GET', 'POST'])
+def chu_de(ma):
+    if ma >= 2 ** 31:
+        abort(404)
+    loi = None
+    if request.method == 'POST':
+        moi, loi = dang_bai(cha=ma)
+        if moi:
+            return redirect(url_for('chu_de', ma=ma, _anchor='cuoi'))
+    ds = cong_dong.chu_de(ma)
+    if not ds:
+        abort(404)
+    return render_template('chu_de.html', ds=ds, ma=ma, muc_hoc=muc_hoc, loi=loi, noi_dung=request.form.get('noi_dung', '')[:3000], gio=gio_viet_nam,
+                           quan_tri=la_quan_tri(nguoi_dung())), 400 if loi else 200
+
+def dang_bai(**them):
+    nd = nguoi_dung()
+    if not nd:
+        return None, 'Hãy đăng nhập để đăng bài.'
+    han_che(ip_khach(), 2)
+    return cong_dong.viet(nd, request.form.get('noi_dung', '').encode('utf-8', 'replace').decode(), **them)
+
+@app.route('/hoi-dap/<int:ma>/xoa', methods=['POST'])
+def xoa_bai_viet(ma):
+    nd = nguoi_dung()
+    bai = nd and ma < 2 ** 31 and cong_dong.xoa_bai(ma, None if la_quan_tri(nd) else nd['id'])
+    if not bai:
+        abort(404)
+    return redirect(url_for('chu_de', ma=bai['cha']) if bai['cha'] else url_for('hoi_dap'))
 
 @app.route('/lich-hoc', methods=['GET', 'POST'])
 def trang_lich_hoc():
@@ -556,6 +744,7 @@ def nhac_lich():
         return render_template('nhac_lich.html', hong=True, chu='Liên kết không hợp lệ.'), 400
     if request.method == 'POST':
         lich_hoc.dat_nhac(uid, bat)
+        tai_khoan.xac_minh(uid, nd['email'], nd['email'])
         return render_template('nhac_lich.html', email=nd['email'], chu='Đã bật email nhắc lịch học cho:' if bat else 'Đã tắt email nhắc lịch học cho:')
     return render_template('nhac_lich.html', email=nd['email'], chu='Bật email nhắc lịch học cho:' if bat else 'Tắt email nhắc lịch học cho:',
                            nut='Bật nhắc qua email' if bat else 'Tắt nhắc qua email')
@@ -965,7 +1154,7 @@ def ngu_canh_dia_chi():
 
 @app.route('/robots.txt')
 def robots():
-    cam = ''.join(f'Disallow: {url_for(e)}\n' for e in ('trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan', 'quen_mat_khau', 'dat_lai_mat_khau', 'bao_loi'))
+    cam = ''.join(f'Disallow: {url_for(e)}\n' for e in ('trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan', 'quen_mat_khau', 'dat_lai_mat_khau', 'xac_minh', 'vao_google', 'bao_loi'))
     return Response(f'User-agent: *\nDisallow: /api/\n{cam}Sitemap: {dia_chi_goc()}/sitemap.xml\n', mimetype='text/plain')
 
 @app.route('/sitemap.xml')
@@ -980,7 +1169,7 @@ def sitemap():
 # ==============================================================================
 def hat_ctf():
     """Hạt sinh dữ liệu của người này. Trộn SECRET_KEY vì mã nguồn công khai: không có nó thì ai cũng tự tính được cờ."""
-    ai = session.get('uid') or session.setdefault('ctf', secrets.token_hex(8))
+    ai = app.config['TAI_KHOAN'] and nguoi_dung() and nguoi_dung()['id'] or session.setdefault('ctf', secrets.token_hex(8))
     return hmac.new(app.secret_key.encode(), f'ctf:{ai}'.encode(), hashlib.sha256).hexdigest()
 
 @app.route('/ctf')
@@ -1012,6 +1201,8 @@ def api_ctf(khoa, viec):
     if viec == 'thu':
         return jsonify({'ra': tinh(ctf.thu, khoa, hat_ctf(), nhap)})
     dung = ctf.dung_co(khoa, hat_ctf(), nhap)
+    if dung and app.config['TAI_KHOAN'] and nguoi_dung():
+        cong_dong.ghi_co(nguoi_dung()['id'], khoa)
     return jsonify({'dung': dung, **({'giai': dich(CTF[khoa]['giai'], ngon_ngu())} if dung else {})})
 
 # ==============================================================================

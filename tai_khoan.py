@@ -8,9 +8,11 @@ import json
 import logging
 import os
 import re
+import secrets
 import sqlite3
 import threading
 import time
+import urllib.parse
 import urllib.request
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
@@ -28,13 +30,14 @@ BREVO_API_KEY = os.environ.get('BREVO_API_KEY')
 EMAIL_GUI = os.environ.get('EMAIL_GUI')              # địa chỉ người gửi đã xác minh ở Brevo
 MAX_DAT_LAI = 5                                      # số lần xin đặt lại mật khẩu (hoặc email xác nhận nhắc lịch) mỗi ngày của một email và của một IP
 
-LOI_DB = (sqlite3.Error,)
+LOI_DB, TRUNG = (sqlite3.Error,), sqlite3.IntegrityError
 _ho = None
 if DATABASE_URL:
     import psycopg
     from psycopg.rows import dict_row
     from psycopg_pool import ConnectionPool
     LOI_DB += (psycopg.Error,)
+    TRUNG = psycopg.errors.UniqueViolation
     # min_size=0: không giữ kết nối khi vắng khách để Neon được ngủ; check: bỏ kết nối đã chết sau khi Neon ngủ
     _ho = ConnectionPool(DATABASE_URL, min_size=0, max_size=5, max_idle=120, timeout=10, open=True,
                          check=ConnectionPool.check_connection,
@@ -65,11 +68,20 @@ def _tao_bang():
         c.execute('CREATE TABLE IF NOT EXISTS nhac_lich (nguoi_dung INTEGER PRIMARY KEY)')    # người đã đồng ý nhận email nhắc
         c.execute(f'''CREATE TABLE IF NOT EXISTS bao_loi
                       (id {ma}, luc BIGINT NOT NULL, trang TEXT NOT NULL, noi_dung TEXT NOT NULL, lien_he TEXT NOT NULL)''')
+        # da_xac_minh: lúc chủ email bấm liên kết trong thư, 0 là chưa; ten_hien rỗng: không hiện ở bảng xếp hạng và hỏi đáp
         # lan_cuoi: lần dùng gần nhất khi đang đăng nhập; so_nhac, nhac_luc: số email báo sắp xoá đã gửi và lúc gửi email cuối
+        c.execute(f'''CREATE TABLE IF NOT EXISTS bai_viet
+                      (id {ma}, cha INTEGER NOT NULL, nguoi_dung INTEGER NOT NULL, bai TEXT NOT NULL, noi_dung TEXT NOT NULL, luc BIGINT NOT NULL)''')
+        c.execute('CREATE INDEX IF NOT EXISTS bai_viet_cha ON bai_viet (cha)')
+        c.execute('''CREATE TABLE IF NOT EXISTS thanh_tich
+                     (nguoi_dung INTEGER, khoa TEXT, diem INTEGER NOT NULL, luc BIGINT NOT NULL, PRIMARY KEY (nguoi_dung, khoa))''')
+        c.execute('''CREATE TABLE IF NOT EXISTS loi_he_thong
+                     (dau TEXT PRIMARY KEY, noi_dung TEXT NOT NULL, lan_dau BIGINT NOT NULL, lan_cuoi BIGINT NOT NULL, so INTEGER NOT NULL)''')
         co = () if _ho else {d['name'] for d in c.execute('PRAGMA table_info(nguoi_dung)')}
-        for cot in ('lan_cuoi', 'so_nhac', 'nhac_luc'):
+        for cot, kieu in (('lan_cuoi', 'BIGINT'), ('so_nhac', 'BIGINT'), ('nhac_luc', 'BIGINT'), ('da_xac_minh', 'BIGINT'), ('ten_hien', 'TEXT')):
             if cot not in co:
-                c.execute(f"ALTER TABLE nguoi_dung ADD COLUMN {'IF NOT EXISTS ' if _ho else ''}{cot} BIGINT NOT NULL DEFAULT 0")
+                c.execute(f"ALTER TABLE nguoi_dung ADD COLUMN {'IF NOT EXISTS ' if _ho else ''}{cot} {kieu} NOT NULL DEFAULT {0 if kieu == 'BIGINT' else chr(39) * 2}")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ten_hien_mot_nguoi ON nguoi_dung (LOWER(ten_hien)) WHERE ten_hien <> ''")
         # tài khoản có từ trước khi có cột này: bắt đầu tính từ bây giờ
         c.execute(_dau_hoi('UPDATE nguoi_dung SET lan_cuoi = ? WHERE lan_cuoi = 0'), (int(time.time()),))
         c.execute('CREATE TABLE IF NOT EXISTS luot_dat_lai (ai TEXT, ngay TEXT, so INTEGER NOT NULL, PRIMARY KEY (ai, ngay))')
@@ -140,6 +152,28 @@ def dung_mat_khau(nd, mat_khau):
         return check_password_hash(bam, mat_khau) and nd is not None
 
 
+def xac_minh(ma, email_cu, email_moi):
+    """Chủ email_moi vừa bấm liên kết: ghi đã xác minh, đổi email nếu khác. False nếu liên kết đã cũ hoặc email_moi thuộc tài khoản khác."""
+    try:
+        return _chay('UPDATE nguoi_dung SET email = ?, da_xac_minh = ? WHERE id = ? AND email = ? RETURNING id',
+                     email_moi, int(time.time()), ma, email_cu) is not None
+    except TRUNG:
+        return False
+
+
+KHONG_MAT_KHAU = 'google:'                           # tài khoản vào bằng Google: phần sau là chuỗi ngẫu nhiên, không khớp mật khẩu nào
+
+
+def vao_bang_google(email):
+    """Tài khoản của email đã được Google xác nhận, tạo mới nếu chưa có."""
+    nay, khong = int(time.time()), KHONG_MAT_KHAU + secrets.token_hex(16)
+    nd = _chay('INSERT INTO nguoi_dung (email, mat_khau, lan_cuoi, da_xac_minh) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING *', email, khong, nay, nay) or tim(email)
+    if nd and not nd['da_xac_minh']:
+        # Người khác có thể đã đăng ký trước bằng email này: bỏ mật khẩu cũ để họ không vào chung được
+        nd = _chay('UPDATE nguoi_dung SET mat_khau = ?, da_xac_minh = ? WHERE id = ? RETURNING *', khong, nay, nd['id'])
+    return nd
+
+
 def doi_mat_khau(ma, mat_khau):
     return _chay('UPDATE nguoi_dung SET mat_khau = ? WHERE id = ? RETURNING *', _bam(mat_khau), ma)
 
@@ -164,16 +198,18 @@ NGAY = 86400
 # Mỗi mốc tính từ lúc email trước gửi xong, nên web ngủ hay lỗi gửi thư chỉ làm việc xoá chậm lại.
 NGAY_BAO, NGAY_NHAC_LAI, NGAY_CUOI = 23, 6, 1
 NGAY_BO_KHONG = NGAY_BAO + NGAY_NHAC_LAI + NGAY_CUOI
+NGAY_KHONG_TOI = 180                                 # thư báo không tới nơi (email gõ sai, hộp thư đầy): chờ tới ngày này mới xoá
 MAX_THU_DON = 100                                    # số email báo xoá mỗi ngày, chừa phần còn lại của 300 email Brevo cho việc khác
 
 
 def xoa(ma, dieu_kien='', *gia_tri):
-    """Xoá tài khoản cùng lịch học và lựa chọn nhận nhắc của nó trong một giao dịch. True nếu đã xoá."""
+    """Xoá tài khoản cùng lịch học, thành tích, bài viết của nó trong một giao dịch. True nếu đã xoá."""
     _tao_bang()
     with _ket_noi() as c:
         if not c.execute(_dau_hoi(f'DELETE FROM nguoi_dung WHERE id = ? {dieu_kien} RETURNING id'), (ma, *gia_tri)).fetchall():
             return False
-        for bang in ('lich_hoc', 'nhac_lich'):
+        c.execute(_dau_hoi('DELETE FROM bai_viet WHERE cha IN (SELECT id FROM bai_viet WHERE nguoi_dung = ?)'), (ma,))
+        for bang in ('lich_hoc', 'nhac_lich', 'thanh_tich', 'bai_viet'):
             c.execute(_dau_hoi(f'DELETE FROM {bang} WHERE nguoi_dung = ?'), (ma,))
     return True
 
@@ -185,8 +221,8 @@ def ghi_hoat_dong(nd):
         _chay('UPDATE nguoi_dung SET lan_cuoi = ?, so_nhac = 0, nhac_luc = 0 WHERE id = ?', nay, nd['id'])
 
 
-def don_bo_khong(gui, bay_gio):
-    """Báo trước hai lần bằng email rồi mới xoá tài khoản bỏ không. gui(nd, số ngày còn lại) ném lỗi nếu gửi hỏng."""
+def don_bo_khong(gui, bay_gio, da_toi):
+    """Báo trước hai lần bằng email rồi mới xoá tài khoản bỏ không. da_toi(nd): thư báo đã tới hộp thư chưa. gui(nd, số ngày còn lại) ném lỗi nếu gửi hỏng."""
     nay = int(bay_gio)
     for so, tu, cho, con in ((0, 'lan_cuoi', NGAY_BAO, NGAY_NHAC_LAI + NGAY_CUOI), (1, 'nhac_luc', NGAY_NHAC_LAI, NGAY_CUOI)):
         for nd in tat_ca(f'SELECT * FROM nguoi_dung WHERE so_nhac = ? AND {tu} <= ? ORDER BY lan_cuoi LIMIT ?', so, nay - cho * NGAY, MAX_THU_DON):
@@ -201,7 +237,8 @@ def don_bo_khong(gui, bay_gio):
             _chay('UPDATE nguoi_dung SET so_nhac = ?, nhac_luc = ? WHERE id = ? AND so_nhac = ? AND lan_cuoi = ?', so + 1, nay, nd['id'], so, nd['lan_cuoi'])
     han = (nay - NGAY_BO_KHONG * NGAY, nay - NGAY_CUOI * NGAY)
     return sum(xoa(nd['id'], 'AND so_nhac = 2 AND lan_cuoi <= ? AND nhac_luc <= ?', *han)
-               for nd in tat_ca('SELECT id FROM nguoi_dung WHERE so_nhac = 2 AND lan_cuoi <= ? AND nhac_luc <= ?', *han))
+               for nd in tat_ca('SELECT * FROM nguoi_dung WHERE so_nhac = 2 AND lan_cuoi <= ? AND nhac_luc <= ? ORDER BY lan_cuoi LIMIT 200', *han)
+               if nd['lan_cuoi'] <= nay - NGAY_KHONG_TOI * NGAY or da_toi(nd))
 
 
 # ---------- Báo lỗi nội dung ----------
@@ -231,6 +268,19 @@ def luu_tien_trinh(nd, moi):
 
 
 # ---------- Email ----------
+def thu_da_toi(nd):
+    """Brevo ghi nhận đã giao được thư cho email này kể từ lần báo cuối. Không hỏi được thì coi như chưa."""
+    ngay = lambda luc: datetime.fromtimestamp(luc, timezone.utc).date().isoformat()
+    hoi = urllib.parse.urlencode({'limit': 1, 'email': nd['email'], 'event': 'delivered', 'startDate': ngay(nd['nhac_luc']), 'endDate': ngay(time.time())})
+    yc = urllib.request.Request('https://api.brevo.com/v3/smtp/statistics/events?' + hoi, headers={'api-key': BREVO_API_KEY, 'accept': 'application/json'})
+    try:
+        with urllib.request.urlopen(yc, timeout=15) as r:
+            return bool(json.load(r).get('events'))
+    except (OSError, ValueError):
+        logging.exception('Không hỏi được Brevo thư báo xoá đã tới chưa')
+        return False
+
+
 def gui_email(den, tieu_de, loi_dan, lien_ket, chan=None):
     """Gửi qua API HTTPS của Brevo vì Render miễn phí chặn các cổng SMTP. chan: (chữ, liên kết) nhỏ ở cuối thư."""
     url = html.escape(lien_ket)

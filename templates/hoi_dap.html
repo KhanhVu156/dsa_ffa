@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Hỏi đáp") }} · {{ t("Học thuật toán") }}</title>
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Hỏi đáp") }}</h1>
+      {% if bai %}{% set ten, _, url = muc_hoc(bai) %}<p class="mt-3">{{ t("Về bài") }}: <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url }}">{{ t(ten) }}</a> · <a class="underline" href="{{ url_for('hoi_dap') }}">{{ t("Xem mọi câu hỏi") }}</a></p>
+      {% else %}<p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Hỏi chung ở đây, hoặc mở một bài học rồi bấm Hỏi về bài này. Đừng đăng cờ CTF hay lời giải trọn vẹn.") }}</p>{% endif %}
+      <ul class="mt-8 divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        {% for b in cau_hoi %}
+        <li><a class="group block py-4" href="{{ url_for('chu_de', ma=b['id']) }}"><span class="line-clamp-2 font-medium break-words text-slate-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-200">{{ b['noi_dung'] }}</span>
+          <span class="mt-1 block text-sm text-slate-500 dark:text-slate-400">{{ b['ten_hien'] }} · {{ gio(b['luc']) }} · {{ b['so_tra_loi'] }} {{ t("trả lời") }}{% if b['bai'] and not bai %} · {{ t(muc_hoc(b['bai'])[0]) }}{% endif %}</span></a></li>
+        {% else %}<li class="py-6">{{ t("Chưa có câu hỏi nào.") }}</li>{% endfor %}
+      </ul>
+      {% if them %}<p class="mt-4"><a class="btn-control" href="{{ url_for('hoi_dap', bai=bai or None, truoc=them) }}">{{ t("Câu hỏi cũ hơn") }}</a></p>{% endif %}
+      <section class="mt-10">{% set nhan, nut = "Câu hỏi của bạn", "Đăng câu hỏi" %}{% include "_khung_viet.html" %}</section>
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>
