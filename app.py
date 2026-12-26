@@ -4,6 +4,7 @@ import hashlib
 import ipaddress
 import json
 import random
+import re
 import secrets
 import sqlite3
 import threading
@@ -22,6 +23,7 @@ from itsdangerous import BadData, URLSafeSerializer, URLSafeTimedSerializer
 # Tự động nạp các biến từ file .env (chứa link Redis Upstash)
 load_dotenv()
 
+import huong_dan
 import lich_hoc
 import tai_khoan
 import tinh_toan
@@ -832,6 +834,23 @@ def trang_bai_tap(khoa):
                            ten_nhom=next(ten for ten, ds in BAI_THEO_NHOM if khoa in ds),
                            loi_giai=dich_ma(bai['loi_giai'], ngon_ngu()),
                            bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
+
+# ==============================================================================
+# TRA CỨU: CÀI ĐẶT MÔI TRƯỜNG, TÀI LIỆU THAM KHẢO
+# ==============================================================================
+@app.route('/cai-dat')
+def cai_dat():
+    he, may = request.args.get('he'), request.user_agent.string
+    if he not in huong_dan.HE:
+        he = 'macos' if 'Macintosh' in may else 'linux' if 'Linux' in may and 'Android' not in may else 'windows'
+    return render_template('cai_dat.html', he=he, cac_he=huong_dan.HE, muc=huong_dan.MUC, can_cai=huong_dan.CAN_CAI,
+                           ten_muc={m[0]: m[1] for m in huong_dan.MUC})
+
+@app.route('/tai-lieu')
+def tai_lieu():
+    return render_template('tai_lieu.html', sach=huong_dan.SACH, danh_muc=DANH_MUC, trang_chinh_thuc=huong_dan.TRANG_CHINH_THUC,
+                           bai_theo_sach={vt: [k for k, v in DANH_MUC.items() if vt in re.findall(r'\w+', v[2])]
+                                          for nhom in huong_dan.SACH.values() for vt in nhom})
 
 @app.route('/api/exercises/<khoa>/tests')
 def api_bo_test(khoa):

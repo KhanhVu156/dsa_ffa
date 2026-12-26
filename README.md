@@ -21,6 +21,7 @@
 - **Lớp:** D24CQDT01-N
 - **Tên dự án:** Web học Thuật toán & Cấu trúc dữ liệu
 - **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3.
+- **Cài đặt môi trường (`/cai-dat`):** hướng dẫn cho Windows, Ubuntu và macOS: VS Code, extension, MSYS2/GCC/Clang, Python, Miniconda, STM32 và ESP-IDF; mỗi lệnh có nút chép. **Tài liệu tham khảo (`/tai-lieu`):** tên đầy đủ của các sách viết tắt và những bài học dùng từng sách.
 - **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); Python nâng cao theo Python Crash Course, bản 3 (**PC**) và Serious Python (**SP**); C++ hiện đại theo A Tour of C++, bản 2 (**TC**) và Effective Modern C++ (**EM**); kiến trúc máy tính theo Patterson & Hennessy (**PH**) và Patt & Patel (**PP**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
 
 ### 2. Môi trường
@@ -198,8 +199,10 @@ chinh_hop_app/
 │   ├── index.html              # Trang giới thiệu (landing page)
 │   ├── bai_tap.html, bai_tap_chi_tiet.html  # Danh sách bài tập, trang làm bài
 │   ├── chinh_hop.html          # Trang mô phỏng chỉnh hợp của đồ án gốc (/chinh-hop)
+│   ├── cai_dat.html, tai_lieu.html  # Cài đặt môi trường, tài liệu tham khảo
 │   ├── tai_khoan.html          # Đăng ký, đăng nhập, quên và đặt lại mật khẩu
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
+├── huong_dan.py                # Nội dung trang Cài đặt và Tài liệu tham khảo
 ├── thuat_toan/                 # Gói 242 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn

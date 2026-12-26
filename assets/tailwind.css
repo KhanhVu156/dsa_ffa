@@ -237,7 +237,7 @@
 
   /* ---------- Thanh điều hướng ---------- */
   .nav-link {
-    @apply inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition
+    @apply inline-flex shrink-0 items-center rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition
            hover:text-slate-900 dark:text-slate-400 dark:hover:text-white;
   }
   .nav-link.active {
@@ -411,11 +411,11 @@
   .tab-list {
     @apply mt-5 mb-3 flex gap-6 border-b border-slate-200 dark:border-slate-800;
   }
-  .tab-list button {
+  .tab-list :is(button, a) {
     @apply -mb-px cursor-pointer border-b-2 border-transparent py-2 text-sm font-medium text-slate-500 transition hover:text-slate-900
            focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none
-           aria-selected:border-slate-900 aria-selected:text-slate-900
-           dark:text-slate-400 dark:hover:text-white dark:aria-selected:border-white dark:aria-selected:text-white;
+           aria-selected:border-slate-900 aria-selected:text-slate-900 aria-[current]:border-slate-900 aria-[current]:text-slate-900
+           dark:text-slate-400 dark:hover:text-white dark:aria-selected:border-white dark:aria-selected:text-white dark:aria-[current]:border-white dark:aria-[current]:text-white;
   }
 
   /* ---------- Mô hình 2D (static/js/mo_hinh.js) ---------- */
