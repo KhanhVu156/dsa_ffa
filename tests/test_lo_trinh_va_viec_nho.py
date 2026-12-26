@@ -80,5 +80,5 @@ def test_bao_loi(monkeypatch):
 
 def test_chan_trang_co_o_moi_trang():
     c = app.test_client()
-    for u in ("/", "/thuat-toan?algo=lis", "/chinh-hop", "/bai-tap", "/bai-tap/bt25", "/ctf", "/ctf/ctf_xor", "/lo-trinh", "/cai-dat", "/tai-lieu", "/dang-nhap", "/rieng-tu"):
+    for u in ("/", "/thuat-toan?algo=lis", "/bai-tap", "/bai-tap/bt25", "/ctf", "/ctf/ctf_xor", "/lo-trinh", "/cai-dat", "/tai-lieu", "/dang-nhap", "/rieng-tu"):
         assert 'href="/rieng-tu"' in c.get(u).text and "/bao-loi?trang=/" in c.get(u).text, u

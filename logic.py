@@ -318,18 +318,8 @@ def kiem_tra_tinh_dung(n, k):
 # MỞ RỘNG SIÊU TỐC: KỸ THUẬT UNRANKING VÀ PHÂN TRANG
 # ==============================================================================
 def unrank_chinh_hop(n, k, index):
-    """
-    Tư duy Unranking: Truy xuất trực tiếp chỉnh hợp thứ `index` (tính từ 0)
-    bằng toán học thay vì duyệt tuần tự.
-    
-    Độ phức tạp: 
-    - Bỏ qua được chi phí duyệt O(index) cấu hình trước đó.
-    - Tuy nhiên, bản thân hàm tốn O(k*n) do vòng lặp k lần và phép list.pop() tốn O(n).
-    """
-    # TƯ DUY SỬA LỖI (Theo góp ý của thầy): 
-    # Phải kiểm tra tính hợp lệ của index (rank) TRƯỚC KHI xét điều kiện biên k=0.
-    # Với k=0, hệ chỉ có đúng 1 cấu hình duy nhất là mảng rỗng [], tương ứng index=0.
-    # Nếu index âm hoặc index >= A(n,k) (với k=0 thì A(n,0)=1), lập tức trả về None.
+    """Tính thẳng chỉnh hợp thứ index (đếm từ 0) mà không liệt kê các dãy trước nó. Tốn O(k·n)."""
+    # kiểm tra index trước khi xét k = 0: khi đó chỉ có một dãy rỗng, ứng với index = 0
     if index < 0 or index >= so_chinh_hop(n, k):
         return None
 
@@ -340,16 +330,15 @@ def unrank_chinh_hop(n, k, index):
     ket_qua = []
     
     for i in range(k):
-        # Số lượng chỉnh hợp có thể tạo ra nếu cố định tiền tố hiện tại
+        # số dãy có chung phần đầu này
         block_size = so_chinh_hop(n - i - 1, k - i - 1)
         if block_size == 0:
             block_size = 1
             
-        # Xác định xem phần tử thứ i nên là gì dựa vào index
         chi_so = index // block_size
         index = index % block_size
         
-        val = chua_dung.pop(chi_so) # Lưu ý: pop() tốn O(n)
+        val = chua_dung.pop(chi_so)      # pop() tốn O(n)
         ket_qua.append(val)
         
     return ket_qua

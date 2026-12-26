@@ -15,7 +15,6 @@ import time
 from concurrent.futures import ProcessPoolExecutor, TimeoutError as ChoQuaLau
 from concurrent.futures.process import BrokenProcessPool
 
-from logic import do_hieu_qua, liet_ke_cat_nhanh
 from thuat_toan import DANH_MUC, chay_thuat_toan
 from thuat_toan.dich import dich, dich_sau
 from thuat_toan.kiem_tra import kiem_tra
@@ -68,11 +67,6 @@ def mo_phong_nen(khoa, tham_so, ham, lang):
 def kiem_tra_bai(khoa, seed, lang):
     dat, seed, kq = kiem_tra(khoa, seed)
     return {"all_passed": dat, "seed": seed, "results": dich_sau(kq, lang)}
-
-
-def chinh_hop_rang_buoc(n, k):
-    rang_buoc = {"not_first": 1, "not_adjacent": (2, 3)}
-    return liet_ke_cat_nhanh(n, k, rang_buoc)[0], do_hieu_qua(n, k, rang_buoc)
 
 
 # ---------- Tiến trình con ----------

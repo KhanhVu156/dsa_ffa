@@ -8,13 +8,10 @@ import logging
 import random
 import re
 import secrets
-import sqlite3
 import threading
 import time
 import urllib.request
 import base64
-import csv
-import io
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -36,10 +33,6 @@ import mach_ic
 import tai_khoan
 import tinh_toan
 import van_hanh
-from logic import (so_chinh_hop, liet_ke_chinh_hop, 
-                   liet_ke_chinh_hop_co_trace,
-                   kiem_tra_tinh_dung, sinh_ke_tiep_chinh_hop_generator,
-                   lay_phan_tu_cua_trang)
 from mon import CHUONG_TAT, KHOA_TIENG_ANH, MON, MON_CUA_BAI, MUC, TEN_TRANG
 from thuat_toan import DANH_MUC
 from thuat_toan import ctf
@@ -56,7 +49,6 @@ from tieng_anh_ky_su import BAI as TIENG_ANH
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 64 * 1024        # không trang nào cần gửi lên nhiều hơn
 app.config['CACHE_THRESHOLD'] = 300                # số mục tối đa của SimpleCache, để RAM không phình theo số địa chỉ lạ
-DATABASE = os.environ.get('DATABASE', 'history.db')
 TREN_RENDER = 'RENDER' in os.environ
 
 app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)      # không đặt: khởi động lại là phải đăng nhập lại
@@ -92,83 +84,6 @@ except Exception as e:
     print(f"⚠️ Cảnh báo: Không thể kết nối Redis ({e}). Chuyển sang dùng RAM (SimpleCache).")
     app.config['CACHE_TYPE'] = 'SimpleCache'
     cache = Cache(app)
-
-# ==============================================================================
-# QUẢN LÝ DATABASE SQLITE
-# ==============================================================================
-def get_db():
-    db = getattr(g, '_database', None)
-    if db is None:
-        db = g._database = sqlite3.connect(DATABASE)
-        db.row_factory = sqlite3.Row
-    return db
-
-@app.teardown_appcontext
-def close_connection(exception):
-    db = getattr(g, '_database', None)
-    if db is not None:
-        db.close()
-
-def init_db():
-    with app.app_context():
-        db = get_db()
-        db.execute('''CREATE TABLE IF NOT EXISTS history 
-                      (id INTEGER PRIMARY KEY AUTOINCREMENT, 
-                       n INTEGER, k INTEGER, so_luong INTEGER, 
-                       co_rang_buoc INTEGER DEFAULT 0,
-                       che_do TEXT DEFAULT 'hoc',
-                       thoi_gian TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
-        db.commit()
-
-if not os.path.exists(DATABASE):
-    init_db()
-
-def luu_lich_su(n, k, so_luong, co_rang_buoc, che_do):
-    db = get_db()
-    try:
-        # Tư duy: Nâng cấp schema nếu DB cũ chưa có cột
-        db.execute('ALTER TABLE history ADD COLUMN co_rang_buoc INTEGER DEFAULT 0')
-        db.execute('ALTER TABLE history ADD COLUMN che_do TEXT DEFAULT "hoc"')
-    except sqlite3.OperationalError:
-        pass
-        
-    db.execute('INSERT INTO history (n, k, so_luong, co_rang_buoc, che_do) VALUES (?, ?, ?, ?, ?)', 
-               (n, k, so_luong, 1 if co_rang_buoc else 0, che_do))
-    db.execute('DELETE FROM history WHERE id <= (SELECT MAX(id) FROM history) - 1000')   # tệp không lớn mãi
-    db.commit()
-
-# ==============================================================================
-# THUẬT TOÁN PHÂN TRANG THÔNG MINH
-# ==============================================================================
-def get_pagination_range(current_page, total_pages, window=2):
-    # Tư duy: Nếu tổng số trang ít, hiển thị toàn bộ. 
-    # Nếu nhiều, chỉ hiển thị các trang xung quanh (window) + trang đầu/cuối.
-    if total_pages <= (window * 2) + 5:
-        return range(1, total_pages + 1)
-        
-    pages = set()
-    pages.add(1)
-    pages.add(total_pages)
-    
-    for i in range(max(1, current_page - window), min(total_pages, current_page + window) + 1):
-        pages.add(i)
-        
-    sorted_pages = sorted(list(pages))
-    result = []
-    for i, p in enumerate(sorted_pages):
-        if i > 0 and p - sorted_pages[i-1] > 1:
-            result.append("...") # Chèn dấu ... nếu có khoảng trống
-        result.append(p)
-    return result
-
-# ==============================================================================
-# TƯ DUY CACHE LỚP LOGIC: BỌC HÀM TÍNH TOÁN NẶNG BẰNG MEMOIZE
-# - Hàm `lay_phan_tu_cua_trang` dùng kỹ thuật Unranking, tốn O(k*n) để tính.
-# - Sử dụng `memoize` để lưu kết quả theo bộ tham số (n, k, page, per_page).
-# ==============================================================================
-@cache.memoize(timeout=600)
-def get_cached_page_data(n, k, page, per_page):
-    return lay_phan_tu_cua_trang(n, k, page, per_page)
 
 # ==============================================================================
 # TẢI VÀ BẢO MẬT
@@ -299,7 +214,7 @@ def ngu_canh_ngon_ngu():
 # TÀI KHOẢN
 # ==============================================================================
 TRANG_TAI_KHOAN = {'dang_ky', 'dang_nhap', 'dang_xuat', 'quen_mat_khau', 'dat_lai_mat_khau', 'api_tien_trinh', 'trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan',
-                   'xac_minh', 'vao_google', 'google_ve', 'bang_xep_hang', 'hoi_dap', 'chu_de', 'xoa_bai_viet', 'quan_tri'}
+                   'xac_minh', 'vao_google', 'google_ve', 'bang_xep_hang', 'hoi_dap', 'chu_de', 'xoa_bai_viet', 'quan_tri', 'api_loi_js'}
 HAN_DAT_LAI = 3600                                  # giây hiệu lực của liên kết đặt lại mật khẩu
 ky_dat_lai = URLSafeTimedSerializer(app.secret_key, salt='dat-lai-mat-khau')
 ky_nhac_lich = URLSafeSerializer(app.secret_key, salt='nhac-lich')
@@ -566,6 +481,13 @@ def khoi_dong_nhac():
     if app.config['TAI_KHOAN'] and cau_hinh_email()[1]:         # không báo trước được thì không bao giờ xoá
         threading.Thread(target=don_tai_khoan, daemon=True, name='don-tai-khoan').start()
 
+def gui_sao_luu():
+    """Gửi bản sao lưu cho người quản trị. Mật khẩu đã băm không đi qua email: khôi phục từ bản này thì mọi người đặt lại mật khẩu."""
+    ten = f'sao-luu-{time.strftime("%Y-%m-%d")}'
+    tai_khoan.gui_email(QUAN_TRI, f'Bản sao lưu {time.strftime("%d/%m/%Y")}',
+                        'Tệp đính kèm có email và tiến trình học của mọi người dùng, không có mật khẩu. Hãy giữ kín, xoá bản cũ hơn 30 ngày. Cách khôi phục nằm trong README.',
+                        cau_hinh_email()[0] + '/quan-tri', tep=(ten + '.zip', van_hanh.nen(ten + '.jsonl', van_hanh.sao_luu(bo_mat_khau=True))))
+
 def gui_bao_xoa(nd, con):
     """Email báo tài khoản sắp bị xoá. Không biết chủ dùng ngôn ngữ nào nên viết cả hai."""
     tieu_de = f'Tài khoản của bạn sẽ bị xoá sau {con} ngày'
@@ -582,6 +504,11 @@ def don_tai_khoan():
                 app.logger.warning('Đã xoá %d tài khoản bỏ không', so)
         except Exception:
             app.logger.exception('Lỗi khi dọn tài khoản bỏ không')
+        try:
+            if QUAN_TRI:
+                van_hanh.sao_luu_dinh_ky(gui_sao_luu)
+        except Exception:
+            app.logger.exception('Không gửi được bản sao lưu hằng tuần')
         time.sleep(tai_khoan.NGAY)
 
 @app.route('/giu-tai-khoan', methods=['GET', 'POST'])
@@ -775,236 +702,15 @@ def trang_mon(ma):
 @app.route('/', methods=['GET'])
 def index():
     if 'n' in request.args:  # liên kết cũ /?n=..&k=.. từ khi trang chủ là trang chỉnh hợp
-        return redirect(url_for('chinh_hop') + '?' + urlencode(list(request.args.items())))   # không đưa tham số lạ vào url_for
+        return chinh_hop()
     khoa_mau = random.choice(list(DANH_MUC))
     return render_template('index.html', danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP), so_ctf=len(CTF), lo_trinh=LO_TRINH)
 
-@app.route('/chinh-hop', methods=['GET', 'POST'])
+@app.route('/chinh-hop')
 def chinh_hop():
-    ket_qua_de_quy = []
-    trace_data = []
-    trace_truncated = False
-    n, k, so_luong = 0, 0, 0
-    error = None
-    da_chay = False
-    so_sanh = None
-    
-    page = request.args.get('page', 1, type=int)
-    per_page = 50
-
-    n_str = request.form.get('n') if request.method == 'POST' else request.args.get('n')
-    k_str = request.form.get('k') if request.method == 'POST' else request.args.get('k')
-    
-    che_do = request.form.get('che_do') if request.method == 'POST' else request.args.get('che_do', 'hoc')
-    co_rang_buoc = (request.form.get('co_rang_buoc') == 'on') if request.method == 'POST' else (request.args.get('co_rang_buoc') == '1')
-
-    if n_str is not None and k_str is not None:
-        try:
-            n = int(n_str)
-            k = int(k_str)
-            da_chay = True
-            
-            if request.method == 'POST':
-                page = 1
-
-            # Tư duy: Giới hạn n động để bảo vệ RAM server khỏi bị OOM (Out Of Memory)
-            if co_rang_buoc:
-                max_n = 8
-            elif che_do == 'dem':
-                max_n = 12
-            elif che_do == 'hoc':
-                max_n = 11
-            else:
-                max_n = 10
-
-            # Validate tham số đầu vào
-            if n < 0:
-                error = "Vui lòng nhập n là số nguyên không âm."
-            elif n > max_n:
-                error = f"Chế độ hiện tại chỉ hỗ trợ n trong khoảng 0 đến {max_n}."
-            elif k < 0 or k > n:
-                error = "Vui lòng nhập k thoả mãn 0 <= k <= n."
-            else:
-                so_luong = so_chinh_hop(n, k)
-
-                if co_rang_buoc:
-                    full_de_quy, so_sanh = tinh_co_luu(tinh_toan.chinh_hop_rang_buoc, n, k)
-                    trace_data = []
-                    
-                    # Chuyển đổi index sang ký tự (A, B, C...) để dễ nhìn
-                    chars = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
-                    full_de_quy = [[chars[v-1] for v in day] for day in full_de_quy]
-
-                    total_pages = max(1, (len(full_de_quy) + per_page - 1) // per_page)
-                    page = min(max(page, 1), total_pages)
-                    start_idx = (page - 1) * per_page
-                    end_idx = start_idx + per_page
-                    ket_qua_de_quy = full_de_quy[start_idx:end_idx]
-
-                elif che_do == 'hoc':
-                    # Tư duy: Chỉ mô phỏng tối đa 1000 bước để tránh treo trình duyệt
-                    _, trace_data = liet_ke_chinh_hop_co_trace(n, k, max_steps=1000)
-                    ket_qua_de_quy = []
-                    total_pages = 1
-                    if len(trace_data) >= 1000:
-                        trace_truncated = True
-
-                elif che_do == 'dem':
-                    ket_qua_de_quy = []
-                    total_pages = 1
-
-                else:  # che_do == 'liet_ke'
-                    total_pages = max(1, (so_luong + per_page - 1) // per_page)
-                    page = min(max(page, 1), total_pages)
-                    # TƯ DUY: Sử dụng hàm đã được bọc Cache thay vì gọi trực tiếp logic
-                    ket_qua_de_quy = get_cached_page_data(n, k, page, per_page)
-
-                if request.method == 'POST':
-                    luu_lich_su(n, k, so_luong, co_rang_buoc, che_do if che_do in ('hoc', 'dem') else 'liet_ke')
-                    
-        except ValueError:
-            error = "Dữ liệu nhập vào không hợp lệ."
-            
-    if 'total_pages' not in locals():
-        total_pages = 1
-
-    page_range = get_pagination_range(page, total_pages)
-
-    # Lấy lịch sử gần đây
-    db = get_db()
-    try:
-        lich_su = db.execute('SELECT * FROM history ORDER BY id DESC LIMIT 5').fetchall()
-    except sqlite3.OperationalError:
-        lich_su = []
-
-    return render_template('chinh_hop.html', **ngu_canh_danh_muc('chinh_hop'),
-                           n=n, k=k, so_luong=so_luong, 
-                           ket_qua_de_quy=ket_qua_de_quy,
-                           trace_data=trace_data,
-                           trace_truncated=trace_truncated,
-                           lich_su=lich_su,
-                           error=error, da_chay=da_chay,
-                           page=page, total_pages=total_pages,
-                           page_range=page_range,
-                           co_rang_buoc=co_rang_buoc, so_sanh=so_sanh,
-                           che_do=che_do)
-
-# ==============================================================================
-# RESTFUL API (TÍCH HỢP REDIS CACHE)
-# ==============================================================================
-# TƯ DUY: tinh_co_luu() lưu kết quả theo (hàm, đối số) và chạy phần tính trong tiến trình con.
-
-@app.route('/api/permutations', methods=['GET'])
-def api_permutations():
-    try:
-        n = int(request.args.get('n', 0))
-        k = int(request.args.get('k', 0))
-        
-        if n < 0 or n > 8 or k < 0 or k > n:
-            return jsonify({"error": "Invalid input. Require 0 <= k <= n <= 8."}), 400
-            
-        so_luong = so_chinh_hop(n, k)
-        ket_qua = tinh_co_luu(liet_ke_chinh_hop, n, k)
-        
-        return jsonify({
-            "status": "success",
-            "n": n,
-            "k": k,
-            "count": so_luong,
-            "data": ket_qua
-        })
-    except ValueError:
-        return jsonify({"error": "Invalid parameter type."}), 400
-
-@app.route('/api/verify', methods=['GET'])
-def api_verify():
-    try:
-        n = int(request.args.get('n', 0))
-        k = int(request.args.get('k', 0))
-        
-        if n < 0 or n > 8 or k < 0 or k > n:
-            return jsonify({"error": "Tính năng kiểm tra tự động chỉ hỗ trợ n <= 8 để đảm bảo không bị Timeout."}), 400
-            
-        results = tinh_co_luu(kiem_tra_tinh_dung, n, k)
-        all_passed = all(r["status"] for r in results)
-        
-        return jsonify({
-            "all_passed": all_passed,
-            "results": results
-        })
-    except ValueError:
-        return jsonify({"error": "Invalid parameter type."}), 400
-
-# ==============================================================================
-# XUẤT CSV BẰNG STREAM (STREAMING RESPONSE)
-# ==============================================================================
-# TƯ DUY: Không thể cache API này vì file có thể lên tới hàng triệu dòng.
-# Sử dụng Generator (yield) để gửi từng dòng CSV về client, giảm RAM tối đa.
-
-_luot_xuat = threading.BoundedSemaphore(3)          # mỗi lượt tải giữ một luồng cho tới khi xong
-
-@app.route('/api/export', methods=['GET'])
-def api_export():
-    try:
-        n = int(request.args.get('n', 0))
-        k = int(request.args.get('k', 0))
-        co_rang_buoc = request.args.get('co_rang_buoc') == '1'
-        
-        if n < 0 or k < 0 or k > n:
-            return jsonify({"error": "Tham số không hợp lệ. Yêu cầu 0 <= k <= n."}), 400
-            
-        if co_rang_buoc and n > 8:
-            return jsonify({"error": "Chế độ ràng buộc chỉ hỗ trợ n <= 8."}), 400
-        if not co_rang_buoc and n > 12:
-            return jsonify({"error": "Tham số không hợp lệ. Chế độ thường yêu cầu n <= 12."}), 400
-            
-        MAX_ROWS = 2000000
-        
-        if co_rang_buoc:
-            full_res, _ = tinh_co_luu(tinh_toan.chinh_hop_rang_buoc, n, k)
-            so_luong = len(full_res)
-            chars = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
-            data_source = ([chars[v-1] for v in day] for day in full_res)
-        else:
-            so_luong = so_chinh_hop(n, k)
-            data_source = sinh_ke_tiep_chinh_hop_generator(n, k)
-
-        if so_luong > MAX_ROWS:
-            return jsonify({
-                "error": f"File quá lớn ({so_luong} dòng). Để đảm bảo an toàn cho Server, hệ thống chỉ cho phép tải tối đa {MAX_ROWS} dòng. Vui lòng giảm n hoặc k."
-            }), 400
-            
-        def generate_csv():
-            data = io.StringIO()
-            writer = csv.writer(data)
-            
-            writer.writerow(['STT', 'Chỉnh hợp'])
-            yield '\ufeff' + data.getvalue() # Thêm BOM UTF-8 cho Excel
-            data.seek(0)
-            data.truncate(0)
-            
-            count = 1
-            for day in data_source:
-                day_str = "[" + ", ".join(map(str, day)) + "]"
-                writer.writerow([count, day_str])
-                yield data.getvalue()
-                
-                data.seek(0)
-                data.truncate(0)
-                count += 1
-                
-        if not _luot_xuat.acquire(blocking=False):
-            raise tinh_toan.QuaTai(503)
-        tra_loi = Response(
-            generate_csv(), 
-            mimetype='text/csv', 
-            headers={'Content-Disposition': f'attachment; filename=chinh_hop_n{n}_k{k}.csv'}
-        )
-        tra_loi.call_on_close(_luot_xuat.release)
-        return tra_loi
-        
-    except ValueError:
-        return jsonify({"error": "Invalid parameter type."}), 400
+    """Địa chỉ của trang chỉnh hợp cũ, nay là một bài trong Chương 3."""
+    so = {t: request.args[t] for t in ('n', 'k') if re.fullmatch('[0-9]{1,2}', request.args.get(t, ''))}
+    return redirect(url_for('thuat_toan_khac', algo='chinh_hop', **so, **({'chay': 1} if so else {})), 301)
 
 # ==============================================================================
 # CÁC THUẬT TOÁN BỔ SUNG (Chương 3 giáo trình + Algorithms Notes)
@@ -1145,6 +851,16 @@ def bao_loi():
             xong = True
     return render_template('bao_loi.html', trang_loi=trang, noi_dung=noi_dung, lien_he=lien_he, loi=loi, xong=xong), 400 if loi else 200
 
+@app.route('/api/loi-js', methods=['POST'])
+def api_loi_js():
+    """Trình duyệt tự gửi khi mã của trang gặp lỗi (đoạn script đầu tiên của _dau_html.html)."""
+    han_che(ip_khach(), 1)
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict) or not all(isinstance(d.get(k), str) for k in ('trang', 'loi', 'vet')):
+        abort(400)
+    van_hanh.ghi_loi_js(d['trang'][:200], d['loi'][:300], d['vet'][:1500], request.user_agent.string[:200])
+    return '', 204
+
 def gui_bao_loi(trang, noi_dung, lien_he):
     try:
         gui_hoac_in(tai_khoan.EMAIL_GUI, 'Báo lỗi trên trang học', f"{noi_dung} (liên hệ: {lien_he or 'không để lại'})", trang)
@@ -1173,7 +889,7 @@ def robots():
 
 @app.route('/sitemap.xml')
 def sitemap():
-    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'danh_sach_tieng_anh', 'cai_dat', 'tai_lieu', 'chinh_hop', 'rieng_tu')]
+    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'danh_sach_tieng_anh', 'cai_dat', 'tai_lieu', 'rieng_tu')]
     trang += [url_for('trang_mon', ma=m) for m in MON] + [url_for('trang_lo_trinh', ma=m) for m in LO_TRINH] + [muc_hoc(k)[2] for k in MUC]
     dong = ''.join(f'<url><loc>{escape(dia_chi_goc() + t)}</loc></url>\n' for t in trang)
     return Response(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{dong}</urlset>\n', mimetype='application/xml')

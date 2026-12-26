@@ -7595,5 +7595,21 @@
  "Thứ tự xếp khớp cách mô phỏng từng năm: dữ liệu tạo trước ngày chuyển xong còn phải giữ kín khi máy đã có": "The ranking agrees with a year-by-year simulation: data created before migration ends must still be secret when the machine exists",
  "Gói thư viện": "Package",
  "cho chạy": "runs",
- "Mã băm": "Hash"
+ "Mã băm": "Hash",
+ "Số không được đứng đầu (0 là không cấm)": "Number that may not come first (0 for none)",
+ "Cặp số không được đứng cạnh nhau, ví dụ 2 3": "Pair that may not be adjacent, e.g. 2 3",
+ "Xem thẳng dãy thứ mấy (0 là không xem)": "Jump straight to the m-th sequence (0 for none)",
+ "Cặp số không đứng cạnh nhau phải gồm đúng hai số khác nhau.": "The non-adjacent pair must be exactly two different numbers.",
+ "Số dãy thoả ràng buộc trên {1} dãy": "Sequences that satisfy the constraints, out of {1}",
+ "Đã bỏ sớm {1} nhánh ngay khi vi phạm, không phải sinh đủ rồi mới lọc.": "Cut {1} branches as soon as they broke a constraint, instead of generating everything and filtering afterwards.",
+ "Thứ tự (chưa tính ràng buộc)": "Position (ignoring constraints)",
+ "Dãy tính thẳng, không cần liệt kê": "Sequence computed directly, without listing",
+ "Tính thẳng chỉnh hợp thứ index (đếm từ 0) mà không liệt kê các dãy trước nó. Tốn O(k·n).": "Compute arrangement number index (from 0) directly, without listing the ones before it. Costs O(k·n).",
+ "kiểm tra index trước khi xét k = 0: khi đó chỉ có một dãy rỗng, ứng với index = 0": "check index before k = 0: in that case there is only one empty sequence, at index = 0",
+ "số dãy có chung phần đầu này": "number of sequences sharing this prefix",
+ "pop() tốn O(n)": "pop() costs O(n)",
+ "Mỗi tuần web tự gửi một bản tới email của bạn. Bản đó không có mật khẩu: nếu phải khôi phục từ nó, mọi người đặt lại mật khẩu qua email.": "Every week the site emails you a copy. It contains no passwords: if you have to restore from it, everyone resets their password by email.",
+ "Lỗi máy chủ và trình duyệt": "Server and browser errors",
+ "Khi mã của trang gặp lỗi trên máy bạn: nội dung lỗi, trang gặp lỗi và loại trình duyệt. Không kèm tên, email hay địa chỉ IP. Chỉ giữ 50 lỗi mới nhất.": "When the site's own code fails on your device: the error text, the page and the type of browser. Your name, email and IP address are not included. Only the 50 latest errors are kept.",
+ "Brevo gửi email xác minh, đặt lại mật khẩu, nhắc lịch học và báo sắp xoá tài khoản, nên Brevo biết địa chỉ email nhận thư và cho trang biết thư đã tới nơi chưa. Mỗi tuần bản sao lưu gửi cho người quản trị cũng đi qua Brevo; bản này có email và dữ liệu học, không có mật khẩu.": "Brevo sends the emails for verification, password resets, study reminders and deletion warnings, so Brevo knows the address each email goes to and tells the site whether it was delivered. The weekly backup sent to the administrator also goes through Brevo; it contains emails and study data, no passwords."
 }

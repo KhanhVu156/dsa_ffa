@@ -1,7 +1,22 @@
 {# Thẻ <head> dùng chung: CSS Tailwind đã biên dịch + chống nháy màu khi tải trang #}
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-{% if url_som %}{# xin dữ liệu mô phỏng song song với phần còn lại; đặt trước CSS vì trình duyệt bắt script nằm sau CSS phải chờ #}
+{% if co_tai_khoan %}<script nonce="{{ g.nonce }}">
+  // Gửi lỗi của mã trang về máy chủ; bỏ qua lỗi do tiện ích trình duyệt hoặc mất mạng
+  (function () {
+    var con = 3, da = {};
+    function gui(loi, vet) {
+      loi = String(loi); vet = String(vet || "");
+      if (!vet.includes(location.origin) || da[loi] || con < 1 || /failed to fetch|networkerror|load failed|abort/i.test(loi)) return;
+      da[loi] = 1; con--;
+      fetch({{ url_for('api_loi_js')|tojson }}, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trang: location.pathname, loi: loi, vet: vet }) }).catch(function () {});
+    }
+    addEventListener("error", function (e) { if (e.message) gui(e.message, e.filename + ":" + e.lineno + "\n" + (e.error && e.error.stack || "")); });
+    addEventListener("unhandledrejection", function (e) { var l = e.reason; if (l && l.stack) gui(l.message || l, l.stack); });
+  })();
+</script>
+{% endif %}{% if url_som %}{# xin dữ liệu mô phỏng song song với phần còn lại; đặt trước CSS vì trình duyệt bắt script nằm sau CSS phải chờ #}
 <script nonce="{{ g.nonce }}">window.traSom = fetch({{ url_som|tojson }}).catch(() => null);</script>
 {% endif %}<link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin />
 <link rel="canonical" href="{{ dia_chi(lang) }}" />

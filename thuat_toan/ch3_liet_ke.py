@@ -17,8 +17,8 @@ import math
 import itertools
 import re
 
-from logic import liet_ke_chinh_hop, so_chinh_hop
-from ._chung import so_nguyen
+from logic import liet_ke_cat_nhanh, liet_ke_chinh_hop, so_chinh_hop, unrank_chinh_hop
+from ._chung import day_so, so_nguyen
 
 # ==============================================================================
 # 1. SINH KẾ TIẾP  [GT 3.2]
@@ -892,7 +892,20 @@ def _chay_hoan_vi(p):
 def _chay_chinh_hop(p):
     n = so_nguyen(p, "n", 3, 0, 8)
     k = so_nguyen(p, "k", 2, 0, n)
-    return {"so_luong": so_chinh_hop(n, k), "cong_thuc": f"A({n},{k}) = {n}!/({n}−{k})!", "ket_qua": liet_ke_chinh_hop(n, k)}
+    dau, ke = so_nguyen(p, "dau", 0, 0, 8), day_so(p, "ke", "", 2)
+    if ke and len(set(ke)) != 2:
+        raise ValueError("Cặp số không đứng cạnh nhau phải gồm đúng hai số khác nhau.")
+    tong = so_chinh_hop(n, k)
+    thu = so_nguyen(p, "thu", 0, 0, tong)
+    kq = {"so_luong": tong, "cong_thuc": f"A({n},{k}) = {n}!/({n}−{k})!"}
+    if dau or ke:
+        ds, cat = liet_ke_cat_nhanh(n, k, {**({"not_first": dau} if dau else {}), **({"not_adjacent": ke} if ke else {})})
+        kq.update(so_luong=len(ds), cong_thuc=f"Số dãy thoả ràng buộc trên {tong} dãy", ket_qua=ds, ghi_chu=f"Đã bỏ sớm {cat} nhánh ngay khi vi phạm, không phải sinh đủ rồi mới lọc.")
+    else:
+        kq["ket_qua"] = liet_ke_chinh_hop(n, k)
+    if thu:
+        kq["bang"] = {"cot": ["Thứ tự (chưa tính ràng buộc)", "Dãy tính thẳng, không cần liệt kê"], "hang": [[thu, str(unrank_chinh_hop(n, k, thu - 1))]]}
+    return kq
 
 
 def _chay_chinh_hop_lap(p):
@@ -1129,7 +1142,7 @@ DANH_MUC = {
     "chinh_hop_lap": ("Chỉnh hợp có lặp", "Sinh kế tiếp", "Mở rộng GT 3.2.2", [("n", "n (≤ 10)", 3), ("k", "k (≤ 10)", 2)], _chay_chinh_hop_lap),
     "ha_noi":        ("Tháp Hà Nội", "Đệ quy", "GT 3.3.2, Bài 24", [("n", "Số đĩa n (≤ 16)", 3)], _chay_ha_noi),
     "luy_thua":      ("Luỹ thừa nhanh a^n", "Đệ quy", "GT Bài 23", [("a", "Cơ số a", 2), ("n", "Số mũ n (≤ 10000)", 10)], _chay_luy_thua),
-    "chinh_hop":     ("Chỉnh hợp không lặp", "Quay lui", "GT 3.2, 3.3, Bài 22", [("n", "n (≤ 8)", 3), ("k", "k (≤ n)", 2)], _chay_chinh_hop),
+    "chinh_hop":     ("Chỉnh hợp không lặp", "Quay lui", "GT 3.2, 3.3, Bài 22", [("n", "n (≤ 8)", 3), ("k", "k (≤ n)", 2), ("dau", "Số không được đứng đầu (0 là không cấm)", 0), ("ke", "Cặp số không được đứng cạnh nhau, ví dụ 2 3", ""), ("thu", "Xem thẳng dãy thứ mấy (0 là không xem)", 0)], _chay_chinh_hop),
     "hau":           ("Bài toán n quân hậu", "Quay lui", "GT 3.4.3", [("n", "n (1..12)", 8)], _chay_hau),
     "ma_di_tuan":    ("Mã đi tuần (Warnsdorff)", "Quay lui", "GT Bài 27", [("n", "Kích thước bàn n (≤ 12)", 6), ("r", "Hàng xuất phát", 0), ("c", "Cột xuất phát", 0)], _chay_ma_di_tuan),
     "tap_con":       ("Tập con có tổng bằng S", "Quay lui", "GT Bài 21", [("n", "n (≤ 30)", 10), ("s", "Tổng S", 15)], _chay_tap_con),

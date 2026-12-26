@@ -40,7 +40,7 @@
         <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Luyện tập") }}</h2>
         {% if ma == 'it' %}
         <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_bai_tap }} {{ t("bài tập có bộ test ngẫu nhiên. Viết Python ngay trên trang, hoặc dùng ngôn ngữ khác rồi dán output để so.") }}</p>
-        <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('danh_sach_bai_tap') }}" class="btn-control btn-primary px-6">{{ t("Làm bài tập") }}</a><a href="{{ url_for('cai_dat') }}" class="btn-control">{{ t("Hướng dẫn cài đặt IDE và môi trường") }}</a><a href="{{ url_for('chinh_hop') }}" class="btn-control">{{ t("Xem cây đệ quy sinh chỉnh hợp") }}</a></p>
+        <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('danh_sach_bai_tap') }}" class="btn-control btn-primary px-6">{{ t("Làm bài tập") }}</a><a href="{{ url_for('cai_dat') }}" class="btn-control">{{ t("Hướng dẫn cài đặt IDE và môi trường") }}</a></p>
         {% elif ma == 'an-ninh-mang' %}
         <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_ctf }} {{ t("thử thách bảo mật chạy ngay trên trình duyệt: đọc nhật ký, giải mã, tìm lỗ hổng trong ứng dụng giả lập rồi tự vá.") }}</p>
         <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('danh_sach_ctf') }}" class="btn-control btn-primary px-6">{{ t("Thử thách CTF") }}</a>{% if co_tai_khoan %}<a href="{{ url_for('bang_xep_hang') }}" class="btn-control">{{ t("Bảng xếp hạng CTF") }}</a>{% endif %}</p>
