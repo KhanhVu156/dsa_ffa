@@ -1,7 +1,10 @@
 """Đăng ký, đăng nhập, quên và đặt lại mật khẩu, đồng bộ tiến trình.
 Chạy với PostgreSQL thật: TEST_DATABASE_URL=postgresql://... pytest tests/test_tai_khoan.py"""
 import json
+import os
 import re
+import subprocess
+import sys
 import uuid
 
 import pytest
@@ -197,3 +200,9 @@ def test_trang_loi_ghi_ma_loi_database(monkeypatch, capsys):
     with app.test_request_context('/hoi-dap'):
         tra_loi, ma, _ = loi_co_so_du_lieu(None)
     assert ma == 503 and tra_loi.get_data(as_text=True).endswith('[DB-SAI-MAY-CHU]')
+
+
+def test_chua_mo_ket_noi_luc_nap_ma():
+    """gunicorn --preload nạp mã rồi mới tách tiến trình: pool mở sớm thì luồng của nó chết theo và mọi kết nối đều hết giờ."""
+    ma = 'import tai_khoan, threading; assert tai_khoan._ho.closed and threading.active_count() == 1'
+    subprocess.run([sys.executable, '-c', ma], check=True, timeout=30, env={**os.environ, 'DATABASE_URL': 'postgresql://u:p@h/db'})

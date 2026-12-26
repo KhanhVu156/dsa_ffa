@@ -46,7 +46,7 @@ if DATABASE_URL:
     LOI_DB += (psycopg.Error,)
     TRUNG = psycopg.errors.UniqueViolation
     # min_size=0: không giữ kết nối khi vắng khách để Neon được ngủ; check: bỏ kết nối đã chết sau khi Neon ngủ
-    _ho = ConnectionPool(DATABASE_URL, min_size=0, max_size=5, max_idle=120, timeout=10, open=True,
+    _ho = ConnectionPool(DATABASE_URL, min_size=0, max_size=5, max_idle=120, timeout=10, open=False,
                          check=ConnectionPool.check_connection,
                          kwargs={'row_factory': dict_row, 'prepare_threshold': None})
 
@@ -54,6 +54,7 @@ if DATABASE_URL:
 @contextmanager
 def _ket_noi():
     if _ho:
+        _ho.open()                                   # mở ở lần dùng đầu: luồng của pool không sống qua fork khi gunicorn chạy --preload
         with _ho.connection() as c:
             yield c
     else:
