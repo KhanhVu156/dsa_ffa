@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Báo lỗi") }} · {{ t("Học thuật toán") }}</title>
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-xl px-4 py-12">
+      <section class="card p-6">
+        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Báo lỗi") }}</h1>
+        {% if xong %}
+        <p role="status" class="mt-3 leading-relaxed">{{ t("Đã nhận. Cảm ơn bạn đã báo lỗi.") }}</p>
+        <a class="btn-control mt-5" href="{{ trang_loi }}">{{ t("Quay lại trang trước") }}</a>
+        {% else %}
+        {% if loi %}<p role="alert" class="mt-3 text-sm font-medium text-rose-700 dark:text-rose-400">{{ t(loi) }}</p>{% endif %}
+        <form method="POST" class="mt-5 space-y-4">
+          <p class="text-sm break-all text-slate-600 dark:text-slate-300">{{ t("Trang có lỗi") }}: <span class="font-mono">{{ trang_loi }}</span></p>
+          <input type="hidden" name="trang" value="{{ trang_loi }}" />
+          <div><label class="label" for="noi-dung">{{ t("Lỗi gì, và bạn mong thấy điều gì?") }}</label><textarea id="noi-dung" name="noi_dung" class="field" rows="6" minlength="10" maxlength="2000" required>{{ "\n" ~ noi_dung }}</textarea></div>
+          <div><label class="label" for="lien-he">{{ t("Email để trả lời (không bắt buộc)") }}</label><input id="lien-he" name="lien_he" type="email" maxlength="254" autocomplete="email" class="field" value="{{ lien_he }}" /></div>
+          <button class="btn-control btn-primary w-full">{{ t("Gửi báo lỗi") }}</button>
+        </form>
+        {% endif %}
+      </section>
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
+  </body>
+</html>

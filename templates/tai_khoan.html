@@ -28,6 +28,7 @@
             {% if trang != 'dang_nhap' %}<p id="goi-y" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ t("Ít nhất 8 ký tự.") }}</p>{% endif %}
           </div>
           {% endif %}
+          {% if trang == 'dang_ky' %}<p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{{ t("Tài khoản không đăng nhập trong {n} ngày sẽ bị xoá, sau hai email báo trước.").replace("{n}", ngay|string) }} <a class="underline" href="{{ url_for('rieng_tu') }}">{{ t("Chính sách riêng tư") }}</a></p>{% endif %}
           <button type="submit" class="btn-control btn-primary w-full">{{ t(nut) }}</button>
         </form>
         {% endif %}
@@ -42,6 +43,7 @@
         </div>
       </section>
     </main>
+    {% include "_chan_trang.html" %}
     <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
   </body>
 </html>

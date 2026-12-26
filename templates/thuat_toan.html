@@ -5,6 +5,7 @@
     {% include "_dau_html.html" %}
     {% set algo = danh_muc[khoa] %}
     <title>{{ t(algo[0]) }} · {{ t("Học thuật toán") }}</title>
+    <meta name="description" content="{{ t(bai_giang[0])|truncate(200) }}" />
   </head>
   <body>
     {% set trang = 'thu_vien' %}
@@ -24,6 +25,7 @@
             </div>
             <h1 class="text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(algo[0]) }}</h1>
             <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t("Bài") }} {{ so_bai }}/{{ danh_muc|length }} · {{ t("Nguồn") }}: <a class="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 hover:decoration-current dark:text-slate-300 dark:decoration-slate-600" href="{{ url_for('tai_lieu') }}#{{ algo[2].removeprefix('Mở rộng ').split()[0] }}">{{ t(algo[2]) }}</a></p>
+            {% if can_hoc %}<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ t("Nên học trước") }}: {% for k in can_hoc %}<a class="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 hover:decoration-current dark:text-slate-300 dark:decoration-slate-600" href="{{ url_for('thuat_toan_khac', algo=k) }}">{{ t(danh_muc[k][0]) }}</a><span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓</span>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
           </div>
 
           <nav class="flex flex-wrap gap-x-5 gap-y-1 px-6 pt-4 text-sm font-semibold" aria-label="{{ t('Trong bài này') }}">
@@ -313,6 +315,7 @@
         </nav>
       </main>
     </div>
+    {% include "_chan_trang.html" %}
 
     <script src="{{ url_for('static', filename='js/tien_trinh.js') }}"></script>
     <script src="{{ url_for('static', filename='js/chon.js') }}"></script>
