@@ -1,0 +1,271 @@
+# md_ohm | Điện áp, dòng điện, định luật Ohm và công suất | Voltage, current, Ohm's law and power | FD 2.4-2.7, 3.5
+. Dòng điện là lượng điện tích chạy qua mỗi giây, đo bằng ampe. Điện áp luôn là hiệu giữa hai điểm, đo bằng vôn: nó cho biết mỗi culông điện tích nhận hay mất bao nhiêu jun khi đi giữa hai điểm đó. ||| Current is the charge that passes each second, measured in amperes. Voltage is always a difference between two points, measured in volts: it tells how many joules each coulomb gains or loses between them.
+. Với điện trở, dòng tỉ lệ thuận với điện áp. Đồ thị I theo V là đường thẳng đi qua gốc, điện trở càng lớn thì đường càng thoải. ||| In a resistor, current is proportional to voltage. The graph of I against V is a straight line through the origin, and a larger resistance gives a shallower line.
+. Điện trở biến toàn bộ công suất nó nhận thành nhiệt. Linh kiện phải có công suất định mức lớn hơn giá trị tính được, thường chọn ít nhất gấp đôi. ||| A resistor turns all the power it receives into heat. Its power rating must exceed the calculated value, usually by a factor of two or more.
+= I = V/R | định luật Ohm | Ohm's law
+= P = V·I = I²·R = V²/R | ba cách viết của cùng một công suất | three ways to write the same power
+* Pin 9 V nối với điện trở 40 Ω: I = 9/40 = 225 mA, P = 9·0,225 = 2,03 W. Điện trở loại 1/4 W sẽ cháy, cần loại 5 W. ||| A 9 V battery across 40 Ω: I = 9/40 = 225 mA, P = 9·0.225 = 2.03 W. A 1/4 W resistor would burn; use a 5 W part.
+> Tăng V lên gấp đôi: dòng tăng gấp đôi, còn công suất tăng gấp bốn. ||| Double V: the current doubles and the power goes up four times.
+> Kéo R tới khi công suất xuống dưới 0,25 W, mức của điện trở nhỏ thường gặp. ||| Move R until the power falls below 0.25 W, the rating of common small resistors.
+! Nói “điện áp tại một điểm” mà không nói so với điểm nào. Trên sơ đồ, điểm so sánh là ký hiệu đất, được quy ước là 0 V. ||| Speaking of “the voltage at a point” without saying relative to what. In a schematic the reference is the ground symbol, defined as 0 V.
+! Quên tiền tố khi tính: 10 mA qua 2,2 kΩ là 0,01·2200 = 22 V. ||| Forgetting prefixes: 10 mA through 2.2 kΩ is 0.01·2200 = 22 V.
+
+# md_noi_tiep | Mạch nối tiếp và cầu chia áp | Series circuits and the voltage divider | FD 3.3-3.7
+. Các linh kiện nối tiếp nằm trên một đường duy nhất nên có chung một dòng. Điện trở tổng là tổng các điện trở. ||| Components in series lie on a single path, so they carry the same current. The total resistance is the sum of the resistances.
+. Điện áp nguồn chia cho các điện trở theo tỉ lệ giá trị của chúng: điện trở lớn hơn nhận phần lớn hơn. ||| The source voltage divides among the resistors in proportion to their values: the larger resistor takes the larger share.
+. Cầu chia áp là cách rẻ nhất để có một điện áp thấp hơn, dùng để đọc cảm biến hay hạ mức tín hiệu. Nó không phải bộ nguồn, vì điện áp ra tụt ngay khi có tải. ||| A voltage divider is the cheapest way to get a lower voltage, used to read sensors or scale a signal. It is not a power supply, because its output drops as soon as a load is connected.
+= R_T = R1 + R2 | điện trở tổng | total resistance
+= I = E/(R1 + R2) | dòng chung | common current
+= V2 = E·R2/(R1 + R2) | cầu chia áp | voltage divider
+* E = 12 V, R1 = 200 Ω, R2 = 100 Ω: I = 12/300 = 40 mA, V2 = 12·100/300 = 4 V, V1 = 8 V. ||| E = 12 V, R1 = 200 Ω, R2 = 100 Ω: I = 12/300 = 40 mA, V2 = 12·100/300 = 4 V, V1 = 8 V.
+> Cho R1 = R2: V2 đúng bằng nửa điện áp nguồn, không phụ thuộc giá trị điện trở. ||| Set R1 = R2: V2 is exactly half the source voltage, whatever the resistance.
+> Tăng cả hai điện trở lên mười lần: V2 giữ nguyên, dòng giảm mười lần. ||| Raise both resistors tenfold: V2 stays the same and the current falls tenfold.
+! Đặt nhầm R1 lên tử số. Tử số là điện trở mà ta đang đo điện áp trên nó. ||| Putting R1 in the numerator by mistake. The numerator is the resistor whose voltage is being measured.
+! Dùng cầu chia áp để cấp nguồn cho động cơ hay vi điều khiển. Tải mắc song song với R2 làm điện áp tụt. ||| Using a divider to power a motor or a microcontroller. The load sits in parallel with R2 and pulls the voltage down.
+
+# md_song_song | Mạch song song và chia dòng | Parallel circuits and the current divider | FD 4.2-4.5
+. Các linh kiện song song nối chung hai đầu nên có cùng điện áp. Dòng tổng chia vào các nhánh. ||| Components in parallel share both ends, so they have the same voltage. The total current splits among the branches.
+. Độ dẫn điện G = 1/R cộng lại được. Vì vậy thêm một nhánh song song luôn làm điện trở tổng giảm, và điện trở tổng luôn nhỏ hơn nhánh nhỏ nhất. ||| Conductances G = 1/R add up. Adding a parallel branch therefore always lowers the total resistance, which is always smaller than the smallest branch.
+. Dòng chọn đường dễ đi hơn: nhánh có điện trở nhỏ nhận phần dòng lớn, nhưng nhánh kia vẫn có dòng. ||| Current favors the easier path: the smaller resistance takes the larger share, but the other branch still carries some.
+= R1 ∥ R2 = R1·R2/(R1 + R2) | hai điện trở song song | two resistors in parallel
+= I1 = I·R2/(R1 + R2) | dòng qua R1, tử số là điện trở của nhánh kia | current through R1; the numerator is the other branch
+= G_T = 1/R1 + 1/R2 + … | số nhánh bất kỳ | any number of branches
+* Nguồn 10 A nối vào 15 Ω song song với 5 Ω: I qua 15 Ω = 10·5/20 = 2,5 A, qua 5 Ω = 10·15/20 = 7,5 A. ||| A 10 A source feeds 15 Ω in parallel with 5 Ω: the 15 Ω branch takes 10·5/20 = 2.5 A and the 5 Ω branch takes 10·15/20 = 7.5 A.
+> Cho R1 = R2: dòng chia đôi và điện trở tổng bằng một nửa mỗi nhánh. ||| Set R1 = R2: the current halves and the total resistance is half of each branch.
+> Kéo R2 lên thật lớn: gần như toàn bộ dòng đi qua R1. ||| Make R2 very large: almost all the current goes through R1.
+! Dùng công thức tích chia tổng cho ba điện trở cùng lúc. Nó chỉ đúng cho hai; với ba nhánh trở lên hãy cộng độ dẫn. ||| Using product over sum for three resistors at once. It works for two only; for three or more, add conductances.
+! Lẫn chia áp với chia dòng. Chia áp có chính nó ở tử số, chia dòng có nhánh kia ở tử số. ||| Mixing up the two dividers. The voltage divider has the resistor itself in the numerator; the current divider has the other branch.
+
+# md_hon_hop | Rút gọn mạch hỗn hợp | Reducing series-parallel circuits | FD 5.2-5.4
+. Mạch hỗn hợp được rút gọn từng bước: thay một cặp nối tiếp hoặc song song bằng một điện trở tương đương, vẽ lại mạch rồi lặp lại. ||| A series-parallel circuit is reduced step by step: replace one series or parallel pair with an equivalent resistor, redraw, and repeat.
+. Bắt đầu từ đầu xa nguồn nhất, đi dần về phía nguồn. Hai điện trở nối tiếp khi điểm giữa chúng không có nhánh nào khác; song song khi chung cả hai đầu. ||| Start at the end farthest from the source and work toward it. Two resistors are in series when nothing else connects to the point between them, and in parallel when they share both ends.
+. Có điện trở tương đương rồi thì tính được dòng từ nguồn, sau đó đi ngược lại để tìm dòng và áp của từng linh kiện. ||| Once the equivalent resistance is known, find the source current, then work back outward to get every branch current and voltage.
+= R_a = R4 ∥ R5 | đầu xa nhất | the far end
+= R_b = R2 ∥ (R3 + R_a) | gấp thêm một bậc | fold one more rung
+= R_{tđ} = R1 + R_b | nhìn từ nguồn | seen from the source
+* Mạch thang có R1 = 3 kΩ, R2 = 1,5 kΩ, R3 = 1,2 kΩ, R4 = 8 kΩ, R5 = 12 kΩ. 8 ∥ 12 = 4,8 kΩ; thêm 1,2 thành 6 kΩ; 6 ∥ 1,5 = 1,2 kΩ; thêm 3 thành 4,2 kΩ. ||| A ladder with R1 = 3 kΩ, R2 = 1.5 kΩ, R3 = 1.2 kΩ, R4 = 8 kΩ, R5 = 12 kΩ. 8 ∥ 12 = 4.8 kΩ; plus 1.2 gives 6 kΩ; 6 ∥ 1.5 = 1.2 kΩ; plus 3 gives 4.2 kΩ.
+> Đổi R5 ở đầu xa: điện trở nhìn từ nguồn chỉ thay đổi ít, vì R2 đã che phần lớn. ||| Change R5 at the far end: the resistance seen by the source moves only a little, because R2 hides most of it.
+> Đổi R1: điện trở tương đương thay đổi đúng bằng lượng đó. ||| Change R1: the equivalent resistance changes by exactly that amount.
+! Gộp R1 với R2 thành nối tiếp. Giữa chúng còn nhánh R3 rẽ ra, nên dòng của hai điện trở khác nhau. ||| Treating R1 and R2 as series. R3 branches off between them, so their currents differ.
+! Rút gọn từ phía nguồn trước. Khi đó chưa có cặp nào thật sự nối tiếp hoặc song song. ||| Starting from the source side. No pair there is truly in series or in parallel yet.
+
+# md_kirchhoff | Hai định luật Kirchhoff | Kirchhoff's two laws | FD 3.6, 4.4; KD 6.2, 6.4
+. Định luật dòng (KCL): tổng dòng vào một nút bằng tổng dòng ra khỏi nút đó, vì điện tích không tự mất đi hay dồn lại. ||| Current law (KCL): the current entering a node equals the current leaving it, because charge neither vanishes nor piles up.
+. Định luật áp (KVL): đi hết một vòng kín và cộng các mức tăng, giảm điện áp thì được 0, vì ta trở về đúng điểm xuất phát. ||| Voltage law (KVL): add the rises and drops around any closed loop and the sum is zero, because you return to the starting point.
+. Hai định luật này đúng với mọi linh kiện, cả diode và transistor. Định luật Ohm thì chỉ đúng với điện trở. ||| Both laws hold for every component, including diodes and transistors. Ohm's law holds only for resistors.
+= I1 = I2 + I3 | KCL tại nút a | KCL at node a
+= E − I1·R1 − I2·R2 = 0 | KVL vòng trái | KVL around the left loop
+= I2·R2 − I3·R3 = 0 | KVL vòng phải | KVL around the right loop
+* E = 12 V, R1 = 1 kΩ, R2 = 2 kΩ, R3 = 3 kΩ. R2 ∥ R3 = 1,2 kΩ nên I1 = 12/2,2k = 5,45 mA; V_a = 6,55 V; I2 = 3,27 mA; I3 = 2,18 mA, cộng lại đúng 5,45 mA. ||| E = 12 V, R1 = 1 kΩ, R2 = 2 kΩ, R3 = 3 kΩ. R2 ∥ R3 = 1.2 kΩ, so I1 = 12/2.2k = 5.45 mA; V_a = 6.55 V; I2 = 3.27 mA; I3 = 2.18 mA, which add up to 5.45 mA.
+> Đổi bất kỳ giá trị nào: tổng I2 + I3 luôn bằng I1, và tổng áp quanh mỗi vòng luôn bằng 0. ||| Change any value: I2 + I3 always equals I1, and the voltages around each loop always sum to zero.
+> Tăng R3 rất lớn: I3 gần bằng 0, mạch trở lại thành cầu chia áp R1, R2. ||| Make R3 very large: I3 is almost zero and the circuit becomes the divider R1, R2 again.
+! Đổi quy ước dấu giữa chừng. Chọn một chiều đi vòng rồi giữ nguyên: từ − sang + là tăng, từ + sang − là giảm. ||| Changing the sign convention halfway. Pick a direction and keep it: − to + is a rise, + to − is a drop.
+! Lo lắng vì đoán sai chiều dòng. Cứ đoán, nếu kết quả âm thì dòng thật chạy ngược lại. ||| Worrying about guessing a current direction wrong. Just guess; a negative answer means the real current flows the other way.
+
+# md_nut | Phương pháp điện áp nút | Nodal analysis | FD 7.2
+. Chọn một nút làm đất, đặt ẩn là điện áp của các nút còn lại, rồi viết KCL cho từng nút. Có n nút chưa biết thì có n phương trình. ||| Pick one node as ground, take the voltages of the others as unknowns, and write KCL at each. With n unknown nodes there are n equations.
+. Dòng qua một điện trở viết theo hai điện áp ở hai đầu: (V_đầu − V_cuối)/R. Nút nào có sẵn điện áp do nguồn nối đất thì không cần viết phương trình. ||| The current in a resistor is written from its two end voltages: (V_from − V_to)/R. A node fixed by a grounded source needs no equation.
+. Đây là cách các phần mềm mô phỏng mạch, kể cả hình bên dưới, tự lập và giải hệ phương trình. ||| Circuit simulators, including the one below, set up and solve their equations this way.
+= (E1 − V_b)/R1 + (E2 − V_b)/R2 = V_b/R3 | KCL tại nút b | KCL at node b
+= V_b = (E1/R1 + E2/R2)/(1/R1 + 1/R2 + 1/R3) | nghiệm | solution
+* E1 = 15 V, E2 = 6 V, R1 = 1 kΩ, R2 = 4 kΩ, R3 = 5 kΩ. V_b = (15 + 1,5) mA/(1 + 0,25 + 0,2) mS = 16,5/1,45 = 11,38 V. ||| E1 = 15 V, E2 = 6 V, R1 = 1 kΩ, R2 = 4 kΩ, R3 = 5 kΩ. V_b = (15 + 1.5) mA/(1 + 0.25 + 0.2) mS = 16.5/1.45 = 11.38 V.
+> Với giá trị ban đầu, V_b cao hơn 6 V nên dòng chảy ngược vào nguồn E2, tức là E2 đang được nạp. ||| With the initial values V_b is above 6 V, so current flows back into E2: that source is being charged.
+> Tăng E2 cho tới khi dòng qua R2 đổi chiều. ||| Raise E2 until the current in R2 reverses.
+! Cộng nhầm dòng ra với dòng vào. Hãy viết cả hai nguồn là dòng vào, R3 là dòng ra, rồi giữ nguyên. ||| Adding outgoing current to incoming current. Write both sources as incoming and R3 as outgoing, then stay with it.
+! Quên rằng độ dẫn phải cùng đơn vị. Chia vôn cho kilôôm thì được miliampe, dùng thống nhất cặp V, kΩ, mA là gọn nhất. ||| Forgetting consistent units. Volts divided by kilohms give milliamperes; staying with V, kΩ and mA is the tidiest choice.
+
+# md_vong | Phương pháp dòng vòng | Mesh analysis | FD 7.3; KD 10.3
+. Gán cho mỗi vòng nhỏ trên sơ đồ một dòng chạy vòng, thường cùng chiều kim đồng hồ, rồi viết KVL cho từng vòng. ||| Give each small loop of the schematic a circulating current, usually clockwise, and write KVL around each one.
+. Điện trở nằm giữa hai vòng mang hiệu của hai dòng vòng. Đó là chỗ duy nhất hai phương trình liên hệ với nhau. ||| A resistor shared by two loops carries the difference of the two mesh currents. That is the only place where the equations are linked.
+. Dùng dòng vòng khi mạch có ít vòng hơn nút; dùng điện áp nút khi ngược lại. Kết quả luôn giống nhau. ||| Use mesh currents when there are fewer loops than nodes, and node voltages otherwise. The results are always the same.
+= (R1 + R2)·I_a − R2·I_b = E1 | vòng trái | left loop
+= −R2·I_a + (R2 + R3)·I_b = −E2 | vòng phải | right loop
+= I_{R2} = I_a − I_b | nhánh chung | shared branch
+* E1 = 28 V, E2 = 7 V, R1 = 4 Ω, R2 = 2 Ω, R3 = 1 Ω. Hệ 6·I_a − 2·I_b = 28 và −2·I_a + 3·I_b = −7 cho I_a = 5 A, I_b = 1 A. Dòng qua R2 là 4 A, áp trên R2 là 8 V. ||| E1 = 28 V, E2 = 7 V, R1 = 4 Ω, R2 = 2 Ω, R3 = 1 Ω. The system 6·I_a − 2·I_b = 28 and −2·I_a + 3·I_b = −7 gives I_a = 5 A, I_b = 1 A. R2 carries 4 A and drops 8 V.
+> Tăng E2 lên 10 V: I_b đổi dấu, nguồn E2 chuyển từ nhận sang cấp công suất. ||| Raise E2 to 10 V: I_b changes sign and E2 turns from absorbing to delivering power.
+> Kéo R2 thật lớn: hai dòng vòng gần bằng nhau, mạch chỉ còn một vòng lớn. ||| Make R2 very large: the two mesh currents become almost equal and only one big loop remains.
+! Lấy I_a làm dòng của nhánh chung. Dòng thật ở đó là hiệu I_a − I_b. ||| Taking I_a as the current of the shared branch. The real current there is the difference I_a − I_b.
+! Viết sai dấu của E2. Đi theo chiều kim đồng hồ, ta vào cực + của E2 nên nó đứng ở vế phải với dấu trừ. ||| Getting the sign of E2 wrong. Going clockwise you enter E2 at its + terminal, so it appears on the right with a minus sign.
+
+# md_chong_chat | Nguyên lý chồng chất | Superposition | FD 6.3
+. Trong mạch tuyến tính có nhiều nguồn, điện áp hay dòng ở một chỗ bằng tổng đóng góp của từng nguồn khi các nguồn khác bị tắt. ||| In a linear circuit with several sources, any voltage or current is the sum of what each source gives with the others switched off.
+. Tắt nguồn áp là thay nó bằng dây dẫn (0 V). Tắt nguồn dòng là bỏ hở mạch (0 A). ||| Switching off a voltage source means replacing it with a wire (0 V). Switching off a current source means leaving an open circuit (0 A).
+. Cách này cho thấy nguồn nào ảnh hưởng bao nhiêu. Nó cũng là cách tách phần một chiều và phần xoay chiều của mạch khuếch đại. ||| The method shows how much each source matters. It is also how the dc and ac parts of an amplifier are separated.
+= V_{b1} = E1·(R2 ∥ R3)/(R1 + R2 ∥ R3) | chỉ có E1 | E1 alone
+= V_{b2} = E2·(R1 ∥ R3)/(R2 + R1 ∥ R3) | chỉ có E2 | E2 alone
+= V_b = V_{b1} + V_{b2} | cộng có dấu | add with sign
+* E1 = 15 V, E2 = 6 V, R1 = 1 kΩ, R2 = 4 kΩ, R3 = 5 kΩ. V_{b1} = 15·2,222/3,222 = 10,34 V; V_{b2} = 6·0,833/4,833 = 1,03 V; tổng 11,38 V, trùng với phương pháp điện áp nút. ||| E1 = 15 V, E2 = 6 V, R1 = 1 kΩ, R2 = 4 kΩ, R3 = 5 kΩ. V_{b1} = 15·2.222/3.222 = 10.34 V; V_{b2} = 6·0.833/4.833 = 1.03 V; the total is 11.38 V, the same as nodal analysis.
+> Đổi E1: chỉ hình giữa thay đổi, hình phải giữ nguyên. ||| Change E1: only the middle circuit changes, the right one stays the same.
+> Cho E2 âm: hai phần trừ bớt nhau. ||| Make E2 negative: the two parts partly cancel.
+! Cộng công suất của từng nguồn. Công suất tỉ lệ với bình phương nên không cộng được; hãy cộng áp hoặc dòng trước rồi mới tính công suất. ||| Adding the power from each source. Power goes with the square and does not add; sum the voltages or currents first, then find the power.
+! Áp dụng cho mạch có diode hay transistor làm việc với tín hiệu lớn. Chúng không tuyến tính. ||| Applying it to circuits with diodes or transistors under large signals. Those are not linear.
+
+# md_thevenin | Mạch tương đương Thévenin và Norton | Thevenin and Norton equivalents | FD 6.4, 6.5
+. Nhìn từ hai đầu ra, mọi mạch gồm nguồn và điện trở đều giống hệt một nguồn áp E_th nối tiếp một điện trở R_th. ||| Seen from two terminals, any circuit of sources and resistors behaves exactly like one voltage source E_th in series with one resistor R_th.
+. E_th là điện áp khi để hở đầu ra. R_th là điện trở nhìn vào từ đầu ra sau khi tắt mọi nguồn. ||| E_th is the voltage with the output open. R_th is the resistance seen from the output with every source switched off.
+. Mạch Norton là cùng một thứ viết bằng nguồn dòng: I_N = E_th/R_th song song với R_th. I_N cũng là dòng khi chập hai đầu ra. ||| The Norton form says the same with a current source: I_N = E_th/R_th in parallel with R_th. I_N is also the current when the output is shorted.
+= E_th = E·R2/(R1 + R2) | để hở, không có dòng qua R3 | open output, no current in R3
+= R_th = R3 + R1 ∥ R2 | nguồn E thay bằng dây dẫn | source E replaced by a wire
+= V_c = E_th·R_L/(R_th + R_L) | với tải R_L bất kỳ | for any load R_L
+* E = 10 V, R1 = 100 Ω, R2 = 800 Ω, R3 = 200 Ω. E_th = 8,889 V, R_th = 200 + 88,89 = 288,9 Ω. Với tải 1 kΩ: V_c = 8,889·1000/1288,9 = 6,897 V. ||| E = 10 V, R1 = 100 Ω, R2 = 800 Ω, R3 = 200 Ω. E_th = 8.889 V, R_th = 200 + 88.89 = 288.9 Ω. With a 1 kΩ load: V_c = 8.889·1000/1288.9 = 6.897 V.
+> Đổi R_L: điện áp trên tải ở mạch gốc và mạch tương đương luôn bằng nhau. ||| Change R_L: the load voltage is always the same in the original and the equivalent circuit.
+> Cho R_L = R_th: điện áp ra đúng bằng nửa E_th. Đây là cách đo R_th trong phòng thí nghiệm. ||| Set R_L = R_th: the output is exactly half of E_th. This is how R_th is measured in the lab.
+! Tính R_th như điện trở mà nguồn E nhìn thấy. Phải nhìn từ phía đầu ra. ||| Computing R_th as the resistance seen by source E. It must be seen from the output side.
+! Để quên tải trong mạch khi tìm E_th. Phải tháo tải ra trước. ||| Leaving the load connected when finding E_th. Remove it first.
+
+# md_cong_suat | Truyền công suất cực đại | Maximum power transfer | FD 6.6
+. Mọi nguồn thật đều có nội trở: pin, cảm biến, ăng-ten, ngõ ra khuếch đại. Nội trở giữ lại một phần điện áp và công suất. ||| Every real source has internal resistance: batteries, sensors, antennas, amplifier outputs. It keeps part of the voltage and power for itself.
+. Tải nhận nhiều công suất nhất khi điện trở của nó bằng nội trở nguồn. Tải nhỏ hơn thì điện áp thấp, tải lớn hơn thì dòng thấp. ||| The load receives the most power when its resistance equals that of the source. A smaller load has too little voltage and a larger one too little current.
+. Ở điểm đó hiệu suất chỉ là 50 %. Mạch vô tuyến chấp nhận điều này, còn lưới điện và bộ nguồn thì chọn nội trở nhỏ hơn tải rất nhiều. ||| At that point the efficiency is only 50 %. Radio circuits accept this, while power grids and supplies keep the source resistance far below the load.
+= P_L = E²·R_L/(R_i + R_L)² | công suất trên tải | load power
+= P_{max} = E²/(4·R_i) | khi R_L = R_i | when R_L = R_i
+= η = R_L/(R_i + R_L) | hiệu suất | efficiency
+* E = 12 V, R_i = 8 Ω. Tải 8 Ω nhận 12²/(4·8) = 4,5 W với hiệu suất 50 %. Tải 32 Ω chỉ nhận 2,88 W nhưng hiệu suất 80 %. ||| E = 12 V, R_i = 8 Ω. An 8 Ω load gets 12²/(4·8) = 4.5 W at 50 % efficiency. A 32 Ω load gets only 2.88 W but at 80 %.
+> Kéo R_L qua đỉnh của đường cong: đỉnh rất phẳng, lệch gấp đôi vẫn còn 89 % công suất. ||| Move R_L across the peak: the peak is very flat, and a factor of two off still gives 89 % of the power.
+> Giảm R_i: công suất cực đại tăng, và đỉnh dời theo R_i. ||| Lower R_i: the maximum power rises and the peak moves with R_i.
+! Hiểu ngược thành “chọn nội trở bằng tải”. Nếu nội trở thay đổi được thì cứ làm nó nhỏ nhất. ||| Turning it into “make the source resistance equal to the load”. If the source resistance can be chosen, make it as small as possible.
+! Tưởng rằng công suất cực đại nghĩa là hiệu suất cao nhất. ||| Assuming maximum power means best efficiency.
+
+# md_cau | Cầu Wheatstone | The Wheatstone bridge | KD 8.10
+. Cầu Wheatstone là hai cầu chia áp đặt cạnh nhau, và ta đo hiệu điện áp giữa hai điểm giữa. ||| A Wheatstone bridge is two voltage dividers side by side, with the voltage measured between their midpoints.
+. Khi hai tỉ số bằng nhau thì hiệu bằng 0: cầu cân bằng. Điểm cân bằng không phụ thuộc điện áp nguồn, nên đo được điện trở rất chính xác. ||| When the two ratios are equal the difference is zero: the bridge is balanced. The balance point does not depend on the supply, so resistance can be measured very accurately.
+. Cảm biến lực, áp suất, nhiệt độ thường làm điện trở đổi chưa tới 1 %. Cầu bỏ đi phần điện áp nền lớn, chỉ giữ phần thay đổi để khuếch đại. ||| Load cells, pressure and temperature sensors often change by less than 1 %. The bridge removes the large constant voltage and keeps only the change, ready to be amplified.
+= V_{ab} = E·(R2/(R1 + R2) − R_x/(R3 + R_x)) | hiệu điện áp hai điểm giữa | difference between the midpoints
+= R_x = R3·R2/R1 | khi cầu cân bằng | when the bridge is balanced
+* E = 5 V, R1 = R2 = R3 = 1 kΩ, R_x = 1,01 kΩ (tăng 1 %). V_{ab} = 5·(0,5 − 0,50249) = −12,4 mV. Nếu đo thẳng V_b thì phải nhận ra 12 mV trên nền 2,5 V. ||| E = 5 V, R1 = R2 = R3 = 1 kΩ, R_x = 1.01 kΩ (up 1 %). V_{ab} = 5·(0.5 − 0.50249) = −12.4 mV. Measuring V_b directly means spotting 12 mV on top of 2.5 V.
+> Kéo R_x tới 1 kΩ: hiệu điện áp về 0. ||| Move R_x to 1 kΩ: the difference goes to zero.
+> Đang cân bằng thì đổi E: hiệu vẫn bằng 0. ||| At balance, change E: the difference stays at zero.
+! Dùng đồng hồ có điện trở nhỏ để đo khi cầu chưa cân bằng. Dòng qua đồng hồ làm công thức trên không còn đúng. ||| Using a low-resistance meter on an unbalanced bridge. The current through the meter makes the formula wrong.
+! Coi quan hệ giữa V_{ab} và R_x là đường thẳng. Nó chỉ gần thẳng khi R_x thay đổi ít. ||| Treating V_{ab} against R_x as a straight line. It is nearly straight only for small changes of R_x.
+
+# md_do | Đồng hồ đo làm thay đổi mạch | How a meter changes the circuit | KD 8.3
+. Vôn kế mắc song song và có điện trở hữu hạn, nên khi chạm que đo vào mạch, nó trở thành một nhánh mới và kéo điện áp xuống. ||| A voltmeter is connected in parallel and has finite resistance, so touching the probes to a circuit adds a new branch and pulls the voltage down.
+. Sai số nhỏ khi điện trở của đồng hồ lớn hơn rất nhiều so với điện trở Thévenin của điểm đo. Đồng hồ số thường có 10 MΩ. ||| The error is small when the meter resistance is far larger than the Thevenin resistance of the point measured. Digital meters usually have 10 MΩ.
+. Ampe kế thì ngược lại: mắc nối tiếp và cần điện trở thật nhỏ. Mắc nhầm ampe kế song song với nguồn là chập nguồn. ||| An ammeter is the opposite: it goes in series and needs very low resistance. Connecting one across a source by mistake shorts that source.
+= V_{đo} = E·(R2 ∥ R_m)/(R1 + R2 ∥ R_m) | R_m là điện trở của đồng hồ | R_m is the meter resistance
+= sai số = −R_th/(R_th + R_m) | với R_th = R1 ∥ R2 | with R_th = R1 ∥ R2
+* E = 24 V, R1 = R2 = 250 MΩ, đồng hồ 10 MΩ. Điện áp thật 12 V, nhưng 250 ∥ 10 = 9,615 MΩ nên đồng hồ chỉ 0,889 V. ||| E = 24 V, R1 = R2 = 250 MΩ, a 10 MΩ meter. The true voltage is 12 V, but 250 ∥ 10 = 9.615 MΩ, so the meter shows 0.889 V.
+> Đặt R = 10 kΩ: sai số chỉ 0,05 %. Kéo R lên 1 MΩ: sai số gần 5 %. ||| Set R = 10 kΩ: the error is just 0.05 %. Raise R to 1 MΩ: the error is nearly 5 %.
+> Giảm R_m xuống 20 kΩ, như đồng hồ kim rẻ tiền: sai số thấy rõ ngay cả với R = 10 kΩ. ||| Lower R_m to 20 kΩ, like a cheap analog meter: the error is obvious even with R = 10 kΩ.
+! Tin số đo ở mạch có điện trở cỡ mêgaôm mà không nghĩ tới đồng hồ. ||| Trusting a reading in a megohm circuit without thinking about the meter.
+! Để que đo ở lỗ ampe rồi đi đo điện áp. Cầu chì trong đồng hồ sẽ đứt, hoặc tệ hơn. ||| Leaving the probe in the ampere jack and then measuring voltage. The meter's fuse blows, or worse.
+
+# md_rc | Mạch RC: nạp và xả tụ | RC circuits: charging a capacitor | FD 8.4
+. Tụ điện chứa điện tích, và dòng qua nó tỉ lệ với tốc độ thay đổi điện áp. Vì vậy điện áp trên tụ không thể nhảy tức thì. ||| A capacitor stores charge, and its current is proportional to how fast its voltage changes. Its voltage therefore cannot jump.
+. Lúc vừa đóng điện, tụ rỗng giống như dây dẫn và dòng lớn nhất. Khi đầy, tụ giống mạch hở và dòng bằng 0. ||| At switch-on an empty capacitor acts like a wire and the current is largest. When full it acts like an open circuit and the current is zero.
+. Hằng số thời gian τ = RC cho biết tốc độ. Sau mỗi τ, phần còn thiếu giảm còn 36,8 %; sau 5τ coi như xong. ||| The time constant τ = RC sets the speed. After each τ the remaining gap shrinks to 36.8 %; after 5τ it is considered done.
+= τ = R·C | hằng số thời gian | time constant
+= V_C(t) = E·(1 − e^{−t/τ}) | nạp từ 0 V | charging from 0 V
+= V_C(t) = V_0·e^{−t/τ} | xả từ V_0 | discharging from V_0
+= i = C·dv/dt | dòng qua tụ | capacitor current
+* E = 100 V, R = 50 kΩ, C = 2 µF: τ = 100 ms. Sau 50 ms, V_C = 100·(1 − e^{−0,5}) = 39,35 V. Nạp xong sau khoảng 500 ms. ||| E = 100 V, R = 50 kΩ, C = 2 µF: τ = 100 ms. After 50 ms, V_C = 100·(1 − e^{−0.5}) = 39.35 V. Charging takes about 500 ms.
+> Đọc điểm đánh dấu trên đồ thị: tại t = τ điện áp luôn bằng 63,2 % của E, với mọi R và C. ||| Read the marked point on the graph: at t = τ the voltage is always 63.2 % of E, for any R and C.
+> Giảm R một nửa: nạp nhanh gấp đôi, nhưng dòng ban đầu cũng gấp đôi. ||| Halve R: charging is twice as fast, but the initial current also doubles.
+! Nghĩ rằng sau một τ thì tụ đã đầy. Lúc đó mới được 63 %. ||| Thinking the capacitor is full after one τ. It has reached only 63 %.
+! Chạm vào tụ lớn sau khi ngắt điện. Tụ có thể giữ điện áp nguy hiểm rất lâu, phải xả qua điện trở trước. ||| Touching a large capacitor after switching off. It can hold a dangerous voltage for a long time; discharge it through a resistor first.
+
+# md_rl | Mạch RL: cuộn cảm chống lại thay đổi dòng | RL circuits: the inductor resists change | FD 9.4, 9.5
+. Cuộn cảm chứa năng lượng trong từ trường, và điện áp trên nó tỉ lệ với tốc độ thay đổi dòng. Dòng qua cuộn cảm không thể nhảy tức thì. ||| An inductor stores energy in its magnetic field, and its voltage is proportional to how fast the current changes. The current cannot jump.
+. Lúc vừa đóng điện, cuộn cảm giống mạch hở và nhận toàn bộ điện áp nguồn. Về lâu dài nó giống dây dẫn. ||| At switch-on the inductor acts like an open circuit and takes the full source voltage. In the long run it acts like a wire.
+. Ngắt đột ngột dòng qua rơle hay động cơ làm điện áp vọt lên hàng trăm vôn. Diode mắc ngược song song với cuộn dây cho dòng một đường để tắt dần. ||| Suddenly breaking the current in a relay or motor makes the voltage spike to hundreds of volts. A reverse diode across the coil gives the current a path to die away.
+= τ = L/R | hằng số thời gian, R ở mẫu số | time constant, with R in the denominator
+= i(t) = (E/R)·(1 − e^{−t/τ}) | dòng tăng dần | rising current
+= v_L(t) = E·e^{−t/τ} | điện áp trên cuộn cảm | inductor voltage
+= v = L·di/dt | định nghĩa của điện cảm | definition of inductance
+* E = 9 V, R = 150 Ω, L = 400 µH: τ = 2,667 µs. Sau 2 µs, i = 60·(1 − e^{−0,75}) = 31,7 mA và v_L = 4,25 V. ||| E = 9 V, R = 150 Ω, L = 400 µH: τ = 2.667 µs. After 2 µs, i = 60·(1 − e^{−0.75}) = 31.7 mA and v_L = 4.25 V.
+> Tăng R: dòng cuối nhỏ đi, và dòng đạt tới đó nhanh hơn. ||| Raise R: the final current is smaller and is reached sooner.
+> Tăng L: đường cong giãn ra theo thời gian, còn dòng cuối không đổi. ||| Raise L: the curve stretches in time while the final current stays the same.
+! Viết τ = R·L. Điện trở càng lớn thì mạch RL càng nhanh, ngược với mạch RC. ||| Writing τ = R·L. A larger resistance makes an RL circuit faster, the opposite of an RC circuit.
+! Điều khiển rơle bằng transistor mà quên diode dập xung. Transistor hỏng sau vài lần tắt. ||| Driving a relay from a transistor without the flyback diode. The transistor fails after a few switch-offs.
+
+# md_rlc | Mạch RLC: dao động và tắt dần | RLC circuits: ringing and damping | FD 9.4; FA 8.2
+. Có cả tụ và cuộn cảm thì năng lượng chuyển qua lại giữa hai linh kiện, giống con lắc. Điện trở làm mất dần năng lượng đó. ||| With both a capacitor and an inductor, energy swings between them like a pendulum. The resistance gradually removes it.
+. Hệ số tắt ζ quyết định hình dạng: nhỏ hơn 1 thì vọt lố và rung, bằng 1 thì về đích nhanh nhất mà không vọt lố, lớn hơn 1 thì chậm. ||| The damping ratio ζ sets the shape: below 1 it overshoots and rings, at 1 it settles fastest without overshoot, above 1 it is slow.
+. Đường mạch in và dây dài cũng có L và C nhỏ. Tín hiệu số bị rung ở mỗi sườn là do mạch RLC ngoài ý muốn này. ||| Board traces and long wires also have small L and C. Ringing on digital edges comes from this unwanted RLC circuit.
+= ω_0 = 1/√(LC) | tần số góc tự nhiên | natural angular frequency
+= ζ = (R/2)·√(C/L) | hệ số tắt của mạch nối tiếp | damping ratio of the series circuit
+= vọt lố = e^{−πζ/√(1 − ζ²)} | khi ζ < 1 | for ζ < 1
+= R_c = 2·√(L/C) | điện trở để ζ = 1 | resistance that gives ζ = 1
+* R = 20 Ω, L = 10 mH, C = 1 µF. ω_0 = 10⁴ rad/s, tức 1,59 kHz; ζ = 10·√(10⁻⁶/10⁻²) = 0,1; vọt lố 73 %. Muốn hết vọt lố cần R = 200 Ω. ||| R = 20 Ω, L = 10 mH, C = 1 µF. ω_0 = 10⁴ rad/s, or 1.59 kHz; ζ = 10·√(10⁻⁶/10⁻²) = 0.1; the overshoot is 73 %. Removing it takes R = 200 Ω.
+> Tăng R từ từ tới 2·√(L/C): rung biến mất. ||| Raise R slowly to 2·√(L/C): the ringing disappears.
+> Tăng R tiếp: không còn vọt lố, nhưng mạch lên chậm. ||| Raise R further: no overshoot, but the circuit rises slowly.
+! Nghĩ rằng điện áp trên tụ không thể vượt quá nguồn. Khi ζ nhỏ nó lên gần gấp đôi. ||| Assuming the capacitor voltage cannot exceed the source. With small ζ it nearly doubles.
+! Chọn tụ có điện áp định mức vừa bằng nguồn trong mạch có cuộn cảm. ||| Choosing a capacitor rated just at the supply voltage in a circuit with an inductor.
+
+# md_xoay_chieu | Dòng xoay chiều, giá trị hiệu dụng và trở kháng | AC, RMS values and impedance | FA 1.2, 1.5, 2.3, 2.4
+. Tín hiệu sin có biên độ, tần số và pha. Ổ điện 220 V là giá trị hiệu dụng: đỉnh của nó là 311 V. ||| A sine wave has an amplitude, a frequency and a phase. A 220 V outlet is an RMS value: its peak is 311 V.
+. Giá trị hiệu dụng (RMS) là điện áp một chiều sinh ra cùng lượng nhiệt trên một điện trở. ||| The RMS value is the dc voltage that would produce the same heat in a resistor.
+. Tụ và cuộn cảm cản dòng xoay chiều, mức cản gọi là điện kháng và thay đổi theo tần số. Chúng còn làm lệch pha: qua tụ, dòng sớm pha 90° so với điện áp. ||| Capacitors and inductors oppose ac. The opposition is called reactance and depends on frequency. They also shift the phase: in a capacitor the current leads the voltage by 90°.
+. Trở kháng Z gộp điện trở và điện kháng thành một số phức, nhờ vậy định luật Ohm và mọi phương pháp ở trên vẫn dùng được. ||| Impedance Z combines resistance and reactance into one complex number, so Ohm's law and all the earlier methods still apply.
+= V_{rms} = V_p/√2 | chỉ đúng với sóng sin | for sine waves only
+= X_C = 1/(2πfC), X_L = 2πfL | điện kháng | reactance
+= |Z| = √(R² + X²), θ = arctan(X/R) | R nối tiếp X | R in series with X
+* V_p = 1 V, f = 1 kHz, R = 2,2 kΩ, C = 33 nF. X_C = 4823 Ω, |Z| = 5301 Ω, I = 188,6 µA, dòng sớm pha 65,5° so với nguồn. ||| V_p = 1 V, f = 1 kHz, R = 2.2 kΩ, C = 33 nF. X_C = 4823 Ω, |Z| = 5301 Ω, I = 188.6 µA, and the current leads the source by 65.5°.
+> Tăng f: X_C nhỏ dần, dòng lớn lên và góc pha tiến về 0. ||| Raise f: X_C shrinks, the current grows and the phase angle approaches zero.
+> Chỉnh sao cho X_C = R: góc pha đúng 45°. ||| Adjust until X_C = R: the phase angle is exactly 45°.
+! Cộng thẳng điện áp đỉnh trên R và trên C để ra điện áp nguồn. Hai đỉnh không cùng lúc, phải cộng theo √(V_R² + V_C²). ||| Adding the peak voltages of R and C to get the source. The peaks do not coincide; use √(V_R² + V_C²).
+! Dùng V_p/√2 cho sóng vuông hay tam giác. Sóng vuông đối xứng có hiệu dụng bằng đỉnh, sóng tam giác bằng V_p/√3. ||| Using V_p/√2 for square or triangle waves. A symmetric square wave has RMS equal to its peak; a triangle has V_p/√3.
+
+# md_cong_huong | Cộng hưởng nối tiếp | Series resonance | FA 8.2
+. Ở một tần số f0, điện kháng của cuộn cảm và của tụ bằng nhau và triệt tiêu. Mạch chỉ còn điện trở, dòng đạt cực đại. ||| At one frequency f0 the reactances of the inductor and the capacitor are equal and cancel. Only the resistance remains and the current is at its maximum.
+. Hệ số phẩm chất Q cho biết đỉnh nhọn tới đâu. Lúc cộng hưởng, điện áp trên L và trên C lớn gấp Q lần điện áp nguồn. ||| The quality factor Q tells how sharp the peak is. At resonance the voltage across L and across C is Q times the source voltage.
+. Bộ dò kênh radio, bộ lọc và sạc không dây đều dùng tính chất chỉ cho một dải tần hẹp đi qua. ||| Radio tuning, filters and wireless charging all use this ability to pass only a narrow band of frequencies.
+= f_0 = 1/(2π√(LC)) | tần số cộng hưởng | resonant frequency
+= Q = 2πf_0L/R = (1/R)·√(L/C) | hệ số phẩm chất | quality factor
+= BW = f_0/Q = R/(2πL) | độ rộng dải ở mức −3 dB | bandwidth at the −3 dB level
+* L = 1 mH, C = 1 nF, R = 50 Ω, nguồn 10 V đỉnh. f_0 = 159 kHz, X_L = 1000 Ω, Q = 20, BW = 7,96 kHz. Điện áp trên tụ lên tới 200 V. ||| L = 1 mH, C = 1 nF, R = 50 Ω, a 10 V peak source. f_0 = 159 kHz, X_L = 1000 Ω, Q = 20, BW = 7.96 kHz. The capacitor voltage reaches 200 V.
+> Tăng R: đỉnh thấp và rộng ra, nhưng f0 giữ nguyên. ||| Raise R: the peak becomes lower and wider, but f0 stays the same.
+> Tăng C bốn lần: f0 giảm một nửa. ||| Raise C four times: f0 halves.
+! Chọn tụ chịu 16 V cho nguồn 10 V. Lúc cộng hưởng nó có thể phải chịu hàng trăm vôn. ||| Choosing a 16 V capacitor for a 10 V source. At resonance it may have to withstand hundreds of volts.
+! Quên điện trở của dây quấn. Nó đặt giới hạn trên cho Q. ||| Forgetting the resistance of the coil winding. It puts an upper limit on Q.
+
+# md_cos_phi | Công suất xoay chiều và hệ số công suất | AC power and the power factor | FA 7.2, 7.3
+. Động cơ, máy biến áp là tải có cuộn cảm. Dòng trễ pha nên một phần năng lượng đi tới tải rồi quay về nguồn trong mỗi chu kỳ mà không sinh công. ||| Motors and transformers are inductive loads. The current lags, so part of the energy travels to the load and back every cycle without doing work.
+. Công suất thực P (W) là phần sinh công. Công suất biểu kiến S (VA) là tích của áp và dòng hiệu dụng, quyết định cỡ dây dẫn. Tỉ số P/S là hệ số công suất cosφ. ||| Real power P (W) does the work. Apparent power S (VA) is the product of RMS voltage and current and decides the wire size. The ratio P/S is the power factor cosφ.
+. Mắc tụ song song với tải để tụ và cuộn cảm trao đổi năng lượng với nhau tại chỗ. Dòng trên đường dây giảm mà công suất thực không đổi. ||| A capacitor in parallel with the load lets the two exchange energy locally. The line current falls while the real power stays the same.
+= P = V·I·cosφ, S = V·I | V và I là giá trị hiệu dụng | V and I are RMS values
+= Q = √(S² − P²) | công suất phản kháng, đơn vị VAR | reactive power, in VAR
+= C = Q/(2πf·V²) | tụ bù để cosφ = 1 | capacitor that brings cosφ to 1
+* Tải 10 Ω nối tiếp 1 mH, nguồn 10 V đỉnh ở 1 kHz. |Z| = 11,81 Ω, I = 0,599 A hiệu dụng, P = 3,58 W, S = 4,23 VA, cosφ = 0,847. ||| A 10 Ω, 1 mH series load on a 10 V peak, 1 kHz source. |Z| = 11.81 Ω, I = 0.599 A RMS, P = 3.58 W, S = 4.23 VA, cosφ = 0.847.
+> Tăng C từ từ: dòng nguồn giảm tới mức thấp nhất rồi tăng trở lại. Công suất thực không đổi. ||| Raise C slowly: the source current falls to a minimum and then rises again. The real power does not change.
+> Cho C quá lớn: mạch thành tải dung, cosφ lại giảm. ||| Make C too large: the load becomes capacitive and cosφ falls again.
+! Tính tiền điện bằng S. Công tơ gia đình đo P; nhà máy có cosφ thấp thì bị phạt thêm. ||| Computing the bill from S. A household meter measures P; factories with a low cosφ pay a penalty.
+! Mắc tụ bù nối tiếp với tải. Khi đó điện áp trên tải thay đổi và có thể gây cộng hưởng. ||| Connecting the correction capacitor in series. That changes the load voltage and can cause resonance.
+
+# md_diode | Diode và LED | Diodes and LEDs | KS 3.1, 3.12.3
+. Diode cho dòng đi một chiều, từ anode sang cathode. Khi dẫn, điện áp trên nó gần như không đổi: khoảng 0,7 V với diode silic, 1,8 tới 3,3 V với LED tuỳ màu. ||| A diode lets current flow one way, from anode to cathode. When conducting its voltage is nearly constant: about 0.7 V for silicon, 1.8 to 3.3 V for LEDs depending on color.
+. Dòng tăng theo hàm mũ của điện áp, nên không được nối LED thẳng vào nguồn áp. Phải có điện trở hạn dòng. ||| The current grows exponentially with voltage, so an LED must never be connected straight to a voltage source. It needs a current-limiting resistor.
+. Điểm làm việc là giao điểm của đường đặc tuyến diode với đường tải của điện trở. ||| The operating point is where the diode curve crosses the resistor's load line.
+= I = (E − V_D)/R | coi V_D không đổi | taking V_D as constant
+= R = (E − V_D)/I | chọn điện trở cho dòng mong muốn | resistor for the wanted current
+= I = I_S·(e^{V/(n·V_T)} − 1) | đặc tuyến thật | the actual curve
+* LED đỏ V_D = 2 V, nguồn 5 V, muốn 15 mA: R = (5 − 2)/0,015 = 200 Ω, chọn 220 Ω thì I = 13,6 mA. Điện trở toả 41 mW. ||| Red LED with V_D = 2 V, a 5 V supply, 15 mA wanted: R = (5 − 2)/0.015 = 200 Ω; with 220 Ω, I = 13.6 mA. The resistor dissipates 41 mW.
+> Đổi nguồn từ 5 V lên 9 V: áp trên LED gần như không đổi, phần tăng thêm nằm hết trên điện trở. ||| Change the supply from 5 V to 9 V: the LED voltage barely moves and the extra lands on the resistor.
+> Chọn diode silic: đường cong dời sang trái, về khoảng 0,7 V. ||| Choose the silicon diode: the curve moves left to about 0.7 V.
+! Mắc nhiều LED song song chung một điện trở. LED có V_D thấp nhất sẽ giành gần hết dòng. ||| Sharing one resistor among parallel LEDs. The LED with the lowest V_D takes almost all the current.
+! Cắm ngược LED rồi tăng điện áp. LED chỉ chịu được vài vôn ngược. ||| Reversing an LED and raising the voltage. LEDs withstand only a few volts in reverse.
+
+# md_chinh_luu | Chỉnh lưu và tụ lọc | Rectifiers and smoothing | KS 3.4
+. Chỉnh lưu biến điện xoay chiều thành một chiều. Một diode chỉ dùng nửa chu kỳ; cầu bốn diode lật nửa âm lên nên dùng được cả hai nửa. ||| A rectifier turns ac into dc. One diode uses only half of each cycle; a four-diode bridge flips the negative half and uses both.
+. Tụ lọc nạp ở đỉnh rồi nuôi tải giữa hai đỉnh. Tải kéo dòng càng lớn thì điện áp tụt càng nhiều trước khi được nạp lại: đó là độ gợn. ||| The smoothing capacitor charges at the peaks and feeds the load between them. The more current the load draws, the further the voltage falls before the next peak: this is the ripple.
+. Trong cầu, dòng luôn đi qua hai diode nên mất khoảng 1,4 V. ||| In a bridge the current always passes two diodes, so about 1.4 V is lost.
+= V_{đỉnh} ≈ V_p − n·0,7 V | n = 1 với một diode, n = 2 với cầu | n = 1 for one diode, n = 2 for a bridge
+= ΔV ≈ I/(f_g·C) | f_g = f với một diode, 2f với cầu | f_g = f for one diode, 2f for a bridge
+* Nguồn 12 V đỉnh 50 Hz qua cầu, tải 1 kΩ, C = 100 µF. V ≈ 10,6 V, I ≈ 10,6 mA, ΔV ≈ 0,0106/(100·10⁻⁴) = 1,06 V. Muốn gợn 0,1 V cần khoảng 1000 µF. ||| A 12 V peak, 50 Hz source through a bridge, 1 kΩ load, C = 100 µF. V ≈ 10.6 V, I ≈ 10.6 mA, ΔV ≈ 0.0106/(100·10⁻⁴) = 1.06 V. For 0.1 V of ripple about 1000 µF is needed.
+> Đổi giữa một diode và cầu: gợn giảm khoảng một nửa, còn đỉnh thấp đi 0,7 V. ||| Switch between one diode and the bridge: the ripple roughly halves and the peak drops by 0.7 V.
+> Giảm C xuống nhỏ nhất để thấy dạng sóng chỉnh lưu chưa lọc. ||| Bring C to its minimum to see the unfiltered rectified wave.
+! Lấy số vôn ghi trên biến áp làm điện áp đỉnh. Biến áp 12 V cho đỉnh 17 V, tụ 16 V sẽ hỏng. ||| Taking the transformer's rated voltage as the peak. A 12 V transformer peaks at 17 V, and a 16 V capacitor will fail.
+! Mắc ngược tụ hoá. Tụ có thể nổ. ||| Fitting an electrolytic capacitor backward. It can burst.
+
+# md_bjt | Transistor làm công tắc | The transistor as a switch | KS 4.2
+. Chân vi điều khiển chỉ cấp được vài chục miliampe. Transistor npn cho phép dòng nhỏ vào cực gốc đóng cắt một dòng lớn hơn nhiều qua cực góp. ||| A microcontroller pin supplies only a few tens of milliamperes. An npn transistor lets a small base current switch a much larger collector current.
+. Tắt: không có dòng gốc, transistor như công tắc hở. Mở hẳn (bão hoà): V_CE chỉ còn khoảng 0,1 tới 0,2 V, dòng do tải quyết định. ||| Off: no base current, and the transistor is an open switch. Fully on (saturated): V_CE is only about 0.1 to 0.2 V and the load sets the current.
+. Ở giữa hai trạng thái, transistor vừa có điện áp vừa có dòng nên nóng lên. Khi làm công tắc phải cấp dư dòng gốc để chắc chắn bão hoà. ||| In between, the transistor has both voltage and current and heats up. As a switch it needs extra base current to be sure of saturation.
+= I_B = (V_{in} − 0,7)/R_B | dòng gốc | base current
+= I_{C,sat} = V_CC/R_L | dòng tải khi mở hẳn | load current when fully on
+= β·I_B > I_{C,sat} | điều kiện bão hoà, thường lấy dư 2 tới 10 lần | saturation condition, usually with a margin of 2 to 10
+* V_CC = 12 V, tải 220 Ω, β = 100, điều khiển 5 V qua 4,7 kΩ. I_B = 4,3/4700 = 0,915 mA; β·I_B = 91,5 mA, lớn hơn 12/220 = 54,5 mA nên bão hoà. ||| V_CC = 12 V, a 220 Ω load, β = 100, driven by 5 V through 4.7 kΩ. I_B = 4.3/4700 = 0.915 mA; β·I_B = 91.5 mA, more than 12/220 = 54.5 mA, so it saturates.
+> Tăng R_B quá 7,9 kΩ: V_CE tăng dần và transistor bắt đầu nóng. ||| Raise R_B past 7.9 kΩ: V_CE climbs and the transistor starts to heat up.
+> Hạ V_in xuống dưới 0,5 V: dòng tải về 0. ||| Bring V_in below 0.5 V: the load current goes to zero.
+! Bỏ điện trở cực gốc. Mối nối B–E là một diode, nối thẳng 5 V sẽ hỏng cả transistor lẫn chân điều khiển. ||| Leaving out the base resistor. The B–E junction is a diode, and 5 V straight across it destroys both the transistor and the driving pin.
+! Tính với β ghi lớn nhất trong tài liệu. Hãy dùng giá trị nhỏ nhất rồi lấy dư. ||| Calculating with the largest β in the datasheet. Use the smallest one and add a margin.

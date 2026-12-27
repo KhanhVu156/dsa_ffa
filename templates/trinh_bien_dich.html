@@ -48,8 +48,9 @@ print("Hello,", ten)
       <p class="mt-8 max-w-[72ch] leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Muốn có đề và được chấm? Sang") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('danh_sach_bai_tap') }}">{{ t("Bài tập lập trình") }}</a>. {{ t("Muốn cài trên máy? Xem") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('cai_dat') }}">{{ t("Hướng dẫn cài đặt IDE và môi trường") }}</a>.</p>
     </main>
     {% include "_chan_trang.html" %}
-    {% for tep in ('to_mau', 'cham_bai', 'xem_thuat_toan', 'bien_dich', 'chon') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% for tep in ('to_mau', 'cham_bai', 'xem_thuat_toan', 'bien_dich') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
     {% endfor %}
+    <script src="{{ url_for('static', filename='js/chon.js') }}"></script>
     <script nonce="{{ g.nonce }}">
       trangBienDich({
         urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js', _anchor='sqlite3'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},

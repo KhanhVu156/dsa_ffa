@@ -27,6 +27,14 @@ LO_TRINH = {
         ("Quy hoạch động", "fibonacci doi_tien lis edit tt_bac_hong tt_it_xu tt_dem_cach_doi tt_tang_dai tt_sua_chinh_ta tt_chia_deu"),
         ("Thiết kế và độ phức tạp thực tế", "cache da_luong kt_cache tt_ngan_xep_min tt_so_phong"),
     ]),
+    "lap-trinh-vien": ("Công cụ của lập trình viên", "Đã viết được chương trình nhỏ, muốn dùng thành thạo SQL, Git, Docker và hiểu hệ điều hành bên dưới.", [
+        ("Hỏi dữ liệu bằng SQL", "sql_chon sq_top3 sql_null sq_chua_diem sql_nhom sq_tb_lop sq_xoa_trung sql_noi sq_khong_don sq_tong_khach"),
+        ("SQL nâng cao và chỉ mục", "sql_cua_so sq_dau_lop sq_cong_don sql_de_quy sq_cap_duoi sql_chuan_hoa sq_tach_bang sql_chi_muc sql_ghep_cot sq_chi_muc sql_phuc_hoi sq_chuyen_tien sql_co_lap sq_sua_mat"),
+        ("Git mỗi ngày", "git_ba_vung gi_quen_tep git_doi_tuong git_kho gi_nhanh_moi gi_hoan_tac_chung git_tron gi_gop git_rebase gi_lich_su_thang gi_nhat_commit git_rac gi_cuu_commit"),
+        ("Tiến trình, CPU và bộ nhớ", "hdh_fork os_fork hdh_lap_lich os_round_robin hdh_mlfq os_uu_tien hdh_bang_trang os_dich_trang hdh_thay_trang os_dong_ho"),
+        ("Chạy song song an toàn", "hdh_tranh_chap os_tranh_chap hdh_semaphore os_bo_dem hdh_be_tac os_be_tac"),
+        ("Đóng gói bằng Docker", "dk_lop dc_don_rac dk_bo_dem dc_python dk_nhieu_tang dc_go dk_bo_qua dc_bo_qua dk_mang dc_cong dk_compose dc_compose dk_gioi_han dc_quyen"),
+    ]),
     "an-toan-thong-tin": ("An toàn thông tin", "Muốn hiểu cách hệ thống bị tấn công trong phòng thí nghiệm và cách bảo vệ nó.", [
         ("Nền tảng Linux và Python", "py_chuoi py_tu_dien py_tep hk_lenh hk_duong_dan hk_quyen hk_tien_trinh"),
         ("Mạng máy tính", "hk_mang_con hk_tcp hk_goi_ip hk_dns hk_arp hk_tuong_lua hk_quet_cong ctf_goi_tin"),
@@ -35,6 +43,14 @@ LO_TRINH = {
         ("Tấn công nâng cao", "ce_chuoi ce_cvss ce_sql_mu ctf_tim_hang ce_ssrf ctf_ssrf va_ssrf ce_tran ce_giau ctf_anh"),
         ("Phát hiện và ứng phó", "hk_nhat_ky ctf_nhat_ky hk_beacon ctf_beacon hk_toan_ven hk_phap_y ce_yara ce_syn"),
         ("Rủi ro mới 2025–2026", "hm_loi ctf_hong_mo hm_goi ctf_goi_trao hm_mat_khau hm_passkey ctf_phien_trom hm_oauth ctf_oauth hm_tro_ly ctf_tro_ly hm_uy_quyen hm_luong_tu"),
+    ]),
+    "mach-dien": ("Nhập môn mạch điện", "Chưa học mạch điện bao giờ. Đi từ định luật Ohm tới bộ nguồn chỉnh lưu và transistor đóng cắt.", [
+        ("Điện áp, dòng điện, điện trở", "md_ohm ib_ohm md_noi_tiep ib_chia_ap md_song_song ib_chia_dong md_hon_hop ib_hon_hop"),
+        ("Giải mạch có nhiều nhánh", "md_kirchhoff ib_kirchhoff md_nut ib_nut md_vong ib_vong md_chong_chat ib_chong_chat"),
+        ("Mạch tương đương và đo đạc", "md_thevenin ib_thevenin md_cong_suat ib_cong_suat md_cau ib_cau md_do ib_do"),
+        ("Tụ điện và cuộn cảm", "md_rc ib_rc md_rl ib_rl md_rlc ib_rlc"),
+        ("Dòng xoay chiều", "md_xoay_chieu ib_tro_khang md_cong_huong ib_cong_huong md_cos_phi ib_cos_phi"),
+        ("Diode và transistor", "md_diode ib_led md_chinh_luu ib_chinh_luu md_bjt ib_bjt_ck"),
     ]),
     "mach-so": ("Mạch số", "Bắt đầu từ cổng logic, qua máy trạng thái và bộ nhớ, tới bộ chuyển đổi tương tự sang số.", [
         ("Bit và cổng logic", "kt_bu_hai ic_cong ic_demorgan ib_rut_gon ib_dao_ham"),
@@ -99,4 +115,8 @@ CAN_HOC = {k: v.split() for k, v in {
     "ce_kieu_quet": "hk_quet_cong", "ce_he": "hk_goi_ip", "ce_syn": "hk_tcp", "ce_manh": "hk_goi_ip", "ce_vung": "hk_dns", "ce_mac": "hk_arp", "ce_cau_vong": "hk_bam", "ce_ma_phien": "hk_phien",
     "ce_sql_mu": "hk_sql", "ce_dh": "luy_thua_mod", "ce_tran": "c_mang",
     "hm_goi": "hk_toan_ven edit", "hm_mat_khau": "hk_do_manh", "hm_passkey": "hm_mat_khau", "hm_oauth": "hk_phien hk_bam", "hm_uy_quyen": "hm_tro_ly", "hm_luong_tu": "hk_rsa ce_dh",
+    "sql_null": "sql_chon", "sql_nhom": "sql_chon", "sql_noi": "sql_chon", "sql_cua_so": "sql_nhom", "sql_de_quy": "sql_noi", "sql_chuan_hoa": "sql_noi", "sql_chi_muc": "sql_chon tim_kiem", "sql_ghep_cot": "sql_chi_muc", "sql_co_lap": "sql_phuc_hoi",
+    "git_doi_tuong": "git_ba_vung", "git_kho": "git_ba_vung", "git_to_tien": "git_kho", "git_rebase": "git_kho", "git_bisect": "git_kho tim_kiem", "git_rac": "git_kho", "git_day_len": "git_to_tien", "git_so_sanh": "lcs", "git_tron": "git_kho",
+    "dk_bo_dem": "dk_lop", "dk_nhieu_tang": "dk_lop", "dk_bo_qua": "dk_bo_dem", "dk_compose": "dk_mang",
+    "hdh_lap_lich": "hdh_fork", "hdh_mlfq": "hdh_lap_lich", "hdh_eevdf": "hdh_lap_lich", "hdh_thay_trang": "hdh_bang_trang", "hdh_tranh_chap": "hdh_fork", "hdh_semaphore": "hdh_tranh_chap", "hdh_be_tac": "hdh_tranh_chap",
 }.items()}

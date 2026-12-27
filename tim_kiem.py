@@ -19,6 +19,9 @@ TRANG = [(them(vi, en), them("Trang", "Page"), trang, {}, khoa) for vi, en, tran
     ("Tiếng Anh cho kĩ sư", "English for engineers", "danh_sach_tieng_anh", "tu vung vocabulary"),
     ("Lộ trình học", "Learning paths", "danh_sach_lo_trinh", "roadmap"),
     ("Hướng dẫn cài đặt IDE và môi trường", "IDE and environment setup guide", "cai_dat", "vs code vscode python gcc msys2 stm32 esp-idf install windows ubuntu macos"),
+    ("Trình biên dịch", "Compiler", "trinh_bien_dich", "online compiler run code chay ma python c c++ sql"),
+    ("Xem thuật toán chạy", "Algorithm visualizer", "xem_thuat_toan", "visualizer mo phong tung buoc trace debug"),
+    ("Dựng mạch điện", "Circuit builder", "dung_mach", "circuit simulator mo phong ve mach linh kien noi day"),
     ("Tài liệu tham khảo", "References", "tai_lieu", "sach book pdf nguon"))]
 TRANG += [(ten, "Lộ trình", "trang_lo_trinh", {"ma": ma}, "") for ma, (ten, _, _) in LO_TRINH.items()]
 

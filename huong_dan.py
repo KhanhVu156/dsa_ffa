@@ -284,6 +284,10 @@ SACH = {
         "NQ": ("NIST IR 8547: Transition to Post-Quantum Cryptography Standards", "NIST", "2026"),
     },
     "Vi mạch và điện tử": {
+        "FD": ("DC Electrical Circuit Analysis: A Practical Approach 1.0.14", "James M. Fiore", "2025"),
+        "FA": ("AC Electrical Circuit Analysis: A Practical Approach 1.1.13", "James M. Fiore", "2025"),
+        "KD": ("Lessons In Electric Circuits, Volume I: DC, 5th ed.", "Tony R. Kuphaldt", "2021"),
+        "KS": ("Lessons In Electric Circuits, Volume III: Semiconductors, 5th ed.", "Tony R. Kuphaldt", "2021"),
         "RL": ("Fundamentals of Logic Design", "Charles H. Roth, Larry L. Kinney", ""),
         "FR": ("Design with Operational Amplifiers and Analog Integrated Circuits", "Sergio Franco", ""),
         "RZ": ("Design of Analog CMOS Integrated Circuits", "Behzad Razavi", ""),
@@ -295,6 +299,8 @@ SACH = {
 
 # sách và chuẩn đọc miễn phí trên mạng
 DOC_TAI = {
+    "FD": "https://www2.mvcc.edu/users/faculty/jfiore/freebooks.html", "FA": "https://www2.mvcc.edu/users/faculty/jfiore/freebooks.html",
+    "KD": "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/index.html", "KS": "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/index.html",
     "OW": "https://top10.owasp.org/2025/", "OA": "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/",
     "NI": "https://pages.nist.gov/800-63-4/sp800-63b.html", "RF": "https://www.rfc-editor.org/rfc/rfc9700.html", "NQ": "https://csrc.nist.gov/pubs/ir/8547/final",
     "PG": "https://www.postgresql.org/docs/19/", "SQ": "https://www.sqlite.org/docs.html", "UL": "https://use-the-index-luke.com/",

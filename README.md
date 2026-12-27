@@ -2,9 +2,9 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Ba mảng: **IT**, **An ninh mạng** và **Electrical Engineering**. Gồm **250 bài học có mã**: 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **213 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần vi mạch có **107 bài** mô phỏng bằng mạch điện (không phải mã) và **106 bài tập** tính mạch. Có thêm **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Ba mảng: **IT**, **An ninh mạng** và **Electrical Engineering**. Gồm **290 bài học có mã**: 40 bài về **SQL, Git, Docker và hệ điều hành**, 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **254 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần điện tử có **128 bài** (từ nhập môn mạch điện tới vi mạch) mô phỏng bằng mạch điện (không phải mã) và **126 bài tập** tính mạch. Có thêm **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://chinh-hop-app.onrender.com/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://dsa-ffa.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-Web%20Framework-lightgrey)](https://flask.palletsprojects.com/)
 [![Redis](https://img.shields.io/badge/Redis-Cloud%20Caching-red)](https://redis.io/)
@@ -22,7 +22,7 @@
 - **Tên dự án:** IT - Electrical Engineering FFA
 - **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3 (có ràng buộc và nhảy thẳng tới dãy thứ m); địa chỉ cũ `/chinh-hop` tự chuyển sang bài đó.
 - **Hướng dẫn cài đặt IDE và môi trường (`/cai-dat`):** hướng dẫn cho Windows, Ubuntu và macOS: VS Code, extension, MSYS2/GCC/Clang, Python, Miniconda, STM32 và ESP-IDF; mỗi lệnh có nút chép. **Tài liệu tham khảo (`/tai-lieu`):** tên đầy đủ của các sách viết tắt và những bài học dùng từng sách.
-- **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); Python nâng cao theo Python Crash Course, bản 3 (**PC**) và Serious Python (**SP**); C++ hiện đại theo A Tour of C++, bản 2 (**TC**) và Effective Modern C++ (**EM**); kiến trúc máy tính theo Patterson & Hennessy (**PH**) và Patt & Patel (**PP**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
+- **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần SQL, Git, Docker, hệ điều hành theo tài liệu chính thức của PostgreSQL 19, SQLite, Git, Docker và OSTEP 1.10; nhập môn mạch điện theo James Fiore (DC 1.0.14, AC 1.1.13) và Tony Kuphaldt (bản 5). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); Python nâng cao theo Python Crash Course, bản 3 (**PC**) và Serious Python (**SP**); C++ hiện đại theo A Tour of C++, bản 2 (**TC**) và Effective Modern C++ (**EM**); kiến trúc máy tính theo Patterson & Hennessy (**PH**) và Patt & Patel (**PP**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
 
 ### 2. Môi trường
 
@@ -64,7 +64,7 @@
 
 Đây là ứng dụng web giúp sinh viên **học IT, an ninh mạng và điện tử bằng cách tự chạy thử**, được xây dựng bằng Flask. Mỗi bài học có mã đi từ ý tưởng, mã giả đến mã nguồn. Người học nhập dữ liệu của mình, xem kết quả, rồi theo dõi **từng dòng mã Python đang chạy** cùng giá trị các biến và mô hình 2D của dữ liệu.
 
-Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 250 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
+Mô phỏng được ghi lại từ chính lần chạy thật của mã Python hiển thị trên trang. Nhờ vậy cả 290 bài dùng chung một bộ mô phỏng, và đổi dữ liệu là các bước đổi theo.
 
 ---
 
@@ -105,8 +105,8 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 - Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
 - Trang chủ có nút **Học tiếp bài gần nhất**.
-- **Học thử:** Khách học được cả 250 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
-- **Lộ trình (`/lo-trinh`):** 7 lộ trình trong ba phần: IT (Người mới, Thi cuối kỳ INT1306, Phỏng vấn), An ninh mạng (An toàn thông tin), Electrical Engineering (Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
+- **Học thử:** Khách học được cả 290 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
+- **Lộ trình (`/lo-trinh`):** 9 lộ trình trong ba phần: IT (Người mới, Thi cuối kỳ INT1306, Phỏng vấn, Công cụ của lập trình viên), An ninh mạng (An toàn thông tin), Electrical Engineering (Nhập môn mạch điện, Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
 - **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chỉ xoá khi Brevo xác nhận thư báo trước **đã tới hộp thư**; không tới được (gõ sai email) thì giữ tới 180 ngày.
 - **Xác minh email:** đăng ký xong nhận liên kết xác minh. Chưa xác minh thì trang nào cũng hiện dòng nhắc, sửa được email ở `/tai-khoan`.
 - **Đăng nhập bằng Google** (tuỳ chọn, cần khoá OAuth).
@@ -119,10 +119,13 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Quên mật khẩu:** Gửi liên kết đặt lại qua email, dùng một lần, hết hạn sau 1 giờ. Mỗi email và mỗi địa chỉ IP xin được tối đa 5 lần một ngày. Đổi mật khẩu xong thì mọi thiết bị cũ bị đăng xuất.
 - **Lịch học:** Trang `/lich-hoc` đặt tối đa 14 buổi lặp lại hằng tuần (giờ Việt Nam), chọn nội dung và nhắc trước 10 phút tới 1 ngày. Email nhắc kèm bài kế tiếp chưa học. Phải bấm xác nhận trong email một lần thì mới được nhắc; mỗi email nhắc có liên kết tắt.
 
-### 6. Electrical Engineering và tiếng Anh
+### 6. Electrical Engineering, công cụ và tiếng Anh
 
-- **Vi mạch (`/electrical-engineering`):** 107 bài về mạch số, Verilog, op-amp, CMOS tương tự, transistor lưỡng cực, đáp ứng tần số, hồi tiếp và nhiễu. Người học bấm công tắc, đổi điện trở, tụ điện, transistor rồi xem dòng điện chạy, số đo và đồ thị đổi theo. Mọi phép tính nằm ở `static/js/mach.js`.
-- **Bài tập tính mạch:** 106 bài, số liệu ngẫu nhiên; có lời giải từng bước và mạch dựng đúng số của đề để kiểm lại.
+- **Tìm kiếm:** ô tìm kiếm ở đầu mọi trang (phím `/` hoặc `Ctrl + K`), gõ có dấu hay không dấu, tiếng Việt hay tiếng Anh đều ra. Mã ở `tim_kiem.py`.
+- **Trình biên dịch (`/trinh-bien-dich`):** viết và chạy Python, C, C++, SQL. **Xem thuật toán chạy (`/xem-thuat-toan`):** dán mã Python, xem từng dòng kèm hình vẽ dữ liệu. Mã của người học chỉ chạy trong trình duyệt, không gửi lên máy chủ.
+- **Dựng mạch điện (`/dung-mach`):** đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện, điện áp; chép liên kết để chia sẻ mạch.
+- **Vi mạch (`/electrical-engineering`):** 128 bài về nhập môn mạch điện, mạch số, Verilog, op-amp, CMOS tương tự, transistor lưỡng cực, đáp ứng tần số, hồi tiếp và nhiễu. Người học bấm công tắc, đổi điện trở, tụ điện, transistor rồi xem dòng điện chạy, số đo và đồ thị đổi theo. Mọi phép tính nằm ở `static/js/mach.js`.
+- **Bài tập tính mạch:** 126 bài, số liệu ngẫu nhiên; có lời giải từng bước và mạch dựng đúng số của đề để kiểm lại.
 - **Tiếng Anh cho kĩ sư (`/tieng-anh`):** 12 bài đọc kèm thuật ngữ, phát âm bằng giọng đọc của trình duyệt, bài chọn từ và điền từ.
 
 ### 7. Kiểm tra tính đúng đắn (Validation)
@@ -149,7 +152,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 ### 10. Danh sách bài học
 
-Gói `thuat_toan/` cài đặt **250 bài**: 62 bài lập trình Python, C và C++, 15 bài kiến trúc máy tính, 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN), và 61 bài **Hacking** về Linux, mạng và bảo mật (hoàn toàn mô phỏng trong bộ nhớ, không có mã tấn công chạy thật).
+Gói `thuat_toan/` cài đặt **290 bài**: 40 bài SQL, Git, Docker và hệ điều hành, 62 bài lập trình Python, C và C++, 15 bài kiến trúc máy tính, 112 bài bám theo **toàn bộ 7 chương giáo trình INT1306** (GT: nội dung chính, ví dụ, bài thực hành và bài tập cuối chương) cùng các chương của **Algorithms Notes for Professionals** (AN), và 61 bài **Hacking** về Linux, mạng và bảo mật (hoàn toàn mô phỏng trong bộ nhớ, không có mã tấn công chạy thật).
 
 | Phần | Mô-đun | Nội dung chính | Số liệu đối chiếu (đã kiểm thử) |
 | --- | --- | --- | --- |
@@ -215,7 +218,7 @@ chinh_hop_app/
 │       ├── cham_bai.js         # So output, chấm bài tập, lịch sử chấm
 │       ├── chon.js             # Ô chọn tự vẽ thay cho <select>
 │       ├── tien_trinh.js       # Lưu tiến trình học trong trình duyệt
-│       ├── mach.js, mach_ve.js, mach_bai.js  # Tính mạch điện, vẽ linh kiện, 107 mạch của phần vi mạch
+│       ├── mach.js, mach_ve.js, mach_bai.js  # Tính mạch điện, vẽ linh kiện, mạch của 128 bài
 │       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
 ├── templates/
 │   ├── _dau_html.html          # <head> dùng chung
@@ -230,9 +233,9 @@ chinh_hop_app/
 │   └── thuat_toan.html         # Trang bài học (mô phỏng, kiểm tra, luyện tập)
 ├── huong_dan.py                # Nội dung trang Cài đặt và Tài liệu tham khảo
 ├── mon.py                      # Ba môn: IT, An ninh mạng, Electrical Engineering
-├── mach_ic/                    # 107 bài vi mạch, 106 bài tập tính mạch
+├── mach_ic/                    # 128 bài mạch điện, 126 bài tập tính mạch
 ├── tieng_anh_ky_su.py          # 12 bài tiếng Anh cho kĩ sư
-├── thuat_toan/                 # Gói 250 bài học
+├── thuat_toan/                 # Gói 290 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
 │   ├── ma_gia.py               # Mã giả của từng bài
@@ -248,7 +251,7 @@ chinh_hop_app/
 │   ├── bai_tap.py              # 137 bài tập nhập môn: đề, lời giải mẫu, bộ sinh test
 │   ├── bai_tap_tt.py           # 70 bài theo từng thuật toán, 6 bài vá lỗ hổng
 │   ├── ctf.py                  # 21 thử thách CTF giả lập trong bộ nhớ
-│   ├── lo_trinh.py             # 7 lộ trình học, bài nên học trước
+│   ├── lo_trinh.py             # 9 lộ trình học, bài nên học trước
 │   ├── ch0_python.py, ch0_nhap_mon.py  # Nhập môn Python và C
 │   ├── ch0_python_nc.py, ch0_cpp.py    # Python nâng cao và C++ hiện đại
 │   ├── kien_truc.py            # Kiến trúc máy tính
@@ -356,7 +359,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (250 bài học có mã, 107 bài vi mạch, 213 bài tập viết mã, 106 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (290 bài học có mã, 128 bài mạch điện, 254 bài tập viết mã, 126 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q
@@ -422,7 +425,7 @@ Với các API ở mục 1–3, khoá không tồn tại trả về `404`, tham 
 
 ## 🚢 Triển khai Online (Live Demo)
 
-👉 **<https://chinh-hop-app.onrender.com/>**
+👉 **<https://dsa-ffa.onrender.com/>**
 
 ### Bật tài khoản trên Render miễn phí
 

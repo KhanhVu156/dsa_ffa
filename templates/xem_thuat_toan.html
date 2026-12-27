@@ -68,8 +68,9 @@
       <p class="mt-8 max-w-[72ch] leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Muốn học theo bài có giảng giải và kiểm tra tính đúng? Mở") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('trang_mon', ma='it') }}">{{ t("các bài thuật toán") }}</a>.</p>
     </main>
     {% include "_chan_trang.html" %}
-    {% for tep in ('to_mau', 'cham_bai', 'mo_hinh', 'xem_thuat_toan', 'chon') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% for tep in ('to_mau', 'cham_bai', 'mo_hinh', 'xem_thuat_toan') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
     {% endfor %}
+    <script src="{{ url_for('static', filename='js/chon.js') }}"></script>
     <script nonce="{{ g.nonce }}">
       trangXem({
         khoa: "xem-thuat-toan",

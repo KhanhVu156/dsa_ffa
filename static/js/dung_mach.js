@@ -325,6 +325,7 @@ const dungMach = (() => {
 
     // ---------- Khởi động ----------
     const nap = (vb) => { try { thay(vb); return ds.length > 0; } catch { return false; } };
+    addEventListener("hashchange", () => location.reload());      // dán liên kết của mạch khác vào đúng thẻ đang mở
     const tuLink = () => { try { return location.hash.startsWith("#m=") ? decodeURIComponent(location.hash.slice(3)).slice(0, 8000) : ""; } catch { return ""; } };
     let luu = ""; try { luu = localStorage.getItem(KHOA) ?? ""; } catch {}
     const lk = tuLink();

@@ -28,7 +28,7 @@
   <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:flex-nowrap">
     <a href="{{ url_for('index') }}" class="mr-auto flex min-w-0 items-center gap-3 lg:mr-2" aria-label="{{ ten_trang }}">
       <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-900 font-mono text-xs font-semibold text-brand-500 dark:bg-white dark:text-slate-900">{ }</span>
-      <span class="truncate text-[15px] leading-tight font-semibold text-slate-900 lg:hidden min-[1400px]:inline dark:text-white">{{ ten_trang }}</span>
+      <span class="truncate text-[15px] max-[359px]:hidden leading-tight font-semibold text-slate-900 lg:hidden min-[1400px]:inline dark:text-white">{{ ten_trang }}</span>
     </a>
     <button type="button" id="mo-menu" class="btn-control min-h-9 px-4 py-1.5 lg:hidden" aria-expanded="false" aria-controls="menu">{{ t("Menu") }}</button>
     <form action="{{ url_for('trang_tim') }}" role="search" class="o-tim order-3 w-full lg:order-2 lg:ml-auto lg:w-auto lg:max-w-sm lg:min-w-40 lg:flex-1">

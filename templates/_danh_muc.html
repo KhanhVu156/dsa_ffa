@@ -7,10 +7,12 @@
           <button type="button" id="mo-danh-muc" class="btn-control ml-auto min-h-9 px-4 py-1.5 lg:hidden" aria-expanded="false" aria-controls="danh-muc">{{ t("Chọn bài khác") }}</button>
         </div>
         <nav id="danh-muc" class="mt-3 space-y-1.5 lg:mt-0">
-          {% for ten, dm in chuong %}
+          {% for ten_nhom, cac_chuong in nhom_chuong[ma_mon] %}
+          <h3 class="px-2 pt-3 text-xs font-semibold text-slate-500 first:pt-0 dark:text-slate-400">{{ t(ten_nhom) }}</h3>
+          {% for ten, dm in cac_chuong %}
           <details class="group" {% if ten == ten_chuong %}open{% endif %}>
             <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[13px] font-semibold text-slate-900 select-none hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800/70">
-              <span>{{ t(ten) }}</span>
+              <span>{{ ten_ngan(ten) }}</span>
               <span class="flex items-center gap-2">
                 <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400" data-bai="{{ dm|join(' ') }}">{{ dm|length }}</span>
                 <span class="text-slate-400 transition-transform group-open:rotate-90">›</span>
@@ -27,6 +29,7 @@
               {% endfor %}
             </div>
           </details>
+          {% endfor %}
           {% endfor %}
         </nav>
         <p class="mt-4 border-t border-slate-200 pt-3 text-xs dark:border-slate-800"><a class="text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('tai_lieu') }}">{{ t("Viết tắt tên sách") }}</a></p>

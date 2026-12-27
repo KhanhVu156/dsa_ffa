@@ -10,7 +10,7 @@ from thuat_toan.dich import them
 
 _LOAI = {".": "y", "=": "cong_thuc", "*": "vi_du", ">": "thu", "!": "sai"}
 # chỉ số dưới bằng tiếng Việt trong công thức
-_NHAN = {"ra": "out", "vào": "in", "ra1": "out1", "ra2": "out2", "kín": "closed", "kích": "trig", "tệ nhất": "worst", "đọc": "read", "lên": "rise", "xuống": "fall", "tốt nhất": "opt"}
+_NHAN = {"ra": "out", "vào": "in", "ra1": "out1", "ra2": "out2", "kín": "closed", "kích": "trig", "tệ nhất": "worst", "đọc": "read", "đo": "meas", "đỉnh": "peak", "lên": "rise", "xuống": "fall", "tốt nhất": "opt"}
 
 
 def _doc(tep):
@@ -34,7 +34,8 @@ def _doc(tep):
 
 
 # tên chương -> {khoá: bài}
-CHUONG_IC = {them("Mạch số", "Digital circuits"): _doc("so.txt"),
+CHUONG_IC = {them("Nhập môn mạch điện", "Introduction to electric circuits"): _doc("nhap_mon.txt"),
+             them("Mạch số", "Digital circuits"): _doc("so.txt"),
              them("Mạch số thực tế: định thời, bộ nhớ, ADC", "Digital circuits in practice: timing, memory, ADCs"): _doc("so_thuc.txt"),
              them("Verilog và khối số thông dụng", "Verilog and common digital blocks"): _doc("verilog.txt"),
              them("Op-amp và mạch tương tự", "Op amps and analog circuits"): _doc("tuong_tu.txt"),
@@ -47,7 +48,9 @@ CHUONG_IC = {them("Mạch số", "Digital circuits"): _doc("so.txt"),
 BAI_IC = {k: b for ds in CHUONG_IC.values() for k, b in ds.items()}
 # công thức có chữ Việt trong chính nó
 for _vi, _en in (("số chữ của một nhóm = 4 − log₂(số ô)", "literals in a group = 4 − log₂(cells)"), ("t ≈ n · t_nhớ", "t ≈ n · t_carry"), ("số trạng thái = 2n", "number of states = 2n"), ("số tổ hợp = 2^{n}", "combinations = 2^{n}"),
-                 ("vo = vi khi vi > 0; vo = 0 khi vi < 0", "vo = vi for vi > 0; vo = 0 for vi < 0"), ("sụt áp hiệu dụng = V_D/a", "effective drop = V_D/a")):
+                 ("vo = vi khi vi > 0; vo = 0 khi vi < 0", "vo = vi for vi > 0; vo = 0 for vi < 0"), ("sụt áp hiệu dụng = V_D/a", "effective drop = V_D/a"),
+                 ("sai số = −R_th/(R_th + R_m)", "error = −R_th/(R_th + R_m)"), ("vọt lố = e^{−πζ/√(1 − ζ²)}", "overshoot = e^{−πζ/√(1 − ζ²)}"),
+                 ("R_{tđ} = R1 + R_b", "R_{eq} = R1 + R_b")):
     them(_vi, _en)
 
 _DUOI = re.compile(r"(?<=[A-Za-zβγΔτλμωθΦ′)\]|])_(?:\{([^{}]+)\}|(\d+|[^\W\d_²³]+\d*))")

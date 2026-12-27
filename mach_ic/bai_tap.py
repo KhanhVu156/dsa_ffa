@@ -1312,6 +1312,201 @@ def _(rs, it):
             "giai": [(f"{it} mA·{rs} Ω = {g(v)} V, {'vượt' if v >= 0.7 else 'chưa tới'} 0.7 V. R_sub tối đa = 0.7 V/{it} mA = {g(700 / it)} Ω.", f"{it} mA·{rs} Ω = {g(v)} V, {'above' if v >= 0.7 else 'below'} 0.7 V. Largest R_sub = 0.7 V/{it} mA = {g(700 / it)} Ω.")], "ts": {"rs": rs, "rw": 1000, "it": it / 1e3}}
 
 
+# ==================== Nhập môn mạch điện ====================
+def ss(*r):
+    return 1 / sum(1 / x for x in r)
+
+
+@bai("ib_ohm", "Chọn điện trở theo dòng và công suất", "Pick a resistor for current and power", DE, "md_ohm", "md_ohm", V=[3.3, 5, 9, 12, 24], I=[0.005, 0.01, 0.02, 0.05])
+def _(V, I):
+    R, P = V / I, V * I
+    return {"de": (f"Nguồn {V} V cần đẩy {g(I, 'A')} qua một điện trở.", f"A {V} V source must push {g(I, 'A')} through a resistor."),
+            "hoi": [so(("Điện trở cần dùng", "Resistance needed"), R, "Ω"), so(("Công suất toả ra", "Power dissipated"), P * 1e3, "mW"), chon(("Điện trở loại 1/4 W có chịu được không?", "Can a 1/4 W resistor take it?"), int(P <= 0.25), ("Không", "No"), ("Có", "Yes"))],
+            "goi": [("R = V/I, P = V·I.", "R = V/I, P = V·I.")],
+            "giai": [(f"R = {V} V/{g(I, 'A')} = {g(R, 'Ω')}.",) * 2, (f"P = {V} V·{g(I, 'A')} = {g(P, 'W')}, so với 0.25 W.", f"P = {V} V·{g(I, 'A')} = {g(P, 'W')}, compared with 0.25 W.")], "ts": {"V": V, "R": R}}
+
+
+@bai("ib_chia_ap", "Đọc cảm biến 12 V bằng vi điều khiển", "Read a 12 V signal with a microcontroller", DE, "md_noi_tiep", "md_noi_tiep", E=[9, 12, 15, 24], vra=[2.5, 3, 3.3, 5], R2=[1e3, 2.2e3, 4.7e3, 1e4])
+def _(E, vra, R2):
+    R1 = R2 * (E / vra - 1)
+    return {"de": (f"Tín hiệu {E} V phải hạ xuống {vra} V bằng cầu chia áp. Điện trở phía đất là R2 = {g(R2, 'Ω')}.", f"A {E} V signal must be divided down to {vra} V. The resistor on the ground side is R2 = {g(R2, 'Ω')}."),
+            "hoi": [so("R1", R1 / 1e3, "kΩ"), so(("Dòng qua cầu", "Current through the divider"), E / (R1 + R2) * 1e3, "mA"), so(("Công suất toả trên R1", "Power in R1"), (E - vra) ** 2 / R1 * 1e3, "mW")],
+            "goi": [("V2 = E·R2/(R1 + R2). Hãy rút R1 ra.", "V2 = E·R2/(R1 + R2). Solve it for R1."), ("Hai điện trở chung một dòng.", "Both resistors carry the same current.")],
+            "giai": [(f"R1 = R2·(E/V2 − 1) = {g(R2, 'Ω')}·({E}/{vra} − 1) = {g(R1, 'Ω')}.",) * 2, (f"I = {vra} V/{g(R2, 'Ω')} = {g(vra / R2, 'A')}. P = ({E} − {vra})·I = {g((E - vra) * vra / R2, 'W')}.",) * 2], "ts": {"E": E, "R1": R1, "R2": R2}}
+
+
+@bai("ib_chia_dong", "Chia dòng vào ba nhánh", "Split a current among three branches", DE, "md_song_song", None, I=[0.01, 0.02, 0.05, 0.1], R1=[1e3, 2e3, 3e3], R2=[1.5e3, 4e3, 6e3], R3=[1.2e3, 5e3, 1e4])
+def _(I, R1, R2, R3):
+    R = ss(R1, R2, R3)
+    return {"de": (f"Nguồn dòng {g(I, 'A')} nuôi ba điện trở song song: {g(R1, 'Ω')}, {g(R2, 'Ω')}, {g(R3, 'Ω')}.", f"A {g(I, 'A')} current source feeds three parallel resistors: {g(R1, 'Ω')}, {g(R2, 'Ω')} and {g(R3, 'Ω')}."),
+            "hoi": [so(("Điện trở tương đương", "Equivalent resistance"), R, "Ω"), so(("Điện áp chung", "Common voltage"), I * R, "V"), so((f"Dòng qua {g(R1, 'Ω')}", f"Current through {g(R1, 'Ω')}"), I * R / R1 * 1e3, "mA")],
+            "goi": [("Ba nhánh thì cộng độ dẫn: 1/R = 1/R1 + 1/R2 + 1/R3.", "For three branches add conductances: 1/R = 1/R1 + 1/R2 + 1/R3."), ("Có điện áp chung rồi thì dùng định luật Ohm cho từng nhánh.", "With the common voltage known, use Ohm's law on each branch.")],
+            "giai": [(f"R = {g(R, 'Ω')}, V = {g(I, 'A')}·{g(R, 'Ω')} = {g(I * R, 'V')}.",) * 2, (f"I1 = {g(I * R, 'V')}/{g(R1, 'Ω')} = {g(I * R / R1, 'A')}.",) * 2]}
+
+
+@bai("ib_hon_hop", "Rút gọn mạch thang", "Reduce a ladder network", VUA, "md_hon_hop", "md_hon_hop", E=[9, 12, 24], R1=[1e3, 2e3, 3e3], R2=[1.5e3, 3e3, 6e3], R3=[1.2e3, 2e3], R4=[4e3, 8e3], R5=[4e3, 12e3])
+def _(E, R1, R2, R3, R4, R5):
+    a = ss(R4, R5); b = ss(R2, R3 + a); I = E / (R1 + b); va = E - I * R1
+    return {"de": (f"Mạch thang: R1 = {g(R1, 'Ω')} nối từ nguồn {E} V tới nút a; R2 = {g(R2, 'Ω')} từ a xuống đất; R3 = {g(R3, 'Ω')} từ a tới b; R4 = {g(R4, 'Ω')} và R5 = {g(R5, 'Ω')} đều từ b xuống đất.", f"A ladder: R1 = {g(R1, 'Ω')} runs from the {E} V source to node a; R2 = {g(R2, 'Ω')} from a to ground; R3 = {g(R3, 'Ω')} from a to b; R4 = {g(R4, 'Ω')} and R5 = {g(R5, 'Ω')} both from b to ground."),
+            "hoi": [so(("Điện trở nguồn nhìn thấy", "Resistance seen by the source"), (R1 + b) / 1e3, "kΩ"), so(("Dòng từ nguồn", "Source current"), I * 1e3, "mA"), so("V_a", va, "V"), so("V_b", va * a / (R3 + a), "V")],
+            "goi": [("Bắt đầu từ đầu xa: R4 ∥ R5, cộng R3, rồi song song với R2.", "Start at the far end: R4 ∥ R5, plus R3, then in parallel with R2."), ("V_b là cầu chia áp của V_a qua R3 và R4 ∥ R5.", "V_b divides V_a across R3 and R4 ∥ R5.")],
+            "giai": [(f"R4 ∥ R5 = {g(a, 'Ω')}; + R3 = {g(R3 + a, 'Ω')}; ∥ R2 = {g(b, 'Ω')}; + R1 = {g(R1 + b, 'Ω')}.",) * 2, (f"I = {g(I, 'A')}, V_a = {g(va, 'V')}, V_b = {g(va * a / (R3 + a), 'V')}.",) * 2], "ts": {"E": E, "R1": R1, "R2": R2, "R3": R3, "R4": R4, "R5": R5}}
+
+
+@bai("ib_kirchhoff", "Tìm nhánh chưa biết bằng KCL và KVL", "Find the unknown branch with KCL and KVL", DE, "md_kirchhoff", None, E=[9, 12, 15], R1=[500, 1e3], I1=[4, 5, 6], I2=[1, 2, 3])
+def _(E, R1, I1, I2):
+    va = E - R1 * I1 / 1e3
+    return {"de": (f"Nguồn {E} V qua R1 = {g(R1, 'Ω')} tới nút a; từ a có R2 và R3 xuống đất. Đo được I1 = {I1} mA qua R1 và I2 = {I2} mA qua R2.", f"A {E} V source feeds node a through R1 = {g(R1, 'Ω')}; R2 and R3 go from a to ground. Measurements give I1 = {I1} mA in R1 and I2 = {I2} mA in R2."),
+            "hoi": [so(("Dòng qua R3", "Current in R3"), I1 - I2, "mA"), so("V_a", va, "V"), so("R2", va / I2, "kΩ"), so("R3", va / (I1 - I2), "kΩ")],
+            "goi": [("KCL tại a: I1 = I2 + I3.", "KCL at a: I1 = I2 + I3."), ("KVL: E − I1·R1 − V_a = 0.", "KVL: E − I1·R1 − V_a = 0.")],
+            "giai": [(f"I3 = {I1} − {I2} = {I1 - I2} mA. V_a = {E} − {g(R1 * I1 / 1e3, 'V')} = {g(va, 'V')}.",) * 2, (f"R2 = {g(va, 'V')}/{I2} mA = {g(va / I2 * 1e3, 'Ω')}, R3 = {g(va, 'V')}/{I1 - I2} mA = {g(va / (I1 - I2) * 1e3, 'Ω')}.",) * 2]}
+
+
+@bai("ib_nut", "Điện áp nút với hai nguồn", "Node voltage with two sources", VUA, "md_nut", "md_nut", E1=[9, 12, 15, 20], E2=[3, 5, 6], R1=[1e3, 2e3], R2=[2e3, 4e3], R3=[3e3, 5e3, 6e3])
+def _(E1, E2, R1, R2, R3):
+    v = (E1 / R1 + E2 / R2) * ss(R1, R2, R3)
+    return {"de": (f"Nguồn E1 = {E1} V qua R1 = {g(R1, 'Ω')} và nguồn E2 = {E2} V qua R2 = {g(R2, 'Ω')} cùng nối vào nút b. R3 = {g(R3, 'Ω')} nối b xuống đất.", f"Source E1 = {E1} V through R1 = {g(R1, 'Ω')} and source E2 = {E2} V through R2 = {g(R2, 'Ω')} both feed node b. R3 = {g(R3, 'Ω')} connects b to ground."),
+            "hoi": [so("V_b", v, "V"), so(("Dòng qua R3", "Current in R3"), v / R3 * 1e3, "mA"), chon(("Nguồn E2 đang làm gì?", "What is source E2 doing?"), int(v > E2), ("Cấp dòng cho mạch", "Delivering current"), ("Nhận dòng (đang được nạp)", "Absorbing current (being charged)"))],
+            "goi": [("KCL tại b: (E1 − V_b)/R1 + (E2 − V_b)/R2 = V_b/R3.", "KCL at b: (E1 − V_b)/R1 + (E2 − V_b)/R2 = V_b/R3."), ("So V_b với E2 để biết chiều dòng qua R2.", "Compare V_b with E2 to see the direction in R2.")],
+            "giai": [(f"V_b = ({g(E1 / R1, 'A')} + {g(E2 / R2, 'A')})·(R1 ∥ R2 ∥ R3) = {g(E1 / R1 + E2 / R2, 'A')}·{g(ss(R1, R2, R3), 'Ω')} = {g(v, 'V')}.",) * 2, (f"V_b {'lớn' if v > E2 else 'nhỏ'} hơn E2 = {E2} V.", f"V_b is {'above' if v > E2 else 'below'} E2 = {E2} V.")], "ts": {"E1": E1, "E2": E2, "R1": R1, "R2": R2, "R3": R3}}
+
+
+@bai("ib_vong", "Hai dòng vòng", "Two mesh currents", VUA, "md_vong", "md_vong", E1=[20, 24, 28, 36], E2=[5, 7, 10], R1=[4, 5, 8], R2=[2, 3], R3=[1, 2, 4])
+def _(E1, E2, R1, R2, R3):
+    D = (R1 + R2) * (R2 + R3) - R2 * R2
+    a, b = (E1 * (R2 + R3) - R2 * E2) / D, (R2 * E1 - (R1 + R2) * E2) / D
+    return {"de": (f"Vòng trái: E1 = {E1} V, R1 = {R1} Ω và R2 = {R2} Ω. Vòng phải: R2 (chung), R3 = {R3} Ω và E2 = {E2} V. Hai nguồn có cực dương ở trên. Hai dòng vòng cùng chiều kim đồng hồ.", f"Left loop: E1 = {E1} V, R1 = {R1} Ω and R2 = {R2} Ω. Right loop: R2 (shared), R3 = {R3} Ω and E2 = {E2} V. Both sources have + at the top. Both mesh currents are clockwise."),
+            "hoi": [so("I_a", a, "A"), so(("I_b (có dấu)", "I_b (with sign)"), b, "A", 0.03), so(("Dòng qua R2 từ trên xuống", "Current in R2, top to bottom"), a - b, "A"), so(("Công suất toả trên R2", "Power in R2"), (a - b) ** 2 * R2, "W", 0.03)],
+            "goi": [("(R1 + R2)·I_a − R2·I_b = E1.", "(R1 + R2)·I_a − R2·I_b = E1."), ("−R2·I_a + (R2 + R3)·I_b = −E2.", "−R2·I_a + (R2 + R3)·I_b = −E2.")],
+            "giai": [(f"{R1 + R2}·I_a − {R2}·I_b = {E1}; −{R2}·I_a + {R2 + R3}·I_b = −{E2}.",) * 2, (f"I_a = {g(a, 'A')}, I_b = {g(b, 'A')}, I_a − I_b = {g(a - b, 'A')}, P = {g((a - b) ** 2 * R2, 'W')}.",) * 2], "ts": {"E1": E1, "E2": E2, "R1": R1, "R2": R2, "R3": R3}}
+
+
+@bai("ib_chong_chat", "Đóng góp của từng nguồn", "The share of each source", VUA, "md_chong_chat", "md_chong_chat", E1=[9, 12, 18], E2=[-6, -5, 5, 6], R1=[1e3, 2e3], R2=[2e3, 3e3], R3=[3e3, 6e3])
+def _(E1, E2, R1, R2, R3):
+    a, b = E1 * ss(R2, R3) / (R1 + ss(R2, R3)), E2 * ss(R1, R3) / (R2 + ss(R1, R3))
+    return {"de": (f"Hai nguồn E1 = {E1} V (qua R1 = {g(R1, 'Ω')}) và E2 = {E2} V (qua R2 = {g(R2, 'Ω')}) cùng nuôi nút b, R3 = {g(R3, 'Ω')} xuống đất.", f"Sources E1 = {E1} V (through R1 = {g(R1, 'Ω')}) and E2 = {E2} V (through R2 = {g(R2, 'Ω')}) feed node b, with R3 = {g(R3, 'Ω')} to ground."),
+            "hoi": [so(("Phần của E1", "Share of E1"), a, "V"), so(("Phần của E2 (có dấu)", "Share of E2 (with sign)"), b, "V"), so("V_b", a + b, "V", 0.03), so(("Công suất toả trên R3", "Power in R3"), (a + b) ** 2 / R3 * 1e3, "mW", 0.05)],
+            "goi": [("Tắt nguồn áp là thay bằng dây dẫn. Khi E2 tắt, R2 song song với R3.", "A voltage source switched off is a wire. With E2 off, R2 is in parallel with R3."), ("Cộng điện áp trước, tính công suất sau.", "Add the voltages first, find the power afterward.")],
+            "giai": [(f"{E1}·{g(ss(R2, R3), 'Ω')}/({g(R1, 'Ω')} + {g(ss(R2, R3), 'Ω')}) = {g(a, 'V')}; {E2}·{g(ss(R1, R3), 'Ω')}/({g(R2, 'Ω')} + {g(ss(R1, R3), 'Ω')}) = {g(b, 'V')}.",) * 2, (f"V_b = {g(a + b, 'V')}, P = V_b²/R3 = {g((a + b) ** 2 / R3, 'W')}.",) * 2], "ts": {"E1": E1, "E2": E2, "R1": R1, "R2": R2, "R3": R3}}
+
+
+@bai("ib_thevenin", "Thay mạch bằng một nguồn và một điện trở", "Replace a circuit with one source and one resistor", VUA, "md_thevenin", "md_thevenin", E=[5, 9, 10, 12], R1=[100, 200, 300], R2=[600, 800, 900], R3=[100, 200], RL=[500, 1000, 2000])
+def _(E, R1, R2, R3, RL):
+    e, r = E * R2 / (R1 + R2), R3 + ss(R1, R2)
+    return {"de": (f"Nguồn {E} V qua R1 = {R1} Ω tới nút b, R2 = {R2} Ω từ b xuống đất, R3 = {R3} Ω từ b tới đầu ra. Tải R_L = {g(RL, 'Ω')}.", f"A {E} V source feeds node b through R1 = {R1} Ω, R2 = {R2} Ω goes from b to ground and R3 = {R3} Ω from b to the output. The load is R_L = {g(RL, 'Ω')}."),
+            "hoi": [so("E_th", e, "V"), so("R_th", r, "Ω"), so(("Dòng Norton I_N", "Norton current I_N"), e / r * 1e3, "mA"), so(("Điện áp trên tải", "Load voltage"), e * RL / (r + RL), "V")],
+            "goi": [("Để hở đầu ra thì R3 không có dòng.", "With the output open, R3 carries no current."), ("Tắt nguồn: nhìn từ đầu ra thấy R3 nối tiếp với R1 ∥ R2.", "With the source off, the output sees R3 in series with R1 ∥ R2.")],
+            "giai": [(f"E_th = {E}·{R2}/{R1 + R2} = {g(e, 'V')}. R_th = {R3} + {g(ss(R1, R2))} = {g(r, 'Ω')}.",) * 2, (f"I_N = {g(e / r, 'A')}. V_L = {g(e, 'V')}·{RL}/({RL} + {g(r)}) = {g(e * RL / (r + RL), 'V')}.",) * 2], "ts": {"E": E, "R1": R1, "R2": R2, "R3": R3, "RL": RL}}
+
+
+@bai("ib_cong_suat", "Loa nhận được bao nhiêu công suất", "How much power reaches the speaker", DE, "md_cong_suat", "md_cong_suat", E=[6, 9, 12, 20], Ri=[2, 4, 8], RL=[4, 8, 16])
+def _(E, Ri, RL):
+    P = E * E * RL / (Ri + RL) ** 2
+    return {"de": (f"Bộ khuếch đại có điện áp hở mạch {E} V hiệu dụng và nội trở {Ri} Ω, nối vào loa {RL} Ω (coi loa là điện trở).", f"An amplifier with {E} V RMS open-circuit output and {Ri} Ω internal resistance drives a {RL} Ω speaker (treated as a resistor)."),
+            "hoi": [so(("Công suất trên loa", "Speaker power"), P, "W"), so(("Hiệu suất", "Efficiency"), 100 * RL / (Ri + RL), "%"), so(("Công suất lớn nhất có thể lấy ra, với loa tuỳ chọn", "Largest power available with any speaker"), E * E / 4 / Ri, "W")],
+            "goi": [("I = E/(R_i + R_L), P = I²·R_L.", "I = E/(R_i + R_L), P = I²·R_L."), ("Cực đại khi R_L = R_i.", "The maximum is at R_L = R_i.")],
+            "giai": [(f"I = {E}/{Ri + RL} = {g(E / (Ri + RL), 'A')}, P = {g(P, 'W')}, η = {RL}/{Ri + RL} = {g(100 * RL / (Ri + RL))} %.",) * 2, (f"P_{{max}} = {E}²/(4·{Ri}) = {g(E * E / 4 / Ri, 'W')}.",) * 2], "ts": {"E": E, "Ri": Ri, "RL": RL}}
+
+
+@bai("ib_cau", "Đọc cảm biến điện trở bằng cầu", "Read a resistive sensor with a bridge", VUA, "md_cau", "md_cau", E=[3.3, 5, 10], R=[350, 1000], pt=[0.5, 1, 2, 5])
+def _(E, R, pt):
+    x = R * (1 + pt / 100); v = E * (x / (R + x) - 0.5)
+    return {"de": (f"Cầu Wheatstone nuôi bằng {E} V, ba điện trở {R} Ω và một cảm biến bình thường cũng {R} Ω. Khi có lực, cảm biến tăng {pt} %. Đồng hồ đo có điện trở rất lớn.", f"A Wheatstone bridge on {E} V has three {R} Ω resistors and a sensor that is also {R} Ω at rest. Under load the sensor rises by {pt} %. The meter resistance is very large."),
+            "hoi": [so(("Điện trở của cảm biến", "Sensor resistance"), x, "Ω", 0.001), so(("Độ lớn điện áp giữa hai điểm giữa", "Magnitude of the voltage between the midpoints"), v * 1e3, "mV"), so(("Độ lợi cần để ra 1 V", "Gain needed to reach 1 V"), 1 / v, "V/V")],
+            "goi": [("Mỗi nhánh là một cầu chia áp. Nhánh không có cảm biến luôn ở E/2.", "Each leg is a divider. The leg without the sensor stays at E/2.")],
+            "giai": [(f"R_x = {g(x, 'Ω', 5)}. V = {E}·({g(x, '', 5)}/{g(R + x, '', 5)} − 0.5) = {g(v, 'V')}.",) * 2, (f"1 V/{g(v, 'V')} = {g(1 / v)}.",) * 2], "ts": {"E": E, "R1": R, "R2": R, "R3": R, "Rx": x}}
+
+
+@bai("ib_do", "Vôn kế chỉ sai bao nhiêu", "How wrong is the voltmeter", DE, "md_do", "md_do", E=[5, 9, 12, 24], R=[1e5, 4.7e5, 1e6, 2.2e6], Rm=[1e6, 1e7])
+def _(E, R, Rm):
+    v = E * Rm / (2 * Rm + R)
+    return {"de": (f"Hai điện trở {g(R, 'Ω')} chia đôi nguồn {E} V. Bạn đo điểm giữa bằng vôn kế có điện trở {g(Rm, 'Ω')}.", f"Two {g(R, 'Ω')} resistors halve a {E} V source. You measure the midpoint with a voltmeter of {g(Rm, 'Ω')} resistance."),
+            "hoi": [so(("Điện áp thật khi chưa đo", "True voltage before measuring"), E / 2, "V"), so(("Số vôn kế chỉ", "Meter reading"), v, "V"), so(("Độ lớn của sai số", "Size of the error"), 100 * (1 - 2 * v / E), "%", 0.05)],
+            "goi": [("Vôn kế song song với điện trở dưới.", "The meter is in parallel with the lower resistor.")],
+            "giai": [(f"R ∥ R_m = {g(ss(R, Rm), 'Ω')}. V = {E}·{g(ss(R, Rm), 'Ω')}/{g(R + ss(R, Rm), 'Ω')} = {g(v, 'V')}.",) * 2, (f"1 − {g(v)}/{g(E / 2)} = {g(100 * (1 - 2 * v / E))} %.",) * 2], "ts": {"E": E, "R": R, "Rm": Rm}}
+
+
+@bai("ib_rc", "Mạch trễ khởi động", "A power-on delay", VUA, "md_rc", "md_rc", E=[3.3, 5, 12], R=[1e4, 4.7e4, 1e5], C=[1e-6, 1e-5, 4.7e-5], pt=[50, 60, 70, 80])
+def _(E, R, C, pt):
+    tau = R * C; t = -tau * math.log(1 - pt / 100)
+    return {"de": (f"Tụ {g(C, 'F')} rỗng được nạp từ {E} V qua {g(R, 'Ω')}. Vi điều khiển khởi động khi tụ đạt {pt} % của nguồn.", f"An empty {g(C, 'F')} capacitor charges from {E} V through {g(R, 'Ω')}. A microcontroller starts when the capacitor reaches {pt} % of the supply."),
+            "hoi": [so(("Hằng số thời gian", "Time constant"), tau * 1e3, "ms"), so(("Thời gian trễ", "Delay"), t * 1e3, "ms"), so(("Dòng nạp lúc đầu", "Initial charging current"), E / R * 1e6, "µA")],
+            "goi": [("V_C = E·(1 − e^{−t/τ}), rút t ra bằng ln.", "V_C = E·(1 − e^{−t/τ}); solve for t with ln.")],
+            "giai": [(f"τ = {g(R, 'Ω')}·{g(C, 'F')} = {g(tau, 's')}.",) * 2, (f"t = −τ·ln(1 − {pt / 100:g}) = {g(t, 's')}. I_0 = {E} V/{g(R, 'Ω')} = {g(E / R, 'A')}.",) * 2], "ts": {"E": E, "R": R, "C": C}}
+
+
+@bai("ib_rl", "Đóng và ngắt cuộn dây rơle", "Switch a relay coil on and off", VUA, "md_rl", "md_rl", E=[5, 12, 24], R=[50, 100, 200], L=[0.05, 0.1, 0.2], tat=[1e-5, 5e-5, 1e-4])
+def _(E, R, L, tat):
+    I, tau = E / R, L / R
+    return {"de": (f"Cuộn dây rơle có R = {R} Ω, L = {g(L, 'H')}, nguồn {E} V. Rơle hút khi dòng đạt 70 % giá trị cuối.", f"A relay coil has R = {R} Ω and L = {g(L, 'H')} on a {E} V supply. It pulls in when the current reaches 70 % of its final value."),
+            "hoi": [so(("Dòng cuối", "Final current"), I * 1e3, "mA"), so("τ", tau * 1e3, "ms"), so(("Thời gian tới khi hút", "Time until pull-in"), -tau * math.log(0.3) * 1e3, "ms"), so((f"Độ lớn điện áp trên cuộn dây nếu dòng về 0 trong {g(tat, 's')}", f"Coil voltage magnitude if the current falls to 0 in {g(tat, 's')}"), L * I / tat, "V")],
+            "goi": [("i = I·(1 − e^{−t/τ}) với τ = L/R.", "i = I·(1 − e^{−t/τ}) with τ = L/R."), ("Khi ngắt: v = L·ΔI/Δt.", "At switch-off: v = L·ΔI/Δt.")],
+            "giai": [(f"I = {g(I, 'A')}, τ = {g(tau, 's')}, t = −τ·ln 0.3 = {g(-tau * math.log(0.3), 's')}.",) * 2, (f"v = {g(L, 'H')}·{g(I, 'A')}/{g(tat, 's')} = {g(L * I / tat, 'V')}. Vì thế cần diode dập xung.", f"v = {g(L, 'H')}·{g(I, 'A')}/{g(tat, 's')} = {g(L * I / tat, 'V')}. That is why the flyback diode is needed.")], "ts": {"E": E, "R": R, "L": L}}
+
+
+@bai("ib_rlc", "Mạch này có rung không", "Does this circuit ring", KHO, "md_rlc", "md_rlc", R=[10, 20, 50, 100], L=[1e-3, 1e-2], C=[1e-7, 1e-6])
+def _(R, L, C):
+    z = R / 2 * math.sqrt(C / L); w = 1 / math.sqrt(L * C); m = 100 * math.exp(-math.pi * z / math.sqrt(1 - z * z)) if z < 1 else 0
+    return {"de": (f"Mạch nối tiếp R = {R} Ω, L = {g(L, 'H')}, C = {g(C, 'F')}, đóng vào nguồn 5 V. Điện áp ra lấy trên tụ.", f"A series circuit with R = {R} Ω, L = {g(L, 'H')} and C = {g(C, 'F')} is switched onto 5 V. The output is the capacitor voltage."),
+            "hoi": [so(("Tần số tự nhiên ω_0/2π", "Natural frequency ω_0/2π"), w / 2 / math.pi / 1e3, "kHz"), so("ζ", z, "", 0.03), so(("Độ vọt lố (0 nếu không có)", "Overshoot (0 if none)"), m, "%", 0.04), so(("R để vừa hết vọt lố", "R that just removes the overshoot"), 2 * math.sqrt(L / C), "Ω")],
+            "goi": [("ω_0 = 1/√(LC), ζ = (R/2)·√(C/L).", "ω_0 = 1/√(LC), ζ = (R/2)·√(C/L)."), ("Vọt lố = e^{−πζ/√(1 − ζ²)} khi ζ < 1.", "Overshoot = e^{−πζ/√(1 − ζ²)} for ζ < 1.")],
+            "giai": [(f"ω_0 = {g(w)} rad/s, f = {g(w / 2 / math.pi, 'Hz')}, ζ = {g(z)}.",) * 2, (f"Vọt lố {g(m)} %, đỉnh {g(5 * (1 + m / 100), 'V')}. R = 2·√(L/C) = {g(2 * math.sqrt(L / C), 'Ω')}.", f"Overshoot {g(m)} %, peak {g(5 * (1 + m / 100), 'V')}. R = 2·√(L/C) = {g(2 * math.sqrt(L / C), 'Ω')}.")], "ts": {"R": R, "L": L, "C": C}}
+
+
+@bai("ib_tro_khang", "Trở kháng và góc pha", "Impedance and phase angle", VUA, "md_xoay_chieu", "md_xoay_chieu", A=[1, 5, 10], f=[500, 1000, 2000], R=[1e3, 2.2e3, 4.7e3], C=[3.3e-8, 6.8e-8, 1e-7])
+def _(A, f, R, C):
+    X = 1 / (2 * math.pi * f * C); Z = math.hypot(R, X)
+    return {"de": (f"Nguồn sin đỉnh {A} V, {g(f, 'Hz')} nối vào R = {g(R, 'Ω')} nối tiếp C = {g(C, 'F')}.", f"A {A} V peak, {g(f, 'Hz')} sine source drives R = {g(R, 'Ω')} in series with C = {g(C, 'F')}."),
+            "hoi": [so("X_C", X / 1e3, "kΩ"), so("|Z|", Z / 1e3, "kΩ"), so(("Dòng hiệu dụng", "RMS current"), A / math.sqrt(2) / Z * 1e6, "µA"), so(("Góc dòng sớm pha", "Angle by which the current leads"), math.degrees(math.atan2(X, R)), "°")],
+            "goi": [("X_C = 1/(2πfC), |Z| = √(R² + X_C²).", "X_C = 1/(2πfC), |Z| = √(R² + X_C²)."), ("Hiệu dụng của sóng sin là đỉnh chia √2.", "The RMS of a sine is its peak over √2.")],
+            "giai": [(f"X_C = {g(X, 'Ω')}, |Z| = {g(Z, 'Ω')}.",) * 2, (f"I = {g(A / math.sqrt(2), 'V')}/{g(Z, 'Ω')} = {g(A / math.sqrt(2) / Z, 'A')}, θ = arctan(X_C/R) = {g(math.degrees(math.atan2(X, R)))}°.",) * 2], "ts": {"A": A, "f": f, "R": R, "C": C}}
+
+
+@bai("ib_cong_huong", "Thiết kế mạch bắt sóng", "Design a tuned circuit", VUA, "md_cong_huong", "md_cong_huong", f=[1e5, 1.5e5, 2e5, 4.55e5], L=[1e-4, 2.2e-4, 1e-3], Q=[10, 20, 50])
+def _(f, L, Q):
+    C = 1 / ((2 * math.pi * f) ** 2 * L); X = 2 * math.pi * f * L
+    return {"de": (f"Cần mạch nối tiếp cộng hưởng ở {g(f, 'Hz')} với Q = {Q}. Cuộn cảm có sẵn là {g(L, 'H')}. Nguồn có đỉnh 1 V.", f"You need a series circuit resonant at {g(f, 'Hz')} with Q = {Q}. The inductor on hand is {g(L, 'H')}. The source peak is 1 V."),
+            "hoi": [so("C", C * 1e12, "pF"), so(("R tổng", "Total R"), X / Q, "Ω"), so(("Độ rộng dải", "Bandwidth"), f / Q / 1e3, "kHz"), so(("Đỉnh điện áp trên tụ lúc cộng hưởng", "Peak capacitor voltage at resonance"), Q, "V")],
+            "goi": [("f_0 = 1/(2π√(LC)), rút C ra.", "f_0 = 1/(2π√(LC)); solve for C."), ("Q = 2πf_0L/R, BW = f_0/Q.", "Q = 2πf_0L/R, BW = f_0/Q.")],
+            "giai": [(f"C = 1/((2πf_0)²·L) = {g(C, 'F')}. X_L = {g(X, 'Ω')}, R = X_L/Q = {g(X / Q, 'Ω')}.",) * 2, (f"BW = {g(f / Q, 'Hz')}. V_C = Q·1 V = {Q} V.",) * 2], "ts": {"L": L, "C": C, "R": X / Q}}
+
+
+@bai("ib_cos_phi", "Bù hệ số công suất cho động cơ", "Correct the power factor of a motor", KHO, "md_cos_phi", None, P=[500, 1000, 1500, 2000], pf=[0.6, 0.7, 0.75, 0.8], V=[220, 230])
+def _(P, pf, V):
+    S = P / pf; Q = math.sqrt(S * S - P * P); C = Q / (2 * math.pi * 50 * V * V)
+    return {"de": (f"Động cơ một pha {V} V, 50 Hz tiêu thụ {g(P, 'W')} với cosφ = {pf}, dòng trễ pha.", f"A single-phase {V} V, 50 Hz motor draws {g(P, 'W')} at cosφ = {pf}, lagging."),
+            "hoi": [so(("Dòng trước khi bù", "Current before correction"), S / V, "A"), so(("Công suất phản kháng", "Reactive power"), Q, "VAR"), so(("Tụ song song để cosφ = 1", "Parallel capacitor for cosφ = 1"), C * 1e6, "µF"), so(("Dòng sau khi bù", "Current after correction"), P / V, "A")],
+            "goi": [("S = P/cosφ, Q = √(S² − P²).", "S = P/cosφ, Q = √(S² − P²)."), ("Tụ phải cấp đúng Q: Q = 2πf·C·V².", "The capacitor must supply exactly Q: Q = 2πf·C·V².")],
+            "giai": [(f"S = {g(S)} VA, I = {g(S / V, 'A')}, Q = {g(Q)} VAR.",) * 2, (f"C = {g(Q)}/(2π·50·{V}²) = {g(C, 'F')}. I = {P}/{V} = {g(P / V, 'A')}.",) * 2]}
+
+
+@bai("ib_led", "Điện trở cho dãy LED", "Resistor for a string of LEDs", DE, "md_diode", None, E=[12, 15, 24], n=[2, 3, 4], vd=[2, 2.2, 2.8], I=[10, 15, 20])
+def _(E, n, vd, I):
+    R = (E - n * vd) / I * 1e3; P = (E - n * vd) * I / 1e3
+    return {"de": (f"{n} LED mắc nối tiếp, mỗi chiếc {vd} V, chạy ở {I} mA từ nguồn {E} V.", f"{n} LEDs in series, {vd} V each, run at {I} mA from a {E} V supply."),
+            "hoi": [so(("Điện trở hạn dòng", "Limiting resistor"), R, "Ω", 0.03), so(("Công suất trên điện trở", "Power in the resistor"), P * 1e3, "mW", 0.03), so(("Phần công suất nguồn tới được LED", "Share of the supply power that reaches the LEDs"), 100 * n * vd / E, "%")],
+            "goi": [("Điện trở nhận phần còn lại: E − n·V_D.", "The resistor takes what is left: E − n·V_D."), ("Mọi linh kiện chung một dòng nên tỉ lệ công suất bằng tỉ lệ điện áp.", "All parts share one current, so power divides as voltage does.")],
+            "giai": [(f"R = ({E} − {n}·{vd})/{I} mA = {g(R, 'Ω')}, P = {g(P, 'W')}.",) * 2, (f"{n}·{vd}/{E} = {g(100 * n * vd / E)} %.",) * 2]}
+
+
+@bai("ib_chinh_luu", "Chọn tụ lọc cho bộ nguồn", "Size the smoothing capacitor", VUA, "md_chinh_luu", "md_chinh_luu", Vh=[6, 9, 12, 15], I=[0.05, 0.1, 0.2, 0.5], dv=[0.5, 1, 2])
+def _(Vh, I, dv):
+    V = Vh * math.sqrt(2) - 1.4; C = I / (100 * dv)
+    return {"de": (f"Biến áp {Vh} V hiệu dụng, 50 Hz, qua cầu bốn diode (mỗi diode 0.7 V). Tải kéo {g(I, 'A')}, độ gợn cho phép {dv} V.", f"A {Vh} V RMS, 50 Hz transformer feeds a four-diode bridge (0.7 V per diode). The load draws {g(I, 'A')} and {dv} V of ripple is allowed."),
+            "hoi": [so(("Đỉnh điện áp ra", "Peak output voltage"), V, "V"), so(("Tụ cần dùng", "Capacitor needed"), C * 1e6, "µF"), so(("Tụ cần dùng nếu chỉ có một diode", "Capacitor needed with a single diode"), 2e6 * C, "µF")],
+            "goi": [("Đỉnh của biến áp là V_{rms}·√2, trừ hai diode.", "The transformer peak is V_{rms}·√2, less two diodes."), ("Cầu nạp tụ 100 lần mỗi giây: C = I/(100·ΔV).", "The bridge recharges 100 times a second: C = I/(100·ΔV).")],
+            "giai": [(f"{Vh}·√2 − 1.4 = {g(V, 'V')}.",) * 2, (f"C = {g(I, 'A')}/(100·{dv}) = {g(C, 'F')}. Một diode chỉ nạp 50 lần mỗi giây nên cần gấp đôi.", f"C = {g(I, 'A')}/(100·{dv}) = {g(C, 'F')}. One diode recharges only 50 times a second, so it needs twice as much.")], "ts": {"l": 1, "A": Vh * math.sqrt(2), "C": C, "RL": V / I}}
+
+
+@bai("ib_bjt_ck", "Điện trở cực gốc cho công tắc", "Base resistor for a switch", VUA, "md_bjt", "md_bjt", RL=[100, 150, 220, 470], bf=[50, 80, 100], Vin=[3.3, 5], k=[2, 3, 5])
+def _(RL, bf, Vin, k):
+    ic = 12 / RL; ib = k * ic / bf; RB = (Vin - 0.7) / ib
+    return {"de": (f"Transistor npn (β nhỏ nhất {bf}) đóng tải {RL} Ω ở 12 V. Chân điều khiển {Vin} V, V_BE = 0.7 V. Cấp dòng gốc dư {k} lần để chắc chắn bão hoà. Coi V_CE khi bão hoà bằng 0.", f"An npn transistor (minimum β of {bf}) switches a {RL} Ω load at 12 V. The control pin is {Vin} V and V_BE = 0.7 V. Supply {k} times the minimum base current to be sure of saturation. Take the saturated V_CE as 0."),
+            "hoi": [so(("Dòng tải", "Load current"), ic * 1e3, "mA"), so(("Dòng gốc cần cấp", "Base current to supply"), ib * 1e3, "mA"), so("R_B", RB, "Ω", 0.03)],
+            "goi": [("Dòng gốc tối thiểu là I_C/β, rồi nhân với hệ số dư.", "The minimum base current is I_C/β; multiply it by the margin."), ("R_B = (V_{in} − 0.7)/I_B.", "R_B = (V_{in} − 0.7)/I_B.")],
+            "giai": [(f"I_C = 12/{RL} = {g(ic, 'A')}. I_B = {k}·{g(ic, 'A')}/{bf} = {g(ib, 'A')}.",) * 2, (f"R_B = {g(Vin - 0.7, 'V')}/{g(ib, 'A')} = {g(RB, 'Ω')}.",) * 2], "ts": {"Vin": Vin, "RB": RB, "RL": RL, "bf": bf}}
+
+
 BAI_TAP_THEO_BAI = {}
 for _k, _b in BAI_TAP_IC.items():
     BAI_TAP_THEO_BAI.setdefault(_b["bai"], []).append(_k)

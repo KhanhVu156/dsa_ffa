@@ -36,7 +36,7 @@ import tai_khoan
 import tim_kiem
 import tinh_toan
 import van_hanh
-from mon import CHUONG_TAT, KHOA_TIENG_ANH, MON, MON_CUA_BAI, MUC, TEN_TRANG
+from mon import CHUONG_TAT, KHOA_TIENG_ANH, MON, MON_CUA_BAI, MUC, NHOM, TEN_TRANG, ten_ngan
 from thuat_toan import DANH_MUC
 from thuat_toan import ctf
 from thuat_toan.bai_tap import BAI_TAP, BAI_THEO_NHOM, bo_test
@@ -232,7 +232,7 @@ def nho_ngon_ngu(tra_loi):
 def ngu_canh_ngon_ngu():
     lang = ngon_ngu()
     doi = urlencode({**request.args, 'lang': 'vi' if lang == 'en' else 'en'})
-    return {'lang': lang, 'ten_trang': TEN_TRANG, 'mon': MON, 'muc_hoc': muc_hoc, 't': lambda s: dich(s, lang), 'doi_ngon_ngu': lambda: f"{request.path}?{doi}"}
+    return {'lang': lang, 'ten_trang': TEN_TRANG, 'mon': MON, 'nhom_chuong': NHOM, 'ten_ngan': lambda s: ten_ngan(dich(s, lang), s), 'muc_hoc': muc_hoc, 't': lambda s: dich(s, lang), 'doi_ngon_ngu': lambda: f"{request.path}?{doi}"}
 
 # ==============================================================================
 # TÀI KHOẢN
@@ -723,14 +723,15 @@ def ngu_canh_danh_muc(khoa):
 @app.route('/<any("it", "an-ninh-mang", "electrical-engineering"):ma>')
 def trang_mon(ma):
     return render_template('mon.html', trang=ma, ma=ma, lo_trinh=LO_TRINH, so_bai_tap=len(BAI_TAP), so_ctf=len(CTF),
-                           bai_tap_ic=mach_ic.BAI_TAP_IC, bai_theo_bai=mach_ic.BAI_TAP_THEO_BAI, chuong_ic=mach_ic.CHUONG_IC, muc=MUC_KHO)
+                           bai_tap_ic=mach_ic.BAI_TAP_IC, muc=MUC_KHO,
+                           bai_tap_theo_chuong=[(ten, [k for b in dm for k in mach_ic.BAI_TAP_THEO_BAI.get(b, ())]) for ten, dm in mach_ic.CHUONG_IC.items()])
 
 @app.route('/', methods=['GET'])
 def index():
     if 'n' in request.args:  # liên kết cũ /?n=..&k=.. từ khi trang chủ là trang chỉnh hợp
         return chinh_hop()
     khoa_mau = random.choice(list(DANH_MUC))
-    return render_template('index.html', danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP), so_ctf=len(CTF), lo_trinh=LO_TRINH)
+    return render_template('index.html', danh_muc=DANH_MUC, khoa_mau=khoa_mau, bai_mau=BAI_GIANG[khoa_mau], so_bai_tap=len(BAI_TAP), so_ctf=len(CTF), so_bai_mach=len(mach_ic.BAI_TAP_IC), lo_trinh=LO_TRINH)
 
 @app.route('/chinh-hop')
 def chinh_hop():

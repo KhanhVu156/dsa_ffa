@@ -620,10 +620,10 @@
     @apply text-right font-semibold tabular-nums;
   }
 
-  /* ---------- Menu "Xem thêm" ---------- */
-  /* Đầu trang: từ lg là một hàng với các nhóm thả xuống; nhỏ hơn thì nút Menu mở toàn bộ */
+  /* ---------- Đầu trang ---------- */
+  /* Từ lg là một hàng với các nhóm thả xuống; nhỏ hơn thì nút Menu mở toàn bộ */
   #dau-trang.mo :is(#menu, #menu-phu) {
-    @apply flex;
+    @apply flex!; /* lớp hidden trên thẻ nằm ở tầng utilities nên thắng nếu không có dấu ! */
   }
   #dau-trang.mo #menu {
     @apply max-h-[60dvh] overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible;

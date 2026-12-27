@@ -28,7 +28,7 @@ const machVe = (() => {
     const ten = `<tspan font-weight="600">${chi(p.ten)}</tspan>`;
     const nhan = doc
       ? chu(tx + (d.t ? -19 : 19), ty - (gt ? 2 : -4), ten, d.t ? 'text-anchor="end"' : "") + (gt ? chu(tx + (d.t ? -19 : 19), ty + 13, thoat(gt), `class="phu" ${d.t ? 'text-anchor="end"' : ""}`) : "")
-      : chu(tx, ty + (d.d ? 26 : -14), ten + (gt ? `<tspan dy="${p.ten.length > 1 ? -3 : 0}" class="phu"> ${thoat(gt)}</tspan>` : ""), 'text-anchor="middle"');
+      : chu(tx, ty + (d.d ? 26 : w === 15 ? -21 : -14), ten + (gt ? `<tspan dy="${p.ten.length > 1 ? -3 : 0}" class="phu"> ${thoat(gt)}</tspan>` : ""), 'text-anchor="middle"');
     return `<g transform="translate(${x1 * U} ${y1 * U}) rotate(${g})">${net(`M0,0 H${c - w} M${c + w},0 H${L}`)}${h}<path class="dong" data-lk="${m}" d="M0,0 H${L}"/></g>${nhan}`;
   }
   function congLogic(p) {

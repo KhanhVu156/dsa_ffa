@@ -993,5 +993,161 @@ W 8,-4 10,-4 10,2 12,2\nW 10,2 10,9 12,9\nW 8,7 9,7 9,4 12,4\nAND H1 12,3 an\nW 
     soSanh(kq, p) { const I = this.dinh(kq); return [["βn·βp", 250, "–", ""], [T("Dòng kích cần để Q2 mở: ≈ 0,7 V/Rsub", "Trigger needed to turn on Q2: ≈ 0.7 V/Rsub"), 0.7 / p.rs, "–", "A"], [T("Dòng nguồn sau khi hết xung", "Supply current after the pulse"), T("phải về 0", "should return to 0"), I, "A"], [T("Công suất đốt trong chip lúc đó", "Power burnt in the chip"), "–", I * (3 - 10 * I), "W"]]; },
     bao(kq) { return this.dinh(kq) > 1e-3 ? T("Bị chốt: hai transistor ký sinh giữ nhau mở dù xung đã hết. Chỉ tắt nguồn mới thoát.", "Latched: the two parasitic transistors hold each other on after the pulse. Only removing power clears it.") : T("Không chốt: khi hết xung, dòng trở về 0.", "No latch-up: the current returns to 0 after the pulse."); },
   };
+  // ==================== NHẬP MÔN MẠCH ĐIỆN ====================
+  const E_ = (k, v, mx = 24, mn = 0.1) => ts(k, k, v, mn, mx, "V", mn > 0 && mx / mn > 50 ? { buoc: 0.1 } : {});
+  const day_ = (a, b, n = 81) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  // Đồ thị một đại lượng theo một tham số, có chấm ở giá trị đang chọn
+  const theoP = (ten, tx, dx, ty, dy, xs, f, x0, them = []) => ({ ten, x: { ten: tx, dv: dx }, y: { ten: ty, dv: dy }, duong: [{ ten: ty, x: xs, y: xs.map(f) }, ...them], diem: [{ x: x0, y: f(x0) }] });
+  const luc = (kq, y, dich) => { const k = y.findIndex((v) => v >= dich); return k < 1 ? NaN : kq.t[k - 1] + (kq.t[k] - kq.t[k - 1]) * (dich - y[k - 1]) / (y[k] - y[k - 1]); };   // lúc đường đi lên cắt mức dich
+  const hieuDung = (a) => sqrt(a.slice(1).reduce((s, v) => s + v * v, 0) / (a.length - 1));
+  CANH.md_ohm = {
+    ts: [E_("V", 9), R_("R", 40, 10, 1e4)],
+    mach: (p) => `V V 0,0 0,5 dc=${p.V} t\nW 0,0 6,0\nR R 6,0 6,5 R=${p.R}\nW 6,5 0,5\nGND 0,5\nNUT a 6,0`,
+    doThi: (kq, p) => [theoP(T("Dòng theo điện áp", "Current versus voltage"), "V", "V", "I", "A", [0, 24], (v) => v / p.R, p.V), theoP(T("Công suất theo điện áp", "Power versus voltage"), "V", "V", "P", "W", day_(0, 24), (v) => v * v / p.R, p.V)],
+    soSanh: (kq, p) => [["I = V/R", p.V / p.R, kq.dong("R"), "A"], ["P = V²/R", p.V ** 2 / p.R, kq.v("a") * kq.dong("R"), "W"]],
+    bao: (kq, p) => { const P = p.V ** 2 / p.R; return P > 0.25 ? T(`Toả ${mach.gon(P, "W")}: quá sức điện trở 1/4 W, cần loại chịu được ít nhất ${mach.gon(2 * P, "W")}.`, `Dissipates ${mach.gon(P, "W")}: too much for a 1/4 W resistor; choose one rated for at least ${mach.gon(2 * P, "W")}.`) : T(`Toả ${mach.gon(P, "W")}: điện trở 1/4 W chịu được.`, `Dissipates ${mach.gon(P, "W")}: a 1/4 W resistor can take it.`); },
+  };
+  CANH.md_noi_tiep = {
+    ts: [E_("E", 12), R_("R1", 200, 100, 1e5), R_("R2", 100, 100, 1e5)],
+    mach: (p) => `V E 0,0 0,8 dc=${p.E} t\nW 0,0 6,0\nR R1 6,0 6,4 R=${p.R1}\nR R2 6,4 6,8 R=${p.R2}\nW 6,8 0,8\nGND 0,8\nW 6,4 9,4\nNUT V2 9,4`,
+    doThi: (kq, p) => [{ ...theoP(T("V2 theo R2", "V2 versus R2"), "R2", "Ω", "V2", "V", mach.dayLog(100, 1e5, 80), (r) => p.E * r / (p.R1 + r), p.R2), x: { ten: "R2", dv: "Ω", log: true } }],
+    soSanh: (kq, p) => [["I = E/(R1 + R2)", p.E / (p.R1 + p.R2), kq.dong("R1"), "A"], ["V2 = E·R2/(R1 + R2)", p.E * p.R2 / (p.R1 + p.R2), kq.v("V2"), "V"], ["V1 = E·R1/(R1 + R2)", p.E * p.R1 / (p.R1 + p.R2), p.E - kq.v("V2"), "V"]],
+  };
+  CANH.md_song_song = {
+    ts: [ts("I", "I", 0.01, 0.001, 0.1, "A", LOG), R_("R1", 1500, 100, 1e4), R_("R2", 500, 100, 1e4)],
+    mach: (p) => `I I 0,5 0,0 dc=${p.I} t\nW 0,0 10,0\nR R1 5,0 5,5 R=${p.R1}\nR R2 10,0 10,5 R=${p.R2}\nW 0,5 10,5\nGND 0,5\nNUT a 10,0`,
+    doThi: (kq, p) => [{ ten: T("Dòng mỗi nhánh theo R2", "Branch currents versus R2"), x: { ten: "R2", dv: "Ω", log: true }, y: { dv: "A" }, ...(() => { const x = mach.dayLog(100, 1e4, 80); return { duong: [{ ten: "I1", x, y: x.map((r) => p.I * r / (p.R1 + r)) }, { ten: "I2", x, y: x.map((r) => p.I * p.R1 / (p.R1 + r)) }], diem: [{ x: p.R2, y: kq.dong("R1") }, { x: p.R2, y: kq.dong("R2") }] }; })() }],
+    soSanh: (kq, p) => [["R1 ∥ R2", ss(p.R1, p.R2), kq.v("a") / p.I, "Ω"], ["I1 = I·R2/(R1 + R2)", p.I * p.R2 / (p.R1 + p.R2), kq.dong("R1"), "A"], ["I2 = I·R1/(R1 + R2)", p.I * p.R1 / (p.R1 + p.R2), kq.dong("R2"), "A"]],
+  };
+  CANH.md_hon_hop = {
+    ts: [E_("E", 12), R_("R1", 3000, 100, 1e5), R_("R2", 1500, 100, 1e5), R_("R3", 1200, 100, 1e5), R_("R4", 8000, 100, 1e5), R_("R5", 12000, 100, 1e5)],
+    mach: (p) => `V E 0,0 0,5 dc=${p.E} t\nR R1 0,0 5,0 R=${p.R1}\nR R2 5,0 5,5 R=${p.R2}\nR R3 5,0 10,0 R=${p.R3}\nR R4 10,0 10,5 R=${p.R4}\nW 10,0 15,0\nR R5 15,0 15,5 R=${p.R5}\nW 0,5 15,5\nGND 0,5\nNUT a 5,0 d\nNUT b 10,0 d`,
+    soSanh: (kq, p) => { const a = ss(p.R4, p.R5), b = ss(p.R2, p.R3 + a); return [["R4 ∥ R5", a, kq.v("b") / kq.dong("R3"), "Ω"], ["R2 ∥ (R3 + R4 ∥ R5)", b, kq.v("a") / kq.dong("R1"), "Ω"], [T("Điện trở nguồn nhìn thấy", "Resistance seen by the source"), p.R1 + b, p.E / kq.dong("R1"), "Ω"], [T("Dòng từ nguồn", "Source current"), p.E / (p.R1 + b), kq.dong("R1"), "A"]]; },
+    bao: (kq, p) => { const a = ss(p.R4, p.R5), g = (v) => mach.gon(v, "Ω"); return `${g(p.R4)} ∥ ${g(p.R5)} = ${g(a)} → + ${g(p.R3)} = ${g(a + p.R3)} → ∥ ${g(p.R2)} = ${g(ss(p.R2, a + p.R3))} → + ${g(p.R1)} = ${g(p.R1 + ss(p.R2, a + p.R3))}`; },
+  };
+  CANH.md_kirchhoff = {
+    ts: [E_("E", 12), R_("R1", 1000, 100, 1e5), R_("R2", 2000, 100, 1e5), R_("R3", 3000, 100, 1e5)],
+    mach: (p) => `V E 0,0 0,5 dc=${p.E} t\nR R1 0,0 6,0 R=${p.R1}\nR R2 6,0 6,5 R=${p.R2}\nW 6,0 11,0\nR R3 11,0 11,5 R=${p.R3}\nW 0,5 11,5\nGND 0,5\nNUT a 6,0 d`,
+    soSanh: (kq, p) => { const I = p.E / (p.R1 + ss(p.R2, p.R3)), [a, b, c] = ["R1", "R2", "R3"].map(kq.dong); return [["I1", I, a, "A"], ["I2", I * p.R3 / (p.R2 + p.R3), b, "A"], ["I3", I * p.R2 / (p.R2 + p.R3), c, "A"], [T("KCL: I2 + I3 bằng I1", "KCL: I2 + I3 equals I1"), I, b + c, "A"], [T("KVL: I1·R1 + I2·R2 bằng E", "KVL: I1·R1 + I2·R2 equals E"), p.E, a * p.R1 + b * p.R2, "V"], [T("KVL: I2·R2 bằng I3·R3", "KVL: I2·R2 equals I3·R3"), b * p.R2, c * p.R3, "V"]]; },
+  };
+  const haiNguon = (p, x = 0, e1 = p.E1, e2 = p.E2, nut = "Vb", duoi = "") => `V E1${duoi} ${x},0 ${x},5 dc=${e1} t\nR R1${duoi} ${x},0 ${x + 5},0 R=${p.R1}\nR R3${duoi} ${x + 5},0 ${x + 5},5 R=${p.R3}\nR R2${duoi} ${x + 10},0 ${x + 5},0 R=${p.R2}\nV E2${duoi} ${x + 10},0 ${x + 10},5 dc=${e2}\nW ${x},5 ${x + 10},5\nGND ${x},5\nNUT ${nut} ${x + 5},0 d`;
+  const tsHaiNguon = () => [E_("E1", 15), ts("E2", "E2", 6, -12, 24, "V", { buoc: 0.1 }), R_("R1", 1000, 100, 1e5), R_("R2", 4000, 100, 1e5), R_("R3", 5000, 100, 1e5)];
+  const nutB = (p) => (p.E1 / p.R1 + p.E2 / p.R2) / (1 / p.R1 + 1 / p.R2 + 1 / p.R3);
+  CANH.md_nut = {
+    ts: tsHaiNguon(), mach: (p) => haiNguon(p),
+    doThi: (kq, p) => [theoP(T("Vb theo E2", "Vb versus E2"), "E2", "V", "Vb", "V", [-12, 24], (v) => nutB({ ...p, E2: v }), p.E2, [{ ten: "E2", x: [-12, 24], y: [-12, 24], dut: 1 }])],
+    soSanh: (kq, p) => { const v = nutB(p); return [["Vb", v, kq.v("Vb"), "V"], ["(E1 − Vb)/R1", (p.E1 - v) / p.R1, kq.dong("R1"), "A"], ["(E2 − Vb)/R2", (p.E2 - v) / p.R2, kq.dong("R2"), "A"], ["Vb/R3", v / p.R3, kq.dong("R3"), "A"]]; },
+    bao: (kq, p) => (kq.dong("R2") < 0 ? T("Vb cao hơn E2: dòng qua R2 chảy ngược vào nguồn E2.", "Vb is above E2: the current in R2 flows back into source E2.") : T("Cả hai nguồn cùng cấp dòng cho R3.", "Both sources feed R3.")),
+  };
+  CANH.md_vong = {
+    ts: [E_("E1", 28, 40), E_("E2", 7, 40), R_("R1", 4, 1, 100), R_("R2", 2, 1, 100), R_("R3", 1, 1, 100)],
+    mach: (p) => `V E1 0,0 0,5 dc=${p.E1} t\nR R1 0,0 5,0 R=${p.R1}\nR R2 5,0 5,5 R=${p.R2}\nR R3 5,0 10,0 R=${p.R3}\nV E2 10,0 10,5 dc=${p.E2}\nW 0,5 10,5\nGND 0,5\nNUT a 5,0 d`,
+    soSanh: (kq, p) => { const D = (p.R1 + p.R2) * (p.R2 + p.R3) - p.R2 ** 2, a = (p.E1 * (p.R2 + p.R3) - p.R2 * p.E2) / D, b = (p.R2 * p.E1 - (p.R1 + p.R2) * p.E2) / D; return [[T("Ia, dòng vòng trái (qua R1)", "Ia, left mesh (through R1)"), a, kq.dong("R1"), "A"], [T("Ib, dòng vòng phải (qua R3)", "Ib, right mesh (through R3)"), b, kq.dong("R3"), "A"], [T("Ia − Ib, dòng qua R2", "Ia − Ib, current in R2"), a - b, kq.dong("R2"), "A"]]; },
+    bao: (kq) => (kq.dong("R3") > 0 ? T("Ib dương: E2 đang nhận công suất, như pin đang được sạc.", "Ib is positive: E2 absorbs power, like a battery being charged.") : T("Ib âm: E2 đang cấp công suất.", "Ib is negative: E2 delivers power.")),
+  };
+  CANH.md_chong_chat = {
+    ts: tsHaiNguon(), mach: (p) => [haiNguon(p), haiNguon(p, 15, p.E1, 0, "Vb1", "a"), haiNguon(p, 30, 0, p.E2, "Vb2", "b")].join("\n"),
+    soSanh: (kq, p) => { const a = p.E1 * ss(p.R2, p.R3) / (p.R1 + ss(p.R2, p.R3)), b = p.E2 * ss(p.R1, p.R3) / (p.R2 + ss(p.R1, p.R3)); return [[T("Chỉ có E1", "E1 alone"), a, kq.v("Vb1"), "V"], [T("Chỉ có E2", "E2 alone"), b, kq.v("Vb2"), "V"], [T("Tổng, so với mạch đủ hai nguồn", "Sum, against the full circuit"), a + b, kq.v("Vb"), "V"]]; },
+    bao: () => T("Trái: đủ hai nguồn. Giữa: E2 = 0 V, tức là thay bằng dây dẫn. Phải: E1 = 0 V.", "Left: both sources. Middle: E2 = 0 V, that is, replaced by a wire. Right: E1 = 0 V."),
+  };
+  CANH.md_thevenin = {
+    ts: [E_("E", 10), R_("R1", 100, 10, 1e4), R_("R2", 800, 10, 1e4), R_("R3", 200, 10, 1e4), R_("RL", 1000, 10, 1e5)],
+    tuong: (p) => [p.E * p.R2 / (p.R1 + p.R2), p.R3 + ss(p.R1, p.R2)],
+    mach(p) { const [e, r] = this.tuong(p); return `V E 0,0 0,5 dc=${p.E} t\nR R1 0,0 5,0 R=${p.R1}\nR R2 5,0 5,5 R=${p.R2}\nR R3 5,0 10,0 R=${p.R3}\nR RL 10,0 10,5 R=${p.RL}\nW 0,5 10,5\nGND 0,5\nNUT Vc 10,0 d\nV Eth 16,0 16,5 dc=${e} t\nR Rth 16,0 21,0 R=${r}\nR RLt 21,0 21,5 R=${p.RL}\nW 16,5 21,5\nGND 16,5\nNUT Vt 21,0 d`; },
+    doThi(kq, p) { const [e, r] = this.tuong(p); return [{ ...theoP(T("Điện áp trên tải theo RL", "Load voltage versus RL"), "RL", "Ω", "Vc", "V", mach.dayLog(10, 1e5, 80), (R) => e * R / (r + R), p.RL), x: { ten: "RL", dv: "Ω", log: true } }]; },
+    soSanh(kq, p) { const [e, r] = this.tuong(p), ho = mach.may(mach.doc(this.mach({ ...p, RL: 1e12 }))).tinh(), chap = mach.may(mach.doc(this.mach({ ...p, RL: 1e-6 }))).tinh(); return [[T("Eth, đầu ra để hở", "Eth, output open"), e, ho.v("Vc"), "V"], [T("IN = Eth/Rth, đầu ra chập", "IN = Eth/Rth, output shorted"), e / r, chap.dong("RL"), "A"], ["Rth = Eth/IN", r, ho.v("Vc") / chap.dong("RL"), "Ω"], [T("Vc với tải RL", "Vc with load RL"), e * p.RL / (r + p.RL), kq.v("Vc"), "V"]]; },
+    bao: () => T("Trái: mạch gốc. Phải: mạch Thévenin. Tải không phân biệt được hai mạch.", "Left: the original circuit. Right: the Thevenin equivalent. The load cannot tell them apart."),
+  };
+  CANH.md_cong_suat = {
+    ts: [E_("E", 12), R_("Ri", 8, 1, 100), R_("RL", 32, 1, 1e3)],
+    mach: (p) => `V E 0,0 0,5 dc=${p.E} t\nR Ri 0,0 6,0 R=${p.Ri}\nR RL 6,0 6,5 R=${p.RL}\nW 0,5 6,5\nGND 0,5\nNUT ra 6,0`,
+    doThi: (kq, p) => { const xs = mach.dayLog(1, 1e3, 90), P = (r) => p.E ** 2 * r / (p.Ri + r) ** 2; return [{ ...theoP(T("Công suất trên tải theo RL", "Load power versus RL"), "RL", "Ω", "PL", "W", xs, P, p.RL), x: { ten: "RL", dv: "Ω", log: true } }]; },
+    soSanh: (kq, p) => { const P = kq.v("ra") * kq.dong("RL"); return [["PL = E²·RL/(Ri + RL)²", p.E ** 2 * p.RL / (p.Ri + p.RL) ** 2, P, "W"], [T("Hiệu suất RL/(Ri + RL)", "Efficiency RL/(Ri + RL)"), 100 * p.RL / (p.Ri + p.RL), 100 * P / (p.E * kq.dong("RL")), "%"], [T("Pmax = E²/(4·Ri), khi RL = Ri", "Pmax = E²/(4·Ri), when RL = Ri"), p.E ** 2 / 4 / p.Ri, "–", "W"]]; },
+  };
+  CANH.md_cau = {
+    ts: [E_("E", 5), R_("R1", 1000, 100, 1e4), R_("R2", 1000, 100, 1e4), R_("R3", 1000, 100, 1e4), ts("Rx", "Rx", 1010, 900, 1100, "Ω", { buoc: 1 })],
+    v: (p) => p.E * (p.R2 / (p.R1 + p.R2) - p.Rx / (p.R3 + p.Rx)),
+    mach: (p) => `V E 0,0 0,10 dc=${p.E} t\nW 0,0 12,0\nR R1 5,0 5,5 R=${p.R1} t\nR R2 5,5 5,10 R=${p.R2} t\nR R3 12,0 12,5 R=${p.R3}\nR Rx 12,5 12,10 R=${p.Rx}\nW 0,10 12,10\nGND 0,10\nR Rm 5,5 12,5 R=10M nhan=${T("đồng_hồ", "meter")}\nNUT a 5,5 t\nNUT b 12,5`,
+    doThi(kq, p) { return [theoP(T("Vab theo Rx", "Vab versus Rx"), "Rx", "Ω", "Vab", "V", day_(900, 1100), (r) => this.v({ ...p, Rx: r }), p.Rx)]; },
+    soSanh(kq, p) { return [["Vab", this.v(p), kq.v("a") - kq.v("b"), "V"], [T("Rx để cân bằng = R3·R2/R1", "Rx at balance = R3·R2/R1"), p.R3 * p.R2 / p.R1, "–", "Ω"]]; },
+    bao(kq, p) { return abs(this.v(p)) < 1e-4 * p.E ? T("Cầu cân bằng.", "The bridge is balanced.") : T("Cầu chưa cân bằng.", "The bridge is not balanced."); },
+  };
+  CANH.md_do = {
+    ts: [E_("E", 24), ts("R", T("R1 = R2", "R1 = R2"), 1e6, 1e3, 1e8, "Ω", LOG), ts("Rm", T("Điện trở đồng hồ Rm", "Meter resistance Rm"), 1e7, 1e4, 1e8, "Ω", LOG)],
+    mach: (p) => `V E 0,0 0,8 dc=${p.E} t\nW 0,0 5,0\nR R1 5,0 5,4 R=${p.R} t\nR R2 5,4 5,8 R=${p.R} t\nW 5,4 11,4\nR Rm 11,4 11,8 R=${p.Rm}\nW 0,8 11,8\nGND 0,8\nNUT a 11,4`,
+    doThi: (kq, p) => [{ ...theoP(T("Số đồng hồ chỉ theo R", "Meter reading versus R"), "R1 = R2", "Ω", T("Số chỉ", "Reading"), "V", mach.dayLog(1e3, 1e8, 90), (r) => p.E * p.Rm / (2 * p.Rm + r), p.R, [{ ten: T("Điện áp thật", "True voltage"), x: [1e3, 1e8], y: [p.E / 2, p.E / 2], dut: 1 }]), x: { ten: "R1 = R2", dv: "Ω", log: true } }],
+    soSanh: (kq, p) => [[T("Số chỉ", "Reading"), p.E * p.Rm / (2 * p.Rm + p.R), kq.v("a"), "V"], [T("Sai số −Rth/(Rth + Rm)", "Error −Rth/(Rth + Rm)"), -100 * (p.R / 2) / (p.R / 2 + p.Rm), 100 * (kq.v("a") / (p.E / 2) - 1), "%"]],
+  };
+  CANH.md_rc = {
+    ts: [E_("E", 100, 100, 1), R_("R", 5e4, 100, 1e6), ts("C", "C", 2e-6, 1e-9, 1e-3, "F", LOG)],
+    mach: (p) => `V E 0,0 0,5 buoc=${p.E} t\nR R 0,0 6,0 R=${p.R}\nC C 6,0 6,5 C=${p.C}\nW 0,5 6,5\nGND 0,5\nNUT vC 6,0`, quaDo: (p) => [5 * p.R * p.C, 1000, { tuKhong: true, ghi: 2 }],
+    doThi: (kq, p) => { const t = p.R * p.C; return [{ ...theoT(kq, T("Điện áp trên tụ", "Capacitor voltage"), [["vC", "vC"]]), diem: [{ x: t, y: p.E * (1 - Math.exp(-1)), ten: "t = τ" }] }, theoT(kq, T("Dòng nạp", "Charging current"), [["i", kq.dong("R")]], "A")]; },
+    soSanh: (kq, p) => { const v = kq.v("vC"), t = p.R * p.C; return [[T("τ = RC, lúc vC đạt 63,2 %", "τ = RC, when vC reaches 63.2 %"), t, luc(kq, v, p.E * (1 - Math.exp(-1))), "s"], [T("vC tại t = τ/2", "vC at t = τ/2"), p.E * (1 - Math.exp(-0.5)), v[50], "V"], [T("vC tại t = 5τ", "vC at t = 5τ"), p.E * (1 - Math.exp(-5)), v.at(-1), "V"]]; },
+  };
+  CANH.md_rl = {
+    ts: [E_("E", 9), R_("R", 150, 1, 1e4), ts("L", "L", 4e-4, 1e-6, 1, "H", LOG)],
+    mach: (p) => `V E 0,0 0,5 buoc=${p.E} t\nR R 0,0 6,0 R=${p.R}\nL L 6,0 6,5 L=${p.L}\nW 0,5 6,5\nGND 0,5\nNUT vL 6,0`, quaDo: (p) => [5 * p.L / p.R, 1000, { tuKhong: true, ghi: 2 }],
+    doThi: (kq, p) => [{ ...theoT(kq, T("Dòng qua cuộn cảm", "Inductor current"), [["i", kq.dong("L")]], "A"), diem: [{ x: p.L / p.R, y: p.E / p.R * (1 - Math.exp(-1)), ten: "t = τ" }] }, theoT(kq, T("Điện áp trên cuộn cảm", "Inductor voltage"), [["vL", "vL"]])],
+    soSanh: (kq, p) => { const i = kq.dong("L"), I = p.E / p.R; return [[T("τ = L/R, lúc i đạt 63,2 %", "τ = L/R, when i reaches 63.2 %"), p.L / p.R, luc(kq, i, I * (1 - Math.exp(-1))), "s"], [T("i tại t = 0,75τ", "i at t = 0.75τ"), I * (1 - Math.exp(-0.75)), i[75], "A"], [T("vL tại t = 0,75τ", "vL at t = 0.75τ"), p.E * Math.exp(-0.75), kq.v("vL")[75], "V"], [T("Dòng cuối E/R", "Final current E/R"), I, i.at(-1), "A"]]; },
+  };
+  CANH.md_rlc = {
+    ts: [R_("R", 20, 1, 2e3), ts("L", "L", 1e-2, 1e-4, 1, "H", LOG), ts("C", "C", 1e-6, 1e-8, 1e-4, "F", LOG)],
+    z: (p) => p.R / 2 * sqrt(p.C / p.L),
+    mach: (p) => `V E 0,0 0,5 buoc=5 t\nR R 0,0 5,0 R=${p.R}\nL L 5,0 10,0 L=${p.L}\nC C 10,0 10,5 C=${p.C}\nW 0,5 10,5\nGND 0,5\nNUT vC 10,0`,
+    quaDo(p) { const z = this.z(p), T0 = 2 * PI * sqrt(p.L * p.C); return [T0 * (z < 1 ? min(12, max(2, 0.8 / z)) : 2 * z), 3000, { tuKhong: true, ghi: 5 }]; },
+    doThi: (kq) => [theoT(kq, T("Đáp ứng khi đóng nguồn 5 V", "Response when a 5 V source is switched on"), [["vC", "vC"]])],
+    soSanh(kq, p) { const z = this.z(p), w = 1 / sqrt(p.L * p.C), v = kq.v("vC"); if (z >= 0.95) return [["ζ = (R/2)·√(C/L)", z, "–", ""], [T("R để ζ = 1", "R for ζ = 1"), 2 * sqrt(p.L / p.C), "–", "Ω"]]; const k = v.indexOf(max(...v)), s = sqrt(1 - z * z); return [["ζ = (R/2)·√(C/L)", z, "–", ""], [T("Đỉnh = E·(1 + e^(−πζ/√(1 − ζ²)))", "Peak = E·(1 + e^(−πζ/√(1 − ζ²)))"), 5 * (1 + Math.exp(-PI * z / s)), v[k], "V"], [T("Lúc đạt đỉnh π/(ω0·√(1 − ζ²))", "Time of the peak π/(ω0·√(1 − ζ²))"), PI / w / s, kq.t[k], "s"], [T("R để ζ = 1", "R for ζ = 1"), 2 * sqrt(p.L / p.C), "–", "Ω"]]; },
+    bao(kq, p) { const z = this.z(p); return z < 0.99 ? T("ζ < 1: vọt lố rồi rung tắt dần.", "ζ < 1: it overshoots and rings.") : z < 1.01 ? T("ζ = 1: nhanh nhất mà không vọt lố.", "ζ = 1: the fastest response without overshoot.") : T("ζ > 1: không vọt lố nhưng chậm.", "ζ > 1: no overshoot, but slow."); },
+  };
+  CANH.md_xoay_chieu = {
+    ts: [ts("A", T("Biên độ nguồn", "Source amplitude"), 1, 0.1, 325, "V", LOG), ts("f", "f", 1e3, 50, 1e5, "Hz", LOG), R_("R", 2200, 100, 1e5), ts("C", "C", 3.3e-8, 1e-9, 1e-5, "F", LOG)],
+    mach: (p) => `V E 0,0 0,5 sin=${p.A} f=${p.f} ac=${p.A} t\nC C 0,0 6,0 C=${p.C}\nR R 6,0 6,5 R=${p.R}\nW 0,5 6,5\nGND 0,5\nNUT vR 6,0`, quaDo: (p) => [2 / p.f, 1600, { bo: min(20, Math.ceil(5 * p.R * p.C * p.f) + 1) / p.f, ghi: 2 }],
+    doThi: (kq, p) => [theoT(kq, T("Nguồn, điện áp trên R và trên C", "Source, resistor and capacitor voltage"), [["E", kq.t.map((t) => p.A * Math.sin(2 * PI * p.f * t))], ["vR", "vR"], ["vC", kq.t.map((t, i) => p.A * Math.sin(2 * PI * p.f * t) - kq.v("vR")[i])]])].map((s) => s),
+    soSanh: (kq, p, m) => { const X = 1 / (2 * PI * p.f * p.C), Z = Math.hypot(p.R, X), a = m.xoayChieu([p.f]), [re, im] = a.phuc("vR")[0]; return [["XC = 1/(2πfC)", X, p.R * abs(im) / re, "Ω"], ["|Z| = √(R² + XC²)", Z, p.A / (Math.hypot(re, im) / p.R), "Ω"], [T("Dòng hiệu dụng A/(√2·|Z|)", "RMS current A/(√2·|Z|)"), p.A / Z / sqrt(2), hieuDung(kq.dong("R")), "A"], [T("Dòng sớm pha arctan(XC/R)", "Current leads by arctan(XC/R)"), Math.atan2(X, p.R) * 180 / PI, a.pha("vR")[0], "°"]]; },
+    bao: (kq, p) => T(`Nguồn có đỉnh ${mach.gon(p.A, "V")}, hiệu dụng ${mach.gon(p.A / sqrt(2), "V")}.`, `The source peaks at ${mach.gon(p.A, "V")} and has an RMS value of ${mach.gon(p.A / sqrt(2), "V")}.`),
+  };
+  CANH.md_cong_huong = {
+    ts: [ts("L", "L", 1e-3, 1e-5, 1e-1, "H", LOG), ts("C", "C", 1e-9, 1e-11, 1e-6, "F", LOG), R_("R", 50, 5, 5e3)],
+    f0: (p) => 1 / (2 * PI * sqrt(p.L * p.C)),
+    mach(p) { return `V E 0,0 0,5 sin=10 f=${this.f0(p)} ac=10 t\nL L 0,0 5,0 L=${p.L}\nW 5,0 8,0\nC C 8,0 12,0 C=${p.C}\nR R 12,0 12,5 R=${p.R}\nW 0,5 12,5\nGND 0,5\nNUT x 5,0 d\nNUT ra 12,0`; },
+    quaDo(p) { return [2 / this.f0(p), 200, { bo: 1 / this.f0(p) }]; },
+    doThi(kq, p, m) { const f = this.f0(p), fs = mach.dayLog(f / 20, f * 20, 241), a = m.xoayChieu(fs), I = a.phuc("ra").map(([x, y]) => Math.hypot(x, y) / p.R); return [{ ten: T("Biên độ dòng theo tần số", "Current amplitude versus frequency"), x: tanSo, y: { dv: "A" }, duong: [{ ten: "I", x: fs, y: I }], diem: [{ x: f, y: 10 / p.R, ten: "f0" }] }]; },
+    soSanh(kq, p, m) {
+      const f = this.f0(p), Q = 2 * PI * f * p.L / p.R, pha = (x) => m.xoayChieu([x]).pha("ra")[0], cat = (g) => { let [a, b] = [f / 1e6, f * 1e6]; for (let i = 0; i < 70; i++) { const c = sqrt(a * b); if (pha(c) > g) a = c; else b = c; } return a; };   // pha giảm từ 90° xuống −90°; ±45° là hai tần số nửa công suất
+      const a = m.xoayChieu([f]), [x, y] = [a.phuc("x")[0], a.phuc("ra")[0]];
+      return [["f0 = 1/(2π√(LC))", f, cat(0), "Hz"], [T("Q = 2πf0L/R, bằng VC/E ở f0", "Q = 2πf0L/R, equal to VC/E at f0"), Q, Math.hypot(x[0] - y[0], x[1] - y[1]) / 10, ""], ["BW = f0/Q", f / Q, cat(-45) - cat(45), "Hz"]];
+    },
+    bao(kq, p) { const v = 10 * 2 * PI * this.f0(p) * p.L / p.R; return T(`Nguồn chỉ 10 V, nhưng ở f0 điện áp trên tụ có đỉnh ${mach.gon(v, "V")}.`, `The source is only 10 V, but at f0 the capacitor voltage peaks at ${mach.gon(v, "V")}.`); },
+  };
+  CANH.md_cos_phi = {
+    ts: [ts("A", T("Đỉnh nguồn", "Source peak"), 325, 10, 340, "V", { buoc: 1 }), ts("f", "f", 50, 50, 400, "Hz", { buoc: 10 }), R_("R", 20, 10, 200), ts("L", "L", 0.1, 1e-3, 0.3, "H", LOG), ts("C", T("Tụ bù C", "Correction C"), 3e-5, 1e-7, 2e-4, "F", LOG)],
+    mach: (p) => `V E 0,0 0,8 sin=${p.A} f=${p.f} t\nR Rd 0,0 5,0 R=1u nhan=${T("đường_dây", "line")}\nW 5,0 11,0\nC C 5,0 5,8 C=${p.C}\nR R 11,0 11,4 R=${p.R}\nL L 11,4 11,8 L=${p.L}\nW 0,8 11,8\nGND 0,8`, quaDo: (p) => [2 / p.f, 1600, { bo: min(80, Math.ceil(6 * p.L / p.R * p.f) + 1) / p.f, ghi: 2 }],
+    tinh(p) { const X = 2 * PI * p.f * p.L, V2 = p.A ** 2 / 2, z2 = p.R ** 2 + X ** 2, P = V2 * p.R / z2, Q = V2 * (X / z2 - 2 * PI * p.f * p.C); return { P, Q, S: Math.hypot(P, Q), Cb: X / z2 / (2 * PI * p.f) }; },
+    doThi(kq, p) { return [theoT(kq, T("Dòng trên đường dây và dòng qua tải", "Line current and load current"), [[T("đường dây", "line"), kq.dong("Rd")], [T("tải", "load"), kq.dong("L")]], "A"), theoT(kq, T("Điện áp nguồn", "Source voltage"), [["E", kq.t.map((t) => p.A * Math.sin(2 * PI * p.f * t))]])]; },
+    soSanh(kq, p) { const c = this.tinh(p), i = kq.dong("Rd"), e = kq.t.map((t) => p.A * Math.sin(2 * PI * p.f * t)), P = i.slice(1).reduce((s, v, k) => s + v * e[k + 1], 0) / (i.length - 1), S = hieuDung(i) * p.A / sqrt(2); return [[T("Dòng hiệu dụng trên đường dây", "RMS line current"), c.S / p.A * sqrt(2), hieuDung(i), "A"], [T("Công suất thực P", "Real power P"), c.P, P, "W"], [T("Công suất biểu kiến S", "Apparent power S"), c.S, S, "VA"], ["cosφ = P/S", c.P / c.S, P / S, ""], [T("Tụ để cosφ = 1", "Capacitor for cosφ = 1"), c.Cb, "–", "F"]]; },
+    bao(kq, p) { const c = this.tinh(p); return abs(c.Q) < 0.1 * c.P ? T("Gần như bù đủ: dòng trên đường dây nhỏ nhất.", "Almost fully corrected: the line current is at its minimum.") : c.Q > 0 ? T("Tải còn mang tính cảm: dòng trễ pha.", "Still inductive: the current lags.") : T("Bù quá tay: tải thành dung, dòng sớm pha.", "Over-corrected: the load is now capacitive and the current leads."); },
+  };
+  CANH.md_diode = {
+    ts: [{ k: "l", ten: T("Loại", "Type"), v: 1, chon: [[1, T("LED đỏ", "Red LED")], [0, T("Diode silic", "Silicon diode")]] }, E_("E", 5, 12), R_("R", 220, 47, 1e4)],
+    d: (p) => (+p.l ? "nn=2 is=1.5e-19 nhan=LED" : "nn=1 is=1e-14"),
+    mach(p) { return `V E 0,0 0,5 dc=${p.E} t\nR R 0,0 6,0 R=${p.R}\nD D 6,0 6,5 ${this.d(p)}\nW 0,5 6,5\nGND 0,5\nNUT a 6,0`; },
+    doThi(kq, p) { const n = +p.l ? 2 * VT0 : VT0, is = +p.l ? 1.5e-19 : 1e-14, mx = p.E / p.R, v = day_(0, n * log(mx * 1.1 / is + 1), 160); return [{ ten: T("Đặc tuyến và đường tải", "Characteristic and load line"), x: { ten: T("điện áp trên diode", "diode voltage"), dv: "V" }, y: { dv: "A", mien: [0, mx * 1.1] }, duong: [{ ten: "Diode", x: v, y: v.map((x) => is * (Math.exp(x / n) - 1)) }, { ten: T("Đường tải (E − V)/R", "Load line (E − V)/R"), x: [0, p.E], y: [mx, 0], dut: 1 }], diem: [{ x: kq.v("a"), y: kq.dong("R") }] }]; },
+    soSanh: (kq, p) => { const vd = +p.l ? 2 : 0.7; return [[T("Áp trên diode", "Diode voltage"), "≈ " + mach.gon(vd, "V"), kq.v("a"), "V"], ["I = (E − VD)/R", "≈ " + mach.gon(max(0, p.E - vd) / p.R, "A"), kq.dong("R"), "A"], [T("I với VD đo được", "I using the measured VD"), (p.E - kq.v("a")) / p.R, kq.dong("R"), "A"]]; },
+    bao: (kq, p) => { const i = kq.dong("R"); return !+p.l ? "" : i > 0.03 ? T("Quá 30 mA: LED thường sẽ hỏng. Tăng R.", "Over 30 mA: an ordinary LED will fail. Raise R.") : i > 1e-3 ? T("LED sáng.", "The LED is lit.") : T("Dòng dưới 1 mA: LED tối hoặc rất mờ.", "Below 1 mA: the LED is dark or very dim."); },
+  };
+  CANH.md_chinh_luu = {
+    ts: [{ k: "l", ten: T("Kiểu", "Type"), v: 1, chon: [[1, T("Cầu bốn diode", "Four-diode bridge")], [0, T("Một diode", "One diode")]] }, ts("A", T("Đỉnh xoay chiều", "AC peak"), 12, 3, 30, "V", { buoc: 0.5 }), ts("C", "C", 1e-4, 1e-8, 1e-2, "F", LOG), R_("RL", 1000, 50, 1e4)],
+    mach: (p) => (+p.l ? `V E 5,4 11,4 sin=${p.A} f=50\nD D1 5,4 5,0 t\nD D2 11,4 11,0\nD D3 5,8 5,4 t\nD D4 11,8 11,4\nW 5,0 20,0\nW 5,8 20,8\nGND 5,8` : `V E 5,0 5,8 sin=${p.A} f=50 t\nD D1 5,0 11,0\nW 11,0 20,0\nW 5,8 20,8\nGND 5,8`) + `\nC C 15,0 15,8 C=${p.C}\nR RL 20,0 20,8 R=${p.RL}\nNUT ra 20,0`,
+    quaDo: () => [0.04, 1600, { bo: 0.2, ghi: 2 }],
+    doThi: (kq, p) => [theoT(kq, T("Điện áp ra", "Output voltage"), [["Vo", "ra"], [+p.l ? T("|nguồn|", "|source|") : T("nguồn", "source"), kq.t.map((t) => { const v = p.A * Math.sin(100 * PI * t); return +p.l ? abs(v) : v; })]])],
+    soSanh: (kq, p) => { const v = kq.v("ra"), n = +p.l ? 2 : 1, V = max(0, p.A - 0.7 * n), g = V / p.RL / (50 * n * p.C); return [[T("Đỉnh ra", "Peak output"), "≈ " + mach.gon(V, "V"), max(...v), "V"], [T("Độ gợn I/(fg·C)", "Ripple I/(fg·C)"), g > V / 3 ? T("lớn, công thức không dùng được", "large, formula not valid") : "≈ " + mach.gon(g, "V"), dinh(v), "V"], [T("Điện áp trung bình", "Average voltage"), "–", v.slice(1).reduce((a, b) => a + b) / (v.length - 1), "V"]]; },
+  };
+  CANH.md_bjt = {
+    ts: [ts("Vin", "Vin", 5, 0, 5, "V", { buoc: 0.1 }), R_("RB", 4700, 470, 1e5), R_("RL", 220, 47, 1e4), ts("bf", "β", 100, 20, 400, "", LOG)],
+    mach: (p) => `CC VCC 9,0 V=12\nR RL 9,0 9,4 R=${p.RL}\nQ Q1 7,6 is=1e-14 bf=${p.bf}\nGND 9,8\nV Vin 0,6 0,10 dc=${p.Vin} t\nGND 0,10\nR RB 0,6 6,6 R=${p.RB}\nW 6,6 7,6\nW 9,4 12,4\nNUT VCE 12,4`,
+    doThi(kq, p) { const x = day_(0, 5, 61), v = x.map((u) => mach.may(mach.doc(this.mach({ ...p, Vin: u }))).tinh().v("VCE")); return [{ ten: T("VCE theo Vin", "VCE versus Vin"), x: { ten: "Vin", dv: "V" }, y: { dv: "V" }, duong: [{ ten: "VCE", x, y: v }], diem: [{ x: p.Vin, y: kq.v("VCE") }] }]; },
+    soSanh: (kq, p) => { const ib = max(0, p.Vin - 0.7) / p.RB, bh = p.bf * ib > 12 / p.RL; return [["IB = (Vin − 0,7)/RB".replace("0,7", T("0,7", "0.7")), "≈ " + mach.gon(ib, "A"), kq.dong("RB"), "A"], [T("Dòng tải: số nhỏ hơn trong β·IB và VCC/RL", "Load current: the smaller of β·IB and VCC/RL"), "≈ " + mach.gon(min(p.bf * ib, 12 / p.RL), "A"), kq.dong("RL"), "A"], [T("Công suất toả trên transistor", "Power in the transistor"), bh || !ib ? T("nhỏ", "small") : "≈ " + mach.gon((12 - p.bf * ib * p.RL) * p.bf * ib, "W"), kq.v("VCE") * kq.dong("RL"), "W"]]; },
+    bao: (kq, p) => { const v = kq.v("VCE"); return kq.dong("RL") < 0.01 * 12 / p.RL ? T("Tắt: transistor như công tắc hở.", "Off: the transistor is an open switch.") : v < 0.3 ? T("Bão hoà: transistor như công tắc đóng.", "Saturated: the transistor is a closed switch.") : T(`Chưa mở hẳn: transistor giữ ${mach.gon(v, "V")} và nóng lên.`, `Not fully on: the transistor holds ${mach.gon(v, "V")} and heats up.`); },
+  };
   return CANH;
 })();

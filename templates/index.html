@@ -47,38 +47,41 @@
             <p class="mt-4 text-sm font-semibold text-slate-900 dark:text-white">{{ t("Lộ trình") }}</p>
             <ul class="mt-1 text-sm">{% for l in cac_ma %}<li><a class="inline-block py-1 text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('trang_lo_trinh', ma=l) }}">{{ t(lo_trinh[l][0]) }}</a></li>{% endfor %}</ul>
           </div>
-          <ul class="divide-y divide-slate-200 dark:divide-slate-800">
-            {% for ten_chuong, dm in chuong %}
-            <li><a class="group flex items-baseline justify-between gap-4 py-2.5" href="{{ muc_hoc(dm|first)[2] }}"><span class="font-medium text-slate-900 group-hover:text-brand-700 group-hover:underline dark:text-white dark:group-hover:text-brand-200">{{ t(ten_chuong) }}</span><span class="text-sm whitespace-nowrap text-slate-500 dark:text-slate-400"><span data-bai="{{ dm|join(' ') }}">{{ dm|length }}</span> {{ t("bài") }}</span></a></li>
+          <div class="divide-y divide-slate-200 dark:divide-slate-800">
+            {% for ten_nhom, cac_chuong in nhom_chuong[ma] %}{% set tat = cac_chuong|map(attribute=1)|map('list')|sum(start=[]) %}
+            <div class="py-4 first:pt-0">
+              <h3 class="flex items-baseline justify-between gap-4 text-lg font-semibold text-slate-900 dark:text-white">{{ t(ten_nhom) }}<span class="text-sm font-normal whitespace-nowrap text-slate-500 dark:text-slate-400"><span data-bai="{{ tat|join(' ') }}">{{ tat|length }}</span> {{ t("bài") }}</span></h3>
+              <ul class="mt-1.5 grid gap-x-8 text-sm sm:grid-cols-2">{% for ten_chuong, dm in cac_chuong %}<li><a class="block py-1.5 text-slate-700 hover:text-brand-700 hover:underline dark:text-slate-300 dark:hover:text-brand-200" href="{{ muc_hoc(dm|first)[2] }}">{{ ten_ngan(ten_chuong) }}</a></li>{% endfor %}</ul>
+            </div>
             {% endfor %}
-          </ul>
+          </div>
         </section>
         {% endfor %}
       </div>
 
-      <!-- ============ BÀI TẬP ============ -->
-      <section class="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-t border-slate-200 py-12 dark:border-slate-800">
+      <!-- ============ CÔNG CỤ, LUYỆN TẬP ============ -->
+      {% macro day(id, ten, mo_ta, cac_muc) %}
+      <section id="{{ id }}" class="grid gap-x-12 gap-y-6 border-t border-slate-200 py-12 lg:grid-cols-[20rem_minmax(0,1fr)] dark:border-slate-800">
         <div>
-          <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Tự viết mã, máy chấm ngay") }}</h2>
-          <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_bai_tap }} {{ t("bài tập có bộ test ngẫu nhiên. Viết Python ngay trên trang, hoặc dùng ngôn ngữ khác rồi dán output để so.") }}</p>
+          <h2 class="text-2xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ ten }}</h2>
+          {% if mo_ta %}<p class="mt-2 leading-relaxed text-slate-600 dark:text-slate-300">{{ mo_ta }}</p>{% endif %}
         </div>
-        <a href="{{ url_for('danh_sach_bai_tap') }}" class="btn-control px-6 py-3">{{ t("Làm bài tập") }}</a>
+        <ul class="divide-y divide-slate-200 dark:divide-slate-800">
+          {% for url, ten_muc, chu in cac_muc %}
+          <li><a class="group block py-4" href="{{ url }}"><span class="text-lg font-semibold text-slate-900 group-hover:text-brand-700 group-hover:underline dark:text-white dark:group-hover:text-brand-200">{{ ten_muc }}</span><span class="mt-1 block text-slate-600 dark:text-slate-300">{{ chu }}</span></a></li>
+          {% endfor %}
+        </ul>
       </section>
-      <section class="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-t border-slate-200 py-12 dark:border-slate-800">
-        <div>
-          <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Tìm cờ rồi vá lỗ hổng") }}</h2>
-          <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_ctf }} {{ t("thử thách bảo mật chạy ngay trên trình duyệt: đọc nhật ký, giải mã, tìm lỗ hổng trong ứng dụng giả lập rồi tự vá.") }}</p>
-        </div>
-        <a href="{{ url_for('danh_sach_ctf') }}" class="btn-control px-6 py-3">{{ t("Thử thách CTF") }}</a>
-      </section>
-
-      <section class="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-t border-slate-200 py-12 dark:border-slate-800">
-        <div>
-          <h2 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Tiếng Anh cho kĩ sư") }}</h2>
-          <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ t("Mỗi bài có một đoạn đọc ngắn, khoảng 20 thuật ngữ kèm phát âm và một bài kiểm tra đổi câu mỗi lần làm.") }}</p>
-        </div>
-        <a href="{{ url_for('danh_sach_tieng_anh') }}" class="btn-control px-6 py-3">{{ t("Học từ vựng") }}</a>
-      </section>
+      {% endmacro %}
+      {{ day('cong-cu', t("Mở công cụ là dùng được ngay"), t("Mọi thứ chạy trong trình duyệt của bạn, không cần cài gì và không cần tài khoản."), [
+        (url_for('trinh_bien_dich'), t("Trình biên dịch"), t("Viết và chạy Python, C, C++ và SQL.")),
+        (url_for('xem_thuat_toan'), t("Xem thuật toán chạy"), t("Dán mã Python của bạn, xem từng dòng chạy và dữ liệu đổi thành hình.")),
+        (url_for('dung_mach'), t("Dựng mạch điện"), t("Đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện và điện áp."))]) }}
+      {{ day('luyen-tap', t("Tự làm rồi biết đúng sai ngay"), '', [
+        (url_for('danh_sach_bai_tap'), t("Bài tập lập trình"), so_bai_tap ~ ' ' ~ t("bài tập có bộ test ngẫu nhiên, chấm ngay trên trang.")),
+        (url_for('trang_mon', ma='electrical-engineering') ~ '#luyen-tap', t("Bài tập mạch điện"), so_bai_mach ~ ' ' ~ t("bài tính mạch, mỗi lần mở là một bộ số mới.")),
+        (url_for('danh_sach_ctf'), t("Thử thách CTF"), so_ctf ~ ' ' ~ t("thử thách tìm cờ rồi vá lỗ hổng trên ứng dụng giả lập.")),
+        (url_for('danh_sach_tieng_anh'), t("Tiếng Anh cho kĩ sư"), t("Đọc một đoạn ngắn, học khoảng 20 thuật ngữ rồi kiểm tra."))]) }}
 
       <!-- ============ SỐ LIỆU ĐỐI CHIẾU ============ -->
       <section class="border-t border-slate-200 py-12 dark:border-slate-800">
