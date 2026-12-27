@@ -56,7 +56,7 @@
       </nav>
     </main>
     {% include "_chan_trang.html" %}
-    {% for tep in ('tien_trinh',) + (('mach', 'mach_ve', 'mach_bai') if de.canh else ()) %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% for tep in ('tien_trinh',) + (('bo_mach', 'mach', 'mach_ve', 'mach_bai') if de.canh else ()) %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
     {% endfor %}
     <script nonce="{{ g.nonce }}">
       (() => {

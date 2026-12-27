@@ -1,0 +1,94 @@
+# vk_ra | Chân ra và LED | Output pins and LEDs | AT 28.2; ST 5.3.13; EB 5.4
+. Chân ra ở mức 1 nối với nguồn V_DD của chip qua một transistor, ở mức 0 nối với đất. Transistor đó có điện trở, nên chân càng cấp nhiều dòng thì điện áp càng tụt. ||| An output pin at 1 connects to the chip supply V_DD through a transistor, and at 0 it connects to ground. That transistor has resistance, so the more current the pin supplies, the more its voltage sags.
+. Có hai cách nối LED: chân cấp dòng (LED nằm giữa chân và đất, sáng khi chân ở mức 1) và chân hút dòng (LED nằm giữa nguồn và chân, sáng khi chân ở mức 0). ||| An LED can be wired two ways: sourcing (LED between pin and ground, lit at 1) and sinking (LED between supply and pin, lit at 0).
+. Uno chạy 5 V. STM32F103 và ESP32 chạy 3,3 V, nên cùng một LED cần điện trở nhỏ hơn. ||| The Uno runs at 5 V. The STM32F103 and the ESP32 run at 3.3 V, so the same LED needs a smaller resistor.
+= I = (V_DD − V_F)/(R + R_o) | R_o: điện trở của chân | R_o: resistance of the pin
+= V_{chân} = V_DD − I·R_o | khi chân cấp dòng | when the pin sources current
+* Uno, LED đỏ 2 V, R = 220 Ω, R_o = 45 Ω: I = (5 − 2)/265 = 11,3 mA. Với ESP32 (3,3 V, R_o = 33 Ω): I = 1,3/253 = 5,1 mA. ||| Uno, 2 V red LED, R = 220 Ω, R_o = 45 Ω: I = (5 − 2)/265 = 11.3 mA. With an ESP32 (3.3 V, R_o = 33 Ω): I = 1.3/253 = 5.1 mA.
+> Đổi bo từ Uno sang ESP32-C3: LED tối đi vì điện áp còn lại cho điện trở chỉ khoảng 1,3 V. ||| Switch from the Uno to the ESP32-C3: the LED dims because only about 1.3 V is left for the resistor.
+> Giảm R xuống mức nhỏ nhất và đọc lời nhắc: dòng vượt mức một chân nên cấp. ||| Lower R to its minimum and read the note: the current passes what one pin should supply.
+! Nối LED thẳng vào chân, không có điện trở. Chỉ còn điện trở của chân giữ dòng, và nó không được thiết kế cho việc đó. ||| Wiring the LED straight to the pin with no resistor. Only the pin's own resistance limits the current, and it is not meant for that.
+! Cho động cơ hay rơ-le chạy thẳng từ chân. Chân chỉ nên mang khoảng 20 mA, tải lớn hơn thì dùng transistor. ||| Running a motor or relay straight from a pin. A pin should carry about 20 mA; use a transistor for larger loads.
+
+# vk_vao | Chân vào, nút nhấn và điện trở kéo | Input pins, buttons and pull resistors | AT 28.2; ST 5.3.13; EB 5.4
+. Chân vào chỉ đo điện áp, gần như không lấy dòng. Chip đọc 1 khi điện áp trên V_IH, đọc 0 khi dưới V_IL. Ở giữa thì kết quả không chắc. ||| An input pin only senses voltage and draws almost no current. The chip reads 1 above V_IH and 0 below V_IL. In between, the result is not guaranteed.
+. Chân không nối vào đâu gọi là thả nổi. Nó bắt nhiễu xung quanh và đọc lung tung. ||| A pin connected to nothing is floating. It picks up noise and reads random values.
+. Điện trở kéo lên nối chân với V_DD: nút hở thì đọc 1, bấm nút nối xuống đất thì đọc 0. Cả năm bo đều có sẵn điện trở kéo lên trong chip. Uno không có loại kéo xuống. ||| A pull-up resistor ties the pin to V_DD: with the button open it reads 1, and pressing the button to ground makes it 0. All five boards have internal pull-ups. The Uno has no internal pull-down.
+= I = V_DD/R_{kéo} | dòng qua điện trở kéo khi bấm nút | current in the pull resistor while the button is pressed
+* ESP32: R_{kéo} ≈ 45 kΩ, nên khi bấm nút chỉ tốn 3,3/45000 = 73 µA. Dùng điện trở ngoài 10 kΩ thì tốn 330 µA, đổi lại chống nhiễu tốt hơn trên dây dài. ||| ESP32: R_{pull} ≈ 45 kΩ, so a press costs only 3.3/45000 = 73 µA. An external 10 kΩ costs 330 µA but resists noise better on long wires.
+> Chọn “không có” rồi mở nút: chân nằm giữa hai ngưỡng, đọc không chắc. ||| Choose “none” and open the button: the pin sits between the thresholds and the reading is undefined.
+> Chọn kéo trong chip rồi bấm nút: mức đọc được là 0. Trong mã, “đang bấm” nghĩa là đọc thấy 0. ||| Choose the internal pull-up and press the button: it reads 0. In code, “pressed” means reading 0.
+! Quên bật điện trở kéo rồi thấy nút lúc được lúc không. ||| Forgetting to enable the pull resistor and finding the button works only sometimes.
+! Viết mã coi mức 1 là đang bấm trong khi nút nối xuống đất. ||| Writing code that treats 1 as pressed while the button goes to ground.
+
+# vk_doi | Nút nhấn bị dội | Button bounce | FD 8.4; AT 28.2; ST 5.3.13
+. Hai miếng kim loại trong nút nảy vài lần trước khi nằm yên, thường trong vài mili giây. Vi điều khiển đủ nhanh để thấy từng lần nảy, nên một lần bấm bị đếm thành nhiều lần. ||| The metal contacts in a button bounce a few times before settling, usually for a few milliseconds. A microcontroller is fast enough to see every bounce, so one press counts as several.
+. Chống bằng mạch: tụ C làm điện áp ở chân đổi chậm hơn thời gian nảy. ||| Fix in hardware: capacitor C makes the pin voltage change more slowly than the bounce.
+. Chống bằng mã: khi mức đổi thì chờ khoảng 20 ms, mức vẫn giữ nguyên mới tính là một lần bấm. ||| Fix in software: when the level changes, wait about 20 ms and count a press only if the level has held.
+= τ = (R_p + R_s)·C | khi nhả nút, tụ nạp qua cả hai điện trở | after release the capacitor charges through both resistors
+= t = τ·ln(V_DD/(V_DD − V_IH)) | thời gian để chân lên tới mức 1 | time for the pin to reach a valid 1
+* R_p = 10 kΩ, R_s = 1 kΩ, C = 1 µF: τ = 11 ms. Với V_IH = 0,75·V_DD thì t = 11·ln 4 = 15,2 ms, dài hơn thời gian nảy 5 ms. ||| R_p = 10 kΩ, R_s = 1 kΩ, C = 1 µF: τ = 11 ms. With V_IH = 0.75·V_DD, t = 11·ln 4 = 15.2 ms, longer than a 5 ms bounce.
+> Giảm C xuống 10 nF: đường điện áp ở chân đi theo từng lần nảy, số lần đổi mức tăng lên. ||| Lower C to 10 nF: the pin voltage follows every bounce and the number of level changes goes up.
+> Tăng C tới khi chân chỉ đổi mức hai lần: một lần bấm, một lần nhả. ||| Raise C until the pin changes level only twice: once for the press and once for the release.
+! Nối tụ thẳng vào hai đầu nút, không có R_s. Mỗi lần bấm tụ xả tức thời qua tiếp điểm, dòng đỉnh rất lớn làm mòn nút. ||| Putting the capacitor right across the button with no R_s. Each press discharges it instantly through the contacts, and the high peak current wears them out.
+! Chờ bằng lệnh delay dài trong ngắt. Trong lúc đó chương trình không làm được việc khác. ||| Waiting with a long delay inside an interrupt. The program can do nothing else meanwhile.
+
+# vk_ap | Nối tín hiệu 5 V vào chip 3,3 V | Feeding 5 V signals into a 3.3 V chip | ST 5.2; EB 5.1; EA 5.1
+. Chân ESP32 chỉ nhận tới V_DD + 0,3 V, tức 3,6 V. Đưa 5 V vào có thể hỏng chip. ||| ESP32 pins accept at most V_DD + 0.3 V, that is 3.6 V. Feeding them 5 V can damage the chip.
+. Trên STM32F103, nhiều chân chịu được 5 V (ghi FT trong datasheet), nhưng PA0–PA7, PB0, PB1, PB5 và PC13–PC15 thì không. ||| On the STM32F103 many pins accept 5 V (marked FT in the datasheet), but PA0–PA7, PB0, PB1, PB5 and PC13–PC15 do not.
+. Tín hiệu chậm thì cầu chia áp hai điện trở là đủ. Bus hai chiều như I2C cần mạch chuyển mức bằng MOSFET. ||| For slow signals a two-resistor divider is enough. A two-way bus such as I2C needs a MOSFET level shifter.
+= V_{chân} = V·R2/(R1 + R2) | phải nằm giữa V_IH và V_{max} | must lie between V_IH and V_{max}
+= R_{nguồn} = R1 ∥ R2 | càng lớn thì tín hiệu lên càng chậm | the larger it is, the slower the edges
+* V = 5 V, R1 = 10 kΩ, R2 = 20 kΩ: V_{chân} = 5·20/30 = 3,33 V. Mức này trên V_IH = 2,475 V và dưới 3,6 V. ||| V = 5 V, R1 = 10 kΩ, R2 = 20 kΩ: V_{pin} = 5·20/30 = 3.33 V. That is above V_IH = 2.475 V and below 3.6 V.
+> Đặt R1 nhỏ nhất: chân nhận gần đủ 5 V và lời nhắc hiện ra. ||| Set R1 to its minimum: the pin sees almost 5 V and a warning appears.
+> Tăng V lên 12 V rồi chọn lại R1 để chân còn khoảng 3,3 V. ||| Raise V to 12 V, then choose R1 again so the pin gets about 3.3 V.
+! Nghĩ rằng chân ra 3,3 V không điều khiển được mạch 5 V. Với Uno, V_IH = 3 V nên mức 3,3 V vẫn được đọc là 1. ||| Assuming a 3.3 V output cannot drive a 5 V circuit. On the Uno V_IH is 3 V, so 3.3 V still reads as 1.
+! Dùng cầu chia áp để nuôi một mạch. Dòng tải làm điện áp tụt, muốn nuôi mạch thì dùng ổn áp. ||| Powering a circuit from a divider. Load current pulls the voltage down; use a regulator instead.
+
+# vk_adc | Đọc cảm biến bằng ADC | Reading a sensor with the ADC | AT 28.9; ST 5.3.18; EB 5.5; EC 5.5
+. ADC đổi điện áp thành số nguyên. Cảm biến ánh sáng và nhiệt độ thường là điện trở thay đổi, nên ghép với một điện trở cố định thành cầu chia áp. ||| An ADC turns a voltage into an integer. Light and temperature sensors are often variable resistors, so pair one with a fixed resistor to form a divider.
+. Uno có ADC 10 bit, thang 0–5 V. STM32F103 có 12 bit, thang 0–3,3 V. ESP32 có 12 bit, thang đo tuỳ mức suy hao: lớn nhất tới 2,5 V ở C3, 2,9 V ở S3 và 3,3 V ở C5. ||| The Uno has a 10-bit ADC over 0–5 V. The STM32F103 has 12 bits over 0–3.3 V. The ESP32 has 12 bits with a range set by attenuation: at most 2.5 V on the C3, 2.9 V on the S3 and 3.3 V on the C5.
+. Điện áp vượt thang đo thì số đọc kẹt ở giá trị lớn nhất. ||| Above the range the reading sticks at its maximum.
+= V = V_DD·R2/(R_{cb} + R2) | điện áp ở chân ADC | voltage at the ADC pin
+= n = V/V_{thang}·2^{N} | lấy phần nguyên; N là số bit | round down; N is the number of bits
+= R_{cb} = R2·(V_DD/V − 1) | tính ngược ra điện trở cảm biến | solving back for the sensor resistance
+* STM32F103, R_{cb} = R2 = 10 kΩ: V = 1,65 V, n = 1,65/3,3·4096 = 2048. Một nấc ứng với 0,8 mV. Trên Uno, một nấc là 4,9 mV. ||| STM32F103, R_{sensor} = R2 = 10 kΩ: V = 1.65 V, n = 1.65/3.3·4096 = 2048. One step is 0.8 mV. On the Uno one step is 4.9 mV.
+> Chọn ESP32-C3 rồi giảm R_{cb}: tới 2,5 V thì số đọc đứng yên ở 4095. ||| Choose the ESP32-C3 and lower R_{sensor}: at 2.5 V the reading stops at 4095.
+> Chọn R2 bằng điện trở của cảm biến ở giữa khoảng cần đo: số đọc thay đổi nhiều nhất ở đó. ||| Choose R2 equal to the sensor resistance in the middle of the range: the reading changes most there.
+! Dùng cảm biến 1 MΩ nối thẳng vào ADC. Tụ lấy mẫu không kịp nạp nên số đọc thấp. ||| Connecting a 1 MΩ sensor straight to the ADC. The sampling capacitor cannot charge in time and the reading comes out low.
+! Trên ESP32-C3, dùng GPIO5 làm chân đo. Nó thuộc ADC2, không dùng được ở một số phiên bản chip. Hãy dùng GPIO0–GPIO4. ||| Measuring on GPIO5 of an ESP32-C3. It belongs to ADC2, which does not work on some chip revisions. Use GPIO0–GPIO4.
+
+# vk_pwm | PWM: đổi độ sáng và tạo điện áp | PWM: dimming and making a voltage | FD 8.4; AT 28.2
+. Chân số chỉ có 0 và 1. PWM bật tắt chân rất nhanh, phần thời gian ở mức 1 gọi là D. LED và động cơ phản ứng theo giá trị trung bình. ||| A digital pin has only 0 and 1. PWM switches it very fast, and the fraction of time at 1 is called D. LEDs and motors respond to the average.
+. Thêm mạch lọc RC thì được một điện áp gần như phẳng. Cả năm bo này đều không có DAC, nên đây là cách tạo điện áp thay đổi được. ||| Add an RC filter and you get an almost flat voltage. None of these five boards has a DAC, so this is how to produce an adjustable voltage.
+= V_{tb} = D·V_DD | điện áp trung bình | average voltage
+= ΔV ≈ V_DD·D·(1 − D)/(f·R·C) | độ gợn, khi RC lớn hơn nhiều chu kỳ | ripple, when RC is much longer than the period
+* V_DD = 3,3 V, D = 0,5, f = 1 kHz, R = 10 kΩ, C = 1 µF: V_{tb} = 1,65 V và ΔV = 3,3·0,25/(1000·0,01) = 83 mV. ||| V_DD = 3.3 V, D = 0.5, f = 1 kHz, R = 10 kΩ, C = 1 µF: V_{avg} = 1.65 V and ΔV = 3.3·0.25/(1000·0.01) = 83 mV.
+> Tăng f lên mười lần: độ gợn nhỏ đi mười lần, điện áp trung bình giữ nguyên. ||| Raise f ten times: the ripple shrinks ten times while the average stays.
+> Kéo D từ 0 tới 1: điện áp trung bình đi thẳng từ 0 tới V_DD. ||| Move D from 0 to 1: the average goes straight from 0 to V_DD.
+! Lấy dòng lớn từ đầu ra của mạch lọc. Dòng đó đi qua R và làm điện áp tụt, cần thêm op-amp đệm. ||| Drawing real current from the filter output. That current flows through R and drops the voltage; add an op amp buffer.
+! Trên Uno, gọi analogWrite ở chân không có PWM. Chỉ D3, D5, D6, D9, D10 và D11 có PWM. ||| Calling analogWrite on an Uno pin without PWM. Only D3, D5, D6, D9, D10 and D11 have it.
+
+# vk_role | Bật rơ-le qua transistor | Driving a relay through a transistor | KS 4.2; EB 5.4
+. Cuộn dây rơ-le 5 V cần khoảng 70 mA, quá sức một chân vi điều khiển. Chân chỉ cấp dòng gốc vài mA, transistor đóng dòng cuộn dây. ||| A 5 V relay coil needs about 70 mA, too much for a microcontroller pin. The pin supplies a few mA of base current and the transistor switches the coil.
+. Tiếp điểm rơ-le tách riêng khỏi phần điều khiển, nên đóng được mạch điện áp khác. ||| The relay contact is isolated from the control side, so it can switch a circuit at a different voltage.
+. Cuộn dây là cuộn cảm. Khi transistor tắt, dòng không dừng ngay được mà đẩy điện áp lên rất cao. Diode mắc ngược song song với cuộn dây cho dòng một đường về. ||| The coil is an inductor. When the transistor turns off, the current cannot stop at once and drives the voltage very high. A reversed diode across the coil gives it a path back.
+= I_B = (V_DD − V_BE)/(R_B + R_o) | dòng gốc từ chân | base current from the pin
+= I_{cuộn} = V_{cuộn}/R_{cuộn} | khi transistor bão hoà | when the transistor saturates
+= β·I_B > I_{cuộn} | điều kiện để rơ-le hút chắc, nên dư 2–5 lần | condition for a firm pull-in, best with a 2–5 times margin
+* ESP32-C3, R_B = 1 kΩ, V_BE ≈ 0,8 V: I_B = 2,5/1033 = 2,4 mA. Với β = 100 thì cho phép 240 mA, còn cuộn dây 70 Ω chỉ cần 5/70 = 71 mA. ||| ESP32-C3, R_B = 1 kΩ, V_BE ≈ 0.8 V: I_B = 2.5/1033 = 2.4 mA. With β = 100 that allows 240 mA, and a 70 Ω coil needs only 5/70 = 71 mA.
+> Tăng R_B tới khi rơ-le nhả: dòng cuộn dây tụt vì transistor không còn bão hoà. ||| Raise R_B until the relay drops out: the coil current falls because the transistor no longer saturates.
+> Đổi mức chân về 0: transistor tắt, đèn 12 V tắt theo. ||| Set the pin to 0: the transistor turns off and the 12 V lamp goes out.
+! Quên diode. Xung điện áp lúc tắt có thể đánh thủng transistor. ||| Forgetting the diode. The voltage spike at turn-off can destroy the transistor.
+! Không nối chung đất của bo và nguồn rơ-le. Dòng gốc không có đường về nên transistor không mở. ||| Not joining the board ground and the relay supply ground. The base current has no return path and the transistor never turns on.
+
+# vk_khoi | Chân khởi động của ESP32 | ESP32 strapping pins | EA 3; EB 3; EC 3
+. Lúc bật nguồn, ESP32 đọc mức của vài chân để biết phải chạy chương trình hay vào chế độ nạp. Sau đó các chân này dùng như chân thường. ||| At power-up the ESP32 reads a few pins to decide whether to run the program or enter download mode. After that they work as ordinary pins.
+. Chân phải ở mức 1 để chạy chương trình: GPIO0 trên S3, GPIO9 trên C3, GPIO28 trên C5. Trong chip có điện trở kéo lên khoảng 45 kΩ giữ sẵn mức này. ||| The pin that must be 1 to run the program is GPIO0 on the S3, GPIO9 on the C3 and GPIO28 on the C5. An internal pull-up of about 45 kΩ holds it there.
+. Mạch ngoài kéo chân xuống mạnh hơn điện trở đó thì bo không chạy được chương trình, dù mã đúng. ||| If the external circuit pulls the pin down harder than that resistor, the board never runs the program, even when the code is right.
+= V = V_DD·R/(R + R_{kéo}) | điện trở ngoài R kéo xuống đất | external resistor R pulling to ground
+= R_{min} = R_{kéo}·V_IH/(V_DD − V_IH) | R nhỏ nhất còn khởi động đúng | smallest R that still boots correctly
+* R = 10 kΩ xuống đất: V = 3,3·10/55 = 0,6 V, chip vào chế độ nạp. Cần R lớn hơn 45·0,75/0,25 = 135 kΩ. ||| R = 10 kΩ to ground: V = 3.3·10/55 = 0.6 V and the chip enters download mode. R must exceed 45·0.75/0.25 = 135 kΩ.
+> Kéo R từ 1 MΩ xuống 10 kΩ: trạng thái đi từ chạy bình thường, qua không chắc, tới chế độ nạp. ||| Move R from 1 MΩ down to 10 kΩ: the state goes from normal boot, through uncertain, to download mode.
+! Nối nút nhấn hay cảm biến có điện trở kéo xuống vào chân khởi động rồi tưởng bo hỏng. ||| Wiring a button or a sensor with a pull-down to a strapping pin and concluding the board is dead.
+! Trên ESP32-S3, để GPIO45 ở mức 1 lúc bật nguồn. Chip sẽ cấp 1,8 V cho bộ nhớ flash 3,3 V. ||| On the ESP32-S3, letting GPIO45 be 1 at power-up. The chip then feeds 1.8 V to its 3.3 V flash.

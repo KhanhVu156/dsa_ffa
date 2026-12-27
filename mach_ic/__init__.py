@@ -35,6 +35,7 @@ def _doc(tep):
 
 # tên chương -> {khoá: bài}
 CHUONG_IC = {them("Nhập môn mạch điện", "Introduction to electric circuits"): _doc("nhap_mon.txt"),
+             them("Vi điều khiển", "Microcontrollers"): _doc("vi_dieu_khien.txt"),
              them("Mạch số", "Digital circuits"): _doc("so.txt"),
              them("Mạch số thực tế: định thời, bộ nhớ, ADC", "Digital circuits in practice: timing, memory, ADCs"): _doc("so_thuc.txt"),
              them("Verilog và khối số thông dụng", "Verilog and common digital blocks"): _doc("verilog.txt"),
@@ -50,7 +51,10 @@ BAI_IC = {k: b for ds in CHUONG_IC.values() for k, b in ds.items()}
 for _vi, _en in (("số chữ của một nhóm = 4 − log₂(số ô)", "literals in a group = 4 − log₂(cells)"), ("t ≈ n · t_nhớ", "t ≈ n · t_carry"), ("số trạng thái = 2n", "number of states = 2n"), ("số tổ hợp = 2^{n}", "combinations = 2^{n}"),
                  ("vo = vi khi vi > 0; vo = 0 khi vi < 0", "vo = vi for vi > 0; vo = 0 for vi < 0"), ("sụt áp hiệu dụng = V_D/a", "effective drop = V_D/a"),
                  ("sai số = −R_th/(R_th + R_m)", "error = −R_th/(R_th + R_m)"), ("vọt lố = e^{−πζ/√(1 − ζ²)}", "overshoot = e^{−πζ/√(1 − ζ²)}"),
-                 ("R_{tđ} = R1 + R_b", "R_{eq} = R1 + R_b")):
+                 ("R_{tđ} = R1 + R_b", "R_{eq} = R1 + R_b"),
+                 ("V_{chân} = V_DD − I·R_o", "V_{pin} = V_DD − I·R_o"), ("I = V_DD/R_{kéo}", "I = V_DD/R_{pull}"), ("V_{chân} = V·R2/(R1 + R2)", "V_{pin} = V·R2/(R1 + R2)"), ("R_{nguồn} = R1 ∥ R2", "R_{source} = R1 ∥ R2"),
+                 ("V = V_DD·R2/(R_{cb} + R2)", "V = V_DD·R2/(R_{sensor} + R2)"), ("n = V/V_{thang}·2^{N}", "n = V/V_{range}·2^{N}"), ("R_{cb} = R2·(V_DD/V − 1)", "R_{sensor} = R2·(V_DD/V − 1)"), ("V_{tb} = D·V_DD", "V_{avg} = D·V_DD"),
+                 ("I_{cuộn} = V_{cuộn}/R_{cuộn}", "I_{coil} = V_{coil}/R_{coil}"), ("β·I_B > I_{cuộn}", "β·I_B > I_{coil}"), ("V = V_DD·R/(R + R_{kéo})", "V = V_DD·R/(R + R_{pull})"), ("R_{min} = R_{kéo}·V_IH/(V_DD − V_IH)", "R_{min} = R_{pull}·V_IH/(V_DD − V_IH)")):
     them(_vi, _en)
 
 _DUOI = re.compile(r"(?<=[A-Za-zβγΔτλμωθΦ′)\]|])_(?:\{([^{}]+)\}|(\d+|[^\W\d_²³]+\d*))")

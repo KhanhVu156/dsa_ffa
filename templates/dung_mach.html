@@ -3,20 +3,23 @@
   <head>
     {% include "_dau_html.html" %}
     <title>{{ t("Dựng mạch điện") }} · {{ ten_trang }}</title>
-    <meta name="description" content="{{ t("Tự đặt điện trở, tụ, cuộn cảm, diode, transistor, op-amp lên lưới, nối dây và xem dòng điện chạy ngay trên trình duyệt.") }}" />
+    <meta name="description" content="{{ t("Tự đặt linh kiện, Arduino Uno, STM32 hay ESP32 lên lưới, nối dây, viết mã điều khiển và xem mạch chạy ngay trên trình duyệt.") }}" />
   </head>
   <body>
     {% include "_dau_trang.html" %}
     <main class="mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
       <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Dựng mạch điện") }}</h1>
-      <p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Chọn linh kiện, bấm hoặc kéo trên lưới để đặt, kéo từ chân này sang chân kia để nối dây. Mạch chạy lại sau mỗi lần sửa và tự lưu trong trình duyệt này.") }}</p>
+      <p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Chọn linh kiện, bấm hoặc kéo trên lưới để đặt, kéo từ chân này sang chân kia để nối dây. Mạch chạy lại sau mỗi lần sửa và tự lưu trong trình duyệt này.") }} {{ t("Đặt thêm một bo vi điều khiển thì viết được mã cho nó.") }}</p>
       <div id="dung-mach" class="mach dm mt-6"></div>
-      <p class="mt-10 max-w-[72ch] leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Transistor, diode và op-amp ở đây là mô hình dùng để học, nên số đo sẽ lệch so với linh kiện thật. Muốn học từng mạch có công thức và ví dụ? Mở") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('trang_mon', ma='electrical-engineering') }}">Electrical Engineering</a>.</p>
+      <p class="mt-10 max-w-[72ch] leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Transistor, diode, op-amp và chân của bo ở đây là mô hình dùng để học, nên số đo sẽ lệch so với linh kiện thật. Muốn học từng mạch có công thức và ví dụ? Mở") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('trang_mon', ma='electrical-engineering') }}">Electrical Engineering</a>.</p>
     </main>
     {% include "_chan_trang.html" %}
-    {% for tep in ('mach', 'mach_ve', 'dung_mach') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% for tep in ('bo_mach', 'mach', 'mach_ve', 'to_mau', 'cham_bai', 'ma_mach', 'dung_mach') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
     {% endfor %}
-    <script nonce="{{ g.nonce }}">dungMach.dung(document.getElementById("dung-mach"));</script>
+    <script nonce="{{ g.nonce }}">dungMach.dung(document.getElementById("dung-mach"), {
+      urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
+      tep: [{% for tep in ('bo_mach', 'mach', 'chay_mach') %}{{ url_for('static', filename='js/' ~ tep ~ '.js')|tojson }}{{ ', ' if not loop.last }}{% endfor %}],
+    });</script>
     <script src="{{ url_for('static', filename='js/chon.js') }}"></script>
   </body>
 </html>

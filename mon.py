@@ -38,7 +38,7 @@ MON_CUA_BAI = {k: ma for ma, (_, _, chuong, _) in MON.items() for _, ds in chuon
 # mã môn -> [(tên nhóm, số chương)]: gom các chương liền nhau để trang chủ, trang môn và danh mục bên trái đọc được trong một lần nhìn
 _NHOM = {"it": [("Nhập môn lập trình", "Introduction to programming", 4), ("Thuật toán và cấu trúc dữ liệu", "Algorithms and data structures", 8), ("Hệ thống và công cụ", "Systems and tools", 5)],
          "an-ninh-mang": [("Tấn công và phòng thủ", "Attack and defense", 3)],
-         "electrical-engineering": [("Nền tảng", "Foundations", 1), ("Mạch số", "Digital circuits", 3), ("Mạch tương tự và vi mạch", "Analog circuits and ICs", 7)]}
+         "electrical-engineering": [("Nền tảng", "Foundations", 1), ("Vi điều khiển", "Microcontrollers", 1), ("Mạch số", "Digital circuits", 3), ("Mạch tương tự và vi mạch", "Analog circuits and ICs", 7)]}
 NHOM = {}
 for _ma, _ds in _NHOM.items():
     _con = iter(MON[_ma][2])

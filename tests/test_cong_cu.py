@@ -110,11 +110,69 @@ def test_mau_sql_chay_duoc():
 @can_node
 def test_mach_mau_giai_duoc():
     """Mạch mẫu đọc được, không hở chân, giải ra đúng; viết lại thành chữ rồi đọc lại vẫn là mạch đó; chữ xấu thì báo lỗi."""
-    ra = json.loads(node("vi", "static/js/mach.js", "static/js/mach_ve.js", "static/js/dung_mach.js", them="""
+    ra = json.loads(node("vi", "static/js/bo_mach.js", "static/js/mach.js", "static/js/mach_ve.js", "static/js/dung_mach.js", them="""
 const bao = (s) => { try { dungMach.doc(s); return 0; } catch { return 1; } };
 const V = dungMach.VI_DU.map(([ten, s]) => { const ds = dungMach.doc(s), lai = ds.map(dungMach.chu).join("\\n"), b = mach.doc(s), d = new Array(b.so).fill(0);
   b.pt.filter((p) => p.loai !== "NUT").forEach((p) => p.nut.forEach((i) => i >= 0 && d[i]++));
+  const bo = b.pt.find((p) => p.loai === "VDK"); bo?.nut.forEach((i) => { if (i >= 0 && d[i] === 1) d[i] = 2; });
   return { ten, lai: dungMach.doc(lai).map(dungMach.chu).join("\\n") === lai, ho: d.filter((n) => n < 2).length, x: [...mach.may(b).tinh().x].every(Number.isFinite), ra: "ra" in b.ten ? mach.may(b).tinh().v("ra") : null }; });
 console.log(JSON.stringify({ V, xau: ["R R1 1,1 1,1 R=1", "X a 1,1", "R R1 1,1 2,2 onclick=1", "R R1 99,1 2,2 R=1", "R <b> 1,1 2,2 R=1", "W 1,1"].map(bao) }));"""))
     assert all(v["lai"] and not v["ho"] and v["x"] for v in ra["V"]), ra["V"]
     assert abs(ra["V"][0]["ra"] - 4) < 1e-6 and all(ra["xau"]), ra
+
+
+_MACH_BO = ("static/js/bo_mach.js", "static/js/mach.js", "static/js/chay_mach.js")
+_CHAY = """
+const chay = (chu, giay, ma) => { let v, loi = ""; const h = moMach({ chu, giay, tuKhong: true }, (r) => { v = r; }); try { ma(h); h.het(); } catch (e) { if (!h.laHet(e)) loi = e.message; } return { v, loi, h }; };
+const nhac = (chu, giay, ma) => { const { v } = chay(chu, giay, ma), b = mach.doc(chu), m = mach.may(b), p = m.pt.find((q) => q.loai === "VDK"); return boMach.loi(p, v.theo, boMach.dungChan(b, p), (vi) => vi, mach.gon).map(([, c]) => c).join(" | "); };
+const day = (bo, chan) => { const b = boMach.BO[bo], [x, y] = b.vt[b.chan.indexOf(chan)], g = b.vt[b.gnd]; return [x, y, `VDK U1 0,0 bo=${bo}\\nW ${g} ${g[0] - 2},${g[1]}\\nGND ${g[0] - 2},${g[1]}\\nW ${x},${y} ${x + 2},${y}\\n`]; };
+"""
+
+
+@can_node
+def test_ma_dieu_khien_mach():
+    """Chân ra, ADC, PWM, ngắt và đồng hồ ảo của bo cho số đúng trên mạch thật."""
+    ra = json.loads(node("vi", *_MACH_BO, them=_CHAY + """
+const led = (bo, chan, R) => { const [x, y, d] = day(bo, chan); return d + `R R1 ${x + 2},${y} ${x + 6},${y} R=${R}\\nD D1 ${x + 6},${y} ${x + 6},${y + 4} nn=2 is=1.5e-19\\nGND ${x + 6},${y + 4}`; };
+const dong = Object.entries({ uno: "D9", bluepill: "PB0", s3: "IO2", c3: "IO6", c5: "IO24" }).map(([bo, c]) => { const { v } = chay(led(bo, c, 220), 0.1, (h) => { const n = boMach.BO[bo].so(c); h.che(n, 1); h.ghi(n, 1); h.ngu(1); }); return v.i.at(-1)[1] * 1e3; });
+const [x, y, d] = day("uno", "D9"), g = boMach.BO.uno.vt[boMach.BO.uno.chan.indexOf("A0")];
+let so; chay(d + `R R1 ${x + 2},${y} ${x + 6},${y} R=1k\\nC C1 ${x + 6},${y} ${x + 6},${y + 4} C=10u\\nGND ${x + 6},${y + 4}\\nW ${x + 6},${y} ${x + 6},-4 -3,-4 -3,${g[1]} ${g}`, 1, (h) => { h.pwm(9, 490, 0.5); h.ngu(0.5); so = 0; for (let k = 0; k < 20; k++) { so += h.adc(14) / 20; h.ngu(1 / 490 / 20); } });      // trung bình một chu kỳ, vì điện áp gợn quanh 2,5 V
+const [a, b, d2] = day("uno", "D2"); let canh = 0, luc = [];
+chay(d2 + `SW S1 ${a + 2},${b} ${a + 2},${b + 4} tu=0.2 den=0.4 nay=0\\nGND ${a + 2},${b + 4}`, 1, (h) => { h.che(2, 2); h.ngat(2, 2, () => { canh++; luc.push(h.gio()); }); for (;;) h.ngu(0.01); });
+console.log(JSON.stringify({ dong, so, canh, luc, sai: chay(led("c3", "IO6", 220), 0.1, (h) => h.ghi(99, 1)).loi,
+  khongTro: nhac(led("c3", "IO6", 0.1), 0.05, (h) => { h.che(6, 1); h.ghi(6, 1); h.ngu(1); }),
+  namVon: (() => { const [x, y, d] = day("c3", "IO4"); return nhac(d + `V V1 ${x + 2},${y} ${x + 2},${y + 4} dc=5\\nGND ${x + 2},${y + 4}`, 0.05, (h) => { h.che(4, 0); h.ngu(1); }); })(),
+  on: nhac(led("c3", "IO6", 220), 0.05, (h) => { h.che(6, 1); h.ghi(6, 1); h.ngu(1); }) }));"""))
+    for co, dung in zip(ra["dong"], (11.3, 4.9, 5.2, 5.2, 5.2)):
+        assert abs(co - dung) < 0.15, ra["dong"]
+    assert abs(ra["so"] - 511) <= 6 and ra["canh"] == 1 and abs(ra["luc"][0] - 0.2) < 0.002, ra
+    assert "99" in ra["sai"] and "IO6" in ra["khongTro"] and re.search("3[.,]6", ra["namVon"]) and not ra["on"], ra
+
+
+def test_khung_micropython(monkeypatch):
+    """Mô-đun machine và time giả gọi đúng lệnh của bo, báo lỗi kèm dòng, và trả lại time thật cho Python."""
+    import sys, time, types
+    ffi = types.ModuleType("pyodide.ffi")
+    ffi.JsException, ffi.create_proxy = type("JsException", (Exception,), {}), lambda f: type("P", (), {"__call__": lambda s, *a: f(*a), "destroy": lambda s: None})()
+    monkeypatch.setitem(sys.modules, "pyodide", types.ModuleType("pyodide")); monkeypatch.setitem(sys.modules, "pyodide.ffi", ffi)
+    nguon = (GOC / "static/js/chay_python.js").read_text(encoding="utf-8")
+    ns = {}
+    exec(nguon.split("const KHUNG_MACH = `", 1)[1].split("`;", 1)[0], ns)
+
+    class Bo:
+        def __init__(self): self.goi = []
+        def __getattr__(self, ten): return lambda *a: (self.goi.append((ten, *a)), {"gio": 1.5, "adc": 2048, "doc": 1}.get(ten, 0))[1]
+    bo = Bo()
+    assert ns["_chay_mach"]("from machine import Pin, PWM, ADC\nimport time\nd = Pin(6, Pin.OUT)\nd.on()\ntime.sleep_ms(20)\nPWM(Pin(7), freq=1000, duty_u16=65535)\nprint(ADC(4).read(), time.ticks_ms())", bo) == ""
+    assert ("che", 6, 1) in bo.goi and ("ghi", 6, 1) in bo.goi and ("ngu", 0.02) in bo.goi and ("pwm", 7, 1000, 1.0) in bo.goi
+    assert "2048 1500" in "".join(g[1] for g in bo.goi if g[0] == "in")
+    assert "line 2" in ns["_chay_mach"]("x = 1\nx.a", Bo()) and sys.modules["time"] is time
+
+
+@can_node
+def test_so_lieu_bo_trong_bai_tap_khop_mo_phong():
+    from mach_ic.bai_tap import _BO
+    ra = json.loads(node("vi", "static/js/bo_mach.js", them="console.log(JSON.stringify(Object.fromEntries(Object.entries(boMach.BO).map(([k, b]) => [k, [b.vdd, b.rh, b.keo, b.vih, ...b.adc]]))))"))
+    assert ra.keys() == _BO.keys()
+    for k, (_, *so) in _BO.items():
+        assert all(abs(a - b) < 1e-6 * b for a, b in zip(ra[k], so)), (k, ra[k], so)

@@ -1149,5 +1149,73 @@ W 8,-4 10,-4 10,2 12,2\nW 10,2 10,9 12,9\nW 8,7 9,7 9,4 12,4\nAND H1 12,3 an\nW 
     soSanh: (kq, p) => { const ib = max(0, p.Vin - 0.7) / p.RB, bh = p.bf * ib > 12 / p.RL; return [["IB = (Vin − 0,7)/RB".replace("0,7", T("0,7", "0.7")), "≈ " + mach.gon(ib, "A"), kq.dong("RB"), "A"], [T("Dòng tải: số nhỏ hơn trong β·IB và VCC/RL", "Load current: the smaller of β·IB and VCC/RL"), "≈ " + mach.gon(min(p.bf * ib, 12 / p.RL), "A"), kq.dong("RL"), "A"], [T("Công suất toả trên transistor", "Power in the transistor"), bh || !ib ? T("nhỏ", "small") : "≈ " + mach.gon((12 - p.bf * ib * p.RL) * p.bf * ib, "W"), kq.v("VCE") * kq.dong("RL"), "W"]]; },
     bao: (kq, p) => { const v = kq.v("VCE"); return kq.dong("RL") < 0.01 * 12 / p.RL ? T("Tắt: transistor như công tắc hở.", "Off: the transistor is an open switch.") : v < 0.3 ? T("Bão hoà: transistor như công tắc đóng.", "Saturated: the transistor is a closed switch.") : T(`Chưa mở hẳn: transistor giữ ${mach.gon(v, "V")} và nóng lên.`, `Not fully on: the transistor holds ${mach.gon(v, "V")} and heats up.`); },
   };
+
+  // ==================== VI ĐIỀU KHIỂN ====================
+  const TEN_BO = { uno: "Uno", bluepill: "Blue Pill", s3: "ESP32-S3", c3: "ESP32-C3", c5: "ESP32-C5" }, BO_ = boMach.BO;
+  const CHAN_RA = { uno: "D9", bluepill: "PB0", s3: "IO2", c3: "IO6", c5: "IO24" }, CHAN_DO = { uno: "A0", bluepill: "PA0", s3: "IO1", c3: "IO4", c5: "IO4" }, CHAN_KD = { s3: "IO0", c3: "IO9", c5: "IO28" };
+  const chonBo = (v = "uno", ds = Object.keys(TEN_BO)) => ({ k: "bo", ten: T("Bo", "Board"), v, chon: ds.map((k) => [k, TEN_BO[k]]) });
+  const datBo = (bo, chan, che) => { const g = BO_[bo].gnd; return `VDK U1 0,0 bo=${bo} ${chan}=${che}\nW 0,${g} -2,${g}\nGND -2,${g}\n`; };
+  const viTri = (bo, chan) => BO_[bo].vt[BO_[bo].chan.indexOf(chan)];
+  const docSo = (b, v) => (v >= b.vih ? "1" : v <= b.vil ? "0" : T("không chắc", "undefined"));
+  CANH.vk_ra = {
+    ts: [chonBo(), R_("R", 220, 10, 1e4), { k: "l", ten: T("Cách nối LED", "LED wiring"), v: 1, chon: [[1, T("Chân cấp dòng", "Pin sources")], [0, T("Chân hút dòng", "Pin sinks")]] }],
+    mach: (p) => { const c = CHAN_RA[p.bo], [x, y] = viTri(p.bo, c); return datBo(p.bo, c, p.l) + `W ${x},${y} ${x + 3},${y}\nNUT chan ${x + 1},${y} an nhan=${T("chân", "pin")}\nR R ${x + 3},${y} ${x + 8},${y} R=${p.R}\n` + (p.l ? `D D1 ${x + 8},${y} ${x + 8},${y + 4} nn=2 is=1.5e-19 nhan=LED\nGND ${x + 8},${y + 4}\n` : `D D1 ${x + 8},${y - 4} ${x + 8},${y} nn=2 is=1.5e-19 nhan=LED\nCC VDD ${x + 8},${y - 4} V=${BO_[p.bo].vdd}\n`) + `NUT led ${x + 8},${y} an nhan=V_LED`; },
+    vf: (kq, p) => (p.l ? kq.v("led") : BO_[p.bo].vdd - kq.v("led")),
+    soSanh(kq, p) { const b = BO_[p.bo], vf = this.vf(kq, p), ro = p.l ? b.rh : b.rl, i = (b.vdd - vf) / (p.R + ro); return [[T("VF của LED (đọc từ mô phỏng)", "LED VF (from the simulation)"), "–", vf, "V"], ["I = (VDD − VF)/(R + Ro)", i, kq.dong("D1"), "A"], [T("Điện áp ở chân", "Pin voltage"), p.l ? b.vdd - i * ro : i * ro, kq.v("chan"), "V"]]; },
+    bao: (kq, p) => { const b = BO_[p.bo], i = kq.dong("D1"), k = p.l ? 0 : 1; return i > b.iMax[k] ? T(`Quá giới hạn ${mach.gon(b.iMax[k], "A")} của một chân, có thể hỏng chip.`, `Over the ${mach.gon(b.iMax[k], "A")} limit of one pin; the chip may be damaged.`) : i > b.iNen[k] ? T("Dòng trên 20 mA: vẫn chạy nhưng nên tăng R.", "Over 20 mA: it works, but use a larger R.") : i < 1e-3 ? T("LED rất tối.", "The LED is very dim.") : T("Dòng nằm trong mức chân này cấp thoải mái.", "The current is well within what this pin can supply."); },
+  };
+  CANH.vk_vao = {
+    ts: [chonBo("c3"), { k: "l", ten: T("Điện trở kéo lên", "Pull-up resistor"), v: 1, chon: [[1, T("Trong chip", "Internal")], [2, T("Ngoài, 10 kΩ", "External, 10 kΩ")], [0, T("Không có", "None")]] }, { k: "n", ten: T("Nút", "Button"), v: 0, chon: [[0, T("Nhả", "Released")], [1, T("Bấm", "Pressed")]] }],
+    mach: (p) => { const c = CHAN_RA[p.bo], [x, y] = viTri(p.bo, c); return datBo(p.bo, c, p.l === 1 ? "len" : "vao") + `W ${x},${y} ${x + 6},${y}\nNUT chan ${x + 3},${y} g nhan=${T("chân", "pin")}\nSW S1 ${x + 6},${y} ${x + 6},${y + 4}${p.n ? " dong" : ""}\nGND ${x + 6},${y + 4}` + (p.l === 2 ? `\nR Rp ${x + 6},${y - 4} ${x + 6},${y} R=10k\nCC VDD ${x + 6},${y - 4} V=${BO_[p.bo].vdd}` : ""); },
+    soSanh: (kq, p) => { const b = BO_[p.bo], r = p.l === 1 ? b.keo : 1e4, v = kq.v("chan"); return [[T("Điện áp ở chân", "Pin voltage"), p.n ? "0 V" : p.l ? b.vdd : T("không xác định", "undefined"), v, "V"], [T("Dòng qua nút", "Button current"), p.n && p.l ? b.vdd / r : "0 A", kq.dong("S1"), "A"], [T("Chip đọc được", "The chip reads"), p.n ? "0" : p.l ? "1" : "?", docSo(b, v), ""]]; },
+    bao: (kq, p) => { const b = BO_[p.bo]; return !p.l && !p.n ? T("Chân đang thả nổi: mức đọc được thay đổi theo nhiễu.", "The pin is floating: the reading follows whatever noise is around.") : T(`Bo này đọc 1 khi trên ${mach.gon(b.vih, "V")}, đọc 0 khi dưới ${mach.gon(b.vil, "V")}.`, `This board reads 1 above ${mach.gon(b.vih, "V")} and 0 below ${mach.gon(b.vil, "V")}.`); },
+  };
+  CANH.vk_doi = {
+    ts: [chonBo("uno"), R_("Rs", 1e3, 100, 1e4), ts("C", "C", 1e-6, 1e-9, 1e-5, "F", LOG), ts("nay", T("Thời gian nảy", "Bounce time"), 5e-3, 1e-3, 2e-2, "s", LOG)],
+    dai: (p) => 12 * (1e4 + p.Rs) * p.C + 6 * p.nay,
+    mach(p) { const c = CHAN_RA[p.bo], [x, y] = viTri(p.bo, c), t = this.dai(p); return datBo(p.bo, c, "vao") + `W ${x},${y} ${x + 4},${y}\nNUT chan ${x + 2},${y} g nhan=${T("chân", "pin")}\nC C ${x + 4},${y} ${x + 4},${y + 4} C=${p.C} ic=${BO_[p.bo].vdd}\nGND ${x + 4},${y + 4}\nR Rs ${x + 4},${y} ${x + 9},${y} R=${p.Rs}\nW ${x + 9},${y} ${x + 11},${y}\nR Rp ${x + 11},${y - 4} ${x + 11},${y} R=10k\nCC VDD ${x + 11},${y - 4} V=${BO_[p.bo].vdd}\nSW S1 ${x + 11},${y} ${x + 11},${y + 4} tu=${t * 0.1} den=${t * 0.4} nay=${p.nay}\nGND ${x + 11},${y + 4}\nNUT nut ${x + 11},${y} nhan=${T("nút", "button")}`; },
+    quaDo(p) { return [this.dai(p), 1500, { tuKhong: true, ghi: 2 }]; },
+    dem: (kq, p) => { const b = BO_[p.bo]; let muc = 1, n = 0; kq.v("chan").forEach((v) => { const m = v >= b.vih ? 1 : v <= b.vil ? 0 : muc; if (m !== muc) { muc = m; n++; } }); return n; },
+    doThi: (kq) => [theoT(kq, T("Điện áp", "Voltages"), [[T("ở nút", "at the button"), "nut", 1], [T("ở chân", "at the pin"), "chan", 0]])],
+    soSanh(kq, p) {
+      const b = BO_[p.bo], tau = (1e4 + p.Rs) * p.C, q = mach.may(mach.doc(this.mach({ ...p, nay: 0 }).replace(/tu=\S+ den=\S+/, `tu=-1 den=${tau * 6}`).replace(/ic=\S+/, `ic=${b.vdd * p.Rs / (1e4 + p.Rs) * 0}`))).quaDo(tau * 10, 2000, { tuKhong: true });
+      return [["τ = (Rp + Rs)·C", tau, "–", "s"], [T("Từ lúc nhả tới lúc đọc 1", "From release to reading 1"), tau * log(b.vdd / (b.vdd - b.vih)), luc(q, q.v("chan"), b.vih) - tau * 6, "s"], [T("Số lần chân đổi mức", "Level changes at the pin"), T("2 là đúng", "2 is right"), String(this.dem(kq, p)), ""]];
+    },
+    bao(kq, p) { const n = this.dem(kq, p); return n > 2 ? T(`Một lần bấm bị đọc thành ${n / 2} lần. Tăng C, hoặc chờ trong mã.`, `One press is read as ${n / 2}. Raise C, or wait in the code.`) : T("Tụ đã lọc hết các lần nảy: chip thấy đúng một lần bấm.", "The capacitor removed the bounces: the chip sees exactly one press."); },
+  };
+  CANH.vk_ap = {
+    ts: [chonBo("c3", ["bluepill", "s3", "c3", "c5"]), ts("V", T("Tín hiệu vào V", "Input signal V"), 5, 1, 12, "V", { buoc: 0.1 }), R_("R1", 1e4, 100, 1e5), R_("R2", 2e4, 1e3, 1e5)],
+    mach: (p) => { const c = CHAN_DO[p.bo], [x, y] = viTri(p.bo, c); return datBo(p.bo, c, "vao") + `W ${x},${y} ${x + 5},${y}\nNUT chan ${x + 3},${y} g nhan=${T("chân", "pin")}\nR R2 ${x + 5},${y} ${x + 5},${y + 4} R=${p.R2} t\nGND ${x + 5},${y + 4}\nR R1 ${x + 5},${y} ${x + 10},${y} R=${p.R1}\nV V ${x + 10},${y} ${x + 10},${y + 4} dc=${p.V}\nGND ${x + 10},${y + 4}`; },
+    soSanh: (kq, p) => { const b = BO_[p.bo], v = p.V * p.R2 / (p.R1 + p.R2); return [["V·R2/(R1 + R2)", v, kq.v("chan"), "V"], [T("Phải lớn hơn VIH", "Must be above VIH"), b.vih, "–", "V"], [T("Phải nhỏ hơn", "Must be below"), b.vMax, "–", "V"], ["R1 ∥ R2", ss(p.R1, p.R2), "–", "Ω"]]; },
+    bao: (kq, p) => { const b = BO_[p.bo], v = kq.v("chan"); return v > b.vMax ? T("Quá điện áp chân này chịu được, có thể hỏng chip.", "Above what this pin accepts; the chip may be damaged.") : v < b.vih ? T("Thấp quá, chip không chắc đọc là 1.", "Too low: the chip may not read it as 1.") : T("Đúng mức: chip đọc 1 và chân an toàn.", "Good: the chip reads 1 and the pin is safe."); },
+  };
+  CANH.vk_adc = {
+    ts: [chonBo("bluepill"), ts("Rcb", T("Điện trở cảm biến", "Sensor resistance"), 1e4, 1e3, 1e5, "Ω", LOG), R_("R2", 1e4)],
+    mach: (p) => { const c = CHAN_DO[p.bo], [x, y] = viTri(p.bo, c), s = x ? 1 : -1; return datBo(p.bo, c, "adc") + `W ${x},${y} ${x + s * 7},${y}\nNUT chan ${x + s * 4},${y} g nhan=${T("chân", "pin")}\nCB ${T("Rcb", "Rsensor")} ${x + s * 7},${y - 4} ${x + s * 7},${y} R=${p.Rcb} R2=${p.Rcb} ky=0\nCC VDD ${x + s * 7},${y - 4} V=${BO_[p.bo].vdd}\nR R2 ${x + s * 7},${y} ${x + s * 7},${y + 4} R=${p.R2}\nGND ${x + s * 7},${y + 4}`; },
+    doThi: (kq, p) => { const b = BO_[p.bo]; return [{ ...theoP(T("Số đọc theo điện trở cảm biến", "Reading versus sensor resistance"), T("Rcb", "Rsensor"), "Ω", T("Số đọc", "Reading"), "", mach.dayLog(1e3, 1e5, 90), (r) => boMach.maAdc(b, b.vdd * p.R2 / (r + p.R2)), p.Rcb), x: { ten: T("Rcb", "Rsensor"), dv: "Ω", log: true } }]; },
+    soSanh: (kq, p) => { const b = BO_[p.bo], v = b.vdd * p.R2 / (p.Rcb + p.R2); return [[T("V = VDD·R2/(Rcb + R2)", "V = VDD·R2/(Rsensor + R2)"), v, kq.v("chan"), "V"], [T("Số ADC trả về", "ADC result"), boMach.maAdc(b, v), boMach.maAdc(b, kq.v("chan")), ""], [T("Một nấc", "One step"), b.adc[1] / 2 ** b.adc[0], "–", "V"]]; },
+    bao: (kq, p) => { const b = BO_[p.bo]; return kq.v("chan") > b.adc[1] ? T(`Quá thang đo ${mach.gon(b.adc[1], "V")}: số đọc kẹt ở ${2 ** b.adc[0] - 1}.`, `Above the ${mach.gon(b.adc[1], "V")} range: the reading sticks at ${2 ** b.adc[0] - 1}.`) : T(`ADC ${b.adc[0]} bit, thang 0 tới ${mach.gon(b.adc[1], "V")}.`, `${b.adc[0]}-bit ADC, range 0 to ${mach.gon(b.adc[1], "V")}.`); },
+  };
+  CANH.vk_pwm = {
+    ts: [chonBo("s3"), ts("D", "D", 0.5, 0.05, 0.95, "", { buoc: 0.05 }), ts("f", "f", 1e3, 100, 2e4, "Hz", LOG), R_("R", 1e4), ts("C", "C", 1e-6, 1e-8, 1e-5, "F", LOG)],
+    on: (p) => { const b = BO_[p.bo], tau = (p.R + (b.rh + b.rl) / 2) * p.C, a = Math.exp(-p.D / p.f / tau), c = Math.exp(-(1 - p.D) / p.f / tau); return { thap: b.vdd * (1 - a) * c / (1 - a * c), gon: b.vdd * (1 - a) * (1 - c) / (1 - a * c) }; },
+    mach(p) { const c = CHAN_RA[p.bo], [x, y] = viTri(p.bo, c); return datBo(p.bo, c, `pwm:${p.D * 100}:${p.f}`) + `W ${x},${y} ${x + 4},${y}\nNUT chan ${x + 2},${y} g nhan=${T("chân", "pin")}\nR R ${x + 4},${y} ${x + 9},${y} R=${p.R}\nC C ${x + 9},${y} ${x + 9},${y + 4} C=${p.C} ic=${this.on(p).thap}\nGND ${x + 9},${y + 4}\nW ${x + 9},${y} ${x + 11},${y}\nNUT ra ${x + 11},${y}`; },
+    quaDo: (p) => [5 / p.f, 1000, { tuKhong: true }],
+    doThi: (kq) => [theoT(kq, T("Điện áp", "Voltages"), [[T("ở chân", "at the pin"), "chan", 1], ["Vout", "ra", 0]])],
+    soSanh(kq, p) { const v = kq.v("ra").slice(201), b = BO_[p.bo]; return [["D·VDD", p.D * b.vdd, v.reduce((a, c) => a + c, 0) / v.length, "V"], [T("Độ gợn", "Ripple"), this.on(p).gon, dinh(v), "V"]]; },
+    bao(kq, p) { return this.on(p).gon > 0.2 * BO_[p.bo].vdd ? T("RC quá ngắn so với chu kỳ: đầu ra lên xuống nhiều. Tăng f, R hoặc C.", "RC is too short for this period: the output swings a lot. Raise f, R or C.") : T("Mạch lọc làm phẳng xung thành điện áp gần như một chiều.", "The filter smooths the pulses into an almost steady voltage."); },
+  };
+  CANH.vk_role = {
+    ts: [chonBo("c3"), { k: "l", ten: T("Mức của chân", "Pin level"), v: 1, chon: [[1, "1"], [0, "0"]] }, R_("RB", 1e3, 100, 1e5), ts("bf", "β", 100, 20, 400, "", LOG), ts("Rc", T("Điện trở cuộn dây", "Coil resistance"), 70, 40, 400, "Ω", LOG)],
+    mach: (p) => { const c = CHAN_RA[p.bo], [x, y] = viTri(p.bo, c); return datBo(p.bo, c, p.l) + `W ${x},${y} ${x + 3},${y}\nR RB ${x + 3},${y} ${x + 8},${y} R=${p.RB} d\nW ${x + 8},${y} ${x + 9},${y}\nQ Q1 ${x + 9},${y} bf=${p.bf}\nNUT B ${x + 9},${y} an\nGND ${x + 11},${y + 2}\nRL K1 ${x + 11},${y - 6} R=${p.Rc} L=50m dc=5\nD D1 ${x + 8},${y - 2} ${x + 8},${y - 6}\nW ${x + 8},${y - 2} ${x + 11},${y - 2}\nW ${x + 8},${y - 6} ${x + 11},${y - 6}\nCC V5 ${x + 11},${y - 6} V=5\nCC V12 ${x + 15},${y - 6} V=12\nR R1 ${x + 15},${y - 2} ${x + 15},${y + 2} R=100 nhan=${T("đèn", "lamp")}\nGND ${x + 15},${y + 2}`; },
+    soSanh: (kq, p) => { const b = BO_[p.bo], ib = p.l ? (b.vdd - kq.v("B")) / (p.RB + b.rh) : 0; return [["IB = (VDD − VBE)/(RB + Ro)", p.l ? ib : "0 A", kq.dong("RB"), "A"], [T("Dòng cuộn dây: số nhỏ hơn trong β·IB và 5 V/Rc", "Coil current: the smaller of β·IB and 5 V/Rc"), "≈ " + mach.gon(min(p.bf * ib, 5 / p.Rc), "A"), kq.dong("K1"), "A"], [T("Dòng qua đèn", "Lamp current"), "–", kq.dong("R1"), "A"]]; },
+    bao: (kq, p) => (kq.dong("R1") > 0.05 ? T("Rơ-le đã hút, đèn 12 V sáng.", "The relay is on and the 12 V lamp is lit.") : p.l ? T("Dòng cuộn dây chưa đủ để hút. Giảm RB.", "Not enough coil current to pull in. Lower RB.") : T("Transistor tắt, rơ-le nhả.", "The transistor is off and the relay is released.")),
+  };
+  CANH.vk_khoi = {
+    ts: [chonBo("c3", ["s3", "c3", "c5"]), R_("R", 1e4, 1e3, 1e6)],
+    mach: (p) => { const c = CHAN_KD[p.bo], [x, y] = viTri(p.bo, c); return datBo(p.bo, c, "len") + `W ${x},${y} ${x + 7},${y}\nNUT chan ${x + 4},${y} g nhan=${T("chân", "pin")}\nR R ${x + 7},${y} ${x + 7},${y + 4} R=${p.R}\nGND ${x + 7},${y + 4}`; },
+    soSanh: (kq, p) => { const b = BO_[p.bo]; return [[T("V = VDD·R/(R + Rkéo)", "V = VDD·R/(R + Rpull)"), b.vdd * p.R / (p.R + b.keo), kq.v("chan"), "V"], [T("R nhỏ nhất để chạy chương trình", "Smallest R that runs the program"), b.keo * b.vih / (b.vdd - b.vih), "–", "Ω"]]; },
+    bao: (kq, p) => { const v = kq.v("chan"), b = BO_[p.bo], c = CHAN_KD[p.bo]; return v >= b.vih ? T(`${c} ở mức 1: chip chạy chương trình.`, `${c} is 1: the chip runs the program.`) : v <= b.vil ? T(`${c} ở mức 0: chip vào chế độ nạp, chương trình không chạy.`, `${c} is 0: the chip enters download mode and the program does not run.`) : T(`${c} nằm giữa hai ngưỡng: lúc chạy lúc không.`, `${c} is between the thresholds: it boots only sometimes.`); },
+  };
   return CANH;
 })();

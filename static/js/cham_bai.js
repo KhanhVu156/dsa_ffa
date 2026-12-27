@@ -43,6 +43,24 @@ int main() {
 // Ô soạn mã #ma (nhớ bản nháp, tô màu) và máy chạy trong Web Worker; dùng ở trang bài tập và trang CTF.
 // han: số mili giây cho mỗi lần chạy. khungSql: khung chạy khi chọn ngôn ngữ SQL (trang trình biên dịch).
 // urlWorker: {py, c}. khung: {loai, ma} khi bài làm là SQL, lệnh Git hay Dockerfile (xem bai_tap_it.py). Trang có nhóm nút #ngon-ngu thì chọn được Python, C, C++; không có thì chỉ Python.
+// Phím trong ô soạn mã: Tab lùi vào, Enter giữ lề. nn() trả về ngôn ngữ, rỗng thì không tự lùi thêm sau dấu mở khối
+function phimSoan(o, nn) {
+  let thoat = false;                       // Esc rồi Tab để rời ô soạn mã bằng bàn phím
+  o.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { thoat = true; return; }
+    if (e.key === "Tab" && !e.shiftKey && !thoat) {
+      e.preventDefault();
+      o.setRangeText("    ", o.selectionStart, o.selectionEnd, "end");
+      o.dispatchEvent(new Event("input"));
+    } else if (e.key === "Enter" && !e.isComposing && !e.ctrlKey && !e.metaKey) {
+      const dong = o.value.slice(o.value.lastIndexOf("\n", o.selectionStart - 1) + 1, o.selectionStart);
+      e.preventDefault();
+      o.setRangeText("\n" + dong.match(/^ */)[0] + (nn() && (nn() === "py" ? /:\s*$/ : /\{\s*$/).test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
+      o.dispatchEvent(new Event("input"));
+    }
+    if (e.key !== "Shift") thoat = false;
+  });
+}
 function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
   const o = document.getElementById("ma"), nhom = document.getElementById("ngon-ngu"), HAN_DICH = 60000;
   const doc = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -67,21 +85,7 @@ function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
   nhom?.addEventListener("change", (e) => doi(e.target.value));
   document.getElementById("ma-lai")?.addEventListener("click", () => { o.value = banDau(); o.dispatchEvent(new Event("input")); });
   o.addEventListener("input", () => ghi(nhap(), o.value));
-  let thoat = false;                       // Esc rồi Tab để rời ô soạn mã bằng bàn phím
-  o.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { thoat = true; return; }
-    if (e.key === "Tab" && !e.shiftKey && !thoat) {
-      e.preventDefault();
-      o.setRangeText("    ", o.selectionStart, o.selectionEnd, "end");
-      o.dispatchEvent(new Event("input"));
-    } else if (e.key === "Enter" && !e.isComposing && !e.ctrlKey && !e.metaKey) {
-      const dong = o.value.slice(o.value.lastIndexOf("\n", o.selectionStart - 1) + 1, o.selectionStart);
-      e.preventDefault();
-      o.setRangeText("\n" + dong.match(/^ */)[0] + (!khung?.loai && (nn === "py" ? /:\s*$/ : /\{\s*$/).test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
-      o.dispatchEvent(new Event("input"));
-    }
-    if (e.key !== "Shift") thoat = false;
-  });
+  phimSoan(o, () => (khung?.loai ? "" : nn));
 
   const hong = (loi, chiTiet) => Object.assign(new Error(loi), { chiTiet });
   let may = null, san = null, loaiMay = null, huy = null;

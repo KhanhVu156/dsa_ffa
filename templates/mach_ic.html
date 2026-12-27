@@ -23,6 +23,7 @@
           <p class="mt-1 max-w-[72ch] text-sm text-slate-500 dark:text-slate-400">{{ t("Đổi giá trị linh kiện, bấm vào ô 0/1 của mạch số hoặc rê chuột trên đồ thị. Máy giải lại phương trình của mạch mỗi lần bạn đổi.") if khoa != 'ic_karnaugh' else t("Bấm vào ô để đổi giữa 0, 1 và X.") }}</p>
           <div id="canh" class="mach mt-5"></div>
           <div class="mt-6">{{ ds(t("Hãy thử"), bai.thu) }}</div>
+          {% if khoa.startswith("vk_") %}<p class="mt-4 leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Chương này có mạch mẫu kèm mã: mở") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('dung_mach') }}">{{ t("Dựng mạch điện") }}</a>{{ t(", rồi chọn trong danh sách mạch mẫu.") }}</p>{% endif %}
         </section>
 
         <section class="card grid gap-x-12 gap-y-8 p-6 xl:grid-cols-2">
@@ -50,7 +51,7 @@
       </main>
     </div>
     {% include "_chan_trang.html" %}
-    {% for tep in ('tien_trinh', 'mach', 'mach_ve', 'mach_bai') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% for tep in ('tien_trinh', 'bo_mach', 'mach', 'mach_ve', 'mach_bai') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
     {% endfor %}
     <script nonce="{{ g.nonce }}">
       const KHOA = {{ khoa|tojson }};

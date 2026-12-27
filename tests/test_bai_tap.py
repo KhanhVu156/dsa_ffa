@@ -190,10 +190,11 @@ def test_api_bo_test(c):
 
 
 def test_ma_nguoi_hoc_bi_cach_ly(c):
-    """Worker chỉ tải được máy chạy của nó; trang thường không nới lỏng CSP."""
+    """Worker chỉ tải được máy chạy của nó và ba tệp giải mạch; trang thường không nới lỏng CSP."""
     csp = c.get("/static/js/chay_c.js").headers["Content-Security-Policy"]
     goc = re.search(r'const GOC = "(.+/)bundle.js"', (GOC / "static/js/chay_c.js").read_text(encoding="utf-8"))[1]
-    assert csp == f"default-src 'none'; script-src {goc} 'wasm-unsafe-eval'; connect-src {goc}"
+    mach = " ".join(f"localhost/static/js/{t}.js" for t in ("bo_mach", "mach", "chay_mach"))
+    assert csp == f"default-src 'none'; script-src {goc} {mach} 'wasm-unsafe-eval'; connect-src {goc}"
     worker, trang = (c.get(u).headers["Content-Security-Policy"] for u in ("/static/js/chay_python.js", "/bai-tap/bt25"))
     assert "default-src 'none'" in worker and re.findall(r"https?://\S+?(?=[;\s]|$)", worker) == ["https://cdn.jsdelivr.net/pyodide/"] * 2 and "'self'" not in worker
     assert "wasm-unsafe-eval" not in trang and "jsdelivr" not in trang

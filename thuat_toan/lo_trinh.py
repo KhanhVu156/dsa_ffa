@@ -52,6 +52,13 @@ LO_TRINH = {
         ("Dòng xoay chiều", "md_xoay_chieu ib_tro_khang md_cong_huong ib_cong_huong md_cos_phi ib_cos_phi"),
         ("Diode và transistor", "md_diode ib_led md_chinh_luu ib_chinh_luu md_bjt ib_bjt_ck"),
     ]),
+    "vi-dieu-khien": ("Vi điều khiển: Arduino, STM32, ESP32", "Đã biết định luật Ohm. Đi từ chân ra và LED tới nút nhấn, cảm biến, PWM, rơ-le, rồi tự viết mã ở khung dựng mạch.", [
+        ("Nền tảng cần có", "md_ohm md_noi_tiep ib_chia_ap md_rc md_diode ib_led md_bjt"),
+        ("Chân ra và chân vào", "vk_ra vb_led vk_vao vb_keo vk_doi vb_doi"),
+        ("Nối với cảm biến và điện áp khác", "vk_ap vb_ap vk_adc vb_adc"),
+        ("Điều khiển tải", "vk_pwm vb_pwm vk_role vb_role"),
+        ("Để bo khởi động đúng", "vk_khoi vb_khoi"),
+    ]),
     "mach-so": ("Mạch số", "Bắt đầu từ cổng logic, qua máy trạng thái và bộ nhớ, tới bộ chuyển đổi tương tự sang số.", [
         ("Bit và cổng logic", "kt_bu_hai ic_cong ic_demorgan ib_rut_gon ib_dao_ham"),
         ("Mạch tổ hợp", "ic_karnaugh ib_karnaugh ic_cong_bit ib_cong ic_mux ib_mux ic_tre ib_xung_nhieu"),

@@ -76,7 +76,7 @@
       {{ day('cong-cu', t("Mở công cụ là dùng được ngay"), t("Mọi thứ chạy trong trình duyệt của bạn, không cần cài gì và không cần tài khoản."), [
         (url_for('trinh_bien_dich'), t("Trình biên dịch"), t("Viết và chạy Python, C, C++ và SQL.")),
         (url_for('xem_thuat_toan'), t("Xem thuật toán chạy"), t("Dán mã Python của bạn, xem từng dòng chạy và dữ liệu đổi thành hình.")),
-        (url_for('dung_mach'), t("Dựng mạch điện"), t("Đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện và điện áp."))]) }}
+        (url_for('dung_mach'), t("Dựng mạch điện"), t("Đặt linh kiện hoặc bo Arduino, STM32, ESP32, nối dây, viết mã rồi xem mạch chạy."))]) }}
       {{ day('luyen-tap', t("Tự làm rồi biết đúng sai ngay"), '', [
         (url_for('danh_sach_bai_tap'), t("Bài tập lập trình"), so_bai_tap ~ ' ' ~ t("bài tập có bộ test ngẫu nhiên, chấm ngay trên trang.")),
         (url_for('trang_mon', ma='electrical-engineering') ~ '#luyen-tap', t("Bài tập mạch điện"), so_bai_mach ~ ' ' ~ t("bài tính mạch, mỗi lần mở là một bộ số mới.")),

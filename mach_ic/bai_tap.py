@@ -1507,6 +1507,86 @@ def _(RL, bf, Vin, k):
             "giai": [(f"I_C = 12/{RL} = {g(ic, 'A')}. I_B = {k}·{g(ic, 'A')}/{bf} = {g(ib, 'A')}.",) * 2, (f"R_B = {g(Vin - 0.7, 'V')}/{g(ib, 'A')} = {g(RB, 'Ω')}.",) * 2], "ts": {"Vin": Vin, "RB": RB, "RL": RL, "bf": bf}}
 
 
+# ==================== Vi điều khiển ====================
+# (tên, V_DD, điện trở chân khi ra 1, điện trở kéo lên, V_IH, số bit ADC, thang đo): cùng số liệu với static/js/bo_mach.js
+_BO = {"uno": ("Arduino Uno", 5, 45, 35e3, 3, 10, 5), "bluepill": ("Blue Pill (STM32F103)", 3.3, 50, 40e3, 2.145, 12, 3.3), "s3": ("ESP32-S3", 3.3, 33, 45e3, 2.475, 12, 2.9),
+       "c3": ("ESP32-C3", 3.3, 33, 45e3, 2.475, 12, 2.5), "c5": ("ESP32-C5", 3.3, 33, 45e3, 2.475, 12, 3.3)}
+_BO3 = ["bluepill", "s3", "c3", "c5"]
+
+
+@bai("vb_led", "Điện trở cho LED trên chân bo", "A resistor for an LED on a board pin", DE, "vk_ra", "vk_ra", bo=list(_BO), I=[3, 5, 8, 10])
+def _(bo, I):
+    ten, vdd, ro, *_x = _BO[bo]; r = (vdd - 2) / (I / 1e3) - ro
+    return {"de": (f"{ten} chạy {vdd} V. Một chân ở mức 1 (điện trở chân {ro} Ω) cấp dòng cho LED đỏ có V_F = 2 V. Bạn muốn LED chạy {I} mA.", f"The {ten} runs at {vdd} V. A pin at 1 (pin resistance {ro} Ω) feeds a red LED with V_F = 2 V. You want {I} mA in the LED."),
+            "hoi": [so(("Điện trở cần mắc nối tiếp", "Series resistor needed"), r, "Ω"), so(("Điện áp thật ở chân", "Actual pin voltage"), vdd - I / 1e3 * ro, "V"), so(("Công suất trên điện trở", "Power in the resistor"), I * I * r / 1e3, "mW")],
+            "goi": [("Tổng điện trở là (V_DD − V_F)/I, gồm cả điện trở của chân.", "The total resistance is (V_DD − V_F)/I and includes the pin."), ("V_{pin} = V_DD − I·R_o.",) * 2],
+            "giai": [(f"({vdd} − 2)/{I} mA = {g((vdd - 2) / I * 1e3, 'Ω')}. R = {g((vdd - 2) / I * 1e3, '', 4)} − {ro} = {g(r, 'Ω')}.",) * 2, (f"V_{{pin}} = {vdd} − {I} mA·{ro} Ω = {g(vdd - I / 1e3 * ro, 'V')}. P = I²·R = {g(I * I * r / 1e6, 'W')}.",) * 2], "ts": {"bo": bo, "R": r, "l": 1}}
+
+
+@bai("vb_keo", "Nút nhấn tốn bao nhiêu dòng", "How much current a button costs", DE, "vk_vao", "vk_vao", bo=list(_BO), ngoai=[0, 1])
+def _(bo, ngoai):
+    ten, vdd, _r, keo, vih, *_x = _BO[bo]; r = 1e4 if ngoai else keo
+    cach = ("điện trở ngoài 10 kΩ", "an external 10 kΩ resistor") if ngoai else (f"điện trở trong chip {g(keo, 'Ω')}", f"the internal {g(keo, 'Ω')} resistor")
+    return {"de": (f"Nút nhấn trên {ten} ({vdd} V) nối chân xuống đất. Chân được kéo lên bằng {cach[0]}.", f"A button on the {ten} ({vdd} V) connects the pin to ground. The pin is pulled up by {cach[1]}."),
+            "hoi": [so(("Dòng khi đang bấm", "Current while pressed"), vdd / r * 1e6, "µA"), chon(("Chip đọc được gì khi đang bấm?", "What does the chip read while pressed?"), 0, ("0", "0"), ("1", "1"), ("không chắc", "undefined")), so(("Điện trở rò từ chân xuống đất nhỏ nhất mà chân vẫn đọc 1 khi nhả nút", "Smallest leakage resistance to ground that still reads 1 when released"), r * vih / (vdd - vih) / 1e3, "kΩ")],
+            "goi": [("Khi bấm nút, cả V_DD nằm trên điện trở kéo.", "While pressed, all of V_DD is across the pull-up."), (f"Khi nhả, điện trở kéo và điện trở rò thành cầu chia áp. Chân cần ít nhất V_IH = {vih} V.", f"When released, the pull-up and the leakage form a divider. The pin needs at least V_IH = {vih} V.")],
+            "giai": [(f"I = {vdd}/{g(r, 'Ω')} = {g(vdd / r, 'A')}. Chân nối đất nên đọc 0.", f"I = {vdd}/{g(r, 'Ω')} = {g(vdd / r, 'A')}. The pin is at ground, so it reads 0."), (f"R ≥ {g(r, 'Ω')}·{vih}/({vdd} − {vih}) = {g(r * vih / (vdd - vih), 'Ω')}.",) * 2], "ts": {"bo": bo, "l": 2 if ngoai else 1, "n": 1}}
+
+
+@bai("vb_doi", "Chọn tụ chống dội phím", "Choose a debounce capacitor", VUA, "vk_doi", "vk_doi", bo=list(_BO), Rs=[470, 1000, 2200], nay=[2, 5, 10])
+def _(bo, Rs, nay):
+    ten, vdd, _r, _k, vih, *_x = _BO[bo]; ln = math.log(vdd / (vdd - vih)); C = 2 * nay / 1e3 / ((1e4 + Rs) * ln)
+    return {"de": (f"Nút nhấn trên {ten} (V_DD = {vdd} V, V_IH = {vih} V) nảy trong {nay} ms. Mạch có R_p = 10 kΩ kéo lên, R_s = {Rs} Ω nối tiếp vào chân và tụ C từ chân xuống đất. Bạn muốn sau khi nhả nút, chân mất gấp đôi thời gian nảy mới lên tới V_IH.", f"A button on the {ten} (V_DD = {vdd} V, V_IH = {vih} V) bounces for {nay} ms. The circuit has a 10 kΩ pull-up R_p, R_s = {Rs} Ω in series with the pin and a capacitor C from the pin to ground. After release, the pin should take twice the bounce time to reach V_IH."),
+            "hoi": [so(("Hằng số thời gian cần có", "Time constant needed"), 2 * nay / ln, "ms"), so(("Tụ C", "Capacitor C"), C * 1e6, "µF", 0.03)],
+            "goi": [("v(t) = V_DD·(1 − e^{−t/τ}), tính từ 0 V.", "v(t) = V_DD·(1 − e^{−t/τ}), starting from 0 V."), ("Tụ nạp qua R_p + R_s.", "The capacitor charges through R_p + R_s.")],
+            "giai": [(f"ln({vdd}/({vdd} − {vih})) = {g(ln)}. τ = {2 * nay} ms/{g(ln)} = {g(2 * nay / ln / 1e3, 's')}.",) * 2, (f"C = {g(2 * nay / ln / 1e3, 's')}/{g(1e4 + Rs, 'Ω', 4)} = {g(C, 'F')}.",) * 2], "ts": {"bo": bo, "Rs": Rs, "C": C, "nay": nay / 1e3}}
+
+
+@bai("vb_ap", "Hạ tín hiệu xuống mức chân chịu được", "Bring a signal down to a safe level", DE, "vk_ap", "vk_ap", bo=_BO3, V=[5, 9, 12], R2=[4700, 1e4, 2.2e4], v=[3, 3.3])
+def _(bo, V, R2, v):
+    ten = _BO[bo][0]; r = R2 * (V / v - 1)
+    return {"de": (f"Cảm biến ra {V} V, nhưng chân đo của {ten} chỉ chịu tới 3.6 V. Dùng cầu chia áp với R2 = {g(R2, 'Ω')} từ chân xuống đất để chân còn {v} V.", f"A sensor outputs {V} V, but the sensing pin of the {ten} accepts at most 3.6 V. Use a divider with R2 = {g(R2, 'Ω')} from the pin to ground so the pin gets {v} V."),
+            "hoi": [so("R1", r / 1e3, "kΩ"), so(("Dòng lấy từ cảm biến", "Current drawn from the sensor"), V / (r + R2) * 1e6, "µA"), so(("Điện áp cảm biến lớn nhất mà chân còn an toàn", "Highest sensor voltage that keeps the pin safe"), 3.6 * V / v, "V")],
+            "goi": [("V_{pin} = V·R2/(R1 + R2).",) * 2, ("Tỉ số chia không đổi khi điện áp vào đổi.", "The division ratio does not depend on the input voltage.")],
+            "giai": [(f"R1 = {g(R2, 'Ω')}·({V}/{v} − 1) = {g(r, 'Ω')}. I = {V}/{g(r + R2, 'Ω')} = {g(V / (r + R2), 'A')}.",) * 2, (f"3.6·{V}/{v} = {g(3.6 * V / v, 'V')}.",) * 2], "ts": {"bo": bo, "V": V, "R1": r, "R2": R2}}
+
+
+@bai("vb_adc", "Từ số ADC ra điện trở cảm biến", "From an ADC count to a sensor resistance", VUA, "vk_adc", "vk_adc", bo=list(_BO), R=[5600, 8200, 1.5e4, 2.2e4, 4.7e4])
+def _(bo, R):
+    ten, vdd, _r, _k, _v, bit_, thang = _BO[bo]; v = vdd * 1e4 / (R + 1e4); n = math.floor(v / thang * 2 ** bit_); v2 = (n + 0.5) / 2 ** bit_ * thang
+    return {"de": (f"Trên {ten}, cảm biến nối từ {vdd} V tới chân ADC, R2 = 10 kΩ từ chân xuống đất. ADC {bit_} bit, thang đo {thang} V, và trả về {n}.", f"On the {ten}, a sensor goes from {vdd} V to the ADC pin and R2 = 10 kΩ from the pin to ground. The {bit_}-bit ADC has a {thang} V range and returns {n}."),
+            "hoi": [so(("Điện áp ở chân", "Pin voltage"), v2, "V"), so(("Điện trở cảm biến", "Sensor resistance"), 1e4 * (vdd / v2 - 1) / 1e3, "kΩ", 0.03), so(("Một nấc ADC ứng với", "One ADC step equals"), thang / 2 ** bit_ * 1e3, "mV")],
+            "goi": [("V = n/2^{N}·V_{max}.",) * 2, ("Từ công thức cầu chia áp: R = R2·(V_DD/V − 1).", "From the divider formula: R = R2·(V_DD/V − 1).")],
+            "giai": [(f"V = {n}/{2 ** bit_}·{thang} = {g(v2, 'V')}.",) * 2, (f"R = 10 kΩ·({vdd}/{g(v2)} − 1) = {g(1e4 * (vdd / v2 - 1), 'Ω')}. {thang} V/{2 ** bit_} = {g(thang / 2 ** bit_, 'V')}.",) * 2], "ts": {"bo": bo, "Rcb": R, "R2": 1e4}}
+
+
+@bai("vb_pwm", "Tạo điện áp bằng PWM", "Make a voltage with PWM", VUA, "vk_pwm", "vk_pwm", bo=list(_BO), V=[0.8, 1, 1.5, 2, 2.5], f=[1000, 2000, 5000], R=[4700, 10000])
+def _(bo, V, f, R):
+    ten, vdd, *_x = _BO[bo]; D = V / vdd; C = vdd * D * (1 - D) / (f * R * 0.05)
+    return {"de": (f"Một chân PWM của {ten} ({vdd} V) đi qua mạch lọc RC với R = {g(R, 'Ω')}. Bạn cần {V} V, tần số PWM {g(f, 'Hz')}, độ gợn không quá 50 mV. Bỏ qua điện trở của chân.", f"A PWM pin of the {ten} ({vdd} V) drives an RC filter with R = {g(R, 'Ω')}. You need {V} V at a PWM frequency of {g(f, 'Hz')} with at most 50 mV of ripple. Ignore the pin resistance."),
+            "hoi": [so(("Phần thời gian ở mức 1", "Duty cycle"), 100 * D, "%"), so(("Giá trị cho analogWrite 8 bit (0–255)", "Value for an 8-bit analogWrite (0–255)"), 255 * D, "", 0.02), so(("Tụ C nhỏ nhất", "Smallest capacitor C"), C * 1e6, "µF")],
+            "goi": [("V_{avg} = D·V_DD.",) * 2, ("ΔV ≈ V_DD·D·(1 − D)/(f·R·C).",) * 2],
+            "giai": [(f"D = {V}/{vdd} = {g(100 * D)} %. 255·D = {g(255 * D)}.",) * 2, (f"C = {vdd}·{g(D)}·{g(1 - D)}/({f}·{R}·0.05) = {g(C, 'F')}.",) * 2], "ts": {"bo": bo, "D": D, "f": f, "R": R, "C": C}}
+
+
+@bai("vb_role", "Chọn điện trở gốc để hút rơ-le", "Base resistor for a relay driver", VUA, "vk_role", "vk_role", bo=list(_BO), Rc=[70, 100, 125], bf=[80, 100, 200], k=[3, 4])
+def _(bo, Rc, bf, k):
+    ten, vdd, ro, *_x = _BO[bo]; ic = 5 / Rc; ib = k * ic / bf; r = (vdd - 0.7) / ib - ro
+    return {"de": (f"{ten} ({vdd} V, điện trở chân {ro} Ω) bật rơ-le 5 V có cuộn dây {Rc} Ω qua transistor npn β = {bf}. Lấy V_BE = 0.7 V, V_CE khi bão hoà bằng 0, và cấp dòng gốc dư {k} lần.", f"The {ten} ({vdd} V, pin resistance {ro} Ω) switches a 5 V relay with a {Rc} Ω coil through an npn transistor with β = {bf}. Take V_BE = 0.7 V, a saturated V_CE of 0, and {k} times the minimum base current."),
+            "hoi": [so(("Dòng cuộn dây", "Coil current"), ic * 1e3, "mA"), so(("Dòng gốc lấy từ chân", "Base current from the pin"), ib * 1e3, "mA"), so("R_B", r, "Ω", 0.03)],
+            "goi": [("I_B = k·I_C/β.",) * 2, ("Điện trở của chân nằm nối tiếp với R_B.", "The pin resistance is in series with R_B.")],
+            "giai": [(f"I_C = 5/{Rc} = {g(ic, 'A')}. I_B = {k}·{g(ic, 'A')}/{bf} = {g(ib, 'A')}.",) * 2, (f"R_B = {g(vdd - 0.7, 'V')}/{g(ib, 'A')} − {ro} = {g(r, 'Ω')}.",) * 2], "ts": {"bo": bo, "l": 1, "RB": r, "bf": bf, "Rc": Rc}}
+
+
+@bai("vb_khoi", "Vì sao bo không chạy chương trình", "Why the board does not run the program", VUA, "vk_khoi", "vk_khoi", bo=["s3", "c3", "c5"], R=[4700, 1e4, 4.7e4, 1e5, 2.2e5, 4.7e5])
+def _(bo, R):
+    ten, chan = _BO[bo][0], {"s3": "GPIO0", "c3": "GPIO9", "c5": "GPIO28"}[bo]; v = 3.3 * R / (R + 45e3)
+    return {"de": (f"Trên {ten}, bạn nối điện trở {g(R, 'Ω')} từ {chan} xuống đất. Trong chip có điện trở kéo lên 45 kΩ về 3.3 V. Chip đọc 1 khi trên 2.475 V và đọc 0 khi dưới 0.825 V. {chan} phải ở mức 1 lúc bật nguồn thì chương trình mới chạy.", f"On the {ten} you connect a {g(R, 'Ω')} resistor from {chan} to ground. The chip has a 45 kΩ pull-up to 3.3 V. It reads 1 above 2.475 V and 0 below 0.825 V. {chan} must be 1 at power-up for the program to run."),
+            "hoi": [so((f"Điện áp ở {chan} lúc bật nguồn", f"Voltage at {chan} at power-up"), v, "V"), chon(("Bo sẽ thế nào?", "What does the board do?"), 0 if v >= 2.475 else 1 if v <= 0.825 else 2, ("Chạy chương trình", "Runs the program"), ("Vào chế độ nạp", "Enters download mode"), ("Lúc được lúc không", "Works only sometimes")), so(("Điện trở nhỏ nhất để chắc chắn chạy chương trình", "Smallest resistor that surely runs the program"), 135, "kΩ")],
+            "goi": [("Hai điện trở tạo thành cầu chia áp từ 3.3 V.", "The two resistors form a divider from 3.3 V.")],
+            "giai": [(f"V = 3.3·{g(R, 'Ω')}/({g(R, 'Ω')} + 45 kΩ) = {g(v, 'V')}.",) * 2, ("R ≥ 45 kΩ·2.475/0.825 = 135 kΩ.",) * 2], "ts": {"bo": bo, "R": R}}
+
+
 BAI_TAP_THEO_BAI = {}
 for _k, _b in BAI_TAP_IC.items():
     BAI_TAP_THEO_BAI.setdefault(_b["bai"], []).append(_k)

@@ -23,7 +23,7 @@ def node(lang, *tep, them=""):
     return r.stdout
 
 
-JS = ("static/js/mach.js", "static/js/mach_ve.js", "static/js/mach_bai.js")
+JS = ("static/js/bo_mach.js", "static/js/mach.js", "static/js/mach_ve.js", "static/js/mach_bai.js")
 can_node = pytest.mark.skipif(not shutil.which("node"), reason="cần Node.js")
 
 
@@ -86,6 +86,8 @@ SACH = [
     ("Fiore AC 8.1: Q = 20", "md_cong_huong", {"L": 1e-3, "C": 1e-9, "R": 50}, 1, 20, 0.002),
     ("Fiore AC 8.1: BW = 7,95 kHz", "md_cong_huong", {"L": 1e-3, "C": 1e-9, "R": 50}, 2, 7.95e3, 0.002),
     ("Fiore AC 7.1: P = 3,58 W", "md_cos_phi", {"A": 10, "f": 1000, "R": 10, "L": 1e-3, "C": 1e-12}, 1, 3.58, 0.005),
+    ("DS5319 bảng 37: chân ra 1 cấp 8 mA thì tụt 0,4 V (LED 2 V)", "vk_ra", {"bo": "bluepill", "R": 112.5, "l": 1}, 2, 2.9, 0.02),
+    ("ATmega328P 28.2: chân ra 1 cấp 20 mA còn 4,1 V", "vk_ra", {"bo": "uno", "R": 101, "l": 1}, 2, 4.1, 0.02),
     ("Fiore AC 7.1: S = 4,23 VA", "md_cos_phi", {"A": 10, "f": 1000, "R": 10, "L": 1e-3, "C": 1e-12}, 2, 4.23, 0.005),
 ]
 

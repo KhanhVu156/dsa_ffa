@@ -900,6 +900,68 @@
   .dm-do caption {
     @apply pb-2 text-left text-sm font-semibold text-slate-900 dark:text-white;
   }
+  .dm-canh-bao:empty {
+    @apply hidden;
+  }
+  .dm-canh-bao {
+    @apply grid gap-2 text-sm;
+  }
+  .dm-canh-bao > li {
+    @apply rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100;
+  }
+  .dm-canh-bao > li.nang {
+    @apply border-rose-300 bg-rose-50 text-rose-950 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-100;
+  }
+  .dm-chan-bo {
+    @apply grid w-full gap-3 text-sm;
+  }
+  .dm-chan-bo > div {
+    @apply grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[3.5rem_16rem_auto_minmax(0,1fr)];
+  }
+  .dm-chan-bo > div > label {
+    @apply font-mono font-semibold;
+  }
+  .dm-chan-bo > div > span {
+    @apply col-start-2 flex items-center gap-2 sm:col-start-auto;
+  }
+  .dm-chan-bo > div > span > input {
+    @apply w-20;
+  }
+  .dm-chan-bo small {
+    @apply col-start-2 text-xs text-slate-600 sm:col-start-auto dark:text-slate-400;
+  }
+  .dm-ma {
+    @apply p-4 sm:p-6;
+  }
+  .dm-ma > h2 {
+    @apply mb-3 text-lg font-semibold text-slate-900 dark:text-white;
+  }
+  .dm-ma-than {
+    @apply grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)];
+  }
+  .dm-ma-than[hidden] {
+    @apply hidden;
+  }
+  .dm-ma .label {
+    @apply mt-4;
+  }
+  .dm-tt {
+    @apply min-h-6 text-sm font-medium text-slate-900 dark:text-white;
+  }
+  .dm-loi {
+    @apply mt-3 border-rose-200 text-rose-700 dark:border-rose-900 dark:text-rose-300;
+  }
+  .dm-nho {
+    @apply mt-4 text-xs leading-relaxed text-slate-600 dark:text-slate-400;
+  }
+  .so-do .led-sang {
+    fill: rgb(239 68 68 / 0.75);
+    pointer-events: none;
+  }
+  .so-do .chan-bo {
+    @apply stroke-slate-700 dark:stroke-slate-300;
+    fill: rgb(138, 138, 140);
+  }
   .dm-cham {
     @apply fill-slate-300 dark:fill-slate-700;
   }

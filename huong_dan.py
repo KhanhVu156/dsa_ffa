@@ -295,12 +295,26 @@ SACH = {
         "FL": ("Digital Fundamentals, 11th ed.", "Thomas L. Floyd", ""),
         "GR": ("Analysis and Design of Analog Integrated Circuits, 5th ed.", "Paul R. Gray, Paul J. Hurst, Stephen H. Lewis, Robert G. Meyer", ""),
     },
+    "Vi điều khiển": {
+        "ST": ("STM32F103x8, STM32F103xB datasheet (DS5319 Rev 20)", "STMicroelectronics", "2025"),
+        "AT": ("ATmega328P datasheet (7810D)", "Atmel (Microchip)", "2015"),
+        "EA": ("ESP32-S3 Series Datasheet v2.2", "Espressif Systems", ""),
+        "EB": ("ESP32-C3 Series Datasheet v2.5", "Espressif Systems", ""),
+        "EC": ("ESP32-C5 Series Datasheet v1.5", "Espressif Systems", ""),
+    },
 }
 
-# sách và chuẩn đọc miễn phí trên mạng
+# trang chính thức của sách: bản đọc miễn phí nếu có, không thì trang của tác giả hoặc nhà xuất bản
 DOC_TAI = {
+    "AN": "https://goalkicker.com/AlgorithmsBook", "LP": "https://learncodethehardway.org/python/", "LC": "https://learncodethehardway.org/c/",
+    "TC": "https://www.stroustrup.com/tour2.html", "LB": "https://www.wiley.com/en-us/Linux+Bible%2C+11th+Edition-p-9781394317462",
+    "PP": "https://www.mheducation.com/highered/product/M9781260150537.html", "RZ": "https://www.mheducation.com/highered/product/M9780072524932.html",
+    "RL": "https://www.cengage.com/c/fundamentals-of-logic-design-7e-roth/9781133628477/",
     "FD": "https://www2.mvcc.edu/users/faculty/jfiore/freebooks.html", "FA": "https://www2.mvcc.edu/users/faculty/jfiore/freebooks.html",
     "KD": "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/index.html", "KS": "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/index.html",
+    "ST": "https://www.st.com/resource/en/datasheet/stm32f103c8.pdf", "AT": "https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-7810-Automotive-Microcontrollers-ATmega328P_Datasheet.pdf",
+    "EA": "https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf", "EB": "https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf",
+    "EC": "https://www.espressif.com/sites/default/files/documentation/esp32-c5_datasheet_en.pdf",
     "OW": "https://top10.owasp.org/2025/", "OA": "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/",
     "NI": "https://pages.nist.gov/800-63-4/sp800-63b.html", "RF": "https://www.rfc-editor.org/rfc/rfc9700.html", "NQ": "https://csrc.nist.gov/pubs/ir/8547/final",
     "PG": "https://www.postgresql.org/docs/19/", "SQ": "https://www.sqlite.org/docs.html", "UL": "https://use-the-index-luke.com/",

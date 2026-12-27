@@ -163,8 +163,9 @@ def tieu_de_bao_mat(tra_loi):
         f"default-src 'self'; script-src 'self' 'nonce-{g.get('nonce', '')}'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     cdn = CDN_MAY_CHAY.get(request.path)
-    if cdn:                                             # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của máy chạy đó
-        tra_loi.headers['Content-Security-Policy'] = f"default-src 'none'; script-src {cdn} 'wasm-unsafe-eval'; connect-src {cdn}"
+    if cdn:                                             # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của máy chạy đó và nạp được ba tệp giải mạch
+        tep = " ".join(f"{request.host}/static/js/{t}.js" for t in ("bo_mach", "mach", "chay_mach"))
+        tra_loi.headers['Content-Security-Policy'] = f"default-src 'none'; script-src {cdn} {tep} 'wasm-unsafe-eval'; connect-src {cdn}"
     tra_loi.headers['X-Content-Type-Options'] = 'nosniff'
     tra_loi.headers['Referrer-Policy'] = 'same-origin'
     if tra_loi.mimetype == 'text/html' and session.get('uid'):

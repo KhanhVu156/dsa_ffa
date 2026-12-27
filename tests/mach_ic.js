@@ -5,7 +5,7 @@ let loi=0;const ok=(t,c)=>{if(!c){loi++;console.log('SAI '+t)}};
 // chân hở
 for(const [k,C] of Object.entries(CANH)){if(C.tu)continue;for(const v of (C.ts??[]).filter(t=>t.chon).flatMap(t=>t.chon.map(c=>({[t.k]:c[0]}))).concat([{}])){
  const p={...Object.fromEntries((C.ts??[]).map(t=>[t.k,t.v])),...v};const b=mach.doc(C.mach(p));const d=new Array(b.so).fill(0);
- b.pt.filter(q=>q.loai!=='NUT').forEach(q=>q.nut.forEach(i=>i>=0&&d[i]++));b.pt.filter(q=>q.loai==='G').forEach(q=>[q.d.cp,q.d.cn].forEach(t=>b.ten[t]>=0&&d[b.ten[t]]++));
+ b.pt.filter(q=>q.loai!=='NUT').forEach(q=>q.nut.forEach(i=>i>=0&&(d[i]+=q.loai==='VDK'?1.5:1)));b.pt.filter(q=>q.loai==='VDK').forEach(q=>q.nut.forEach(i=>i>=0&&d[i]===1.5&&(d[i]=2)));b.pt.filter(q=>q.loai==='G').forEach(q=>[q.d.cp,q.d.cn].forEach(t=>b.ten[t]>=0&&d[b.ten[t]]++));
  d.forEach((n,i)=>{if(n<2){const q=b.pt.find(q=>q.nut.includes(i));const j=q.nut.indexOf(i);const bo=(['DFF','TFF','JK'].includes(q.loai)&&j===q.nut.length-1);if(!bo&&!['mos_on_dinh','oa_555','ic_adc','ic_sar','ic_sram','mos_pll'].includes(k)&&!(k==='vl_kiem'&&q.loai==='FA'))console.log('SAI ho',k,JSON.stringify(v),q.loai,q.ten,'chan',j,JSON.stringify(q.diem[j]))}});
  // nhiều đầu ra nối chung
  if(C.so){const r={};b.pt.forEach(q=>{const o=['VAO','XUNG'].includes(q.loai)?[q.nut[0]]:q.loai==='TRI'?[]:q.loai==='FA'?q.nut.slice(3):['DFF','TFF','JK'].includes(q.loai)?q.nut.slice(-2):['DEN','NUT','NOI'].includes(q.loai)?[]:[q.nut.at(-1)];o.forEach(i=>{if(r[i])console.log('SAI chap',k,q.ten,r[i]);r[i]=q.ten})})}

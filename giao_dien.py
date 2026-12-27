@@ -15,7 +15,7 @@ them_nhieu(
     ("Mọi thứ chạy trong trình duyệt của bạn, không cần cài gì và không cần tài khoản.", "Everything runs in your browser, with nothing to install and no account."),
     ("Viết và chạy Python, C, C++ và SQL.", "Write and run Python, C, C++ and SQL."),
     ("Dán mã Python của bạn, xem từng dòng chạy và dữ liệu đổi thành hình.", "Paste your Python code, watch each line run and see the data as pictures."),
-    ("Đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện và điện áp.", "Place parts, wire them, change values and watch currents and voltages."),
+    ("Đặt linh kiện hoặc bo Arduino, STM32, ESP32, nối dây, viết mã rồi xem mạch chạy.", "Place parts or an Arduino, STM32 or ESP32 board, wire them, write code and watch the circuit run."),
     ("bài tập có bộ test ngẫu nhiên, chấm ngay trên trang.", "exercises with random tests, graded on the page."),
     ("bài tính mạch, mỗi lần mở là một bộ số mới.", "circuit problems, with new numbers every time."),
     ("thử thách tìm cờ rồi vá lỗ hổng trên ứng dụng giả lập.", "challenges: find the flag, then patch the flaw in a simulated app."),
@@ -54,11 +54,16 @@ them_nhieu(
     ("Muốn học theo bài có giảng giải và kiểm tra tính đúng? Mở", "Want lessons with explanations and correctness checks? Open"), ("các bài thuật toán", "the algorithm lessons"),
     ("Bước {i}/{n}, dòng {d}", "Step {i}/{n}, line {d}"), ("Trả về", "Returns"), ("Chỉ ghi {n} bước đầu", "Only the first {n} steps are recorded"), ("Đã ghi {n} bước.", "Recorded {n} steps."), ("Lỗi ở dòng {d}:", "Error on line {d}:"),
     # dựng mạch
-    ("Tự đặt điện trở, tụ, cuộn cảm, diode, transistor, op-amp lên lưới, nối dây và xem dòng điện chạy ngay trên trình duyệt.", "Place resistors, capacitors, inductors, diodes, transistors and op amps on a grid, wire them and watch the current flow in your browser."),
+    ("Tự đặt linh kiện, Arduino Uno, STM32 hay ESP32 lên lưới, nối dây, viết mã điều khiển và xem mạch chạy ngay trên trình duyệt.", "Place components, an Arduino Uno, STM32 or ESP32 on a grid, wire them, write the code and watch the circuit run in your browser."),
+    ("Vi điều khiển: Arduino, STM32, ESP32", "Microcontrollers: Arduino, STM32, ESP32"),
+    ("Đã biết định luật Ohm. Đi từ chân ra và LED tới nút nhấn, cảm biến, PWM, rơ-le, rồi tự viết mã ở khung dựng mạch.", "You know Ohm's law. Go from output pins and LEDs to buttons, sensors, PWM and relays, then write your own code in the circuit builder."),
+    ("Nền tảng cần có", "What you need first"), ("Chân ra và chân vào", "Output and input pins"), ("Nối với cảm biến và điện áp khác", "Connecting sensors and other voltages"), ("Điều khiển tải", "Driving loads"), ("Để bo khởi động đúng", "Making the board boot correctly"),
+    ("Đặt thêm một bo vi điều khiển thì viết được mã cho nó.", "Add a microcontroller board and you can write code for it."), ("Vi điều khiển", "Microcontrollers"),
+    ("Chương này có mạch mẫu kèm mã: mở", "There are samples with code for this chapter: open"), (", rồi chọn trong danh sách mạch mẫu.", ", then pick one from the sample list."),
     ("Chọn linh kiện, bấm hoặc kéo trên lưới để đặt, kéo từ chân này sang chân kia để nối dây. Mạch chạy lại sau mỗi lần sửa và tự lưu trong trình duyệt này.",
      "Pick a component, click or drag on the grid to place it, and drag from one pin to another to wire them. The circuit re-runs after every change and is saved in this browser."),
-    ("Transistor, diode và op-amp ở đây là mô hình dùng để học, nên số đo sẽ lệch so với linh kiện thật. Muốn học từng mạch có công thức và ví dụ? Mở",
-     "The transistors, diodes and op amps here are teaching models, so readings differ from real parts. Want lessons on each circuit with formulas and examples? Open"),
+    ("Transistor, diode, op-amp và chân của bo ở đây là mô hình dùng để học, nên số đo sẽ lệch so với linh kiện thật. Muốn học từng mạch có công thức và ví dụ? Mở",
+     "The transistors, diodes, op amps and board pins here are teaching models, so readings differ from real parts. Want lessons on each circuit with formulas and examples? Open"),
     ("Mã này không có dòng nào chạy được.", "This code has no line that runs."),
 )
 
