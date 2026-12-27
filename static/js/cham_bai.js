@@ -41,14 +41,15 @@ int main() {
 };
 
 // Ô soạn mã #ma (nhớ bản nháp, tô màu) và máy chạy trong Web Worker; dùng ở trang bài tập và trang CTF.
+// han: số mili giây cho mỗi lần chạy. khungSql: khung chạy khi chọn ngôn ngữ SQL (trang trình biên dịch).
 // urlWorker: {py, c}. khung: {loai, ma} khi bài làm là SQL, lệnh Git hay Dockerfile (xem bai_tap_it.py). Trang có nhóm nút #ngon-ngu thì chọn được Python, C, C++; không có thì chỉ Python.
-function oSoanMa({ khoa, urlWorker, chu, khung }) {
-  const o = document.getElementById("ma"), nhom = document.getElementById("ngon-ngu"), HAN = 5000, HAN_DICH = 60000;
+function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
+  const o = document.getElementById("ma"), nhom = document.getElementById("ngon-ngu"), HAN_DICH = 60000;
   const doc = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const ghi = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const nhap = () => "nhap-" + khoa + (nn === "py" ? "" : "-" + nn), banDau = () => KHUNG_MA[nn] ?? o.defaultValue;
   const nho = nhom && doc("ngon-ngu-ma");
-  let nn = nho in KHUNG_MA ? nho : "py";
+  let nn = nho && nhom.querySelector(`[value="${CSS.escape(nho)}"]`) ? nho : "py";
   o.value = doc(nhap()) ?? banDau();
   const ve = toMau.gan(o, () => khung?.loai ?? nn);
   function doi(moi, ma) {
@@ -73,18 +74,18 @@ function oSoanMa({ khoa, urlWorker, chu, khung }) {
       e.preventDefault();
       o.setRangeText("    ", o.selectionStart, o.selectionEnd, "end");
       o.dispatchEvent(new Event("input"));
-    } else if (e.key === "Enter" && !e.isComposing) {
+    } else if (e.key === "Enter" && !e.isComposing && !e.ctrlKey && !e.metaKey) {
       const dong = o.value.slice(o.value.lastIndexOf("\n", o.selectionStart - 1) + 1, o.selectionStart);
       e.preventDefault();
-      o.setRangeText("\n" + dong.match(/^ */)[0] + (!khung && (nn === "py" ? /:\s*$/ : /\{\s*$/).test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
+      o.setRangeText("\n" + dong.match(/^ */)[0] + (!khung?.loai && (nn === "py" ? /:\s*$/ : /\{\s*$/).test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
       o.dispatchEvent(new Event("input"));
     }
     if (e.key !== "Shift") thoat = false;
   });
 
   const hong = (loi, chiTiet) => Object.assign(new Error(loi), { chiTiet });
-  let may = null, san = null, loaiMay = null;
-  const loaiCan = () => (nn === "py" ? "py" : "c");
+  let may = null, san = null, loaiMay = null, huy = null;
+  const loaiCan = () => (nn === "c" || nn === "cpp" ? "c" : "py");
   function moMay() {
     if (may && loaiMay === loaiCan()) return san;
     tat();
@@ -102,6 +103,7 @@ function oSoanMa({ khoa, urlWorker, chu, khung }) {
     await moMay();
     await new Promise((xong, nem) => {
       let i = 0, hen;
+      huy = () => { clearTimeout(hen); tat(); nem(hong(chu.daDung)); };
       const dat = () => { hen = setTimeout(() => { tat(); moiTest(i, { ra: "", loi: chu.quaLau }); xong(); }, HAN); };
       may.onmessage = ({ data }) => {
         clearTimeout(hen);
@@ -111,10 +113,10 @@ function oSoanMa({ khoa, urlWorker, chu, khung }) {
         if (i === cacVao.length) xong(); else dat();
       };
       if (loaiMay === "c") hen = setTimeout(() => { tat(); nem(hong(chu.dichLau)); }, HAN_DICH); else dat();
-      may.postMessage({ ma, cacVao, tep, nn, khung: khung?.ma });
+      may.postMessage({ ma, cacVao, tep, nn, khung: khung?.ma ?? (nn === "sql" ? khungSql : undefined) });
     });
   }
-  return { o, chay, daMo: () => !!may && loaiMay === loaiCan(), nn: () => nn, doi };
+  return { o, chay, dung: () => huy?.(), daMo: () => !!may && loaiMay === loaiCan(), nn: () => nn, doi };
 }
 
 // Các lần chấm của một bài, mới nhất đứng đầu, chỉ lưu trong trình duyệt: [{luc, nn, dung, tong, ma}]

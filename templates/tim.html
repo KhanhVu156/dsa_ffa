@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Tìm trên trang") }}{% if tu_tim %}: {{ tu_tim }}{% endif %} · {{ ten_trang }}</title>
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight wrap-anywhere text-slate-900 dark:text-white">{% if tu_tim %}{{ t("Kết quả cho") }} “{{ tu_tim }}”{% else %}{{ t("Tìm trên trang") }}{% endif %}</h1>
+      {% if ket_qua %}
+      <p class="mt-3 text-slate-600 dark:text-slate-300">{{ ket_qua|length }} {{ t("kết quả") }}</p>
+      <ul class="mt-6 divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+        {% for ten, loai, trang_den, tham, chuong in ket_qua %}
+        <li><a class="group flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3" href="{{ url_for(trang_den, **tham) }}">
+          <span class="font-medium text-slate-900 group-hover:text-brand-700 group-hover:underline dark:text-white dark:group-hover:text-brand-200">{{ t(ten) }}</span>
+          <span class="text-sm text-slate-500 dark:text-slate-400">{{ t(loai) }}{% if chuong %} · {{ t(chuong) }}{% endif %}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{% if tu_tim %}{{ t("Không tìm thấy bài nào.") }} {% endif %}{{ t("Gõ tên bài, tên thuật toán hoặc tên linh kiện vào ô tìm kiếm, có dấu hay không dấu đều được. Hoặc chọn một môn:") }}</p>
+      <ul class="mt-5 flex flex-wrap gap-3">{% for ma, (ten, _, _, _) in mon.items() %}<li><a class="btn-control" href="{{ url_for('trang_mon', ma=ma) }}">{{ t(ten) }}</a></li>{% endfor %}</ul>
+      {% endif %}
+    </main>
+    {% include "_chan_trang.html" %}
+  </body>
+</html>

@@ -621,27 +621,89 @@
   }
 
   /* ---------- Menu "Xem thêm" ---------- */
-  .xem-them {
+  /* Đầu trang: từ lg là một hàng với các nhóm thả xuống; nhỏ hơn thì nút Menu mở toàn bộ */
+  #dau-trang.mo :is(#menu, #menu-phu) {
+    @apply flex;
+  }
+  #dau-trang.mo #menu {
+    @apply max-h-[60dvh] overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible;
+  }
+  #dau-trang.mo #menu > nav {
+    @apply w-full lg:w-auto;
+  }
+  #menu .nav-link {
+    @apply flex w-full py-2.5 text-base lg:inline-flex lg:w-auto lg:py-1.5 lg:text-sm;
+  }
+  .nhom-dt {
     @apply relative;
   }
-  .xem-them > summary {
+  .nhom-dt > summary {
     @apply cursor-pointer list-none whitespace-nowrap;
   }
-  .xem-them > summary::-webkit-details-marker {
+  .nhom-dt > summary::-webkit-details-marker {
     display: none;
   }
-  .xem-them > summary::after {
+  .nhom-dt > summary::after {
     content: "";
-    @apply ml-2 size-1.5 -translate-y-0.5 rotate-45 border-r-2 border-b-2 border-current opacity-60;
+    @apply ml-auto size-1.5 -translate-y-0.5 rotate-45 border-r-2 border-b-2 border-current opacity-60 lg:ml-2;
   }
-  .xem-them > ul {
-    @apply absolute top-full right-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-lg sm:right-auto sm:left-0 dark:border-slate-700 dark:bg-slate-900;
+  .nhom-dt > ul {
+    @apply mb-2 ml-2 border-l border-slate-200 pl-2 text-sm
+           lg:absolute lg:top-full lg:left-0 lg:z-50 lg:mt-2 lg:mb-0 lg:ml-0 lg:w-80 lg:rounded-xl lg:border lg:bg-white lg:p-1.5 lg:shadow-lg dark:border-slate-700 lg:dark:bg-slate-900;
   }
-  .xem-them li > a {
-    @apply block rounded-md px-3 py-2 text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white;
+  .nhom-dt li > a {
+    @apply block rounded-lg px-3 py-2 text-slate-900 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none dark:text-white dark:hover:bg-slate-800;
   }
-  .xem-them [aria-current] {
-    @apply font-semibold;
+  .nhom-dt li b,
+  .o-tim li b {
+    @apply block font-medium;
+  }
+  .nhom-dt li small,
+  .o-tim li small {
+    @apply mt-0.5 block text-[13px] leading-snug text-slate-500 dark:text-slate-400;
+  }
+  .nhom-dt [aria-current] {
+    @apply bg-slate-100 dark:bg-slate-800;
+  }
+
+  /* Ô tìm kiếm có gợi ý (static/js/dau_trang.js) */
+  .o-tim {
+    @apply relative;
+  }
+  .o-tim > input {
+    @apply rounded-full py-2 pr-9 pl-4;
+  }
+  .o-tim > input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .o-tim > kbd {
+    @apply pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-slate-200 px-1.5 font-mono text-xs text-slate-500 max-lg:hidden dark:border-slate-700 dark:text-slate-400;
+  }
+  .o-tim > input:focus + ul + kbd {
+    display: none;
+  }
+  .o-tim > ul {
+    @apply absolute top-full right-0 z-50 mt-2 max-h-[min(28rem,60dvh)] w-full min-w-0 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1.5 text-sm shadow-lg lg:w-[26rem]
+           dark:border-slate-700 dark:bg-slate-900;
+  }
+  .o-tim li > a {
+    @apply block rounded-lg px-3 py-2 text-slate-900 hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800;
+  }
+  .o-tim [aria-selected="true"] {
+    @apply bg-slate-100 dark:bg-slate-800;
+  }
+  .o-tim .tat-ca {
+    @apply font-semibold text-brand-700 dark:text-brand-300;
+  }
+  .o-tim .khong {
+    @apply px-3 py-3 text-slate-600 dark:text-slate-300;
+  }
+
+  /* Danh mục bài: màn hình nhỏ chỉ hiện một hàng, bấm mới mở */
+  @media (width < 64rem) {
+    .danh-muc:not(.mo) > :not(:first-child) {
+      display: none;
+    }
   }
   .nghe {
     @apply ml-1 inline-grid size-7 cursor-pointer place-items-center rounded-full border border-slate-200 text-sm text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none
@@ -771,6 +833,118 @@
   }
   .mach tr.nay > td {
     @apply bg-brand-100 font-semibold text-brand-900 dark:bg-brand-900/60 dark:text-brand-100;
+  }
+  /* ---------- Khung dựng mạch (static/js/dung_mach.js) ---------- */
+  .dm-thanh {
+    @apply flex gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-2 lg:flex-wrap dark:border-slate-800 dark:bg-slate-900;
+  }
+  .dm-lk {
+    @apply flex w-19 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-lg border border-transparent px-1 py-1.5 text-center text-xs leading-tight text-slate-700 transition
+           hover:bg-white focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none dark:text-slate-300 dark:hover:bg-slate-800;
+  }
+  .dm-lk > svg {
+    @apply h-9 w-12 text-slate-900 dark:text-white;
+  }
+  .dm-lk .dong {
+    display: none;
+  }
+  .dm-lk .nen {
+    fill: none;
+  }
+  .dm-lk[aria-pressed="true"] {
+    @apply border-slate-900 bg-white font-medium text-slate-900 dark:border-white dark:bg-slate-800 dark:text-white;
+  }
+  .dm-khung {
+    @apply grid gap-4;
+  }
+  .dm-khung > * {
+    @apply min-w-0;
+  }
+  .dm-hang,
+  .dm-sua {
+    @apply flex flex-wrap items-end gap-3;
+  }
+  .dm-hang > :is(select, .chon) {
+    @apply w-full sm:w-60;
+  }
+  .dm-sua {
+    @apply min-h-24 rounded-xl border border-slate-200 p-4 dark:border-slate-800;
+  }
+  .dm-sua > label {
+    @apply w-full text-sm font-medium sm:w-44;
+  }
+  .dm-sua > label > span {
+    @apply mb-1 block text-slate-700 dark:text-slate-300;
+  }
+  .dm-sua > label:first-child {
+    @apply sm:w-28;
+  }
+  .dm-sua [aria-invalid="true"] {
+    @apply border-rose-600 ring-2 ring-rose-500/40;
+  }
+  .dm-nhac {
+    @apply self-center text-sm text-slate-600 dark:text-slate-300;
+  }
+  .dm-chu > summary {
+    @apply cursor-pointer text-sm font-semibold text-slate-900 dark:text-white;
+  }
+  .dm-chu > p {
+    @apply mt-2 max-w-[80ch] text-sm text-slate-600 dark:text-slate-300;
+  }
+  .dm-chu > textarea {
+    @apply mt-3;
+  }
+  .dm-chu > [role="status"] {
+    @apply font-medium text-rose-700 dark:text-rose-300;
+  }
+  .dm-do caption {
+    @apply pb-2 text-left text-sm font-semibold text-slate-900 dark:text-white;
+  }
+  .dm-cham {
+    @apply fill-slate-300 dark:fill-slate-700;
+  }
+  .dm-phu > * {
+    fill: transparent;
+  }
+  .dm-phu .dm-vung {
+    cursor: grab;
+    pointer-events: all;
+    touch-action: none;
+  }
+  .dm-phu .dm-vung.day {
+    @apply fill-none;
+    stroke: transparent;
+    stroke-width: 12;
+    pointer-events: stroke;
+  }
+  .dm-phu .dm-vung:hover:not(.day) {
+    fill: color-mix(in srgb, var(--mc1) 10%, transparent);
+  }
+  .dm-phu .dm-vung.day:hover {
+    stroke: color-mix(in srgb, var(--mc1) 25%, transparent);
+  }
+  .dm-phu .dm-chan {
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .dm-phu .dm-chan:hover {
+    fill: color-mix(in srgb, var(--mc1) 45%, transparent);
+  }
+  .dm-phu :is(.dm-chon, .dm-tam) {
+    fill: none;
+    stroke: var(--mc1);
+    stroke-width: 2;
+    pointer-events: none;
+  }
+  .dm-phu .dm-tam {
+    stroke-width: 3;
+    stroke-dasharray: 6 5;
+  }
+  .dang-dat .so-do {
+    cursor: crosshair;
+  }
+  .dang-dat .dm-vung {
+    pointer-events: none !important;
   }
   .so-do .day {
     @apply fill-none stroke-slate-400 dark:stroke-slate-600;

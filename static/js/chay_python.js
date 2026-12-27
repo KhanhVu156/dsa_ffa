@@ -5,9 +5,10 @@ const KHUNG = `
 import io, json, sys, traceback
 
 class _Ra(io.StringIO):
+    han = 200_000
     def write(self, s):
-        if self.tell() > 200_000:
-            raise RuntimeError("output > 200000")
+        if self.tell() > self.han:
+            raise RuntimeError(f"output > {self.han}")
         return super().write(s)
 
 def _nhap(loi_nhac=""):
@@ -18,6 +19,8 @@ def _nhap(loi_nhac=""):
 
 def _chay(ma, vao, tep, khung=None):
     cu, ra, loi = (sys.stdin, sys.stdout), _Ra(), ""
+    if khung:
+        ra.han = 5_000_000                # khung in dữ liệu mô phỏng; nó tự giới hạn phần người học in ra
     sys.stdin, sys.stdout = io.StringIO(vao + "\\n"), ra
     try:
         exec(compile(khung or ma, "bai.py", "exec"), {"__name__": "__main__", "input": _nhap, "TEP": json.loads(tep), "MA": ma})

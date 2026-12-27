@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Xem thuật toán chạy") }} · {{ ten_trang }}</title>
+    <meta name="description" content="{{ t("Dán mã Python của bạn và xem nó chạy từng dòng: mảng, bảng, đồ thị, cây và danh sách liên kết được vẽ thành hình.") }}" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Xem thuật toán chạy") }}</h1>
+      <p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Dán mã Python của bạn và xem nó chạy từng dòng: mảng, bảng, đồ thị, cây và danh sách liên kết được vẽ thành hình.") }}</p>
+
+      <section class="card mt-6 p-4 sm:p-6">
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div class="min-w-0">
+            <label class="label" for="ma">{{ t("Mã Python của bạn") }}</label>
+            <textarea id="ma" class="field min-h-80" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="ma-chu">{{ vi_du[0].ma }}</textarea>
+            <p id="ma-chu" class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Ctrl + Enter để chạy. Nhấn Esc rồi Tab để rời ô soạn mã.") }}</p>
+          </div>
+          <div class="min-w-0 space-y-4">
+            <div><label class="label" for="vi-du">{{ t("Mở chương trình mẫu") }}</label>
+              <select id="vi-du" class="field" data-hoi="{{ t('Thay mã đang soạn bằng chương trình mẫu?') }}"><option value="">{{ t("Chọn một mẫu") }}</option>{% for v in vi_du %}<option value="{{ loop.index0 }}">{{ v.ten }}</option>{% endfor %}</select></div>
+            <div><label class="label" for="vao">{{ t("Dữ liệu nhập (input)") }}</label><textarea id="vao" class="field" rows="3" spellcheck="false"></textarea></div>
+            <details class="text-sm leading-relaxed text-slate-600 dark:text-slate-300"><summary class="cursor-pointer font-semibold text-slate-900 dark:text-white">{{ t("Đặt tên thế nào để có hình?") }}</summary>
+              <ul class="mt-2 list-disc space-y-1 pl-5">
+                <li>{{ t("Danh sách số, xâu, từ điển, tập hợp và bảng hai chiều được vẽ tự động.") }}</li>
+                <li>{{ t("Đồ thị: danh sách kề đánh số từ 0, tên biến") }} <code>adj</code>, <code>graph</code>, <code>ke</code>.</li>
+                <li>{{ t("Cây: lớp có thuộc tính") }} <code>val</code>, <code>left</code>, <code>right</code>.</li>
+                <li>{{ t("Danh sách liên kết: lớp có thuộc tính") }} <code>val</code>, <code>next</code>.</li>
+              </ul></details>
+            <div class="flex flex-wrap gap-3">
+              <button type="button" id="xem-chay" class="btn-control btn-primary px-6">{{ t("Chạy từng bước") }}</button>
+              <button type="button" id="xem-huy" class="btn-control" hidden>{{ t("Dừng lại") }}</button>
+              <button type="button" id="ma-lai" class="btn-control">{{ t("Viết lại từ đầu") }}</button>
+            </div>
+            <p id="trang-thai" role="status" class="min-h-6 text-sm font-medium wrap-anywhere text-slate-900 dark:text-white"></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="ket-qua" class="card mt-6 scroll-mt-20 p-4 sm:p-6" hidden>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="mp-chay" class="btn-control btn-primary">{{ t("Chạy mô phỏng") }}</button>
+          <div id="mp-dieu-khien" class="contents">
+            <button type="button" id="mp-lui" class="btn-control">{{ t("Bước trước") }}</button>
+            <button type="button" id="mp-toi" class="btn-control">{{ t("Bước sau") }}</button>
+            <div class="toc-do" role="radiogroup" aria-label="{{ t('Tốc độ tự chạy') }}">
+              {% for ms, ten in [(1200, t('Chậm')), (600, t('Vừa')), (150, t('Nhanh'))] %}<label><input type="radio" name="mp-toc-do" value="{{ ms }}" class="sr-only"{% if ms == 600 %} checked{% endif %} />{{ ten }}</label>{% endfor %}
+            </div>
+            <input type="range" id="mp-thanh" min="0" value="0" class="min-w-40 flex-1 accent-brand-600" aria-label="{{ t('Chọn bước') }}" />
+          </div>
+        </div>
+        <p id="mp-trang-thai" role="status" class="mt-3 text-sm font-medium wrap-anywhere text-slate-700 dark:text-slate-300"></p>
+        <p id="xem-loi" class="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 font-mono text-[13px] wrap-anywhere text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200" hidden></p>
+        <div class="mt-4 grid items-start gap-5 xl:grid-cols-2">
+          <div class="min-w-0">
+            <div id="mp-hinh" class="mh" aria-hidden="true"></div>
+            <div id="mp-bien" class="mt-4 max-h-64 overflow-auto"><table class="tbl"><thead><tr><th>{{ t("Biến") }}</th><th>{{ t("Giá trị") }}</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="min-w-0">
+            <pre tabindex="0" class="ma-dong relative max-h-[36rem]"><code id="ma-xem" class="block w-max min-w-full"></code></pre>
+            <h2 class="label mt-4">{{ t("Kết quả in ra") }}</h2>
+            <pre id="mp-ra" tabindex="0" class="ma-khoi max-h-48"></pre>
+          </div>
+        </div>
+      </section>
+      <p class="mt-8 max-w-[72ch] leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Muốn học theo bài có giảng giải và kiểm tra tính đúng? Mở") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('trang_mon', ma='it') }}">{{ t("các bài thuật toán") }}</a>.</p>
+    </main>
+    {% include "_chan_trang.html" %}
+    {% for tep in ('to_mau', 'cham_bai', 'mo_hinh', 'xem_thuat_toan', 'chon') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% endfor %}
+    <script nonce="{{ g.nonce }}">
+      trangXem({
+        khoa: "xem-thuat-toan",
+        urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js')}|tojson }},
+        khung: {{ khung|tojson }},
+        viDu: {{ vi_du|tojson }},
+        chu: {{ chu_chay|tojson }},
+      });
+    </script>
+  </body>
+</html>

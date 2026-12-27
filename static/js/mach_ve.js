@@ -78,6 +78,7 @@ const machVe = (() => {
     const xs = [], ys = [];
     const them = (p) => { xs.push(p[0] * U); ys.push(p[1] * U); };
     ban.pt.forEach((p) => p.diem.forEach(them)); ban.day.forEach((w) => w.forEach(them));
+    if (!xs.length) return '<svg class="so-do"></svg>';
     const le = ban.pt.some((p) => ["VAO", "XUNG"].includes(p.loai) || p.d.t) ? 88 : 56, phai = ban.pt.some((p) => p.loai === "DEN" && p.d.nhan) ? 120 : 96;
     const x0 = Math.min(...xs) - le, y0 = Math.min(...ys) - 38, w = Math.max(...xs) + phai - x0, h = Math.max(...ys) + 36 - y0;
     const bac = new Map();
@@ -183,9 +184,12 @@ const machVe = (() => {
         try {
           ban = mach.doc(C.mach(p)); m = mach.may(ban, p.T ?? 300);
           kq = coT ? m.quaDo(...C.quaDo(p)) : m.tinh();
-        } catch (e) { oBao.textContent = T("Mạch này không giải được với các giá trị đang chọn.", "This circuit cannot be solved with the values chosen."); return; }
+        } catch (e) {
+          if (C.sua) { kq = null; oHinh.innerHTML = soDo(ban, C.ten ?? ""); oDo.innerHTML = ""; C.sua(oHinh, ban); }      // khung dựng mạch: vẫn phải thấy và sửa được mạch đang lỗi
+          oBao.textContent = C.loi?.(ban) ?? T("Mạch này không giải được với các giá trị đang chọn.", "This circuit cannot be solved with the values chosen."); return; }
         if (!coT) { kq.t = [0]; kq.x = [kq.x]; kq.i = [kq.i]; }
         oHinh.innerHTML = (C.veThem?.(p, kq, m) ?? "") + (C.anMach ? "" : soDo(ban, C.ten ?? ""));
+        C.sua?.(oHinh, ban);
         const ma = new Map(m.pt.map((q, i) => [q, i]));
         day = [...oHinh.querySelectorAll("[data-day]")]; doan = [...oHinh.querySelectorAll("[data-doan]")].map((e) => [e, +e.dataset.doan]);
         lk = [...oHinh.querySelectorAll("[data-lk]")].map((e) => [e, ma.get(ban.pt[+e.dataset.lk])]);
@@ -211,6 +215,7 @@ const machVe = (() => {
           nut.forEach((e) => { const n = ban.ten[e.dataset.nut]; e.textContent = mach.gon(n < 0 ? 0 : Math.abs(x[n]) < cuc * 1e-6 ? 0 : x[n], "V"); });
           congTac.forEach(([e, d]) => { const kin = mach.dongMach(d, kq.t[j]); e.children[0].style.display = kin ? "" : "none"; e.children[1].style.display = kin ? "none" : ""; });
           if (coT) cacDo.forEach(([d, s]) => s.theoT && d.tai(kq.t[j]));
+          C.buoc?.(j, kq, ban);
         }
         if (!di) return;
         const dd = mach.dongDay(ban, m.pt, i), toc = (v) => (Math.abs(v) < cucDong * 1e-4 ? 0 : Math.sign(v) * (Math.abs(v) / cucDong) ** 0.5 * 60 * dt);
@@ -266,5 +271,5 @@ const machVe = (() => {
       tinhLai();
     }
   }
-  return { dung, soDo, doThi, mauAp, chu, net, thoat };
+  return { dung, soDo, doThi, mauAp, chu, net, thoat, ve1 };
 })();

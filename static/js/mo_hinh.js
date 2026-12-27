@@ -281,7 +281,7 @@ const moHinh = (() => {
     }
     const map = ["luoi", "ban_do"].find((t) => h[t]?.[0] === "l" && h[t][1].flat().includes("#"));
     if (map) { them(0, map, banDo(b, h[map][1])); ["ban_do", "luoi", "S", "G", "u", "v", "da_xet", "o"].forEach((t) => bo.add(t)); }
-    const g = ["ke_ts", "ke", "canh_co_huong", "canh"].find((t) => h[t]?.[0] === "g");
+    const g = ["ke_ts", "ke", "canh_co_huong", "canh"].find((t) => h[t]?.[0] === "g") ?? Object.keys(h).find((t) => h[t][0] === "g");
     if (g) { them(0, g, doThi(b, h[g])); ["ke_ts", "ke", "canh_co_huong", "canh"].forEach((t) => bo.add(t)); }
     if (h["*"]) them(0, "", (h["*"][0] === "c" ? cay : danhSach)(b, h["*"]));
     const daVe = new Set();

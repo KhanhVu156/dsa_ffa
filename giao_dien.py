@@ -1,0 +1,240 @@
+"""Chữ của giao diện chung (đầu trang, tìm kiếm, công cụ) kèm bản tiếng Anh, và các chương trình mẫu của trang Trình biên dịch, Xem thuật toán chạy."""
+from thuat_toan.dich import dich, them_nhieu
+
+them_nhieu(
+    # đầu trang
+    ("Môn học", "Subjects"), ("Công cụ", "Tools"), ("Tra cứu", "Reference"), ("Menu", "Menu"),
+    ("Lập trình, thuật toán, SQL, Git, Docker, hệ điều hành", "Programming, algorithms, SQL, Git, Docker, operating systems"),
+    ("Linux, mạng, mật mã, lỗ hổng web", "Linux, networks, cryptography, web flaws"), ("Mạch điện, mạch số, op-amp, vi mạch", "Circuits, digital logic, op amps, ICs"),
+    ("Từ vựng và bài đọc cho kĩ sư", "Vocabulary and readings for engineers"), ("Viết mã, máy chấm ngay", "Write code, graded at once"), ("Bài tập mạch điện", "Circuit exercises"),
+    ("Mỗi lần mở là một bộ số mới", "New numbers every time you open one"), ("Trình biên dịch", "Compiler"), ("Python, C, C++ và SQL ngay trên trình duyệt", "Python, C, C++ and SQL in your browser"),
+    ("Xem thuật toán chạy", "Algorithm visualizer"), ("Dán mã Python, xem từng bước", "Paste Python code, watch every step"), ("Dựng mạch điện", "Circuit builder"),
+    ("Đặt linh kiện, nối dây, đo thử", "Place parts, wire them, measure"), ("Chọn bài khác", "Other lessons"),
+    # tìm kiếm
+    ("Tìm bài học, bài tập…", "Search lessons and exercises…"), ("Không tìm thấy bài nào.", "Nothing found."), ("Xem tất cả {n} kết quả", "See all {n} results"),
+    ("Tìm trên trang", "Search"), ("Kết quả cho", "Results for"), ("kết quả", "results"),
+    ("Gõ tên bài, tên thuật toán hoặc tên linh kiện vào ô tìm kiếm, có dấu hay không dấu đều được. Hoặc chọn một môn:", "Type a lesson, algorithm or component name into the search box. Or pick a subject:"),
+    # trình biên dịch
+    ("Trình biên dịch trực tuyến", "Online compiler"),
+    ("Viết và chạy Python, C, C++ và SQL ngay trên trình duyệt, không cần cài gì và không cần tài khoản.", "Write and run Python, C, C++ and SQL right in the browser, with nothing to install and no account."),
+    ("Mã chạy trong trình duyệt của bạn, không gửi lên máy chủ, và bản nháp được giữ lại cho lần sau.", "Code runs in your browser and is never sent to the server; your draft is kept for next time."),
+    ("Ngôn ngữ", "Language"), ("Mở chương trình mẫu", "Open a sample program"), ("Thay mã đang soạn bằng chương trình mẫu?", "Replace the code you are editing with the sample?"), ("Chọn một mẫu", "Choose a sample"),
+    ("Ctrl + Enter để chạy. Nhấn Esc rồi Tab để rời ô soạn mã.", "Ctrl + Enter to run. Press Esc, then Tab, to leave the editor."), ("Dừng lại", "Stop"), ("Viết lại từ đầu", "Start over"), ("Tải tệp về", "Download file"),
+    ("Dữ liệu nhập (input)", "Input data"), ("Bấm Chạy để xem kết quả ở đây.", "Press Run to see the result here."), ("Kết quả in ra", "Output"),
+    ("Bản Clang này theo chuẩn C17 và C++20, không có luồng, tệp và mạng; ngoại lệ (throw) bị tắt.", "This Clang follows C17 and C++20, without threads, files or network; exceptions (throw) are disabled."),
+    ("Muốn xem mã chạy từng dòng? Dùng", "Want to watch the code run line by line? Use the"),
+    ("SQL chạy trên SQLite trong bộ nhớ: mỗi lần chạy bắt đầu từ cơ sở dữ liệu trống, nên hãy để cả lệnh tạo bảng trong mã.", "SQL runs on in-memory SQLite: every run starts from an empty database, so keep the CREATE TABLE statements in your code."),
+    ("Muốn có đề và được chấm? Sang", "Want a task and a grade? Go to"), ("Muốn cài trên máy? Xem", "Want it on your own machine? See"),
+    ("Chạy quá lâu nên đã bị dừng. Hãy xem lại các vòng lặp.", "Stopped because it ran too long. Check your loops."), ("Đã dừng theo yêu cầu.", "Stopped as you asked."), ("Đã chạy xong trong", "Finished in"),
+    ("Chương trình bị lỗi:", "The program failed:"), ("Lỗi biên dịch:", "Compile error:"),
+    ("Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại.", "Could not load Python. Check your connection and try again."),
+    ("Không tải được trình biên dịch C/C++. Hãy kiểm tra kết nối mạng rồi thử lại.", "Could not load the C/C++ compiler. Check your connection and try again."),
+    # xem thuật toán chạy
+    ("Dán mã Python của bạn và xem nó chạy từng dòng: mảng, bảng, đồ thị, cây và danh sách liên kết được vẽ thành hình.", "Paste your Python code and watch it run line by line: arrays, tables, graphs, trees and linked lists are drawn as pictures."),
+    ("Mã Python của bạn", "Your Python code"), ("Đặt tên thế nào để có hình?", "How do I name things to get a picture?"),
+    ("Danh sách số, xâu, từ điển, tập hợp và bảng hai chiều được vẽ tự động.", "Lists, strings, dictionaries, sets and two-dimensional tables are drawn automatically."),
+    ("Đồ thị: danh sách kề đánh số từ 0, tên biến", "Graphs: an adjacency list numbered from 0, in a variable named"), ("Cây: lớp có thuộc tính", "Trees: a class with the attributes"),
+    ("Danh sách liên kết: lớp có thuộc tính", "Linked lists: a class with the attributes"), ("Chạy từng bước", "Run step by step"),
+    ("Muốn học theo bài có giảng giải và kiểm tra tính đúng? Mở", "Want lessons with explanations and correctness checks? Open"), ("các bài thuật toán", "the algorithm lessons"),
+    ("Bước {i}/{n}, dòng {d}", "Step {i}/{n}, line {d}"), ("Trả về", "Returns"), ("Chỉ ghi {n} bước đầu", "Only the first {n} steps are recorded"), ("Đã ghi {n} bước.", "Recorded {n} steps."), ("Lỗi ở dòng {d}:", "Error on line {d}:"),
+    # dựng mạch
+    ("Tự đặt điện trở, tụ, cuộn cảm, diode, transistor, op-amp lên lưới, nối dây và xem dòng điện chạy ngay trên trình duyệt.", "Place resistors, capacitors, inductors, diodes, transistors and op amps on a grid, wire them and watch the current flow in your browser."),
+    ("Chọn linh kiện, bấm hoặc kéo trên lưới để đặt, kéo từ chân này sang chân kia để nối dây. Mạch chạy lại sau mỗi lần sửa và tự lưu trong trình duyệt này.",
+     "Pick a component, click or drag on the grid to place it, and drag from one pin to another to wire them. The circuit re-runs after every change and is saved in this browser."),
+    ("Transistor, diode và op-amp ở đây là mô hình dùng để học, nên số đo sẽ lệch so với linh kiện thật. Muốn học từng mạch có công thức và ví dụ? Mở",
+     "The transistors, diodes and op amps here are teaching models, so readings differ from real parts. Want lessons on each circuit with formulas and examples? Open"),
+    ("Mã này không có dòng nào chạy được.", "This code has no line that runs."),
+)
+
+
+def chu_chay(lang):
+    """Chữ mà các trang chạy mã đưa cho JavaScript."""
+    return {k: dich(v, lang) for k, v in {
+        "chuaCoMa": "Hãy viết mã trước khi chạy.", "dangTai": "Đang tải Python, lần đầu có thể mất nửa phút…", "dangTaiC": "Đang tải trình biên dịch C/C++, lần đầu có thể mất một phút…",
+        "dangChay": "Đang chạy…", "hongTai": "Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại.", "hongTaiC": "Không tải được trình biên dịch C/C++. Hãy kiểm tra kết nối mạng rồi thử lại.",
+        "quaLau": "Chạy quá lâu nên đã bị dừng. Hãy xem lại các vòng lặp.", "dichLau": "Dịch quá 60 giây nên đã bị dừng.", "daDung": "Đã dừng theo yêu cầu.", "loiDich": "Lỗi biên dịch:",
+        "coLoi": "Chương trình bị lỗi:", "chayXong": "Đã chạy xong trong", "buocChinh": "Bước {i}/{n}, dòng {d}", "buoc": "Bước {i}/{n}, dòng {d}, hàm {h}", "long": " (lời gọi lồng mức {m})",
+        "traVe": "Trả về", "cat": "Chỉ ghi {n} bước đầu", "lai": "Chạy lại từ đầu", "phat": "Chạy mô phỏng", "tamDung": "Tạm dừng", "daGhi": "Đã ghi {n} bước.", "loiDong": "Lỗi ở dòng {d}:",
+        "khongBuoc": "Mã này không có dòng nào chạy được."}.items()}
+
+
+# (tên vi, tên en, mã, input)
+VI_DU_XEM = [
+    ("Sắp xếp nổi bọt", "Bubble sort", """a = [5, 3, 8, 1, 9, 2]
+n = len(a)
+for i in range(n):
+    for j in range(n - 1 - i):
+        if a[j] > a[j + 1]:
+            a[j], a[j + 1] = a[j + 1], a[j]
+print(a)
+"""),
+    ("Tìm kiếm nhị phân", "Binary search", """def search(a, x):
+    left, right = 0, len(a) - 1
+    while left <= right:
+        mid = (left + right) // 2
+        if a[mid] == x:
+            return mid
+        if a[mid] < x:
+            left = mid + 1
+        else:
+            right = mid - 1
+    return -1
+
+print(search([2, 5, 7, 11, 13, 17, 19, 23], 17))
+"""),
+    ("Quy hoạch động: cái túi", "Dynamic programming: knapsack", """weight = [2, 3, 4]
+value = [3, 4, 6]
+W = 6
+best = [[0] * (W + 1) for _ in range(len(weight) + 1)]
+for i in range(1, len(weight) + 1):
+    for w in range(W + 1):
+        best[i][w] = best[i - 1][w]
+        if weight[i - 1] <= w:
+            best[i][w] = max(best[i][w], best[i - 1][w - weight[i - 1]] + value[i - 1])
+print(best[-1][W])
+"""),
+    ("Duyệt đồ thị theo chiều rộng", "Breadth-first search", """from collections import deque
+
+adj = [[1, 2], [0, 3], [0, 3, 4], [1, 2, 5], [2, 5], [3, 4]]
+dist = [-1] * len(adj)
+dist[0] = 0
+queue = deque([0])
+while queue:
+    u = queue.popleft()
+    for v in adj[u]:
+        if dist[v] == -1:
+            dist[v] = dist[u] + 1
+            queue.append(v)
+print(dist)
+"""),
+    ("Cây tìm kiếm nhị phân", "Binary search tree", """class Node:
+    def __init__(self, val):
+        self.val = val
+        self.left = None
+        self.right = None
+
+def insert(node, val):
+    if node is None:
+        return Node(val)
+    if val < node.val:
+        node.left = insert(node.left, val)
+    else:
+        node.right = insert(node.right, val)
+    return node
+
+root = None
+for x in [8, 3, 10, 1, 6, 14]:
+    root = insert(root, x)
+"""),
+    ("Đảo ngược danh sách liên kết", "Reverse a linked list", """class Node:
+    def __init__(self, val, next=None):
+        self.val = val
+        self.next = next
+
+head = Node(1, Node(2, Node(3, Node(4))))
+prev = None
+cur = head
+while cur:
+    after = cur.next
+    cur.next = prev
+    prev = cur
+    cur = after
+head = prev
+"""),
+    ("Đệ quy: tháp Hà Nội", "Recursion: Tower of Hanoi", """pegs = {"A": [3, 2, 1], "B": [], "C": []}
+
+def move(n, src, mid, dst):
+    if n == 0:
+        return
+    move(n - 1, src, dst, mid)
+    pegs[dst].append(pegs[src].pop())
+    move(n - 1, mid, src, dst)
+
+move(3, "A", "B", "C")
+print(pegs)
+"""),
+]
+# (ngôn ngữ, tên vi, tên en, mã, input)
+VI_DU_DICH = [
+    ("py", "Python: đếm từ", "Python: word count", """from collections import Counter
+
+words = input().lower().split()
+for word, count in Counter(words).most_common(5):
+    print(f"{word:<10}{count}")
+""", "to be or not to be that is the question"),
+    ("py", "Python: số nguyên tố nhỏ hơn n", "Python: primes below n", """n = int(input())
+sieve = [True] * n
+primes = []
+for i in range(2, n):
+    if sieve[i]:
+        primes.append(i)
+        for j in range(i * i, n, i):
+            sieve[j] = False
+print(len(primes), primes)
+""", "60"),
+    ("c", "C: con trỏ và mảng", "C: pointers and arrays", """#include <stdio.h>
+
+void swap(int *a, int *b) {
+    int t = *a;
+    *a = *b;
+    *b = t;
+}
+
+int main(void) {
+    int n, a[100];
+    if (scanf("%d", &n) != 1 || n < 1 || n > 100) return 1;
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    for (int i = 0, j = n - 1; i < j; i++, j--) swap(&a[i], &a[j]);
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\\n");
+    return 0;
+}
+""", "5\n1 2 3 4 5"),
+    ("cpp", "C++: đường đi ngắn nhất (Dijkstra)", "C++: shortest paths (Dijkstra)", """#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<vector<pair<int, int>>> adj(n);
+    while (m--) {
+        int u, v, w;
+        cin >> u >> v >> w;
+        adj[u].push_back({v, w});
+        adj[v].push_back({u, w});
+    }
+    vector<long long> dist(n, LLONG_MAX);
+    priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>> pq;
+    pq.push({dist[0] = 0, 0});
+    while (!pq.empty()) {
+        auto [d, u] = pq.top();
+        pq.pop();
+        if (d > dist[u]) continue;
+        for (auto [v, w] : adj[u])
+            if (d + w < dist[v]) pq.push({dist[v] = d + w, v});
+    }
+    for (int i = 0; i < n; i++) cout << i << ": " << dist[i] << "\\n";
+}
+""", "4 5\n0 1 4\n0 2 1\n2 1 2\n1 3 5\n2 3 8"),
+    ("sql", "SQL: JOIN và hàm cửa sổ", "SQL: JOIN and window functions", """CREATE TABLE khach (id INTEGER PRIMARY KEY, ten TEXT);
+CREATE TABLE don (id INTEGER PRIMARY KEY, khach_id INTEGER REFERENCES khach(id), ngay TEXT, tien INTEGER);
+INSERT INTO khach VALUES (1, 'An'), (2, 'Binh'), (3, 'Chi');
+INSERT INTO don VALUES (1, 1, '2026-01-05', 120), (2, 1, '2026-01-09', 80), (3, 2, '2026-01-07', 200), (4, 1, '2026-02-01', 50);
+
+SELECT k.ten, COUNT(d.id) AS so_don, COALESCE(SUM(d.tien), 0) AS tong
+FROM khach k LEFT JOIN don d ON d.khach_id = k.id
+GROUP BY k.id ORDER BY tong DESC;
+
+SELECT k.ten, d.ngay, d.tien, SUM(d.tien) OVER (PARTITION BY k.id ORDER BY d.ngay) AS luy_ke
+FROM don d JOIN khach k ON k.id = d.khach_id
+ORDER BY k.ten, d.ngay;
+""", ""),
+]
+
+
+def vi_du_xem(lang):
+    return [{"ten": en if lang == "en" else vi, "ma": ma} for vi, en, ma in VI_DU_XEM]
+
+
+def vi_du_dich(lang):
+    return [{"nn": nn, "ten": en if lang == "en" else vi, "ma": ma, "vao": vao} for nn, vi, en, ma, vao in VI_DU_DICH]

@@ -1,35 +1,61 @@
 {# Phần đầu dùng chung. Biến: trang = 'trang_chu' | mã môn trong MON | 'tieng_anh' | 'lo_trinh' | 'cai_dat' | 'tai_lieu' | 'lich_hoc' #}
-<header class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
-  <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-    <a href="{{ url_for('index') }}" class="flex items-center gap-3">
-      <span class="grid size-8 place-items-center rounded-lg bg-slate-900 font-mono text-xs font-semibold text-brand-500 dark:bg-white dark:text-slate-900">{ }</span>
-      <span class="text-[15px] leading-tight font-semibold text-slate-900 dark:text-white">{{ ten_trang }}</span>
+{% macro nhom(ten, cac_muc, dang) %}
+<details class="nhom-dt" name="dau-trang">
+  <summary class="nav-link {% if dang %}active{% endif %}">{{ ten }}</summary>
+  <ul>{% for url, ten_muc, mo_ta, o_day in cac_muc %}<li><a href="{{ url }}"{% if o_day %} aria-current="page"{% endif %}><b>{{ ten_muc }}</b>{% if mo_ta %}<small>{{ mo_ta }}</small>{% endif %}</a></li>{% endfor %}</ul>
+</details>
+{% endmacro %}
+{% set o = request.endpoint %}
+{% set cac_mon = [
+  (url_for('trang_mon', ma='it'), "IT", t("Lập trình, thuật toán, SQL, Git, Docker, hệ điều hành"), trang == 'it' and o != 'danh_sach_bai_tap' and o != 'trang_bai_tap'),
+  (url_for('trang_mon', ma='an-ninh-mang'), t("An ninh mạng"), t("Linux, mạng, mật mã, lỗ hổng web"), trang == 'an-ninh-mang' and o not in ('danh_sach_ctf', 'trang_ctf')),
+  (url_for('trang_mon', ma='electrical-engineering'), "Electrical Engineering", t("Mạch điện, mạch số, op-amp, vi mạch"), trang == 'electrical-engineering' and o != 'bai_tap_ic'),
+  (url_for('danh_sach_tieng_anh'), t("Tiếng Anh"), t("Từ vựng và bài đọc cho kĩ sư"), trang == 'tieng_anh')] %}
+{% set luyen = [
+  (url_for('danh_sach_bai_tap'), t("Bài tập lập trình"), t("Viết mã, máy chấm ngay"), o in ('danh_sach_bai_tap', 'trang_bai_tap')),
+  (url_for('trang_mon', ma='electrical-engineering') ~ '#luyen-tap', t("Bài tập mạch điện"), t("Mỗi lần mở là một bộ số mới"), o == 'bai_tap_ic'),
+  (url_for('danh_sach_ctf'), t("Thử thách CTF"), t("Tìm cờ rồi vá lỗ hổng"), o in ('danh_sach_ctf', 'trang_ctf'))] %}
+{% set cong_cu = [
+  (url_for('trinh_bien_dich'), t("Trình biên dịch"), t("Python, C, C++ và SQL ngay trên trình duyệt"), o == 'trinh_bien_dich'),
+  (url_for('xem_thuat_toan'), t("Xem thuật toán chạy"), t("Dán mã Python, xem từng bước"), o == 'xem_thuat_toan'),
+  (url_for('dung_mach'), t("Dựng mạch điện"), t("Đặt linh kiện, nối dây, đo thử"), o == 'dung_mach')] %}
+{% set tra_cuu = [
+  (url_for('cai_dat'), t("Hướng dẫn cài đặt IDE và môi trường"), '', o == 'cai_dat'),
+  (url_for('tai_lieu'), t("Tài liệu tham khảo"), '', o == 'tai_lieu')] + ([
+  (url_for('trang_lich_hoc'), t("Lịch học"), '', o == 'trang_lich_hoc'),
+  (url_for('hoi_dap'), t("Hỏi đáp"), '', o == 'hoi_dap')] if co_tai_khoan else []) %}
+<header id="dau-trang" class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+  <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:flex-nowrap">
+    <a href="{{ url_for('index') }}" class="mr-auto flex min-w-0 items-center gap-3 lg:mr-2" aria-label="{{ ten_trang }}">
+      <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-900 font-mono text-xs font-semibold text-brand-500 dark:bg-white dark:text-slate-900">{ }</span>
+      <span class="truncate text-[15px] leading-tight font-semibold text-slate-900 lg:hidden min-[1400px]:inline dark:text-white">{{ ten_trang }}</span>
     </a>
-    <div class="flex max-w-full min-w-0 items-center gap-x-1">
-    <nav class="-mx-1 flex min-w-0 items-center overflow-x-auto px-1 [scrollbar-width:none]" aria-label="{{ t('Các môn') }}">
-      {% for ma, (ten, _, _, _) in mon.items() %}<a href="{{ url_for('trang_mon', ma=ma) }}" class="nav-link {% if trang == ma %}active{% endif %}">{{ t(ten) }}</a>
-      {% endfor %}
-      <a href="{{ url_for('danh_sach_tieng_anh') }}" class="nav-link {% if trang == 'tieng_anh' %}active{% endif %}">{{ t("Tiếng Anh") }}</a>
-      <a href="{{ url_for('danh_sach_lo_trinh') }}" class="nav-link {% if trang == 'lo_trinh' %}active{% endif %}">{{ t("Lộ trình") }}</a>
-    </nav>
-    {% set xem_them = [('danh_sach_bai_tap', t("Bài tập lập trình")), ('danh_sach_ctf', t("Thử thách CTF")), ('cai_dat', t("Hướng dẫn cài đặt IDE và môi trường")), ('tai_lieu', t("Tài liệu tham khảo"))] + ([('trang_lich_hoc', t("Lịch học")), ('hoi_dap', t("Hỏi đáp"))] if co_tai_khoan else []) %}
-    <details class="xem-them shrink-0">
-      <summary class="nav-link {% if request.endpoint in xem_them|map('first')|list %}active{% endif %}">{{ t("Xem thêm") }}</summary>
-      <ul>{% for trang_den, ten in xem_them %}<li><a href="{{ url_for(trang_den) }}"{% if request.endpoint == trang_den %} aria-current="page"{% endif %}>{{ ten }}</a></li>{% endfor %}</ul>
-    </details>
+    <button type="button" id="mo-menu" class="btn-control min-h-9 px-4 py-1.5 lg:hidden" aria-expanded="false" aria-controls="menu">{{ t("Menu") }}</button>
+    <form action="{{ url_for('trang_tim') }}" role="search" class="o-tim order-3 w-full lg:order-2 lg:ml-auto lg:w-auto lg:max-w-sm lg:min-w-40 lg:flex-1">
+      <input id="o-tim" type="search" name="q" value="{{ tu_tim or '' }}" maxlength="80" class="field" placeholder="{{ t('Tìm bài học, bài tập…') }}" aria-label="{{ t('Tìm bài học, bài tập…') }}" autocomplete="off" aria-keyshortcuts="/" data-url="{{ url_for('api_tim', lang=lang) }}" data-khong="{{ t('Không tìm thấy bài nào.') }}" data-tat-ca="{{ t('Xem tất cả {n} kết quả') }}" />
+      <kbd aria-hidden="true">/</kbd>
+    </form>
+    <div id="menu" class="order-4 hidden w-full lg:order-1 lg:flex lg:w-auto lg:items-center">
+      <nav class="lg:flex lg:items-center" aria-label="{{ t('Các môn') }}">
+        {{ nhom(t("Môn học"), cac_mon, cac_mon|selectattr(3)|list) }}
+        <a href="{{ url_for('danh_sach_lo_trinh') }}" class="nav-link {% if trang == 'lo_trinh' or o == 'trang_lo_trinh' %}active{% endif %}">{{ t("Lộ trình") }}</a>
+        {{ nhom(t("Luyện tập"), luyen, luyen|selectattr(3)|list) }}
+        {{ nhom(t("Công cụ"), cong_cu, cong_cu|selectattr(3)|list) }}
+        {{ nhom(t("Tra cứu"), tra_cuu, tra_cuu|selectattr(3)|list) }}
+      </nav>
     </div>
-    <div class="ml-auto flex flex-wrap items-center gap-2 sm:gap-3">
+    <div id="menu-phu" class="order-5 hidden w-full flex-wrap items-center gap-2 lg:order-3 lg:flex lg:w-auto lg:flex-nowrap">
       {% if nguoi_dung %}
       <a href="{{ url_for('tai_khoan_cua_toi') }}" class="max-w-28 truncate py-1.5 text-sm text-slate-600 hover:underline 2xl:max-w-40 dark:text-slate-300" title="{{ nguoi_dung['email'] }}">{{ nguoi_dung['email'] }}</a>
-      <form method="POST" action="{{ url_for('dang_xuat') }}"><button type="submit" class="btn-control min-h-9 px-3 py-1.5">{{ t("Đăng xuất") }}</button></form>
+      <form method="POST" action="{{ url_for('dang_xuat') }}"><button type="submit" class="btn-control min-h-9 px-3 py-1.5 whitespace-nowrap">{{ t("Đăng xuất") }}</button></form>
       {% elif co_tai_khoan %}
       <div class="muc-tk">
         <a href="{{ url_for('dang_nhap') }}"{% if trang in ('dang_nhap', 'quen', 'dat_lai') %} class="active"{% endif %}{% if trang == 'dang_nhap' %} aria-current="page"{% endif %}><span>{{ t("Đăng nhập") }}</span></a>
         <a href="{{ url_for('dang_ky') }}"{% if trang == 'dang_ky' %} class="active" aria-current="page"{% endif %}><span>{{ t("Đăng ký") }}</span></a>
       </div>
       {% endif %}
-      <a href="{{ doi_ngon_ngu() }}" class="btn-control min-h-9 px-3 py-1.5" lang="{{ 'en' if lang == 'vi' else 'vi' }}" hreflang="{{ 'en' if lang == 'vi' else 'vi' }}">{{ "English" if lang == "vi" else "Tiếng Việt" }}</a>
-      <button type="button" class="theme-btn" data-theme-toggle title="{{ t('Đổi giao diện sáng / tối') }}" aria-label="{{ t('Đổi giao diện sáng / tối') }}"><span data-theme-icon>☀️</span></button>
+      <a href="{{ doi_ngon_ngu() }}" class="btn-control min-h-9 px-3 py-1.5 whitespace-nowrap" lang="{{ 'en' if lang == 'vi' else 'vi' }}" hreflang="{{ 'en' if lang == 'vi' else 'vi' }}">{{ "English" if lang == "vi" else "Tiếng Việt" }}</a>
+      <button type="button" class="theme-btn shrink-0" data-theme-toggle title="{{ t('Đổi giao diện sáng / tối') }}" aria-label="{{ t('Đổi giao diện sáng / tối') }}"><span data-theme-icon>☀️</span></button>
     </div>
   </div>
 </header>
@@ -37,10 +63,3 @@
 <p class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200">{{ t("Email của bạn chưa được xác minh, nên có thể bạn sẽ không nhận được thư báo trước khi tài khoản bị xoá.") }} <a class="font-semibold whitespace-nowrap underline" href="{{ url_for('tai_khoan_cua_toi') }}">{{ t("Xác minh hoặc sửa email") }}</a></p>
 {% endif %}
 {% if dong_bo is not none %}<script type="application/json" id="tai-khoan">{{ dong_bo|tojson }}</script>{% endif %}
-<script nonce="{{ g.nonce }}">
-  // Điện thoại: menu là một hàng vuốt ngang, đưa mục đang mở vào tầm nhìn
-  { const m = document.querySelector("header nav .active"); if (m) m.parentElement.scrollLeft = m.offsetLeft - m.parentElement.offsetLeft - 24; }
-  { const d = document.querySelector(".xem-them");
-    document.addEventListener("click", (e) => { if (!d.contains(e.target)) d.open = false; });
-    d.addEventListener("keydown", (e) => { if (e.key === "Escape") { d.open = false; d.firstElementChild.focus(); } }); }
-</script>

@@ -27,10 +27,13 @@ from itsdangerous import BadData, URLSafeSerializer, URLSafeTimedSerializer
 load_dotenv()
 
 import cong_dong
+import giao_dien
 import huong_dan
+import khung_xem
 import lich_hoc
 import mach_ic
 import tai_khoan
+import tim_kiem
 import tinh_toan
 import van_hanh
 from mon import CHUONG_TAT, KHOA_TIENG_ANH, MON, MON_CUA_BAI, MUC, TEN_TRANG
@@ -843,6 +846,17 @@ def muc_hoc(khoa):
     ten, loai, trang, tham = MUC[khoa]
     return ten, loai, url_for(trang, **tham)
 
+@app.route('/tim')
+def trang_tim():
+    q = request.args.get('q', '')[:tim_kiem.DAI_NHAT].strip()
+    return render_template('tim.html', tu_tim=q, ket_qua=tim_kiem.tim(q))
+
+@app.route('/api/search')
+def api_tim():
+    lang, kq = ngon_ngu(), tim_kiem.tim(request.args.get('q', ''))
+    return jsonify({'total': len(kq), 'results': [{'name': dich(ten, lang), 'kind': dich(loai, lang), 'chapter': dich(chuong, lang), 'url': url_for(trang, **tham)}
+                                                  for ten, loai, trang, tham, chuong in kq[:8]]})
+
 @app.route('/lo-trinh')
 def danh_sach_lo_trinh():
     lang = ngon_ngu()
@@ -918,7 +932,7 @@ def robots():
 
 @app.route('/sitemap.xml')
 def sitemap():
-    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'danh_sach_tieng_anh', 'cai_dat', 'tai_lieu', 'rieng_tu')]
+    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'danh_sach_tieng_anh', 'trinh_bien_dich', 'xem_thuat_toan', 'dung_mach', 'cai_dat', 'tai_lieu', 'rieng_tu')]
     trang += [url_for('trang_mon', ma=m) for m in MON] + [url_for('trang_lo_trinh', ma=m) for m in LO_TRINH] + [muc_hoc(k)[2] for k in MUC]
     dong = ''.join(f'<url><loc>{escape(dia_chi_goc() + t)}</loc></url>\n' for t in trang)
     return Response(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{dong}</urlset>\n', mimetype='application/xml')
@@ -1016,6 +1030,21 @@ def bai_tieng_anh(khoa):
     return render_template('tieng_anh_bai.html', trang='tieng_anh', khoa=next(m for m, k in KHOA_TIENG_ANH.items() if k == khoa), bai=TIENG_ANH[khoa], so_bai=i + 1, cac_bai=TIENG_ANH,
                            tu=[(t, nghia if ngon_ngu() == 'vi' else '', dn, vd) for t, nghia, dn, vd in TIENG_ANH[khoa]['tu']],
                            bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
+
+# ==============================================================================
+# CÔNG CỤ: mọi thứ chạy trong trình duyệt, máy chủ chỉ gửi trang
+# ==============================================================================
+@app.route('/trinh-bien-dich')
+def trinh_bien_dich():
+    return render_template('trinh_bien_dich.html', vi_du=giao_dien.vi_du_dich(ngon_ngu()), chu_chay=giao_dien.chu_chay(ngon_ngu()))
+
+@app.route('/xem-thuat-toan')
+def xem_thuat_toan():
+    return render_template('xem_thuat_toan.html', vi_du=giao_dien.vi_du_xem(ngon_ngu()), chu_chay=giao_dien.chu_chay(ngon_ngu()), khung=khung_xem.NGUON)
+
+@app.route('/dung-mach')
+def dung_mach():
+    return render_template('dung_mach.html')
 
 # ==============================================================================
 # TRA CỨU: CÀI ĐẶT MÔI TRƯỜNG, TÀI LIỆU THAM KHẢO
