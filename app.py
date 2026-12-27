@@ -905,10 +905,16 @@ def ngu_canh_dia_chi():
         return dia_chi_goc() + request.path + ('?' + urlencode(q) if q else '')
     return {'dia_chi': dia_chi, 'dia_chi_goc': dia_chi_goc}
 
+TEP_GOOGLE = 'google2d4199f4563e00ff.html'          # chứng minh với Google Search Console rằng web này của mình; mã công khai, đừng xoá vì Google kiểm tra lại định kỳ
+
+@app.route(f'/{TEP_GOOGLE}')
+def xac_minh_google():
+    return Response(f'google-site-verification: {TEP_GOOGLE}', mimetype='text/html')
+
 @app.route('/robots.txt')
 def robots():
     cam = ''.join(f'Disallow: {url_for(e)}\n' for e in ('trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan', 'quen_mat_khau', 'dat_lai_mat_khau', 'xac_minh', 'vao_google', 'bao_loi'))
-    return Response(f'User-agent: *\nDisallow: /api/\n{cam}Sitemap: {dia_chi_goc()}/sitemap.xml\n', mimetype='text/plain')
+    return Response(f'User-agent: *\nDisallow: /api/\n{cam}Allow: /{TEP_GOOGLE}\nSitemap: {dia_chi_goc()}/sitemap.xml\n', mimetype='text/plain')
 
 @app.route('/sitemap.xml')
 def sitemap():

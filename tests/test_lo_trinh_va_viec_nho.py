@@ -82,3 +82,11 @@ def test_chan_trang_co_o_moi_trang():
     c = app.test_client()
     for u in ("/", "/thuat-toan?algo=lis", "/bai-tap", "/bai-tap/bt25", "/ctf", "/ctf/ctf_xor", "/lo-trinh", "/cai-dat", "/tai-lieu", "/dang-nhap", "/rieng-tu"):
         assert 'href="/rieng-tu"' in c.get(u).text and "/bao-loi?trang=/" in c.get(u).text, u
+
+
+def test_tep_xac_minh_google():
+    c = app.test_client()
+    tep = "google2d4199f4563e00ff.html"
+    r = c.get(f"/{tep}")
+    assert (r.status_code, r.text) == (200, f"google-site-verification: {tep}")
+    assert f"Allow: /{tep}\n" in c.get("/robots.txt").text       # "Disallow: /google" chặn cả tệp này nếu không mở riêng
