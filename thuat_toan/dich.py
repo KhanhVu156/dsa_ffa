@@ -19,14 +19,20 @@ def _that(s):
 
 TU_DIEN = json.loads(Path(__file__).with_name("tieng_anh.json").read_text(encoding="utf-8"))
 _CHINH_XAC = {_that(k): _that(v) for k, v in TU_DIEN.items() if not _CHO.search(k)}
-# (các đoạn chữ cố định, số của các chỗ thay giữa chúng, bản tiếng Anh), mẫu nhiều chữ cố định đứng trước
-_MAU = sorted(((_CHO.split(k)[::2], _CHO.split(k)[1::2], v) for k, v in TU_DIEN.items()),
-              key=lambda m: -sum(map(len, m[0])))
-_MAU = [([_that(d) for d in doan], so, v) for doan, so, v in _MAU]
+_MAU = _CO_CHO = _PHAN = _KHONG_DAU = None            # dựng ở _dung_mau, sau khi mọi bài học đã đăng ký mẫu của mình
 
-# chữ Việt không có dấu nên _VIET không thấy, ví dụ "Quay lui", "Chia theo {1}"
-_KHONG_DAU = re.compile("|".join(rf"(?<!\w){re.escape(d.strip())}" + (r"(?!\w)" if d.strip()[-1].isalnum() else "") for doan, _, en in _MAU if not _VIET.search("".join(doan))
-                                 for d in [max(doan, key=len)] if d.strip()))
+
+def _dung_mau():
+    global _MAU, _CO_CHO, _PHAN, _KHONG_DAU
+    # (các đoạn chữ cố định, số của các chỗ thay giữa chúng, bản tiếng Anh), mẫu nhiều chữ cố định đứng trước
+    mau = sorted(((_CHO.split(k)[::2], _CHO.split(k)[1::2], v) for k, v in TU_DIEN.items()), key=lambda m: -sum(map(len, m[0])))
+    mau = [([_that(d) for d in doan], so, v) for doan, so, v in mau]
+    # chữ Việt không có dấu nên _VIET không thấy, ví dụ "Quay lui", "Chia theo {1}"
+    _KHONG_DAU = re.compile("|".join(rf"(?<!\w){re.escape(d.strip())}" + (r"(?!\w)" if d.strip()[-1].isalnum() else "") for doan, _, en in mau if not _VIET.search("".join(doan))
+                                     for d in [max(doan, key=len)] if d.strip()))
+    _CO_CHO = [m for m in mau if m[1] and any(m[0])]
+    _PHAN = [m for m in (_bo_ria(*m) for m in mau) if m]
+    _MAU = mau
 
 
 def _con_viet(s):
@@ -66,10 +72,6 @@ def _bo_ria(doan, so, en):
     return (doan, so, en) if doan[0].strip() and doan[-1].strip() else None
 
 
-_CO_CHO = [m for m in _MAU if m[1] and any(m[0])]
-_PHAN = [m for m in (_bo_ria(*m) for m in _MAU) if m]
-
-
 def _tung_phan(s):
     """Chuỗi ghép từ nhiều mẫu: thay từng phần nhận ra được, mẫu dài trước."""
     for doan, so, en in _PHAN:
@@ -93,6 +95,8 @@ def _dong(s):
     loi = s.strip()
     if loi in _CHINH_XAC:
         return s.replace(loi, _CHINH_XAC[loi]) if loi else s
+    if _MAU is None:
+        _dung_mau()
     if not _con_viet(loi):
         return s
     tot = None
@@ -117,6 +121,21 @@ def them(vi, en):
     if _CHINH_XAC.setdefault(vi, en) != en:
         raise ValueError(f"Hai bản dịch khác nhau cho: {vi}")
     return vi
+
+
+def them_nhieu(*cap):
+    """Đăng ký nhiều chữ ngắn; chữ nào đã có bản dịch thì giữ bản cũ để cả trang dùng một cách gọi."""
+    for vi, en in cap:
+        _CHINH_XAC.setdefault(vi, en)
+
+
+def mau(vi, en):
+    """Đăng ký một câu mẫu có {1}, {2}… (gọi lúc nạp mô-đun). Trả về hàm điền giá trị vào bản tiếng Việt; dich() tự nhận ra câu đã điền."""
+    global _MAU
+    if sorted(set(_CHO.findall(vi))) != sorted(set(_CHO.findall(en))) or TU_DIEN.setdefault(vi, en) != en:
+        raise ValueError(f"Mẫu dịch sai chỗ thay hoặc bị trùng: {vi}")
+    _MAU = None
+    return lambda *gt: _that(_CHO.sub(lambda m: str(gt[int(m[1]) - 1]), vi))
 
 
 def dich(s, lang):
@@ -147,7 +166,7 @@ def _chuoi_trong_ma(m):
     bt = _BIEU_THUC.findall(m[2])
     dem = iter(range(1, len(bt) + 1))
     vi = _BIEU_THUC.sub(lambda _: "{%d}" % next(dem), m[2])
-    en = TU_DIEN.get(vi.strip())
+    en = TU_DIEN.get(vi.strip()) or _CHINH_XAC.get(vi.strip())
     return m[0] if en is None else m[1] + _CHO.sub(lambda x: bt[int(x[1]) - 1], vi.replace(vi.strip(), en)) + m[1]
 
 

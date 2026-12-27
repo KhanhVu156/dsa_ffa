@@ -2036,3 +2036,6 @@ MA_GIA = {}
 for _khoi in _VAN_BAN.split("\n## ")[1:]:
     _khoa, _, _than = _khoi.partition("\n")
     MA_GIA[_khoa.strip()] = _than.strip("\n")
+
+from .noi_dung_it import MA_GIA_IT  # noqa: E402
+MA_GIA |= MA_GIA_IT

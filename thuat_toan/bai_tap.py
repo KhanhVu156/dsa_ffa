@@ -34,7 +34,9 @@ def chay_loi_giai(khoa, vao):
     cu, sys.stdin, ra = sys.stdin, io.StringIO(vao + "\n"), io.StringIO()
     try:
         with redirect_stdout(ra):
-            exec(compile(BAI_TAP[khoa]["loi_giai"], khoa, "exec"), {"__name__": "__main__"})
+            b = BAI_TAP[khoa]
+            ma = b.get("ma_khung", b["loi_giai"])      # bài có khung chấm: xem bai_tap_it.py
+            exec(compile(ma, khoa, "exec"), {"__name__": "__main__", "MA": b["loi_giai"]})
     finally:
         sys.stdin = cu
     return ra.getvalue().rstrip("\n")
@@ -2524,3 +2526,4 @@ print(*reversed(a[chung - 1:]), *b[chung:])
 ''')
 
 from . import bai_tap_tt  # noqa: E402  bài tập theo từng thuật toán, tự thêm vào BAI_TAP
+from . import bai_tap_it  # noqa: E402  bài tập SQL, Git, Docker, hệ điều hành

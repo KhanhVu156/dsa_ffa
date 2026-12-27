@@ -227,14 +227,15 @@ def _node(ma):
 def test_to_mau_giu_nguyen_ma():
     """Ghép các mảnh lại phải đúng từng ký tự, nếu không chữ màu lệch khỏi con trỏ."""
     ma = [[m.read_text(encoding="utf-8"), "c"] for d in ("*.c", "*.cpp") for m in (GOC / "thuat_toan/ma_khac").glob(d)]
-    ma += [[b["loi_giai"], "py"] for b in BAI_TAP.values()] + [["s = \"\"\"chưa đóng\nx", "py"], ["/* chưa đóng\nint", "c"], ["'", "py"], ["", "c"]]
+    ma += [[b["loi_giai"], b.get("khung", "py")] for b in BAI_TAP.values()] + [["s = \"\"\"chưa đóng\nx", "py"], ["/* chưa đóng\nint", "c"], ["'", "py"], ["", "c"]]
     assert _node(f"console.log(JSON.stringify({json.dumps(ma)}.filter(([m, n]) => toMau.tach(m, n).map((x) => x[1]).join('') !== m)))") == []
 
 
 def test_to_mau_dung_loai():
     ca = [["if x == 10:  # ghi", "py", [["khoa", "if"], ["so", "10"], ["ct", "# ghi"]]], ['f"a#b" + sum1', "py", [["xau", 'f"a#b"']]],
           ["#include <a.h>\nint x = 0xFF; // c", "cpp", [["tien", "#include <a.h>"], ["san", "int"], ["so", "0xFF"], ["ct", "// c"]]],
-          ["char c = '\\''; return;", "c", [["san", "char"], ["xau", "'\\''"], ["khoa", "return"]]], ['x = """a\nb"""', "py", [["xau", '"""a\nb"""']]]]
+          ["char c = '\\''; return;", "c", [["san", "char"], ["xau", "'\\''"], ["khoa", "return"]]], ["SELECT ten -- het\nfrom sv WHERE a = 'x''y'", "sql", [["khoa", "SELECT"], ["ct", "-- het"], ["khoa", "from"], ["khoa", "WHERE"], ["xau", "'x''y'"]]],
+          ["FROM a:1\nRUN pip x", "docker", [["khoa", "FROM"], ["so", "1"], ["khoa", "RUN"], ["san", "pip"]]], ["git commit -m 'a b'", "git", [["khoa", "git"], ["san", "commit"], ["xau", "'a b'"]]], ['x = """a\nb"""', "py", [["xau", '"""a\nb"""']]]]
     assert _node(f"console.log(JSON.stringify({json.dumps(ca)}.map(([m, n]) => toMau.tach(m, n).filter((x) => x[0]))))") == [x[2] for x in ca]
 
 

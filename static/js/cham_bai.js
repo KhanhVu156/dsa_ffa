@@ -41,8 +41,8 @@ int main() {
 };
 
 // Ô soạn mã #ma (nhớ bản nháp, tô màu) và máy chạy trong Web Worker; dùng ở trang bài tập và trang CTF.
-// urlWorker: {py, c}. Trang có nhóm nút #ngon-ngu thì chọn được Python, C, C++; không có thì chỉ Python.
-function oSoanMa({ khoa, urlWorker, chu }) {
+// urlWorker: {py, c}. khung: {loai, ma} khi bài làm là SQL, lệnh Git hay Dockerfile (xem bai_tap_it.py). Trang có nhóm nút #ngon-ngu thì chọn được Python, C, C++; không có thì chỉ Python.
+function oSoanMa({ khoa, urlWorker, chu, khung }) {
   const o = document.getElementById("ma"), nhom = document.getElementById("ngon-ngu"), HAN = 5000, HAN_DICH = 60000;
   const doc = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const ghi = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -50,7 +50,7 @@ function oSoanMa({ khoa, urlWorker, chu }) {
   const nho = nhom && doc("ngon-ngu-ma");
   let nn = nho in KHUNG_MA ? nho : "py";
   o.value = doc(nhap()) ?? banDau();
-  const ve = toMau.gan(o, () => nn);
+  const ve = toMau.gan(o, () => khung?.loai ?? nn);
   function doi(moi, ma) {
     nn = moi;
     if (nhom) {
@@ -76,7 +76,7 @@ function oSoanMa({ khoa, urlWorker, chu }) {
     } else if (e.key === "Enter" && !e.isComposing) {
       const dong = o.value.slice(o.value.lastIndexOf("\n", o.selectionStart - 1) + 1, o.selectionStart);
       e.preventDefault();
-      o.setRangeText("\n" + dong.match(/^ */)[0] + ((nn === "py" ? /:\s*$/ : /\{\s*$/).test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
+      o.setRangeText("\n" + dong.match(/^ */)[0] + (!khung && (nn === "py" ? /:\s*$/ : /\{\s*$/).test(dong) ? "    " : ""), o.selectionStart, o.selectionEnd, "end");
       o.dispatchEvent(new Event("input"));
     }
     if (e.key !== "Shift") thoat = false;
@@ -111,7 +111,7 @@ function oSoanMa({ khoa, urlWorker, chu }) {
         if (i === cacVao.length) xong(); else dat();
       };
       if (loaiMay === "c") hen = setTimeout(() => { tat(); nem(hong(chu.dichLau)); }, HAN_DICH); else dat();
-      may.postMessage({ ma, cacVao, tep, nn });
+      may.postMessage({ ma, cacVao, tep, nn, khung: khung?.ma });
     });
   }
   return { o, chay, daMo: () => !!may && loaiMay === loaiCan(), nn: () => nn, doi };
@@ -127,7 +127,7 @@ const lichSuNop = {
   },
 };
 
-function trangBaiTap({ khoa, url, urlWorker, chu }) {
+function trangBaiTap({ khoa, url, urlWorker, chu, khung }) {
   const $ = (id) => document.getElementById(id);
   const the = (ten, lop, ...con) => { const e = document.createElement(ten); e.className = lop; e.append(...con); return e; };
   const khoi = (ten, s) => the("div", "min-w-0", the("p", "label", ten), the("pre", "ma-khoi max-h-60", s === "" ? "∅" : s));
@@ -157,7 +157,7 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
   }
 
   // ---------- Viết mã tại chỗ ----------
-  const { o, chay, daMo, nn, doi } = oSoanMa({ khoa, urlWorker, chu });
+  const { o, chay, daMo, nn, doi } = oSoanMa({ khoa, urlWorker, chu, khung });
   const trangThai = $("trang-thai"), ketQua = $("ket-qua"), cacNut = [$("cham"), $("chay-thu"), $("ngon-ngu")].filter(Boolean);
   async function lam(viec) {
     if (!o.value.trim()) { trangThai.textContent = chu.chuaCoMa; return; }
@@ -194,7 +194,7 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
     veLichSu();
   }));
 
-  const TEN = { py: "Python", c: "C", cpp: "C++" };
+  const TEN = { py: { sql: "SQL", git: "Git", docker: "Dockerfile" }[khung?.loai] ?? "Python", c: "C", cpp: "C++" };
   function veLichSu() {
     const ds = lichSuNop.doc(khoa);
     $("da-nop").hidden = !ds.length;
@@ -239,6 +239,7 @@ function trangBaiTap({ khoa, url, urlWorker, chu }) {
         the("div", "min-w-0 space-y-2", khoi(`Input ${i + 1}`, t.vao), chep), the("div", "min-w-0", nhan, o, the("p", "mt-2 text-sm font-medium whitespace-pre-wrap")));
     }));
   }
+  if (!nut.length) return;                 // bài SQL, Git, Dockerfile chỉ làm tại chỗ
   nut[1].addEventListener("click", () => boDan ?? taoDan());
   $("doi-test").addEventListener("click", taoDan);
   $("so-output").addEventListener("click", () => {

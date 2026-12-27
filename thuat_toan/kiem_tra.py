@@ -2795,3 +2795,6 @@ def _(r):
         if tt != "AES-256":
             tre[ten] = sum(nam < (y + x if tt == "ECDH" else y) for nam in range(z, 60))
     return {t: max(0, k) for k, t, _ in kq} == tre and [k for k, *_ in kq] == sorted((k for k, *_ in kq), reverse=True)
+
+
+from . import kiem_tra_it  # noqa: E402,F401  (đặt cuối tệp: mô-đun này dùng lại kt() ở trên)

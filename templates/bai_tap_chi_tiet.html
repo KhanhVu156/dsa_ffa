@@ -29,24 +29,30 @@
       </section>
 
       <section class="card px-6 pt-1 pb-6">
+        {% if not bai.khung %}
         <div class="tab-list" role="tablist" aria-label="{{ t('Cách làm bài') }}">
           <button type="button" role="tab" id="tab-python" data-cach aria-controls="cach-python" aria-selected="true">{{ t("Viết mã tại đây") }}</button>
           <button type="button" role="tab" id="tab-dan" data-cach aria-controls="cach-dan" aria-selected="false" tabindex="-1">{{ t("Ngôn ngữ khác: dán output") }}</button>
         </div>
+        {% endif %}
 
-        <div id="cach-python" role="tabpanel" aria-labelledby="tab-python" class="mt-5">
-          {% if not bai.ma_dau %}
+        <div id="cach-python"{% if not bai.khung %} role="tabpanel" aria-labelledby="tab-python"{% endif %} class="mt-5">
+          {% if not bai.ma_dau and not bai.khung %}
           <fieldset id="ngon-ngu" class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <legend class="sr-only">{{ t("Ngôn ngữ lập trình") }}</legend>
             {% for ma, ten in (('py', 'Python'), ('c', 'C'), ('cpp', 'C++')) %}<label class="flex min-h-9 cursor-pointer items-center gap-2 font-medium text-slate-900 dark:text-white"><input type="radio" name="ngon-ngu" value="{{ ma }}" class="size-4 accent-brand-700 dark:accent-brand-400"{% if loop.first %} checked{% endif %}>{{ ten }}</label>
             {% endfor %}
           </fieldset>
           {% endif %}
-          <label class="label" for="ma">{{ t("Mã của bạn") }}</label>
+          <label class="label" for="ma">{{ t(ten_khung[bai.khung]) if bai.khung else t("Mã của bạn") }}</label>
           <textarea id="ma" class="field font-mono text-[13px] leading-relaxed" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="ma-ghi-chu">{{ "\n" ~ bai.ma_dau|default("") }}</textarea>
           <div id="ma-ghi-chu" class="mt-2 max-w-[80ch] text-xs text-slate-500 dark:text-slate-400">
+            {% if bai.khung %}
+            <p>{{ t("Input đã được nạp sẵn, bạn chỉ viết phần trả lời. Bài chạy trong trình duyệt của bạn, không gửi lên máy chủ. Lần chạy đầu cần tải khoảng 10 MB. Nhấn Esc rồi Tab để rời ô soạn mã.") }}</p>
+            {% else %}
             <p data-nn="py">{{ t("Đọc dữ liệu bằng input(), in kết quả bằng print() và không in thêm lời dẫn. Mã chạy trong trình duyệt của bạn, không gửi lên máy chủ. Lần chạy đầu cần tải khoảng 10 MB. Nhấn Esc rồi Tab để rời ô soạn mã.") }}</p>
             {% if not bai.ma_dau %}<p data-nn="c cpp" hidden>{{ t("Đọc dữ liệu bằng scanf hoặc cin, in kết quả bằng printf hoặc cout và không in thêm lời dẫn. Mã được dịch bằng Clang (C17, C++20) rồi chạy trong trình duyệt của bạn, không gửi lên máy chủ. Lần chạy đầu cần tải khoảng 25 MB. Không dùng được throw và try/catch. Nhấn Esc rồi Tab để rời ô soạn mã.") }}</p>{% endif %}
+            {% endif %}
           </div>
           {% if bai.ma_dau %}<button type="button" id="ma-lai" class="btn-control mt-3">{{ t("Khôi phục mã ban đầu") }}</button>{% endif %}
           <details class="mt-4">
@@ -65,6 +71,7 @@
           </details>
         </div>
 
+        {% if not bai.khung %}
         <div id="cach-dan" role="tabpanel" aria-labelledby="tab-dan" class="mt-5" hidden>
           <p class="max-w-[72ch] text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ t("Viết chương trình bằng C, C++, Rust hoặc ngôn ngữ bất kỳ trên máy của bạn. Chạy nó với từng input dưới đây, dán output vào ô bên cạnh rồi bấm So output.") }}</p>
           <div id="cac-test" class="mt-4"></div>
@@ -74,10 +81,11 @@
           </div>
           <p id="trang-thai-dan" role="status" class="mt-4 font-medium text-slate-900 dark:text-white"></p>
         </div>
+        {% endif %}
       </section>
 
       <details class="card p-6">
-        <summary class="cursor-pointer font-semibold text-slate-900 dark:text-white">{{ t("Xem lời giải mẫu bằng Python") }}</summary>
+        <summary class="cursor-pointer font-semibold text-slate-900 dark:text-white">{{ t("Xem lời giải mẫu") if bai.khung else t("Xem lời giải mẫu bằng Python") }}</summary>
         <pre tabindex="0" class="ma-khoi mt-4"><code>{{ loi_giai }}</code></pre>
       </details>
 
@@ -96,7 +104,8 @@
       trangBaiTap({
         khoa: {{ khoa|tojson }},
         url: {{ url_for('api_bo_test', khoa=khoa, lang=lang)|tojson }},
-        urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js', _anchor='sqlite3' if 'sqlite3' in bai.loi_giai else None), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
+        urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js', _anchor='sqlite3' if bai.khung == 'sql' or 'sqlite3' in bai.loi_giai else None), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
+        khung: {{ ({'loai': bai.khung, 'ma': bai.ma_khung} if bai.khung else None)|tojson }},
         chu: {{ {
           'chuaCoMa': t("Hãy viết mã trước khi chạy."), 'dangTai': t("Đang tải Python, lần đầu có thể mất nửa phút…"), 'dangChay': t("Đang chạy…"),
           'hongTai': t("Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại, hoặc dùng cách dán output."), 'quaLau': t("Chạy quá 5 giây nên đã bị dừng. Hãy xem lại các vòng lặp."),

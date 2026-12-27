@@ -16,15 +16,16 @@ def _nhap(loi_nhac=""):
         raise EOFError("EOF when reading a line")
     return d.rstrip("\\n")
 
-def _chay(ma, vao, tep):
+def _chay(ma, vao, tep, khung=None):
     cu, ra, loi = (sys.stdin, sys.stdout), _Ra(), ""
     sys.stdin, sys.stdout = io.StringIO(vao + "\\n"), ra
     try:
-        exec(compile(ma, "bai.py", "exec"), {"__name__": "__main__", "input": _nhap, "TEP": json.loads(tep)})
+        exec(compile(khung or ma, "bai.py", "exec"), {"__name__": "__main__", "input": _nhap, "TEP": json.loads(tep), "MA": ma})
     except SystemExit:
         pass
     except BaseException as e:
-        loi = "".join(traceback.format_exception(type(e), e, e.__traceback__.tb_next))
+        # có khung chấm (SQL, Git, Dockerfile) thì vết lỗi chỉ vào mã của khung, người học chỉ cần câu báo lỗi
+        loi = str(e) or type(e).__name__ if khung else "".join(traceback.format_exception(type(e), e, e.__traceback__.tb_next))
     finally:
         sys.stdin, sys.stdout = cu
     return [ra.getvalue(), loi]
@@ -37,10 +38,10 @@ const san = (async () => {
   return py.globals.get("_chay");
 })();
 san.then(() => postMessage({ san: true }), (e) => postMessage({ hong: String(e) }));
-onmessage = async ({ data: { ma, cacVao, tep = {} } }) => {
+onmessage = async ({ data: { ma, cacVao, tep = {}, khung } }) => {
   const chay = await san;
   cacVao.forEach((vao, i) => {
-    const kq = chay(ma, vao, JSON.stringify(tep)), [ra, loi] = kq.toJs();
+    const kq = chay(ma, vao, JSON.stringify(tep), khung), [ra, loi] = kq.toJs();
     kq.destroy();
     postMessage({ i, ra, loi });
   });

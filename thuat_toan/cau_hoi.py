@@ -2360,3 +2360,6 @@ def _(r):
     tre = max(0, hm.xep_chuyen_doi([("a", tt, x, y)], 0, z)[0][0])
     return (f"Hệ thống dùng {tt}, dữ liệu cần giữ kín {x} năm, chuyển đổi mất {y} năm. Giả định {z} năm nữa có máy lượng tử đủ mạnh. Hệ thống trễ mấy năm (0 là kịp)?", tre, [x + y, max(0, x - z), tre + 2],
             "Trao khoá: x + y − z, vì dữ liệu bị chép hôm nay sẽ bị giải mã sau. Chữ ký: y − z. Kết quả âm là kịp.")
+
+
+from . import cau_hoi_it  # noqa: E402,F401  (đặt cuối tệp: mô-đun này dùng lại hoi() ở trên)

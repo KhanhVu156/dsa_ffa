@@ -1,0 +1,478 @@
+# sql_chon
+. Bạn mô tả dữ liệu mình muốn, cơ sở dữ liệu tự lo cách lấy. Tuy viết SELECT trước, thứ tự hiểu câu lệnh là FROM, WHERE, SELECT, ORDER BY rồi LIMIT: lấy bảng, bỏ dòng không đạt, giữ cột cần, sắp xếp, cuối cùng mới cắt lấy vài dòng đầu. ||| You describe the data you want and the database works out how to get it. Although SELECT is written first, the logical order is FROM, WHERE, SELECT, ORDER BY, LIMIT: take the table, drop rows that fail, keep the columns, sort, and only then take the first few rows.
+o O(n) để lọc và O(n log n) để sắp, nếu không có chỉ mục ||| O(n) to filter and O(n log n) to sort, when there is no index
+! Không có ORDER BY thì thứ tự dòng không được bảo đảm, dù chạy thử mười lần vẫn thấy giống nhau. Dùng LIMIT mà quên ORDER BY sẽ ra những dòng bất kỳ. Khi hai dòng bằng điểm, thêm một cột nữa vào ORDER BY để kết quả luôn cố định. ||| Without ORDER BY the row order is not guaranteed, even if ten test runs look the same. LIMIT without ORDER BY returns arbitrary rows. When two rows tie, add another column to ORDER BY so the result is always the same.
+CHỌN(bảng, lớp, ngưỡng, giới hạn) ||| SELECT-ROWS(table, class, threshold, limit)
+    giữ ← danh sách rỗng ||| kept ← empty list
+    for mỗi dòng của bảng ||| for each row of the table
+        if dòng.lop = lớp and dòng.diem ≥ ngưỡng ||| if row.lop = class and row.diem ≥ threshold
+            thêm (ten, diem) vào giữ ||| append (ten, diem) to kept
+    sắp giữ theo diem giảm dần, rồi theo ten ||| sort kept by diem descending, then by ten
+    return giới hạn dòng đầu của giữ ||| return the first limit rows of kept
+# sql_null
+. NULL nghĩa là không biết. So sánh với một thứ không biết thì kết quả cũng không biết, nên SQL có ba giá trị: TRUE, FALSE và NULL. WHERE chỉ giữ dòng TRUE. Vì vậy một NULL nằm trong danh sách NOT IN làm mọi dòng biến mất: không ai chắc x khác giá trị chưa biết đó. ||| NULL means unknown. Comparing with something unknown gives an unknown answer, so SQL has three truth values: TRUE, FALSE and NULL. WHERE keeps only TRUE rows. That is why a single NULL inside a NOT IN list makes every row vanish: nobody can be sure x differs from that unknown value.
+o O(n × số phần tử của danh sách) ||| O(n × list length)
+! Viết x = NULL luôn ra NULL, phải viết x IS NULL. Khi danh sách lấy từ một câu SELECT khác, nên dùng NOT EXISTS thay cho NOT IN, hoặc lọc bỏ NULL trước. ||| x = NULL always gives NULL; write x IS NULL. When the list comes from another SELECT, prefer NOT EXISTS over NOT IN, or filter out the NULLs first.
+KHÔNG-TRONG(x, danh sách) ||| NOT-IN(x, list)
+    kq ← TRUE ||| result ← TRUE
+    for mỗi y trong danh sách ||| for each y in the list
+        if x là NULL or y là NULL: khác ← NULL ||| if x is NULL or y is NULL: differs ← NULL
+        else: khác ← (x ≠ y) ||| else: differs ← (x ≠ y)
+        kq ← kq AND khác ||| result ← result AND differs
+    return kq ||| return result
+# sql_nhom
+. GROUP BY gom các dòng có cùng giá trị vào một nhóm, rồi mỗi nhóm cho ra đúng một dòng gồm các con số tóm tắt như COUNT, AVG. WHERE lọc từng dòng trước khi gom, còn HAVING lọc cả nhóm sau khi gom, nên chỉ HAVING mới nhìn thấy AVG. ||| GROUP BY puts rows with the same value into one group, and each group produces exactly one row of summary numbers such as COUNT or AVG. WHERE filters single rows before grouping; HAVING filters whole groups afterwards, so only HAVING can see AVG.
+o O(n) với bảng băm, O(n log n) nếu gom bằng cách sắp xếp ||| O(n) with a hash table, O(n log n) when grouping by sorting
+! COUNT(*) đếm mọi dòng, COUNT(diem) bỏ qua NULL, và AVG chia cho số dòng khác NULL. Điều kiện nào không cần tới con số của nhóm thì đặt ở WHERE để bớt dòng phải gom. ||| COUNT(*) counts every row, COUNT(diem) skips NULLs, and AVG divides by the number of non-NULL rows. Put any condition that does not need a group total in WHERE, so there are fewer rows to group.
+NHÓM(bảng, ngưỡng) ||| GROUP(table, threshold)
+    for mỗi dòng của bảng ||| for each row of the table
+        tăng số dòng của nhóm dòng.lop ||| add 1 to the row count of group row.lop
+        if dòng.diem khác NULL ||| if row.diem is not NULL
+            tăng số điểm và cộng dòng.diem vào tổng của nhóm ||| add 1 to the score count and add row.diem to the group total
+    for mỗi nhóm ||| for each group
+        if tổng / số điểm ≥ ngưỡng: đưa nhóm vào kết quả ||| if total / score count ≥ threshold: output the group
+# sql_noi
+. JOIN ghép mỗi dòng của bảng này với các dòng có cùng khoá ở bảng kia. Cách đơn giản là xét mọi cặp. Cách nhanh hơn: đọc một bảng để dựng bảng băm theo khoá, rồi với mỗi dòng của bảng còn lại chỉ cần tra một lần. LEFT JOIN giữ cả dòng bên trái không có đôi và điền NULL vào phần thiếu. ||| JOIN matches each row of one table with the rows that have the same key in the other. The simple way tries every pair. A faster way reads one table to build a hash table on the key, then looks up each row of the other table once. LEFT JOIN also keeps left rows with no match and fills the missing part with NULL.
+o O(n × m) nếu xét mọi cặp, O(n + m) nếu dùng bảng băm ||| O(n × m) when trying every pair, O(n + m) with a hash table
+! Khoá NULL không khớp với gì, kể cả NULL khác. Nếu khoá bên phải bị trùng, một dòng bên trái sẽ xuất hiện nhiều lần và các phép SUM sau đó bị cộng thừa. Đặt điều kiện của bảng phải trong WHERE sẽ biến LEFT JOIN thành JOIN thường; hãy đặt nó trong ON. ||| A NULL key matches nothing, not even another NULL. If the right-hand key has duplicates, a left row appears several times and later SUMs count it more than once. A condition on the right table placed in WHERE turns a LEFT JOIN into a plain JOIN; put it in ON.
+NỐI-BĂM(a, b) ||| HASH-JOIN(a, b)
+    for mỗi dòng q của b ||| for each row q of b
+        thêm q vào ô băm của q.ma ||| add q to the bucket of q.ma
+    for mỗi dòng p của a ||| for each row p of a
+        for mỗi q trong ô băm của p.ma ||| for each q in the bucket of p.ma
+            xuất (p, q) ||| output (p, q)
+        if LEFT JOIN and không có q nào: xuất (p, NULL) ||| if LEFT JOIN and no q was found: output (p, NULL)
+# sql_cua_so
+. Hàm cửa sổ tính trên một nhóm dòng liên quan nhưng không gộp chúng lại: vào bao nhiêu dòng thì ra bấy nhiêu. PARTITION BY chia nhóm, ORDER BY trong OVER xếp thứ tự, và mỗi dòng nhận thêm một cột. ROW_NUMBER đánh số không trùng, RANK cho đồng hạng rồi nhảy số, DENSE_RANK cho đồng hạng mà không nhảy. ||| A window function computes over a set of related rows without merging them: as many rows come out as went in. PARTITION BY splits the groups, ORDER BY inside OVER sorts them, and each row gains a column. ROW_NUMBER never repeats, RANK gives ties the same number and then skips, DENSE_RANK gives ties the same number without skipping.
+o O(n log n), do phải sắp xếp ||| O(n log n), because of the sort
+! Khi OVER có ORDER BY, khung mặc định kéo tới dòng cuối cùng bằng giá trị với dòng hiện tại, nên SUM của các dòng đồng hạng bằng nhau. Muốn cộng dồn từng dòng thì ghi rõ ROWS UNBOUNDED PRECEDING. Hàm cửa sổ không dùng được trong WHERE; hãy bọc câu lệnh trong một CTE rồi lọc. ||| When OVER has ORDER BY, the default frame runs to the last row that ties with the current one, so tied rows get the same SUM. For a row-by-row running total write ROWS UNBOUNDED PRECEDING. Window functions are not allowed in WHERE; wrap the query in a CTE and filter that.
+CỬA-SỔ(bảng) ||| WINDOW(table)
+    sắp bảng theo lop, rồi diem giảm dần ||| sort the table by lop, then diem descending
+    for mỗi dòng ||| for each row
+        if sang lớp mới: stt ← 0, hạng ← 0, hạng liền ← 0 ||| if a new class starts: number ← 0, rank ← 0, dense ← 0
+        stt ← stt + 1 ||| number ← number + 1
+        if diem khác dòng trước ||| if diem differs from the previous row
+            hạng ← stt ||| rank ← number
+            hạng liền ← hạng liền + 1 ||| dense ← dense + 1
+        gắn stt, hạng, hạng liền vào dòng ||| attach number, rank, dense to the row
+# sql_de_quy
+. Dữ liệu hình cây, như ai là sếp của ai, có độ sâu không biết trước nên không thể viết sẵn số lần JOIN. WITH RECURSIVE bắt đầu từ vài dòng gốc, rồi lặp: nối các dòng vừa thêm với bảng để lấy tầng kế tiếp, tới khi không còn dòng mới. Đó chính là duyệt theo chiều rộng. ||| Tree-shaped data, such as who reports to whom, has a depth you cannot know in advance, so you cannot write a fixed number of JOINs. WITH RECURSIVE starts from some root rows, then repeats: join the rows just added with the table to get the next level, until nothing new appears. That is breadth-first search.
+o O(số dòng tới được × chi phí tra bảng) ||| O(rows reached × cost of a lookup)
+! Dữ liệu có vòng tròn sẽ làm câu lệnh chạy mãi. UNION bỏ dòng trùng nên dừng được khi dòng chỉ gồm tên; nếu bạn mang theo cột cấp thì mỗi vòng ra dòng khác nhau, khi đó dùng mệnh đề CYCLE của PostgreSQL hoặc chặn số cấp. ||| A cycle in the data makes the query run forever. UNION drops duplicates, so it stops when a row is only a name; if you carry a level column every round produces different rows, so use the CYCLE clause in PostgreSQL or cap the level.
+ĐỆ-QUY(bảng, gốc) ||| RECURSE(table, root)
+    kq ← {gốc}, mới ← {gốc} ||| result ← {root}, new ← {root}
+    while mới không rỗng ||| while new is not empty
+        kế ← những người có sếp nằm trong mới ||| next ← people whose boss is in new
+        bỏ khỏi kế những ai đã có trong kq ||| remove from next anyone already in result
+        thêm kế vào kq ||| add next to result
+        mới ← kế ||| new ← next
+    return kq ||| return result
+# sql_chuan_hoa
+. Phụ thuộc hàm X → Y nghĩa là biết X thì biết chắc Y. Khoá là bộ cột ít nhất suy ra được mọi cột. Nếu có X → Y mà X không phải khoá, cùng một sự thật sẽ bị chép lại ở nhiều dòng: đổi cố vấn của một lớp phải sửa mọi sinh viên lớp đó. Chuẩn hoá là tách những phụ thuộc như thế ra bảng riêng. ||| A functional dependency X → Y means that knowing X tells you Y for certain. A key is a smallest set of columns that determines all the others. If X → Y holds but X is not a key, the same fact is copied into many rows: changing a class adviser means editing every student in the class. Normalising means moving such dependencies into their own table.
+o Tính bao đóng nhanh, nhưng tìm mọi khoá có thể mất 2^(số cột) ||| Computing a closure is fast, but finding every key can take 2^(columns)
+! Khi tách bảng, phần chung phải là khoá của một trong hai bảng con thì nối lại mới ra đúng bảng cũ. Có lúc người ta chủ động lưu thừa để đọc nhanh hơn, nhưng khi đó phải có cách giữ các bản chép khớp nhau. ||| When you split a table, the shared columns must be a key of one of the parts, or joining them back will not give the original table. Sometimes data is duplicated on purpose to speed up reads, but then something must keep the copies in step.
+BAO-ĐÓNG(tập, các phụ thuộc) ||| CLOSURE(set, dependencies)
+    repeat
+        for mỗi phụ thuộc X → Y ||| for each dependency X → Y
+            if mọi cột của X đã có trong tập: thêm Y vào tập ||| if every column of X is in set: add Y to set
+    until tập không lớn thêm ||| until set stops growing
+    return tập ||| return set
+
+VI-PHẠM(X → Y) ||| VIOLATES(X → Y)
+    return BAO-ĐÓNG(X) chưa đủ mọi cột ||| return CLOSURE(X) does not contain every column
+# sql_chi_muc
+. Chỉ mục là một cây cân bằng giữ các khoá theo thứ tự. Mỗi nút là một trang đĩa chứa nhiều khoá, nên cây rất thấp: vài trăm khoá mỗi trang thì ba bốn lần đọc đã tới đúng dòng giữa hàng triệu dòng. Trang đầy thì tách đôi và đẩy khoá giữa lên trên, nhờ vậy mọi lá luôn cùng độ sâu. ||| An index is a balanced tree that keeps the keys in order. Each node is a disk page holding many keys, so the tree is very shallow: with a few hundred keys per page, three or four reads reach the right row among millions. A full page splits in two and pushes its middle key up, which keeps every leaf at the same depth.
+o Tìm và chèn: O(log n) lần đọc trang ||| Search and insert: O(log n) page reads
+! Mỗi chỉ mục làm INSERT, UPDATE, DELETE chậm hơn vì phải sửa theo, nên chỉ tạo khi có câu truy vấn cần. Nếu câu lệnh lấy phần lớn bảng, đọc thẳng cả bảng còn nhanh hơn. Dùng EXPLAIN để xem chỉ mục có được dùng thật không. ||| Every index slows down INSERT, UPDATE and DELETE because it must be updated too, so create one only when a query needs it. If a query takes most of the table, reading the whole table is faster. Use EXPLAIN to see whether the index is really used.
+TÌM(gốc, k) ||| SEARCH(root, k)
+    nút ← gốc ||| node ← root
+    while nút không phải lá ||| while node is not a leaf
+        i ← số khoá của nút không lớn hơn k ||| i ← number of keys in node not greater than k
+        nút ← con thứ i của nút ||| node ← child i of node
+    return k có trong nút ||| return k is in node
+
+CHÈN(k): đưa k vào lá đúng chỗ ||| INSERT(k): put k into the right leaf
+    while nút có quá nhiều khoá ||| while node has too many keys
+        tách nút làm đôi, đưa khoá giữa lên nút cha ||| split node in two, move the middle key to the parent
+        nút ← cha ||| node ← parent
+# sql_ghep_cot
+. Chỉ mục trên (lop, diem) giống danh bạ xếp theo họ rồi tới tên. Biết họ thì lật ngay tới đúng đoạn; biết cả họ lẫn tên thì càng nhanh. Nhưng chỉ biết tên thì phải đọc cả cuốn, vì những người cùng tên nằm rải khắp nơi. ||| An index on (lop, diem) is like a phone book sorted by surname, then first name. With the surname you open it at the right place; with both it is faster still. With only the first name you must read the whole book, because people sharing it are scattered everywhere.
+o O(log n + số mục khớp) khi có cột đầu, O(n) khi thiếu ||| O(log n + matches) with the leading column, O(n) without it
+! Đặt cột so sánh bằng trước, cột so sánh khoảng sau: khi gặp cột so khoảng, các cột đứng sau chỉ còn dùng để lọc. Một chỉ mục (a, b) đã phục vụ được câu lệnh chỉ lọc theo a, không cần thêm chỉ mục (a). PostgreSQL từ bản 18 có thể nhảy quãng khi cột đầu ít giá trị, nhưng đừng thiết kế dựa vào điều đó. ||| Put columns compared with = first and range columns last: after a range column, later columns only filter. An index on (a, b) already serves queries on a alone, so a separate index on (a) is not needed. PostgreSQL 18 and later can skip-scan when the leading column has few values, but do not design around it.
+QUÉT(chỉ mục, lop, diem) ||| SCAN(index, lop, diem)
+    if không biết lop ||| if lop is unknown
+        đoạn ← cả chỉ mục ||| range ← the whole index
+    else if không biết diem ||| else if diem is unknown
+        đoạn ← các mục bắt đầu bằng lop ||| range ← entries starting with lop
+    else
+        đoạn ← các mục bắt đầu bằng (lop, diem) ||| range ← entries starting with (lop, diem)
+    return những mục của đoạn khớp diem ||| return the entries of range that match diem
+# sql_phuc_hoi
+. Chuyển tiền gồm hai lần ghi, mất điện ở giữa là mất tiền. Cách chữa: trước khi sửa dữ liệu, ghi ý định vào nhật ký, và chỉ báo thành công khi dòng COMMIT đã nằm trên đĩa. Lúc khởi động lại, làm lại mọi việc theo nhật ký rồi gỡ những giao dịch chưa có COMMIT. Kết quả là mỗi giao dịch hoặc xong trọn vẹn, hoặc như chưa từng xảy ra. ||| A transfer needs two writes, and a power cut between them loses money. The cure: before changing data, write the intention to a log, and report success only once the COMMIT record is on disk. After a restart, redo everything in the log, then undo the transactions that never committed. Each transaction either happened completely or not at all.
+o O(số dòng nhật ký kể từ điểm kiểm tra gần nhất) ||| O(log records since the last checkpoint)
+! Bài này dùng cách làm lại rồi gỡ (redo, undo) theo sách giáo khoa. PostgreSQL chỉ cần làm lại, vì nó giữ phiên bản cũ của dòng ngay trong bảng nên dòng chưa commit đơn giản là không ai thấy. Nhật ký không thay cho bản sao lưu: hỏng đĩa thì mất cả hai. ||| This lesson uses textbook redo and undo. PostgreSQL only needs redo: it keeps old row versions in the table, so an uncommitted row is simply never visible. A log does not replace a backup: a dead disk takes both.
+PHỤC-HỒI(đĩa, nhật ký) ||| RECOVER(disk, log)
+    xong ← các giao dịch có dòng commit ||| done ← transactions that have a commit record
+    for mỗi dòng ghi, từ đầu tới cuối ||| for each write record, first to last
+        đĩa[ô] ← giá trị mới ||| disk[item] ← new value
+    for mỗi dòng ghi, từ cuối về đầu ||| for each write record, last to first
+        if giao dịch của dòng không có trong xong ||| if the record's transaction is not in done
+            đĩa[ô] ← giá trị cũ ||| disk[item] ← old value
+    return đĩa ||| return disk
+# sql_co_lap
+. Hai người cùng đọc x = 100, mỗi người cộng thêm rồi ghi lại: người ghi sau xoá mất phần của người ghi trước. READ COMMITTED chụp dữ liệu mới ở mỗi câu lệnh nên không phát hiện ra. REPEATABLE READ chụp một lần cho cả giao dịch, và khi thấy dòng mình sắp ghi đã bị người khác sửa thì huỷ giao dịch để bạn chạy lại. ||| Two people read x = 100, each adds something and writes it back: the later write erases the earlier one. READ COMMITTED takes a fresh snapshot for every statement, so it does not notice. REPEATABLE READ takes one snapshot for the whole transaction, and if a row it wants to write was changed by someone else, it aborts so you can retry.
+o Mỗi ô giữ vài phiên bản, đọc không phải chờ ghi ||| Each item keeps several versions, so reads never wait for writes
+! Cách chữa gọn nhất cho phép cộng là để cơ sở dữ liệu tự làm: UPDATE t SET x = x + 1. Dùng REPEATABLE READ hoặc SERIALIZABLE thì chương trình phải biết chạy lại khi bị huỷ. Hành vi trong bài theo PostgreSQL; MySQL xử lý khác ở cùng tên mức. ||| For an addition the neatest cure is to let the database do it: UPDATE t SET x = x + 1. With REPEATABLE READ or SERIALIZABLE the program must be ready to retry after an abort. The behaviour here follows PostgreSQL; MySQL differs at the level of the same name.
+ĐỌC(giao dịch, ô) ||| READ(transaction, item)
+    if mức là READ COMMITTED: ảnh ← lúc này ||| if level is READ COMMITTED: snapshot ← now
+    return phiên bản mới nhất của ô, commit trước ảnh ||| return the newest version of item committed before snapshot
+
+COMMIT(giao dịch) ||| COMMIT(transaction)
+    for mỗi ô đã ghi ||| for each item written
+        if mức là REPEATABLE READ and ô có phiên bản mới hơn ảnh ||| if level is REPEATABLE READ and item has a version newer than snapshot
+            return huỷ ||| return abort
+    lưu phiên bản mới của các ô ||| store the new versions of the items
+# git_ba_vung
+. Git giữ ba bản của mỗi tệp: thư mục làm việc bạn đang sửa, vùng chờ (index) là bản sẽ đi vào commit tới, và commit gần nhất (HEAD). git add chép từ thư mục sang vùng chờ, git commit chụp vùng chờ thành commit. git reset đi ngược lại: --soft chỉ dời HEAD, --mixed sửa thêm vùng chờ, --hard sửa cả ba. ||| Git keeps three copies of each file: the working directory you edit, the staging area (index) that goes into the next commit, and the last commit (HEAD). git add copies from the directory to the index; git commit turns the index into a commit. git reset goes the other way: --soft moves only HEAD, --mixed also resets the index, --hard resets all three.
+o O(số tệp) cho mỗi lệnh ||| O(number of files) per command
+! git reset --hard và git restore xoá những dòng chưa commit, và Git không cứu lại được. Sửa tệp sau khi git add thì commit vẫn mang bản cũ, phải add lần nữa. Muốn bỏ tệp khỏi vùng chờ mà giữ nội dung đang sửa: git restore --staged. ||| git reset --hard and git restore destroy uncommitted edits, and Git cannot bring them back. If you edit a file after git add, the commit still has the older copy, so add it again. To unstage a file and keep your edits, use git restore --staged.
+RESET(kiểu, commit) ||| RESET(mode, commit)
+    HEAD ← commit
+    if kiểu ≠ --soft ||| if mode ≠ --soft
+        vùng chờ ← nội dung của commit ||| index ← contents of commit
+    if kiểu = --hard ||| if mode = --hard
+        thư mục làm việc ← nội dung của commit ||| working directory ← contents of commit
+
+ADD(tệp): vùng chờ[tệp] ← thư mục làm việc[tệp] ||| ADD(file): index[file] ← working directory[file]
+COMMIT: tạo commit từ vùng chờ, HEAD trỏ tới nó ||| COMMIT: create a commit from the index, point HEAD at it
+# git_doi_tuong
+. Bên trong, Git là một kho tra theo mã băm. Nội dung tệp là blob, thư mục là tree (danh sách tên và mã), còn commit ghi mã của tree gốc, mã commit cha, tác giả và lời nhắn. Tên của mỗi đối tượng chính là mã băm nội dung của nó, nên nội dung giống nhau chỉ lưu một lần và sửa một chữ là mọi mã phía trên đổi theo. ||| Inside, Git is a store looked up by hash. File contents are blobs, directories are trees (lists of names and hashes), and a commit records the root tree, the parent commits, the author and the message. Every object is named by the hash of its contents, so equal contents are stored once, and changing one letter changes every hash above it.
+o O(tổng kích thước các tệp) ||| O(total size of the files)
+! Mỗi commit là ảnh chụp cả dự án, không phải danh sách chỗ sửa; git diff tính chỗ khác khi bạn hỏi. Blob không chứa tên tệp, tên nằm ở tree. Mật khẩu lỡ commit vẫn nằm trong lịch sử sau khi xoá tệp, nên việc đầu tiên là đổi mật khẩu đó. ||| A commit is a snapshot of the whole project, not a list of changes; git diff works out the differences when you ask. A blob does not hold the file name, the tree does. A password committed by mistake stays in history after you delete the file, so change that password first.
+MÃ(loại, dữ liệu) ||| NAME(type, data)
+    return SHA-1(loại + " " + độ dài + "\0" + dữ liệu) ||| return SHA-1(type + " " + length + "\0" + data)
+
+GHI-CÂY(thư mục) ||| WRITE-TREE(directory)
+    for mỗi mục, theo thứ tự tên ||| for each entry, in name order
+        if mục là thư mục: mã ← GHI-CÂY(mục) ||| if entry is a directory: hash ← WRITE-TREE(entry)
+        else: mã ← MÃ("blob", nội dung) ||| else: hash ← NAME("blob", contents)
+        nối (quyền, tên, mã) vào thân ||| append (mode, name, hash) to body
+    return MÃ("tree", thân) ||| return NAME("tree", body)
+# git_kho
+. Nhánh chỉ là một cái tên trỏ tới một commit; HEAD cho biết bạn đang ở nhánh nào. Commit mới trỏ về commit cũ, rồi nhánh dời lên commit mới. Khi merge, nếu nhánh của bạn chưa có gì riêng thì Git chỉ dời nhánh tới trước (fast-forward), ngược lại nó tạo một commit có hai cha. ||| A branch is only a name pointing at a commit; HEAD says which branch you are on. A new commit points back to the old one, then the branch moves to it. When merging, if your branch has nothing of its own Git just moves it forward (fast-forward); otherwise it creates a commit with two parents.
+o Tạo nhánh O(1), merge O(số commit phải lùi về tổ tiên chung) ||| Creating a branch is O(1); a merge walks back to the common ancestor
+! Tạo nhánh gần như không tốn gì nên cứ tạo cho mỗi việc. Kho trong bài là bản rút gọn chạy trong bộ nhớ: lệnh lam X tạo tệp X.txt rồi commit, và chỉ có những lệnh hay dùng. Muốn hoàn tác một commit đã đẩy lên chung, dùng git revert thay cho reset. ||| Branches cost almost nothing, so make one per task. The repository here is a cut-down one in memory: the command lam X creates X.txt and commits it, and only common commands exist. To undo a commit you already shared, use git revert instead of reset.
+COMMIT(lời nhắn) ||| COMMIT(message)
+    c ← commit mới, cha là đỉnh nhánh hiện tại ||| c ← new commit whose parent is the current branch tip
+    nhánh hiện tại ← c ||| current branch ← c
+
+MERGE(nhánh khác) ||| MERGE(other branch)
+    if đỉnh hiện tại là tổ tiên của nhánh khác ||| if the current tip is an ancestor of other branch
+        nhánh hiện tại ← nhánh khác ||| current branch ← other branch
+    else
+        gốc ← tổ tiên chung gần nhất ||| base ← nearest common ancestor
+        c ← commit có hai cha, trộn từ gốc và hai đỉnh ||| c ← commit with two parents, merged from base and both tips
+        nhánh hiện tại ← c ||| current branch ← c
+# git_to_tien
+. Lịch sử Git là đồ thị có hướng không vòng, mũi tên đi từ commit về cha. Những gì một nhánh chứa là mọi commit lùi tới được từ đỉnh của nó. Hiệu hai tập này cho ra câu đi trước 2, đi sau 1 bạn hay thấy, còn tổ tiên chung gần nhất là điểm hai nhánh tách ra, dùng làm gốc khi trộn. ||| Git history is a directed acyclic graph whose arrows go from a commit to its parents. A branch contains every commit you can reach by walking back from its tip. The difference of two such sets gives the familiar "2 ahead, 1 behind", and the nearest common ancestor is where the branches split, used as the base for merging.
+o O(số commit và mũi tên) ||| O(commits and arrows)
+! Trong git log, a..b là các commit có ở b mà không có ở a; a...b là các commit chỉ có ở một trong hai bên. Hai nhánh trộn chéo qua lại có thể có hơn một tổ tiên chung gần nhất. ||| In git log, a..b means commits in b but not in a; a...b means commits in exactly one of them. Branches merged into each other both ways can have more than one nearest common ancestor.
+TỔ-TIÊN(c) ||| ANCESTORS(c)
+    thấy ← ∅, chờ ← [c] ||| seen ← ∅, pending ← [c]
+    while chờ không rỗng ||| while pending is not empty
+        u ← lấy một commit khỏi chờ ||| u ← take a commit from pending
+        if u chưa có trong thấy ||| if u is not in seen
+            thêm u vào thấy, thêm các cha của u vào chờ ||| add u to seen, add the parents of u to pending
+    return thấy ||| return seen
+
+đi trước ← |TỔ-TIÊN(a) − TỔ-TIÊN(b)| ||| ahead ← |ANCESTORS(a) − ANCESTORS(b)|
+đi sau ← |TỔ-TIÊN(b) − TỔ-TIÊN(a)| ||| behind ← |ANCESTORS(b) − ANCESTORS(a)|
+# git_rebase
+. Rebase lấy những commit chỉ có ở nhánh của bạn, đặt nhánh lên nền mới rồi áp lại từng commit theo thứ tự cũ. Lịch sử thành một đường thẳng, dễ đọc. Nhưng cha đã đổi thì mã băm cũng đổi: đó là các commit mới có nội dung giống, còn commit cũ bị bỏ lại. ||| Rebase takes the commits that exist only on your branch, moves the branch to a new base, and reapplies them in their old order. History becomes a straight, readable line. But a new parent means a new hash: these are new commits with similar contents, and the old ones are left behind.
+o O(số commit phải chép), mỗi commit là một lần trộn ||| O(commits copied), one merge for each
+! Đừng rebase những commit người khác đã lấy về: họ vẫn giữ bản cũ và lịch sử sẽ có hai bản của cùng một việc. Rebase nhánh riêng trước khi gộp thì không sao. Lỡ tay thì git rebase --abort khi đang làm, hoặc tìm đỉnh cũ trong git reflog. ||| Do not rebase commits other people already have: they keep the old copies and history ends up with the same work twice. Rebasing your own private branch before merging is fine. If it goes wrong, use git rebase --abort while it runs, or find the old tip in git reflog.
+REBASE(nhánh, nền mới) ||| REBASE(branch, new base)
+    chép ← các commit có ở nhánh, không có ở nền mới, cũ trước ||| copy ← commits in branch but not in new base, oldest first
+    đỉnh ← nền mới ||| tip ← new base
+    for mỗi c trong chép ||| for each c in copy
+        if c là commit gộp: continue ||| if c is a merge commit: continue
+        c' ← commit mới, cha là đỉnh, áp thay đổi của c ||| c' ← new commit with parent tip and the changes of c
+        đỉnh ← c' ||| tip ← c'
+    nhánh ← đỉnh ||| branch ← tip
+# git_bisect
+. Hôm nay chương trình hỏng, tuần trước còn chạy, ở giữa có 100 commit. Thử từng cái thì lâu; thử cái ở giữa thì mỗi lần bỏ được một nửa, nên khoảng 7 lần là ra. Lịch sử có nhánh thì "ở giữa" là commit có số tổ tiên nằm trong diện nghi gần một nửa nhất. ||| The program is broken today, it worked last week, and there are 100 commits in between. Trying each one is slow; trying the middle one removes half of them each time, so about 7 tests are enough. With branches, "the middle" is the commit whose suspect ancestors come closest to half.
+o O(log n) lần thử ||| O(log n) tests
+! Cần chắc rằng lỗi đã xuất hiện thì còn mãi; lỗi lúc có lúc không sẽ dẫn tới commit sai. git bisect run chạy một tập lệnh kiểm thử thay bạn. Commit nhỏ, mỗi cái một việc, thì tìm ra là hiểu ngay lý do. ||| The bug must stay once it appears; a flaky bug leads to the wrong commit. git bisect run executes a test script for you. If commits are small and do one thing each, finding the commit explains the bug at once.
+BISECT(tốt, xấu) ||| BISECT(good, bad)
+    nghi ← TỔ-TIÊN(xấu) − TỔ-TIÊN(tốt) ||| suspects ← ANCESTORS(bad) − ANCESTORS(good)
+    while nghi còn hơn một commit ||| while more than one suspect remains
+        c ← commit chia nghi đều nhất ||| c ← the commit that splits suspects most evenly
+        if c hỏng: nghi ← nghi ∩ TỔ-TIÊN(c) ||| if c is bad: suspects ← suspects ∩ ANCESTORS(c)
+        else: nghi ← nghi − TỔ-TIÊN(c) ||| else: suspects ← suspects − ANCESTORS(c)
+    return commit còn lại ||| return the remaining commit
+# git_rac
+. Xoá nhánh hay reset --hard không xoá commit, chỉ bỏ cái tên trỏ tới nó. Git còn giữ reflog: danh sách những nơi HEAD từng đứng. Khi dọn kho, Git giữ mọi commit tới được từ một nhánh, thẻ hoặc reflog, phần còn lại mới bị xoá. Vì vậy commit vừa mất gần như luôn cứu được. ||| Deleting a branch or running reset --hard does not delete commits, it only removes the name pointing at them. Git also keeps the reflog: a list of places HEAD has been. When cleaning up, Git keeps every commit reachable from a branch, a tag or the reflog; only the rest is deleted. So a commit you just lost can almost always be rescued.
+o O(số commit và mũi tên) ||| O(commits and arrows)
+! Cứu bằng git reflog để tìm mã, rồi git branch cuu <mã>. Reflog chỉ có ở máy bạn và có hạn: mặc định 90 ngày, còn 30 ngày với commit không nhánh nào tới được. Những dòng chưa từng commit thì reflog không giữ. ||| Rescue with git reflog to find the hash, then git branch rescue <hash>. The reflog exists only on your machine and expires: 90 days by default, 30 for commits no branch can reach. Edits you never committed are not in it.
+DỌN(kho) ||| CLEAN(repository)
+    giữ ← ∅ ||| keep ← ∅
+    for mỗi c trong đỉnh các nhánh và trong reflog ||| for each c among branch tips and reflog entries
+        giữ ← giữ ∪ TỔ-TIÊN(c) ||| keep ← keep ∪ ANCESTORS(c)
+    xoá mọi commit không có trong giữ ||| delete every commit not in keep
+# git_day_len
+. git push chỉ dời nhánh trên máy chủ tới trước: đỉnh cũ của máy chủ phải là tổ tiên của đỉnh bạn gửi. Nếu ai đó đã đẩy commit mới, điều này sai và Git từ chối, vì nhận vào là làm mất commit của họ. Cách chữa thường là lấy về, trộn hoặc rebase rồi đẩy lại. ||| git push only moves the server's branch forward: the server's old tip must be an ancestor of the tip you send. If someone pushed new commits this fails, and Git refuses because accepting would lose their work. The usual cure is to fetch, merge or rebase, then push again.
+o O(số commit phải duyệt) ||| O(commits visited)
+! --force ghi đè bất kể có gì trên đó. --force-with-lease chỉ ghi đè khi máy chủ vẫn đúng như lần fetch gần nhất của bạn, nên an toàn hơn. Nhưng nếu công cụ soạn thảo tự fetch ngầm thì lần fetch đó cũng tính, và lớp bảo vệ này mất tác dụng. ||| --force overwrites whatever is there. --force-with-lease overwrites only if the server is still as you last fetched it, so it is safer. But if your editor fetches in the background, that fetch counts too, and the protection is lost.
+PUSH(máy chủ, của tôi, đã biết, kiểu) ||| PUSH(server, mine, known, mode)
+    if máy chủ ∈ TỔ-TIÊN(của tôi): return nhận ||| if server ∈ ANCESTORS(mine): return accept
+    if kiểu = --force: return nhận ||| if mode = --force: return accept
+    if kiểu = --force-with-lease and máy chủ = đã biết: return nhận ||| if mode = --force-with-lease and server = known: return accept
+    return từ chối ||| return reject
+# git_so_sanh
+. Biến bản cũ thành bản mới bằng cách bớt dòng và thêm dòng, sao cho ít thao tác nhất. Hình dung một lưới: đi ngang là bớt, đi dọc là thêm, đi chéo miễn phí khi hai dòng giống nhau. Thuật toán Myers thử với 0, 1, 2… thao tác, mỗi lần nhớ điểm xa nhất tới được trên từng đường chéo, và dừng khi chạm góc cuối. ||| Turn the old version into the new one by removing and adding lines, with as few operations as possible. Picture a grid: moving right removes, moving down adds, and diagonal moves are free when two lines match. Myers' algorithm tries 0, 1, 2… operations, remembering the farthest point reached on each diagonal, and stops at the far corner.
+o O((n + m) × d), với d là số dòng khác nhau ||| O((n + m) × d), where d is the number of differing lines
+! Hai tệp gần giống nhau thì rất nhanh vì d nhỏ. Có thể có nhiều cách sửa cùng ngắn nhất, nên các công cụ hiện khác nhau mà vẫn đúng. Git so theo dòng, vì vậy đổi thụt lề cả tệp trông như sửa hết; git diff -w bỏ qua khoảng trắng. ||| Nearly equal files are very fast because d is small. Several edits can be equally short, so tools may show different but correct results. Git compares by line, so re-indenting a file looks like changing all of it; git diff -w ignores whitespace.
+MYERS(a, b)
+    xa[1] ← 0 ||| far[1] ← 0
+    for d ← 0 to |a| + |b|
+        for k ← −d to d step 2
+            if thêm dòng đi xa hơn: x ← xa[k + 1] ||| if adding a line gets farther: x ← far[k + 1]
+            else: x ← xa[k − 1] + 1 ||| else: x ← far[k − 1] + 1
+            while a[x] = b[x − k]: x ← x + 1
+            xa[k] ← x ||| far[k] ← x
+            if x ≥ |a| and x − k ≥ |b|: return d
+# git_tron
+. Chỉ nhìn hai bản thì không biết ai đã sửa. Thêm bản gốc chung vào thì rõ: đoạn nào chỉ một bên khác gốc thì lấy bên đó, hai bên sửa giống nhau thì lấy một, còn hai bên sửa khác nhau thì máy không quyết được. Đó là xung đột, Git ghi cả hai bản vào tệp để bạn chọn. ||| Looking at two versions alone, you cannot tell who changed what. Adding their common base makes it clear: where only one side differs from the base, take that side; where both made the same change, take it once; where they differ, the machine cannot decide. That is a conflict, and Git writes both versions into the file for you to choose.
+o O(n × số dòng khác nhau) ||| O(n × differing lines)
+! Trộn không xung đột chưa chắc chạy đúng: một bên đổi tên hàm, bên kia gọi tên cũ ở tệp khác thì Git không biết, nên phải chạy kiểm thử sau khi trộn. Gỡ xung đột xong nhớ xoá cả ba dòng dấu <<<<<<<, =======, >>>>>>>. ||| A merge without conflicts may still be broken: if one side renames a function and the other calls the old name in another file, Git cannot know, so run the tests after merging. When you resolve a conflict, delete all three marker lines <<<<<<<, =======, >>>>>>>.
+TRỘN(gốc, ta, họ) ||| MERGE3(base, ours, theirs)
+    for mỗi đoạn nằm giữa các dòng cả ba bản đều có ||| for each chunk between lines all three share
+        if ta = gốc or ta = họ: lấy họ ||| if ours = base or ours = theirs: take theirs
+        else if họ = gốc: lấy ta ||| else if theirs = base: take ours
+        else: ghi cả hai, báo xung đột ||| else: write both, report a conflict
+        chép dòng chung kế tiếp ||| copy the next shared line
+# dk_lop
+. Ảnh Docker là nhiều lớp chỉ đọc chồng lên nhau, mỗi lệnh sửa tệp trong Dockerfile thêm một lớp. Nhìn từ trên xuống, tệp ở lớp trên che tệp cùng tên ở lớp dưới. Xoá tệp chỉ đặt một dấu che ở lớp mới, dữ liệu vẫn nằm trong lớp cũ và vẫn tính vào cỡ ảnh. Khi chạy, container thêm một lớp ghi được trên cùng. ||| A Docker image is a stack of read-only layers; each Dockerfile instruction that changes files adds one. Seen from the top, a file in an upper layer hides the file of the same name below. Deleting a file only puts a marker in the new layer: the data stays in the old layer and still counts towards the image size. A running container adds one writable layer on top.
+o Tìm một tệp: O(số lớp). Các ảnh chung lớp nền chỉ lưu một lần ||| Finding a file: O(layers). Images sharing base layers store them once
+! Tải rồi xoá phải nằm trong cùng một lệnh RUN thì ảnh mới nhỏ. Mật khẩu chép vào ở một lớp rồi xoá ở lớp sau vẫn lấy ra được, nên hãy dùng RUN --mount=type=secret. Ghi dữ liệu nhiều thì dùng volume, vì lần đầu sửa một tệp lớn ở lớp dưới phải chép cả tệp lên. ||| Download and delete in the same RUN instruction, or the image will not shrink. A password copied in one layer and deleted in the next can still be extracted, so use RUN --mount=type=secret. Use a volume for heavy writes: the first change to a large file from a lower layer copies the whole file up.
+CHỒNG-LỚP(các lớp) ||| STACK(layers)
+    thấy ← ∅, cỡ ← 0 ||| visible ← ∅, size ← 0
+    for mỗi lớp, từ dưới lên ||| for each layer, bottom to top
+        for mỗi thay đổi của lớp ||| for each change in the layer
+            if là dấu xoá: bỏ tệp khỏi thấy ||| if it is a deletion marker: remove the file from visible
+            else: thấy[tệp] ← nội dung, cỡ ← cỡ + độ lớn của tệp ||| else: visible[file] ← contents, size ← size + file size
+    return thấy, cỡ ||| return visible, size
+# dk_bo_dem
+. Docker nhớ kết quả của từng lệnh. Lần dựng sau, lệnh nào không đổi và mọi lệnh trước nó cũng không đổi thì lấy lại kết quả cũ. Nhưng chỉ cần một lệnh hỏng bộ đệm là mọi lệnh sau phải chạy lại. Vì thế việc chậm và ít đổi, như cài thư viện, đặt trước; mã nguồn sửa hằng ngày đặt sau cùng. ||| Docker remembers the result of every instruction. On the next build, an instruction is reused if it and everything before it are unchanged. One miss forces every later instruction to run again. So put slow, rarely changing work such as installing libraries first, and the source code you edit daily last.
+o Thời gian dựng lại = tổng thời gian từ lệnh hỏng đầu tiên trở đi ||| Rebuild time = total time from the first miss onwards
+! Lệnh RUN chỉ được so bằng chữ: RUN apt-get update không tự chạy lại dù kho gói đã đổi, nên hãy viết update và install trong cùng một RUN. COPY so nội dung tệp chứ không so ngày sửa. Muốn bỏ bộ đệm hoàn toàn: docker build --no-cache. ||| RUN is compared only as text: RUN apt-get update is not rerun even when the package index has changed, so put update and install in one RUN. COPY compares file contents, not modification times. To ignore the cache completely: docker build --no-cache.
+DỰNG(các lệnh, tệp vừa sửa) ||| BUILD(instructions, edited files)
+    hỏng ← false ||| missed ← false
+    for mỗi lệnh, từ trên xuống ||| for each instruction, top to bottom
+        if lệnh chép một tệp vừa sửa: hỏng ← true ||| if it copies an edited file: missed ← true
+        if hỏng: chạy lại lệnh ||| if missed: run the instruction again
+        else: lấy lớp cũ từ bộ đệm ||| else: take the old layer from the cache
+# dk_nhieu_tang
+. Để biên dịch cần trình biên dịch nặng hàng trăm MB, nhưng để chạy chỉ cần tệp kết quả. Dockerfile nhiều tầng có nhiều dòng FROM: tầng đầu biên dịch, tầng cuối bắt đầu từ ảnh nhỏ rồi COPY --from lấy đúng tệp cần. Chỉ tầng cuối thành ảnh, các tầng khác bị bỏ lại. ||| Compiling needs a toolchain of hundreds of MB, but running needs only the result. A multi-stage Dockerfile has several FROM lines: the first stage compiles, the last starts from a small image and uses COPY --from to take just the files it needs. Only the last stage becomes the image; the others are left behind.
+o Thứ tự dựng: duyệt sâu trên đồ thị phụ thuộc giữa các tầng ||| Build order: depth-first search over the stage dependencies
+! Ảnh nhỏ thì tải nhanh và ít thứ để bị khai thác. BuildKit bỏ qua tầng mà tầng đích không cần, nên tầng kiểm thử sẽ không tự chạy; muốn chạy phải ghi --target. Alpine dùng musl thay cho glibc, chương trình biên dịch trên Debian có thể không chạy được ở đó. ||| Small images download faster and give attackers less to use. BuildKit skips stages the target does not need, so a test stage does not run by itself; ask for it with --target. Alpine uses musl instead of glibc, so a program compiled on Debian may not run there.
+DỰNG-TẦNG(tầng) ||| BUILD-STAGE(stage)
+    if tầng đã dựng or là ảnh có sẵn: return ||| if stage is built or is an existing image: return
+    DỰNG-TẦNG(tầng ở dòng FROM) ||| BUILD-STAGE(the stage in FROM)
+    for mỗi tầng trong các dòng COPY --from ||| for each stage in the COPY --from lines
+        DỰNG-TẦNG(tầng đó) ||| BUILD-STAGE(that stage)
+    chạy các lệnh của tầng ||| run the instructions of the stage
+
+DỰNG-TẦNG(tầng đích) ||| BUILD-STAGE(target)
+# dk_bo_qua
+. Khi dựng ảnh, trình dựng nhận các tệp trong thư mục của bạn. Tệp .dockerignore liệt kê những gì không gửi: .git, thư mục tạm, tệp .env chứa mật khẩu. Mỗi dòng là một mẫu, dòng bắt đầu bằng ! là ngoại lệ được giữ lại, và nếu nhiều dòng cùng khớp thì dòng cuối cùng quyết định. ||| When building, the builder receives the files of your directory. .dockerignore lists what not to send: .git, temporary directories, the .env file with your passwords. Each line is a pattern, a line starting with ! is an exception to keep, and if several lines match, the last one decides.
+o O(số tệp × số mẫu) ||| O(files × patterns)
+! Khác với .gitignore: mẫu .env chỉ khớp ở thư mục gốc, muốn khớp mọi cấp phải viết **/.env. Quên .dockerignore thì COPY . . có thể chép cả mật khẩu lẫn lịch sử Git vào ảnh, rồi ai tải ảnh cũng đọc được. ||| Unlike .gitignore, the pattern .env matches only at the root; write **/.env to match at every level. Without .dockerignore, COPY . . can copy your passwords and Git history into the image, where anyone who pulls it can read them.
+BỎ-QUA(các mẫu, đường dẫn) ||| IGNORED(patterns, path)
+    bỏ ← false ||| ignored ← false
+    for mỗi mẫu, từ trên xuống ||| for each pattern, top to bottom
+        if mẫu khớp đường dẫn hoặc một thư mục cha của nó ||| if the pattern matches the path or one of its parents
+            bỏ ← mẫu không bắt đầu bằng ! ||| ignored ← the pattern does not start with !
+    return bỏ ||| return ignored
+# dk_mang
+. Mỗi container có mạng riêng. Hai container nói chuyện được khi cùng nằm trên một mạng, và trên mạng do bạn tạo thì gọi nhau bằng tên nhờ DNS có sẵn. Máy bên ngoài chỉ vào được qua cổng đã publish: -p 8080:80 nghĩa là cổng 8080 của máy chủ dẫn vào cổng 80 của container. ||| Each container has its own network stack. Two containers can talk when they share a network, and on a network you created they can use each other's names through the built-in DNS. The outside world gets in only through published ports: -p 8080:80 sends port 8080 of the host to port 80 of the container.
+o O(1) cho mỗi lời gọi ||| O(1) per call
+! Mạng bridge mặc định không có DNS theo tên, nên hãy tự tạo mạng (Compose làm sẵn việc này). Trong container, localhost là chính container đó, không phải máy chủ. -p 5432:5432 mở cổng cho mọi máy trong mạng và có thể vượt qua tường lửa ufw; chỉ dùng trên máy mình thì viết -p 127.0.0.1:5432:5432. ||| The default bridge has no DNS by name, so create your own network (Compose does this for you). Inside a container localhost is that container, not the host. -p 5432:5432 opens the port to every machine on the network and can bypass a ufw firewall; for local use write -p 127.0.0.1:5432:5432.
+GỌI(từ, tới, cổng) ||| CALL(from, to, port)
+    if từ là máy chủ ||| if from is the host
+        return cổng đã publish vào một cổng đang nghe ||| return port is published to a listening port
+    chung ← mạng của từ ∩ mạng của tới ||| shared ← networks of from ∩ networks of to
+    if chung rỗng: return không ||| if shared is empty: return no
+    if chung chỉ có bridge mặc định: return không có DNS ||| if shared is only the default bridge: return no DNS
+    return tới đang nghe ở cổng ||| return to is listening on port
+# dk_compose
+. Compose mô tả cả nhóm container trong một tệp rồi bật tất cả bằng một lệnh. depends_on cho biết ai chờ ai. Nhưng container đã chạy chưa có nghĩa là chương trình bên trong sẵn sàng: cơ sở dữ liệu cần vài giây để mở. Muốn chờ đúng, viết healthcheck và đặt condition: service_healthy. ||| Compose describes a group of containers in one file and starts them all with one command. depends_on says who waits for whom. But a running container does not mean the program inside is ready: a database takes a few seconds to open. To wait properly, write a healthcheck and set condition: service_healthy.
+o O(số dịch vụ + số phụ thuộc), chính là sắp xếp tô-pô ||| O(services + dependencies), which is a topological sort
+! Viết depends_on dạng danh sách ngắn là service_started: chỉ chờ container chạy. Dù có healthcheck, chương trình vẫn nên biết thử kết nối lại, vì cơ sở dữ liệu có thể khởi động lại bất cứ lúc nào. ||| The short list form of depends_on means service_started: it waits only for the container to run. Even with a healthcheck, the program should retry its connections, because the database may restart at any time.
+LÊN-SÓNG(các dịch vụ) ||| START(services)
+    while còn dịch vụ chưa chạy ||| while some service has not started
+        chọn dịch vụ mà mọi thứ nó cần đã chạy ||| pick a service whose needs have all started
+        if không có: báo phụ thuộc vòng tròn ||| if there is none: report a circular dependency
+        chờ ← max theo từng phụ thuộc ||| wait ← max over its dependencies
+            service_healthy: lúc phụ thuộc khoẻ ||| service_healthy: when the dependency is healthy
+            service_started: lúc phụ thuộc chạy ||| service_started: when the dependency has started
+        chạy dịch vụ ở thời điểm chờ ||| start the service at time wait
+# dk_gioi_han
+. Container là tiến trình bình thường, được nhân Linux nhốt bằng namespace và đếm tài nguyên bằng cgroup. --cpus=0.5 nghĩa là trong mỗi 100 ms chỉ được chạy 50 ms, hết phần thì đứng chờ. Bộ nhớ không chia theo thời gian được: vượt --memory là bị tắt. Dữ liệu ghi trong container mất khi xoá nó, còn volume thì ở lại. ||| A container is an ordinary process, isolated by Linux namespaces and metered by cgroups. --cpus=0.5 means at most 50 ms of running in every 100 ms, then it must wait. Memory cannot be shared over time: going over --memory gets the process killed. Data written inside a container is lost when it is removed, while a volume stays.
+o O(việc cần làm / hạn mức) chu kỳ ||| O(work / quota) periods
+! Dịch vụ chậm từng nhịp mà CPU trông vẫn rảnh thường là do bị chặn hạn mức; xem số nr_throttled trong cpu.stat. Mã thoát 137 thường là bị tắt vì hết bộ nhớ. Bài tính cho chương trình một luồng; nhiều luồng thì tiêu hết hạn mức nhanh hơn. ||| A service that stalls in bursts while the CPU looks idle is usually being throttled; check nr_throttled in cpu.stat. Exit code 137 often means it was killed for using too much memory. The lesson models a single-threaded program; more threads burn the quota faster.
+BÓP-CPU(cần, hạn mức, chu kỳ) ||| THROTTLE(needed, quota, period)
+    lúc ← 0 ||| time ← 0
+    while cần > hạn mức ||| while needed > quota
+        cần ← cần − hạn mức ||| needed ← needed − quota
+        lúc ← lúc + chu kỳ      // hết phần, chờ chu kỳ sau ||| time ← time + period      // quota used, wait for the next period
+    return lúc + cần ||| return time + needed
+# hdh_fork
+. fork tạo một tiến trình con giống hệt cha: cùng bộ nhớ (chép ra), cùng chỗ đang chạy. Sau lời gọi, cả hai cùng đi tiếp dòng kế; con nhận kết quả 0, cha nhận số hiệu của con. Vì mọi tiến trình đang có đều gặp lệnh fork tiếp theo, số tiến trình nhân đôi sau mỗi lần. ||| fork creates a child process identical to its parent: the same memory (copied) and the same position in the program. After the call both continue at the next line; the child gets 0 and the parent gets the child's id. Since every existing process reaches the next fork, the number of processes doubles each time.
+o n lần fork liên tiếp tạo 2ⁿ tiến trình ||| n forks in a row create 2ⁿ processes
+! Thứ tự in ra giữa cha và con không cố định, do bộ lập lịch quyết định; bài này chỉ đếm số lần in. Cha phải gọi wait, nếu không con chạy xong thành tiến trình zombie. Bộ nhớ chỉ thật sự được chép khi một bên ghi vào (copy-on-write). ||| The order in which parent and child print is not fixed, the scheduler decides; this lesson only counts the prints. The parent must call wait, or a finished child becomes a zombie. Memory is really copied only when one side writes to it (copy-on-write).
+CHẠY(chương trình) ||| RUN(program)
+    tiến trình ← {1} ||| processes ← {1}
+    for mỗi dòng của chương trình ||| for each line of the program
+        if dòng là fork ||| if the line is fork
+            for mỗi p đang có trong tiến trình ||| for each p already in processes
+                thêm một tiến trình mới, cha là p ||| add a new process whose parent is p
+        else
+            mỗi tiến trình in chữ của dòng đó ||| every process prints the text of the line
+# hdh_lap_lich
+. Một CPU, nhiều việc. FCFS chạy theo thứ tự tới nên một việc dài chặn mọi việc ngắn. SJF chọn việc ngắn nhất, nhưng đã chạy là chạy tới xong. STCF cho phép ngắt giữa chừng khi có việc còn ít hơn. RR chia đều từng lát thời gian: ai cũng được phản hồi sớm, đổi lại mọi việc xong muộn hơn. ||| One CPU, many jobs. FCFS runs them in arrival order, so one long job blocks the short ones. SJF picks the shortest job but never interrupts it. STCF may interrupt when a job with less work left appears. RR gives everyone small time slices: every job gets a quick response, but jobs finish later.
+o Mỗi lần chọn việc: O(n) hoặc O(log n) với đống ||| Choosing a job: O(n), or O(log n) with a heap
+! Thời gian hoàn thành và thời gian phản hồi kéo ngược nhau, không cách nào tốt nhất cho cả hai. SJF và STCF cần biết trước việc dài bao nhiêu, điều hệ điều hành thật không có. Lát thời gian quá nhỏ thì tốn công chuyển qua lại giữa các việc. ||| Turnaround and response time pull in opposite directions; no policy is best at both. SJF and STCF need to know job lengths in advance, which a real system does not. Slices that are too small waste time switching between jobs.
+LẬP-LỊCH(cách) ||| SCHEDULE(policy)
+    while còn việc ||| while jobs remain
+        đưa các việc đã tới vào hàng chờ ||| put arrived jobs in the queue
+        if cách là SJF or STCF: chọn việc còn ít thời gian nhất ||| if policy is SJF or STCF: pick the job with the least time left
+        else: chọn việc đứng đầu hàng ||| else: pick the job at the front
+        if cách là RR: chạy tối đa một lát ||| if policy is RR: run at most one slice
+        else if cách là STCF: chạy tới khi xong hoặc có việc mới tới ||| else if policy is STCF: run until done or a new job arrives
+        else: chạy tới khi xong ||| else: run until done
+        if chưa xong: đưa việc về cuối hàng ||| if not done: put the job at the back
+# hdh_mlfq
+. Không biết trước việc nào ngắn thì học từ quá khứ. Việc mới vào hàng ưu tiên cao nhất. Dùng hết phần thời gian ở mức đó thì bị hạ một mức. Việc ngắn xong trước khi bị hạ, việc dài chìm dần xuống dưới. Nhờ vậy gần được như STCF mà không cần biết trước độ dài. ||| If you cannot know which jobs are short, learn from the past. A new job starts in the highest queue. Once it uses up its allotment at that level, it drops one level. Short jobs finish before they drop, long ones sink. The result comes close to STCF without knowing job lengths.
+o O(số mức) cho mỗi lần chọn ||| O(levels) per choice
+! Việc dài có thể bị bỏ đói khi việc ngắn tới liên tục, nên cứ một khoảng thời gian lại đưa tất cả lên mức cao nhất. Phải cộng dồn thời gian đã dùng ở mỗi mức, nếu không chương trình ranh ma nhả CPU ngay trước khi hết phần sẽ được ưu tiên mãi. ||| Long jobs can starve when short ones keep coming, so boost everyone to the top level from time to time. Add up the time used at each level, or a sly program that yields just before its allotment ends would keep top priority forever.
+MLFQ
+    việc mới vào mức 0 ||| a new job enters level 0
+    while còn việc ||| while jobs remain
+        if tới kỳ nâng: đưa mọi việc lên mức 0 ||| if it is boost time: move every job to level 0
+        chạy một nhịp việc đầu hàng ở mức cao nhất không rỗng ||| run one tick of the first job in the highest non-empty level
+        if việc đã dùng hết phần ở mức này ||| if the job used up its allotment at this level
+            hạ nó một mức, xếp cuối hàng ||| drop it one level, at the back of the queue
+# hdh_eevdf
+. Từ Linux 6.6, bộ lập lịch mặc định là EEVDF. Mỗi việc có trọng số (phần CPU được hưởng) và lát cắt (mỗi lần muốn chạy bao lâu). Nhân Linux ghi thời gian ảo mỗi việc đã dùng. Việc nào chưa nhận quá phần của mình thì đủ điều kiện, và trong số đó, việc có hạn ảo sớm nhất được chạy. ||| Since Linux 6.6 the default scheduler is EEVDF. Each job has a weight (its share of the CPU) and a slice (how long it wants to run at a time). The kernel records the virtual time each job has used. A job that has not received more than its share is eligible, and among those the one with the earliest virtual deadline runs.
+o O(log n) mỗi lần chọn, nhờ cây đỏ đen ||| O(log n) per choice, thanks to a red-black tree
+! Lát cắt không làm bạn được nhiều CPU hơn, nó chỉ đổi độ trễ: lát ngắn thì hạn sớm nên được gọi sớm và thường xuyên. Trọng số lấy từ giá trị nice. Bài bỏ qua việc ngủ và thức dậy, cũng như nhiều nhân CPU. ||| The slice does not give you more CPU, it only changes latency: a short slice means an early deadline, so the job runs sooner and more often. The weight comes from the nice value. This lesson ignores sleeping and waking, and multiple cores.
+CHỌN(các việc) ||| PICK(jobs)
+    V ← trung bình thời gian ảo, theo trọng số ||| V ← weighted average of virtual times
+    đủ ← các việc có thời gian ảo ≤ V ||| eligible ← jobs with virtual time ≤ V
+    t ← việc có hạn ảo sớm nhất trong đủ ||| t ← the eligible job with the earliest virtual deadline
+    chạy t một nhịp, thời gian ảo của t tăng 1 / trọng số ||| run t for one tick; its virtual time grows by 1 / weight
+    if t đã chạy hết lát cắt ||| if t has used up its slice
+        hạn ảo của t ← thời gian ảo của t + lát cắt / trọng số ||| deadline of t ← virtual time of t + slice / weight
+# hdh_bang_trang
+. Mỗi chương trình thấy một không gian địa chỉ riêng, phần cứng dịch từng trang 4 KB sang khung nhớ thật. Bảng một cấp cho 32 bit cần 4 MB mỗi tiến trình, dù phần lớn trống. Bảng hai cấp chia số trang làm đôi: 10 bit đầu chọn bảng con, 10 bit sau chọn dòng. Vùng không dùng thì khỏi tạo bảng con. ||| Each program sees its own address space, and the hardware translates every 4 KB page to a real memory frame. A single-level table for 32 bits needs 4 MB per process, though most of it is empty. A two-level table splits the page number: the first 10 bits choose a sub-table, the next 10 choose the entry. Unused regions need no sub-table.
+o Mỗi lần dịch đọc bộ nhớ 2 lần nếu TLB không có sẵn ||| Each translation reads memory twice when the TLB misses
+! Đổi chỗ lấy tốc độ: thêm cấp thì ít tốn bộ nhớ nhưng dịch chậm hơn, nên bộ đệm TLB rất quan trọng. Máy 64 bit dùng 4 hoặc 5 cấp theo đúng cách này. Lỗi trang chưa chắc là lỗi chương trình: có thể trang đang nằm trên đĩa và hệ điều hành sẽ nạp về. ||| It trades space for time: more levels save memory but slow translation, so the TLB matters a lot. 64-bit machines use 4 or 5 levels in the same way. A page fault is not always a program bug: the page may be on disk and the operating system will load it.
+DỊCH(địa chỉ) ||| TRANSLATE(address)
+    lệch ← 12 bit cuối ||| offset ← low 12 bits
+    i2 ← 10 bit kế tiếp ||| i2 ← next 10 bits
+    i1 ← 10 bit đầu ||| i1 ← top 10 bits
+    bảng con ← bảng cấp 1[i1] ||| sub-table ← level 1 table[i1]
+    if không có bảng con: lỗi trang ||| if there is no sub-table: page fault
+    khung ← bảng con[i2] ||| frame ← sub-table[i2]
+    if không có khung: lỗi trang ||| if there is no frame: page fault
+    return khung × 4096 + lệch ||| return frame × 4096 + offset
+# hdh_thay_trang
+. Bộ nhớ đầy mà cần nạp trang mới thì phải bỏ một trang. Tốt nhất là bỏ trang lâu nhất nữa mới dùng, nhưng không ai biết tương lai, nên LRU dựa vào quá khứ. Ghi lại thứ tự mỗi lần đọc bộ nhớ thì quá đắt, vì vậy máy thật dùng đồng hồ: mỗi trang có một bit "vừa dùng", kim quay vòng, gặp bit 1 thì xoá bit và tha, gặp bit 0 thì bỏ. ||| When memory is full and a new page is needed, one page must go. The best victim is the page used furthest in the future, but nobody knows the future, so LRU relies on the past. Recording the order of every memory access is too costly, so real machines use a clock: each page has a "recently used" bit, a hand goes round, clears a 1 and spares the page, and evicts at a 0.
+o Đồng hồ: O(1) trung bình mỗi lần thay ||| Clock: O(1) on average per replacement
+! Thêm bộ nhớ mà FIFO lại lỗi nhiều hơn là nghịch lý Belady; LRU và OPT không bao giờ bị. Dãy trang mặc định là ví dụ kinh điển: 3 khung lỗi 9 lần, 4 khung lỗi 10 lần. ||| With FIFO, more memory can cause more faults: that is Belady's anomaly; LRU and OPT never suffer from it. The default page sequence is the classic example: 9 faults with 3 frames, 10 with 4.
+ĐỒNG-HỒ(trang) ||| CLOCK(page)
+    if trang đang ở trong bộ nhớ ||| if page is in memory
+        bit[trang] ← 1, return trúng ||| bit[page] ← 1, return hit
+    while bit[trang dưới kim] = 1 ||| while bit[page under the hand] = 1
+        bit[trang dưới kim] ← 0 ||| bit[page under the hand] ← 0
+        kim ← kim + 1 (quay vòng) ||| hand ← hand + 1 (wrapping round)
+    thay trang dưới kim bằng trang mới, bit ← 1 ||| replace the page under the hand with page, bit ← 1
+    kim ← kim + 1 (quay vòng) ||| hand ← hand + 1 (wrapping round)
+# hdh_cap_phat
+. malloc giữ danh sách các vùng trống. Khi xin, first fit lấy vùng đầu tiên đủ lớn, best fit lấy vùng vừa khít nhất, worst fit lấy vùng lớn nhất; phần dư trả lại danh sách. Khi trả, vùng trống liền nhau được gộp, nếu không bộ nhớ vỡ vụn: tổng còn đủ mà không mảnh nào đủ lớn. ||| malloc keeps a list of free regions. For a request, first fit takes the first region that is large enough, best fit the tightest one, worst fit the largest; the leftover goes back to the list. On free, adjacent regions are merged, or memory breaks into crumbs: enough in total, but no single piece large enough.
+o O(số vùng trống) cho mỗi lần xin ||| O(free regions) per request
+! Best fit để lại nhiều mẩu nhỏ khó dùng, worst fit phá mất vùng lớn; không cách nào thắng trong mọi trường hợp. Trả bộ nhớ hai lần hoặc dùng sau khi trả làm hỏng chính danh sách này, nên mới thành lỗ hổng bảo mật. malloc thật chia sẵn theo cỡ để khỏi tìm. ||| Best fit leaves many crumbs that are hard to use, worst fit breaks up the large regions; neither wins every time. Freeing twice or using memory after freeing it corrupts this very list, which is why those bugs become security holes. Real allocators keep lists per size to avoid searching.
+XIN(cỡ, cách) ||| ALLOCATE(size, policy)
+    vừa ← các vùng trống có cỡ đủ lớn ||| fits ← free regions that are large enough
+    if vừa rỗng: return NULL ||| if fits is empty: return NULL
+    v ← vùng đầu tiên, nhỏ nhất hoặc lớn nhất trong vừa, tuỳ cách ||| v ← the first, smallest or largest of fits, by policy
+    cắt cỡ byte ở đầu v, phần dư ở lại danh sách ||| cut size bytes from the start of v, keep the rest in the list
+    return đầu của v ||| return start of v
+
+TRẢ(vùng) ||| FREE(region)
+    thêm vùng vào danh sách, theo địa chỉ ||| add region to the list, by address
+    gộp nó với vùng trống liền trước và liền sau ||| merge it with the free regions just before and after
+# hdh_tranh_chap
+. Câu lệnh dem = dem + 1 thật ra là ba bước: đọc vào thanh ghi, cộng, ghi lại. Nếu hai luồng cùng đọc giá trị cũ rồi mới ghi, một lần cộng biến mất. Khoá gói ba bước lại thành một khối: luồng nào giữ khoá thì làm xong cả ba, luồng kia phải chờ. ||| The statement dem = dem + 1 is really three steps: load into a register, add, store. If two threads both load the old value before storing, one addition disappears. A lock makes the three steps one unit: the thread holding it finishes all three while the other waits.
+o Hai luồng ba bước có 20 cách xen kẽ, chỉ 2 cách ra đúng ||| Two threads with three steps have 20 interleavings; only 2 are correct
+! Lỗi kiểu này lúc có lúc không, thử nghìn lần không thấy vẫn chưa chắc đúng. Mọi nơi đụng tới biến chung đều phải dùng cùng một khoá, kể cả chỗ chỉ đọc. Với phép cộng đơn giản, biến atomic của C hoặc C++ gọn và nhanh hơn. ||| Such bugs come and go; a thousand clean runs prove nothing. Every place that touches the shared variable must use the same lock, even where it only reads. For a simple addition, an atomic variable in C or C++ is shorter and faster.
+MỖI-LUỒNG ||| EACH-THREAD
+    lock(khoá) ||| lock(mutex)
+    r ← dem
+    r ← r + 1
+    dem ← r
+    unlock(khoá) ||| unlock(mutex)
+# hdh_semaphore
+. Semaphore là một con số không âm với hai việc: wait trừ 1 và ngủ nếu đang là 0, post cộng 1 và đánh thức một luồng. Với bộ đệm có giới hạn, dùng hai con số: số ô trống và số ô có hàng. Người đặt hàng chờ ô trống, người lấy hàng chờ có hàng, và mỗi bên báo cho bên kia khi làm xong. ||| A semaphore is a non-negative number with two operations: wait subtracts 1 and sleeps if it is 0, post adds 1 and wakes a thread. For a bounded buffer use two of them: empty slots and full slots. The producer waits for an empty slot, the consumer waits for a full one, and each signals the other when done.
+o O(1) cho mỗi lần wait và post ||| O(1) per wait and post
+! Bộ đệm vẫn cần thêm một khoá khi có nhiều luồng cùng đụng vào. Phải wait semaphore trước rồi mới lấy khoá; làm ngược lại thì luồng ngủ trong lúc giữ khoá và cả hai bên chờ nhau mãi mãi. ||| The buffer itself still needs a lock when several threads touch it. Wait on the semaphore first, then take the lock; the other way round, a thread sleeps while holding the lock and both sides wait forever.
+con_cho ← số ô, co_hang ← 0 ||| con_cho ← slots, co_hang ← 0
+
+ĐẶT-HÀNG(x) ||| PRODUCE(x)
+    wait(con_cho)
+    lock; bộ đệm ← bộ đệm + [x]; unlock ||| lock; buffer ← buffer + [x]; unlock
+    post(co_hang)
+
+LẤY-HÀNG ||| CONSUME
+    wait(co_hang)
+    lock; x ← lấy phần tử đầu bộ đệm; unlock ||| lock; x ← take the first item of buffer; unlock
+    post(con_cho)
+# hdh_be_tac
+. Bế tắc là khi các tiến trình chờ nhau thành vòng: ai cũng giữ một thứ và đòi thêm thứ người khác đang giữ. Thuật toán chủ ngân hàng hỏi trước khi cho mượn: có thứ tự nào để mọi người lần lượt xin đủ, làm xong rồi trả hết không? Có thì trạng thái an toàn, không có thì đừng cấp. ||| Deadlock means processes wait for each other in a circle: each holds something and wants something another holds. The banker's algorithm asks before lending: is there an order in which everyone can get what they need, finish and return it all? If so the state is safe; if not, do not grant the request.
+o O(n² × số loại tài nguyên) ||| O(n² × resource types)
+! Không an toàn chưa phải là đã bế tắc, chỉ là có thể. Chương trình thật ít dùng cách này vì phải biết trước nhu cầu tối đa; cách hay dùng là mọi nơi luôn lấy khoá theo cùng một thứ tự, khi đó không thể thành vòng. ||| Unsafe does not mean deadlocked, only that it could happen. Real programs rarely use this method because it needs the maximum demand in advance; the usual cure is to take locks in the same order everywhere, so no circle can form.
+AN-TOÀN(còn, giữ, cần thêm) ||| SAFE(free, held, needed)
+    repeat
+        tìm tiến trình t chưa xong có cần thêm[t] ≤ còn ||| find an unfinished process t with needed[t] ≤ free
+        if không có: return không an toàn ||| if there is none: return unsafe
+        còn ← còn + giữ[t]      // t làm xong và trả hết ||| free ← free + held[t]      // t finishes and returns everything
+        đánh dấu t đã xong ||| mark t as finished
+    until mọi tiến trình đã xong ||| until every process is finished
+    return an toàn ||| return safe
+# hdh_dia
+. Với đĩa quay, dời đầu đọc tốn hàng mili giây nên thứ tự phục vụ rất quan trọng. SSTF chọn rãnh gần nhất, nhanh nhưng yêu cầu ở xa có thể chờ mãi. SCAN đi như thang máy: quét một chiều tới cuối rồi quay lại. C-SCAN quét một chiều, về đầu rồi quét tiếp, nên thời gian chờ đều hơn. ||| On a spinning disk, moving the head takes milliseconds, so the order of service matters. SSTF picks the nearest track: fast, but far requests may wait forever. SCAN moves like an elevator: sweep one way to the end, then back. C-SCAN sweeps one way, returns to the start and sweeps again, so waiting times are more even.
+o O(n log n) để sắp các yêu cầu ||| O(n log n) to sort the requests
+! Bài tính cả quãng đi tới mép đĩa như nhiều giáo trình; bản LOOK quay đầu ngay ở yêu cầu cuối nên ngắn hơn. Ổ SSD không có đầu đọc nên Linux thường không sắp lại yêu cầu cho ổ NVMe. ||| Like many textbooks, this lesson counts the trip to the edge of the disk; the LOOK variant turns back at the last request and is shorter. SSDs have no head, so Linux usually does not reorder requests for NVMe drives.
+SCAN(yêu cầu, đầu) ||| SCAN(requests, head)
+    trên ← các rãnh ≥ đầu, tăng dần ||| above ← tracks ≥ head, ascending
+    dưới ← các rãnh < đầu, giảm dần ||| below ← tracks < head, descending
+    đi hết trên ||| visit all of above
+    if dưới không rỗng ||| if below is not empty
+        đi tới mép đĩa rồi quay lại ||| go to the edge of the disk, then turn back
+        đi hết dưới ||| visit all of below
+# hdh_inode
+. Mỗi tệp có một inode ghi quyền, cỡ và chỗ nằm của các khối dữ liệu; tên tệp thì nằm ở thư mục. Mở /home/an/bai.txt nghĩa là đọc lần lượt inode rồi nội dung của /, /home, /home/an, và cuối cùng inode của tệp. Khối đầu tệp có con trỏ trực tiếp, khối ở xa phải đi qua một, hai hoặc ba tầng con trỏ. ||| Every file has an inode with its permissions, size and the places of its data blocks; the file name lives in the directory. Opening /home/an/bai.txt means reading the inode and then the contents of /, /home and /home/an, and finally the inode of the file. The first blocks have direct pointers; distant blocks go through one, two or three levels of pointers.
+o Mở tệp: 2 lần đọc cho mỗi thư mục, thêm 1 cho tệp ||| Opening a file: 2 reads per directory, plus 1 for the file
+! Phần lớn tệp nhỏ nên con trỏ trực tiếp là đủ. Liên kết cứng là hai tên trỏ tới cùng inode, vì vậy rm chỉ bớt một tên. Lần mở thứ hai gần như không đọc đĩa vì đã có bộ đệm. Bài tính với khối 4 KB và con trỏ 4 byte; ext4 thật dùng extent thay cho con trỏ từng khối. ||| Most files are small, so direct pointers are enough. A hard link is two names for the same inode, which is why rm only removes one name. Opening again hardly touches the disk, thanks to the cache. The lesson uses 4 KB blocks and 4-byte pointers; real ext4 uses extents instead of one pointer per block.
+MỞ(đường dẫn) ||| OPEN(path)
+    đọc inode của / ||| read the inode of /
+    for mỗi phần của đường dẫn ||| for each part of the path
+        đọc nội dung thư mục hiện tại, tìm số inode của phần đó ||| read the current directory, find the inode number of that part
+        đọc inode đó ||| read that inode
+
+KHỐI(i) ||| BLOCK(i)
+    if i < 12: dùng con trỏ trực tiếp ||| if i < 12: use a direct pointer
+    else if i < 12 + 1024: đọc thêm 1 khối con trỏ ||| else if i < 12 + 1024: read 1 more pointer block
+    else if i < 12 + 1024 + 1024²: đọc thêm 2 khối con trỏ ||| else if i < 12 + 1024 + 1024²: read 2 more pointer blocks
+    else: đọc thêm 3 khối con trỏ ||| else: read 3 more pointer blocks

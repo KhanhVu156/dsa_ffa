@@ -258,6 +258,18 @@ SACH = {
         "PH": ("Computer Organization and Design", "David A. Patterson, John L. Hennessy", "Bản 4"),
         "PP": ("Introduction to Computing Systems", "Yale N. Patt, Sanjay J. Patel", "Bản 2"),
     },
+    "Cơ sở dữ liệu, Git, Docker, hệ điều hành": {
+        "PG": ("PostgreSQL 19 Documentation", "PostgreSQL Global Development Group", ""),
+        "SQ": ("SQLite Documentation", "SQLite", ""),
+        "UL": ("Use The Index, Luke", "Markus Winand", ""),
+        "GD": ("gitdatamodel: Git's core data model", "Git", ""),
+        "GM": ("Git Reference", "Git", ""),
+        "PO": ("Pro Git", "Scott Chacon, Ben Straub", "Bản 2"),
+        "DK": ("Docker Docs", "Docker", ""),
+        "OI": ("OCI Image Format Specification", "Open Container Initiative", ""),
+        "OS": ("Operating Systems: Three Easy Pieces 1.10", "Remzi H. Arpaci-Dusseau, Andrea C. Arpaci-Dusseau", ""),
+        "LK": ("The Linux Kernel documentation", "kernel.org", ""),
+    },
     "Linux và bảo mật": {
         "LB": ("Linux Bible", "Christopher Negus", "Bản 11"),
         "BH": ("Black Hat Python", "Justin Seitz, Tim Arnold", "Bản 2"),
@@ -281,10 +293,13 @@ SACH = {
     },
 }
 
-# các chuẩn đọc miễn phí trên mạng
+# sách và chuẩn đọc miễn phí trên mạng
 DOC_TAI = {
     "OW": "https://top10.owasp.org/2025/", "OA": "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/",
     "NI": "https://pages.nist.gov/800-63-4/sp800-63b.html", "RF": "https://www.rfc-editor.org/rfc/rfc9700.html", "NQ": "https://csrc.nist.gov/pubs/ir/8547/final",
+    "PG": "https://www.postgresql.org/docs/19/", "SQ": "https://www.sqlite.org/docs.html", "UL": "https://use-the-index-luke.com/",
+    "GD": "https://git-scm.com/docs/gitdatamodel", "GM": "https://git-scm.com/docs", "PO": "https://git-scm.com/book/en/v2",
+    "DK": "https://docs.docker.com/", "OI": "https://github.com/opencontainers/image-spec", "OS": "https://pages.cs.wisc.edu/~remzi/OSTEP/", "LK": "https://docs.kernel.org/scheduler/sched-eevdf.html",
 }
 
 TRANG_CHINH_THUC = [

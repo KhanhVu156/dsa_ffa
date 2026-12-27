@@ -832,7 +832,7 @@ def trang_bai_tap(khoa):
     i, bai = thu_tu.index(khoa), BAI_TAP[khoa]
     return render_template('bai_tap_chi_tiet.html', khoa=khoa, bai=bai, bai_tap=BAI_TAP,
                            ten_nhom=next((ten for ten, ds in BAI_THEO_NHOM if khoa in ds), None), muc=MUC_KHO, danh_muc=DANH_MUC,
-                           loi_giai=dich_ma(bai['loi_giai'], ngon_ngu()),
+                           loi_giai=dich_ma(bai['loi_giai'], ngon_ngu()), ten_khung={'sql': 'Câu SQL của bạn', 'git': 'Các lệnh Git của bạn, mỗi dòng một lệnh', 'docker': 'Dockerfile của bạn'},
                            bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
 
 # ==============================================================================

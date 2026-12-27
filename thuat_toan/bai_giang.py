@@ -4,6 +4,8 @@ import inspect
 import types
 from pathlib import Path
 
+from .noi_dung_it import BAI_GIANG_IT
+
 BAI_GIANG = {
     'ce_chuoi': ('Một vụ xâm nhập thường đi qua bảy giai đoạn: trinh sát, vũ khí hoá, phát tán, khai thác, cài đặt, điều khiển, đạt mục tiêu. Từng sự kiện riêng lẻ hay bị bỏ qua, nên ta xâu chúng lại theo thời gian: với mỗi máy, tìm dãy sự kiện dài nhất có giai đoạn tăng dần. Đây là bài dãy con tăng dài nhất, với mỗi giai đoạn chỉ cần nhớ dãy tốt nhất kết thúc ở đó.', 'O(n log n) để sắp theo thời gian, rồi O(7n)', 'Chặn được một giai đoạn là cắt cả chuỗi, càng sớm càng ít thiệt hại. Máy có dãy dài đáng điều tra trước máy có nhiều sự kiện rời rạc.'),
     'ce_thu': ('Mỗi máy chủ thư chuyển email đều ghi thêm một dòng Received lên trên cùng, cho biết nhận từ máy nào. Đọc từ trên xuống, dòng đầu do máy chủ của ta ghi nên tin được. Dòng kế tiếp chỉ tin được khi máy ghi nó chính là máy mà dòng trên nói đã gửi tới, và giờ không chạy ngược. Gặp chỗ đứt thì mọi dòng phía dưới có thể do kẻ gửi bịa ra.', 'O(số dòng)', 'Trường From gõ gì cũng được nên không chứng minh người gửi. Thực tế máy chủ thư còn kiểm SPF, DKIM và DMARC. Đọc tiêu đề thư là việc của cả hai phía: kẻ tấn công dùng nó để biết sơ đồ máy chủ của bạn.'),
@@ -267,7 +269,7 @@ BAI_GIANG = {
     "xoan_oc": ("Giữ bốn biên trên, dưới, trái, phải. In một cạnh rồi thu hẹp biên tương ứng, lặp tới khi các biên gặp nhau.", "O(m·n)", "Khi chỉ còn một hàng hoặc một cột, phải kiểm tra biên để không in lặp."),
     "phu_dinh": ("Tìm ít đỉnh nhất sao cho mọi cạnh đều có ít nhất một đầu được chọn. Cách xấp xỉ: lấy một cạnh chưa phủ và chọn cả hai đầu.", "Xấp xỉ O(n + m); tối ưu là hàm mũ", "Cách xấp xỉ không bao giờ quá 2 lần tối ưu. Tham lam theo bậc thường cho kết quả tốt nhưng không có bảo đảm đó."),
     "da_luong": ("Chia công việc thành các phần độc lập cho nhiều luồng: mỗi luồng tính một khối hàng, hoặc sắp xếp một nửa dãy.", "Tổng khối lượng tính toán không đổi", "Trong CPython, khoá GIL khiến tính toán thuần Python không nhanh hơn khi dùng nhiều luồng."),
-}
+} | BAI_GIANG_IT
 
 
 def cac_ham(ham_chay):
