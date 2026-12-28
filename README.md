@@ -94,6 +94,10 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 ### 4. Bài tập tự viết mã (trang `/bai-tap`)
 
 - 70 bài gắn với từng bài học thuật toán: có mức khó, hai gợi ý, liên kết hai chiều với bài học.
+- 41 bài SQL, Git, Docker và hệ điều hành.
+- 25 bài cho người mới và khoa học máy tính: bộ đệm LRU, trie, mã Huffman, UTF-8, luồng cực đại, Raft, băm nhất quán…
+- 20 bài an ninh mạng, đều là đọc dữ liệu, tính toán và phòng thủ: chấm điểm CVSS 3.1, OTP, soát JWT, tường lửa, chính sách IAM, giới hạn tốc độ, đọc gói DNS, cây Merkle…
+- 33 bài nhúng: thanh ghi, CRC, máy trạng thái, I2C, CAN, MQTT, bộ lọc FIR, Goertzel, giải điều chế 2-FSK, LUT4, FIFO mã Gray, ngắt NVIC, lập lịch RM, tuổi thọ pin, đo bằng bộ đếm chu kỳ. Trang mở sẵn ngôn ngữ C và có lời giải mẫu cả C lẫn Python.
 - 6 bài vá lỗ hổng: sửa một chương trình có sẵn lỗi (SQL injection, thoát thư mục, XSS, tiêm lệnh, IDOR, SSRF).
 - **CTF (`/ctf`):** 21 thử thách đọc nhật ký, mật mã và ứng dụng web giả lập; dữ liệu và cờ sinh riêng cho từng người từ `SECRET_KEY`, máy chủ không lưu gì.
 - 137 bài từ "300 bài code thiếu nhi", mỗi bài có đề, mô tả input/output, ví dụ và bộ test ngẫu nhiên.
@@ -123,7 +127,10 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 - **Tìm kiếm:** ô tìm kiếm ở đầu mọi trang (phím `/` hoặc `Ctrl + K`), gõ có dấu hay không dấu, tiếng Việt hay tiếng Anh đều ra. Mã ở `tim_kiem.py`.
 - **Trình biên dịch (`/trinh-bien-dich`):** viết và chạy Python, C, C++, SQL. **Xem thuật toán chạy (`/xem-thuat-toan`):** dán mã Python, xem từng dòng kèm hình vẽ dữ liệu. Mã của người học chỉ chạy trong trình duyệt, không gửi lên máy chủ.
-- **Dựng mạch điện (`/dung-mach`):** đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện, điện áp; chép liên kết để chia sẻ mạch. Đặt được bo Arduino Uno R3, STM32F103 (Blue Pill), ESP32-S3, ESP32-C3, ESP32-C5 và viết mã cho bo bằng C++ kiểu Arduino hoặc MicroPython (chỉ ESP32). Mã chạy trong trình duyệt với đồng hồ ảo; đây không phải giả lập firmware thật, chưa có FreeRTOS, HAL, Wi-Fi hay thư viện ngoài. Số liệu chân lấy từ datasheet, nằm ở `static/js/bo_mach.js`.
+- **Dựng mạch điện (`/dung-mach`):** đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện, điện áp; chép liên kết để chia sẻ mạch. Đặt được bo Arduino Uno R3, STM32F103 (Blue Pill), ESP32-S3, ESP32-C3, ESP32-C5 và viết mã cho bo bằng C++ kiểu Arduino hoặc MicroPython (chỉ ESP32). Mã chạy trong trình duyệt với đồng hồ ảo; đây không phải giả lập firmware thật, chưa có FreeRTOS, HAL hay Wi-Fi, và đồng hồ ảo không đúng tới từng chu kỳ nên không dùng để đo tốc độ mã. Số liệu chân lấy từ datasheet, nằm ở `static/js/bo_mach.js`.
+  - **Linh kiện số và cảm biến:** LCD 16×2 và OLED qua I2C, MPU6050, EEPROM, DHT22, HC-SR04, encoder, servo, động cơ DC, LED WS2812, LED 7 đoạn, 74HC595, DAC, ADC SPI MCP3004, GPS, biến trở, bộ trộn tần cho SDR, cổng logic, flip-flop, bộ đếm và LUT4 cho FPGA. Mã nguồn ở `static/js/linh_kien.js`.
+  - **Dao động ký 4 kênh:** chỉnh thời gian và biên độ, trigger, AC/DC, phổ FFT, chế độ X–Y, tự đo tần số, độ rộng xung, đỉnh – đỉnh. **Virtual terminal:** xem UART dạng chữ hoặc hệ 16, gõ gửi ngược lại cho bo, báo lỗi khung khi sai tốc độ baud.
+  - **17 mạch mẫu** chạy được ngay, ở `static/js/mach_mau.js`.
 - **Bản đồ kiến thức (`/ban-do`):** sơ đồ tư duy của mọi môn và chương, mở ra thu vào được, bấm vào bài là tới.
 - **Bên trong máy tính (`/mo-hinh-may-tinh`):** 8 mô hình 2D (bo mạch, CPU, ALU, RAM, cache, đường ống, ổ đĩa, ngắt) chạy từng bước. Mã ở `static/js/may_tinh.js`.
 - **Bài đọc (`bai_doc/`):** mỗi tệp `.txt` là một chương, song ngữ; `nguon.py` là danh sách nguồn kiểm chứng, `mach.txt` là mạch và mã Arduino của từng bài nhúng. `tests/test_bai_doc.py` giữ bảng đối chiếu với tài liệu gốc để không sót mục nào.
@@ -223,6 +230,7 @@ chinh_hop_app/
 │       ├── tien_trinh.js       # Lưu tiến trình học trong trình duyệt
 │       ├── mach.js, mach_ve.js, mach_bai.js  # Tính mạch điện, vẽ linh kiện, mạch của 136 bài
 │       ├── bo_mach.js, chay_mach.js, ma_mach.js  # Số liệu các bo, chạy mã trên mạch, khung soạn mã
+│       ├── linh_kien.js, may_do.js, mach_mau.js  # Linh kiện số, dao động ký và virtual terminal, mạch mẫu
 │       └── mo_hinh.js          # Vẽ mô hình 2D của bước đang mô phỏng
 ├── templates/
 │   ├── _dau_html.html          # <head> dùng chung
@@ -254,6 +262,9 @@ chinh_hop_app/
 │   ├── _chung.py               # Đọc & kiểm tra tham số từ web
 │   ├── bai_tap.py              # 137 bài tập nhập môn: đề, lời giải mẫu, bộ sinh test
 │   ├── bai_tap_tt.py           # 70 bài theo từng thuật toán, 6 bài vá lỗ hổng
+│   ├── bai_tap_it.py           # 41 bài SQL, Git, Docker, hệ điều hành
+│   ├── bai_tap_nc.py           # 45 bài cho người mới, khoa học máy tính, an ninh mạng
+│   ├── bai_tap_nhung.py        # 33 bài nhúng, mỗi bài có lời giải Python và C
 │   ├── ctf.py                  # 21 thử thách CTF giả lập trong bộ nhớ
 │   ├── lo_trinh.py             # 10 lộ trình học, bài nên học trước
 │   ├── ch0_python.py, ch0_nhap_mon.py  # Nhập môn Python và C
@@ -272,6 +283,8 @@ chinh_hop_app/
 │   ├── test_ch1_co_ban.py … test_ch7_cay.py, test_an_bo_sung.py
 │   ├── test_ma_khac.py         # Chạy bản C++, Rust, C và chương trình Python đầy đủ
 │   ├── test_bai_tap.py         # Bài tập: ví dụ, lời giải độc lập, trang, bộ so output
+│   ├── test_bai_tap_nc.py      # 78 bài mới: đối chiếu độc lập, dịch lời giải C bằng gcc
+│   ├── test_linh_kien.py       # Linh kiện số, dao động ký, virtual terminal
 │   ├── test_bai_tap_tt.py, test_ctf.py  # Bài theo thuật toán (đối chiếu vét cạn), CTF và bài vá
 │   ├── test_tieng_anh_va_hinh.py  # Bản tiếng Anh và dữ liệu mô hình 2D
 │   ├── test_trang_chinh.py     # Trang chủ và bài chỉnh hợp
@@ -363,7 +376,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (290 bài học có mã, 136 bài mạch điện, 254 bài tập viết mã, 134 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (290 bài học có mã, 136 bài mạch điện, 332 bài tập viết mã, 134 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q

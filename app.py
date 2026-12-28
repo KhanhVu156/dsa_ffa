@@ -155,6 +155,10 @@ def chan_gui_don_dap():
     if request.endpoint in TRANG_TAI_KHOAN and not app.config['TAI_KHOAN']:
         abort(404)
 
+# Tệp của khung dựng mạch trên trang, và tệp worker tự nạp để giải mạch; thứ tự là thứ tự phụ thuộc
+JS_DUNG_MACH = ("bo_mach", "linh_kien", "mach", "mach_ve", "may_do", "ma_mach", "mach_mau", "dung_mach")
+JS_GIAI_MACH = ("bo_mach", "linh_kien", "mach", "chay_mach")
+app.jinja_env.globals.update(JS_DUNG_MACH=JS_DUNG_MACH, JS_GIAI_MACH=JS_GIAI_MACH)
 CDN_MAY_CHAY = {'/static/js/chay_python.js': 'https://cdn.jsdelivr.net/pyodide/',
                 '/static/js/chay_c.js': 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/'}
 
@@ -164,8 +168,8 @@ def tieu_de_bao_mat(tra_loi):
         f"default-src 'self'; script-src 'self' 'nonce-{g.get('nonce', '')}'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     cdn = CDN_MAY_CHAY.get(request.path)
-    if cdn:                                             # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của máy chạy đó và nạp được ba tệp giải mạch
-        tep = " ".join(f"{request.host}/static/js/{t}.js" for t in ("bo_mach", "mach", "chay_mach"))
+    if cdn:                                             # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của máy chạy đó và nạp được các tệp giải mạch
+        tep = " ".join(f"{request.host}/static/js/{t}.js" for t in JS_GIAI_MACH)
         tra_loi.headers['Content-Security-Policy'] = f"default-src 'none'; script-src {cdn} {tep} 'wasm-unsafe-eval'; connect-src {cdn}"
     tra_loi.headers['X-Content-Type-Options'] = 'nosniff'
     tra_loi.headers['Referrer-Policy'] = 'same-origin'
@@ -828,7 +832,8 @@ MUC_KHO = {1: 'Dễ', 2: 'Trung bình', 3: 'Khó'}
 @app.route('/bai-tap')
 def danh_sach_bai_tap():
     return render_template('bai_tap.html', bai_tap=BAI_TAP, bai_theo_nhom=BAI_THEO_NHOM, muc=MUC_KHO,
-                           theo_chuong=[(ten, ds) for ten, dm in CHUONG_TAT if (ds := [k for b in dm for k in BAI_THEO_BAI_HOC.get(b, ())])])
+                           theo_mon=[(ma, ten, nhom) for ma, (ten, _, chuong, _) in MON.items()
+                                     if (nhom := [(c, ds) for c, dm in chuong if (ds := [k for b in dm for k in BAI_THEO_BAI_HOC.get(b, ())])])])
 
 @app.route('/bai-tap/<khoa>')
 def trang_bai_tap(khoa):
@@ -837,7 +842,7 @@ def trang_bai_tap(khoa):
     thu_tu = list(BAI_TAP)
     i, bai = thu_tu.index(khoa), BAI_TAP[khoa]
     return render_template('bai_tap_chi_tiet.html', khoa=khoa, bai=bai, bai_tap=BAI_TAP,
-                           ten_nhom=next((ten for ten, ds in BAI_THEO_NHOM if khoa in ds), None), muc=MUC_KHO, danh_muc=DANH_MUC,
+                           ten_nhom=next((ten for ten, ds in BAI_THEO_NHOM if khoa in ds), None), muc=MUC_KHO,
                            loi_giai=dich_ma(bai['loi_giai'], ngon_ngu()), ten_khung={'sql': 'Câu SQL của bạn', 'git': 'Các lệnh Git của bạn, mỗi dòng một lệnh', 'docker': 'Dockerfile của bạn'},
                            bai_truoc=thu_tu[i - 1] if i else None, bai_sau=thu_tu[i + 1] if i + 1 < len(thu_tu) else None)
 
@@ -1030,7 +1035,8 @@ def tron(ds, hat):
 def bai_doc_trang(khoa):
     if khoa not in bai_doc.BAI_DOC:
         abort(404)
-    return render_template('bai_doc.html', bai=bai_doc.BAI_DOC[khoa], mach=bai_doc.MACH.get(khoa), cac_bo_phan=BO_PHAN, bo_phan=BO_PHAN_CUA_BAI.get(khoa), nguon=bai_doc.NGUON, tron=tron, chu_chay=giao_dien.chu_chay(ngon_ngu()), **ngu_canh_danh_muc(khoa))
+    return render_template('bai_doc.html', bai=bai_doc.BAI_DOC[khoa], mach=bai_doc.MACH.get(khoa), cac_bo_phan=BO_PHAN, bo_phan=BO_PHAN_CUA_BAI.get(khoa), nguon=bai_doc.NGUON, tron=tron, chu_chay=giao_dien.chu_chay(ngon_ngu()),
+                           bai_tap=BAI_TAP, bai_tap_cua_bai=BAI_THEO_BAI_HOC.get(khoa, ()), muc=MUC_KHO, **ngu_canh_danh_muc(khoa))
 
 # ==============================================================================
 # TIẾNG ANH CHO KĨ SƯ

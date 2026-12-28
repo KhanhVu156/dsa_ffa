@@ -5,13 +5,13 @@
     <title>{{ t(bai.ten) }} · {{ t("Bài tập lập trình") }}</title>
   </head>
   <body>
-    {% set trang = 'an-ninh-mang' if khoa.startswith('va_') else 'it' %}
+    {% set trang = 'an-ninh-mang' if khoa.startswith(('va_', 'an_')) else 'lap-trinh-nhung' if bai.c else 'it' %}
     {% include "_dau_trang.html" %}
     <main class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <section class="card p-6">
         <p class="text-sm"><a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('danh_sach_bai_tap') }}">← {{ t("Tất cả bài tập") }}</a></p>
         <h1 class="mt-3 text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(bai.ten) }} <span data-xong="{{ khoa }}" class="text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã làm đúng") }}</span></span></h1>
-        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{% if bai.bai %}{{ t("Độ khó") }}: {{ t(muc[bai.muc]) }} · {{ t("Bài học liên quan") }}: <a class="font-medium text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('thuat_toan_khac', algo=bai.bai) }}">{{ t(danh_muc[bai.bai][0]) }}</a>{% else %}{{ t(ten_nhom) }} · {{ t("Nguồn") }}: {{ t("300 bài code thiếu nhi, bài") }} {{ bai.so }}{% endif %}</p>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{% if bai.bai %}{{ t("Độ khó") }}: {{ t(muc[bai.muc]) }} · {{ t("Bài học liên quan") }}: <a class="font-medium text-brand-700 hover:underline dark:text-brand-300" href="{{ muc_hoc(bai.bai)[2] }}">{{ t(muc_hoc(bai.bai)[0]) }}</a>{% else %}{{ t(ten_nhom) }} · {{ t("Nguồn") }}: {{ t("300 bài code thiếu nhi, bài") }} {{ bai.so }}{% endif %}</p>
         <p class="mt-5 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai.de) }}</p>
         <dl class="mt-5 grid gap-5 md:grid-cols-2">
           <div><dt class="font-semibold text-slate-900 dark:text-white">Input</dt><dd class="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">{{ t(bai.vao) }}</dd></div>
@@ -40,7 +40,7 @@
           {% if not bai.ma_dau and not bai.khung %}
           <fieldset id="ngon-ngu" class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <legend class="sr-only">{{ t("Ngôn ngữ lập trình") }}</legend>
-            {% for ma, ten in (('py', 'Python'), ('c', 'C'), ('cpp', 'C++')) %}<label class="flex min-h-9 cursor-pointer items-center gap-2 font-medium text-slate-900 dark:text-white"><input type="radio" name="ngon-ngu" value="{{ ma }}" class="size-4 accent-brand-700 dark:accent-brand-400"{% if loop.first %} checked{% endif %}>{{ ten }}</label>
+            {% for ma, ten in (('py', 'Python'), ('c', 'C'), ('cpp', 'C++')) %}<label class="flex min-h-9 cursor-pointer items-center gap-2 font-medium text-slate-900 dark:text-white"><input type="radio" name="ngon-ngu" value="{{ ma }}" class="size-4 accent-brand-700 dark:accent-brand-400"{% if ma == ('c' if bai.c else 'py') %} checked{% endif %}>{{ ten }}</label>
             {% endfor %}
           </fieldset>
           {% endif %}
@@ -88,6 +88,12 @@
         <summary class="cursor-pointer font-semibold text-slate-900 dark:text-white">{{ t("Xem lời giải mẫu") if bai.khung else t("Xem lời giải mẫu bằng Python") }}</summary>
         <pre tabindex="0" class="ma-khoi mt-4"><code>{{ loi_giai }}</code></pre>
       </details>
+      {% if bai.c %}
+      <details class="card p-6">
+        <summary class="cursor-pointer font-semibold text-slate-900 dark:text-white">{{ t("Xem lời giải mẫu bằng C") }}</summary>
+        <pre id="cham-c" tabindex="0" class="ma-khoi mt-4"><code>{{ bai.c }}</code></pre>
+      </details>
+      {% endif %}
 
       {% if co_tai_khoan %}<p class="text-center"><a class="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('hoi_dap', bai=khoa) }}">{{ t("Hỏi về bài này") }}</a></p>{% endif %}
 

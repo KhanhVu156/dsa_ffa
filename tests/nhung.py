@@ -39,7 +39,27 @@ double bo_gio() { return goi_("gio"); }
 void bo_vong() { goi_("vong"); }
 void bo_ngat(int n, int k, void (*f)()) { goi_("ngat %d %d %llu", n, k, (unsigned long long)f); }
 void bo_tat(int n, double s) { goi_("tat %d %.17g", n, s); }
-void bo_baud(int v) { goi_("baud %d", v); }
+void bo_u_mo(int a, int b, int c, int d) { goi_("uMo %d %d %d %d", a, b, c, d); }
+void bo_u_gui(int a, int b) { goi_("uGui %d %d", a, b); }
+int bo_u_co(int a) { return goi_("uCo %d", a); }
+int bo_u_doc(int a) { return goi_("uDoc %d", a); }
+int bo_u_nhin(int a) { return goi_("uNhin %d", a); }
+void bo_u_xong(int a) { goi_("uXong %d", a); }
+void bo_i_mo(int a, int b, double f) { goi_("iMo %d %d %.17g", a, b, f); }
+void bo_i_toc_do(double f) { goi_("iTocDo %.17g", f); }
+int bo_i_bat(int a) { return goi_("iBat %d", a); }
+int bo_i_ghi(int a) { return goi_("iGhi %d", a); }
+int bo_i_doc(int a) { return goi_("iDoc %d", a); }
+void bo_i_dung() { goi_("iDung"); }
+void bo_s_mo(int a, int b, int c, double f, int d) { goi_("sMo %d %d %d %.17g %d", a, b, c, f, d); }
+int bo_s_gui(int a) { return goi_("sGui %d", a); }
+void bo_servo(int a, double b) { goi_("servo %d %.17g", a, b); }
+double bo_xung(int a, int b, double c) { return goi_("xung %d %d %.17g", a, b, c); }
+void bo_ws_byte(int a, int b) { goi_("wsByte %d %d", a, b); }
+void bo_ws_xong(int a) { goi_("wsXong %d", a); }
+int bo_dht(int a) { return goi_("dht %d", a); }
+int bo_dht_byte(int a) { return goi_("dhtByte %d", a); }
+int bo_ngu_dien(int a, double b) { return goi_("nguDien %d %.17g", a, b); }
 void bo_in(const char *p, int n) { while (n > 0) { char h[513]; int k = n < 256 ? n : 256; for (int i = 0; i < k; i++) sprintf(h + 2 * i, "%02x", (unsigned char)p[i]); goi_("in %s", h); p += k; n -= k; } }
 }
 """
@@ -49,30 +69,33 @@ def _js(ma, vao=""):
     """Lấy đúng tệp Arduino.h và cách ghép mã mà chay_c.js dùng trong trình duyệt."""
     nguon = (GOC / "static/js/chay_c.js").read_text(encoding="utf-8")
     dau = nguon[nguon.index("const LENH_ ="):nguon.index("async function dich(")] if "const LENH_ =" in nguon else nguon[nguon.index("const ARDUINO"):nguon.index("async function dich(")]
-    bo = (GOC / "static/js/bo_mach.js").read_text(encoding="utf-8")
+    bo = "\n".join((GOC / f"static/js/{t}.js").read_text(encoding="utf-8") for t in ("bo_mach", "linh_kien"))
     p = subprocess.run(["node", "-e", bo + "\n" + dau + "\n" + ma], input=vao, capture_output=True, text=True, timeout=60)
     assert p.returncode == 0, p.stderr[-800:]
     return p.stdout
 
 
-def chay(bai):
-    """{khoá: (chữ mạch, giây, bo, mã)} -> {khoá: kết quả}"""
+def chay(bai, nhap=None):
+    """{khoá: (chữ mạch, giây, bo, mã)} -> {khoá: kết quả}; nhap: {khoá: {cổng: [[giây, chữ gõ vào]]}}"""
     vao = json.dumps({k: [bo, ma] for k, (_, _, bo, ma) in bai.items()})
-    ma = json.loads(_js("const v = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, [b, m]]) => [k, [chanBo(b, boMach.BO[b]) + ARDUINO, maIno(m)]]))));", vao))
+    ma = json.loads(_js("const v = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, [b, m]]) => [k, [chanBo(b, boMach.BO[b]) + ARDUINO, maIno(m), thuVien()]]))));", vao))
 
     def mot(k):
         chu, giay, _, _ = bai[k]
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)
             (t / "Arduino.h").write_text(ma[k][0], encoding="utf-8")
+            for ten, chu_ in ma[k][2].items():
+                (t / ten).write_text(chu_, encoding="utf-8")
             (t / "bai.cpp").write_text(ma[k][1], encoding="utf-8")
             (t / "cau.cpp").write_text(CAU, encoding="utf-8")
             (t / "m.txt").write_text(chu, encoding="utf-8")
             d = subprocess.run(["g++", "-std=c++20", "-O0", "-fwrapv", "-Wall", "-Wno-unused", "-Wno-attributes", "-Wno-ignored-attributes", "-I", str(t), str(t / "bai.cpp"), str(t / "cau.cpp"), "-o", str(t / "a")], capture_output=True, text=True)
             if d.returncode:
                 return {"loi": "BIÊN DỊCH\n" + d.stderr[:1500], "ra": "", "nhac": [], "nut": {}, "doi": 0}
+            (t / "nhap.json").write_text(json.dumps((nhap or {}).get(k, {})), encoding="utf-8")
             c = subprocess.Popen([str(t / "a")], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-            n = subprocess.run(["node", str(GOC / "tests/chay_nhung.js"), str(t / "m.txt"), str(giay), str(t / "kq")], stdin=c.stdout, stdout=c.stdin, stderr=subprocess.PIPE, text=True, timeout=120)
+            n = subprocess.run(["node", str(GOC / "tests/chay_nhung.js"), str(t / "m.txt"), str(giay), str(t / "kq"), str(t / "nhap.json")], stdin=c.stdout, stdout=c.stdin, stderr=subprocess.PIPE, text=True, timeout=120)
             c.kill()
             c.stdin.close(); c.stdout.close(); c.wait()
             if n.returncode:
@@ -81,6 +104,63 @@ def chay(bai):
             canh = [x for x in d.stderr.splitlines() if "bai.ino" in x and "warning" in x]
             return {**kq, "canh": canh}
     with ThreadPoolExecutor() as e:
+        return dict(zip(bai, e.map(mot, bai)))
+
+
+CHAY_PY = r"""
+import sys, types
+ffi = types.ModuleType("pyodide.ffi")
+class JsException(Exception): pass
+class Px:
+    def __init__(s, f): s.f = f
+    def __call__(s, *a): return s.f(*a)
+    def destroy(s): pass
+ffi.JsException, ffi.create_proxy = JsException, Px
+sys.modules["pyodide"], sys.modules["pyodide.ffi"] = types.ModuleType("pyodide"), ffi
+vao, ra, ham = sys.stdin.buffer, sys.stdout.buffer, []
+def goi(ten, *a):
+    ra.write((" ".join([ten, *(repr(x) if isinstance(x, float) else str(x) for x in a)]) + "\n").encode()); ra.flush()
+    while d := vao.readline().decode().split():
+        if d[0] == "c": ham[int(d[1])](); ra.write(b"x\n"); ra.flush()
+        elif d[0] == "r": x = float(d[1]); return int(x) if x == int(x) else x
+        else: break
+    Bo.het_ = True
+    raise JsException("Error: het gio")
+class Bo:
+    het_ = False
+    font = "00" * 5 * 95
+    def daXong(s): return Bo.het_
+    def __getattr__(s, ten):
+        def f(*a):
+            if ten == "in": return goi("in", a[0].encode().hex())
+            if ten in ("ngat", "hen"):
+                ham.append(a[-1]); return goi(ten, *a[:-1], len(ham) - 1 if a[-1] else -1)
+            return goi(ten, *a)
+        return f
+ns = {}
+exec(open(sys.argv[1], encoding="utf-8").read(), ns)
+loi = ns["_chay_mach"](open(sys.argv[2], encoding="utf-8").read(), Bo())
+if loi: sys.stderr.write(loi)
+"""
+
+
+def chay_py(bai, nhap=None):
+    """Như chay() cho mã MicroPython: chạy khung của chay_python.js bằng CPython, nối với Node qua ống."""
+    khung = (GOC / "static/js/chay_python.js").read_text(encoding="utf-8").split("const KHUNG_MACH = `", 1)[1].split("`;", 1)[0].replace("\\\\", "\\")
+
+    def mot(k):
+        chu, giay, _, ma = bai[k]
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            for ten, s in (("k.py", khung), ("m.py", ma), ("c.py", CHAY_PY), ("m.txt", chu), ("nhap.json", json.dumps((nhap or {}).get(k, {})))):
+                (t / ten).write_text(s, encoding="utf-8")
+            c = subprocess.Popen([sys.executable, str(t / "c.py"), str(t / "k.py"), str(t / "m.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            n = subprocess.run(["node", str(GOC / "tests/chay_nhung.js"), str(t / "m.txt"), str(giay), str(t / "kq"), str(t / "nhap.json")], stdin=c.stdout, stdout=c.stdin, stderr=subprocess.PIPE, text=True, timeout=120)
+            c.stdin.close(); loi = c.stderr.read().decode(); c.stdout.close(); c.wait(timeout=20)
+            assert not n.returncode, n.stderr[-800:]
+            kq = json.loads((t / "kq").read_text(encoding="utf-8"))
+            return {**kq, "loi": kq["loi"] or loi}
+    with ThreadPoolExecutor(6) as e:
         return dict(zip(bai, e.map(mot, bai)))
 
 

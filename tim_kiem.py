@@ -14,7 +14,7 @@ from thuat_toan.lo_trinh import LO_TRINH
 DAI_NHAT = 80
 # (tên, loại, endpoint, tham số, từ khoá thêm): những trang không phải bài học
 TRANG = [(them(vi, en), them("Trang", "Page"), trang, {}, khoa) for vi, en, trang, khoa in (
-    ("Bài tập lập trình", "Programming exercises", "danh_sach_bai_tap", "luyen tap code practice"),
+    ("Bài tập lập trình", "Programming exercises", "danh_sach_bai_tap", "luyen tap code practice embedded nhung security bao mat dsp sdr fpga rtos"),
     ("Thử thách CTF", "CTF challenges", "danh_sach_ctf", "hacking an ninh mang security"),
     ("Tiếng Anh cho kĩ sư", "English for engineers", "danh_sach_tieng_anh", "tu vung vocabulary"),
     ("Lộ trình học", "Learning paths", "danh_sach_lo_trinh", "roadmap"),
@@ -23,7 +23,7 @@ TRANG = [(them(vi, en), them("Trang", "Page"), trang, {}, khoa) for vi, en, tran
     ("Xem thuật toán chạy", "Algorithm visualizer", "xem_thuat_toan", "visualizer mo phong tung buoc trace debug"),
     ("Bên trong máy tính", "Inside a computer", "mo_hinh_may_tinh", "mo hinh 2d cpu alu ram cache pipeline duong ong o dia ssd hdd ngat interrupt dma bo mach chu motherboard kien truc may tinh architecture"),
     ("Bản đồ kiến thức", "Knowledge map", "ban_do", "mind map mindmap so do tu duy tong quan obsidian"),
-    ("Dựng mạch điện", "Circuit builder", "dung_mach", "circuit simulator mo phong ve mach linh kien noi day arduino uno stm32 blue pill esp32 vi dieu khien microcontroller micropython"),
+    ("Dựng mạch điện", "Circuit builder", "dung_mach", "circuit simulator mo phong ve mach linh kien noi day arduino uno stm32 blue pill esp32 vi dieu khien microcontroller micropython oscilloscope dao dong ky osilloscope virtual terminal uart fft logic lcd oled servo sensor cam bien sdr fpga"),
     ("Tài liệu tham khảo", "References", "tai_lieu", "sach book pdf nguon"))]
 TRANG += [(ten, "Lộ trình", "trang_lo_trinh", {"ma": ma}, "") for ma, (ten, _, _) in LO_TRINH.items()]
 

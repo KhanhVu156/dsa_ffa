@@ -33,7 +33,7 @@ def _chay(ma, vao, tep, khung=None):
         sys.stdin, sys.stdout = cu
     return [ra.getvalue(), loi]
 `;
-// Lệnh MicroPython cho mạch: chỉ phần điều khiển chân, giờ và hẹn giờ. Mọi lệnh gọi sang chay_mach.js, đồng hồ là đồng hồ của mạch.
+// Lệnh MicroPython cho mạch: chân, PWM, ADC, giờ, hẹn giờ, I2C, SPI, UART, ngủ, và ba thư viện dht, neopixel, ssd1306. Mọi lệnh gọi sang chay_mach.js, đồng hồ là đồng hồ của mạch.
 const KHUNG_MACH = `
 import sys, types, traceback
 from pyodide.ffi import create_proxy, JsException
@@ -130,7 +130,155 @@ def _chay_mach(ma, bo):
             goi(bo.hen, self._k, 1 / freq if freq else max(period, 1) / 1000, mode, boc(callback, self) if callback else None)
         def deinit(self): goi(bo.hen, self._k, 0, 0, None)
 
+    so_chan = lambda p, macdinh=-1: macdinh if p is None else p._n if isinstance(p, Pin) else p
+
+    class I2C:
+        def __init__(self, id=0, *, scl=None, sda=None, freq=400000, timeout=0):
+            goi(bo.iMo, so_chan(sda), so_chan(scl), freq)
+        def _mo(self, a, doc=0):
+            k = goi(bo.iBat, a << 1 | doc)
+            if k:
+                if k == 1: goi(bo.iDung)
+                raise OSError(116 if k == 2 else 19, "ETIMEDOUT" if k == 2 else "ENODEV")
+        def scan(self):
+            ra = []
+            for a in range(8, 120):
+                try: self._mo(a)
+                except OSError as e:
+                    if e.errno == 116: break
+                    continue
+                goi(bo.iDung)
+                ra.append(a)
+            return ra
+        def writeto(self, a, b, stop=True):
+            self._mo(a)
+            n = 0
+            for v in bytes(b):
+                if goi(bo.iGhi, v): break
+                n += 1
+            if stop: goi(bo.iDung)
+            return n
+        def readfrom(self, a, n, stop=True):
+            self._mo(a, 1)
+            ra = bytes(goi(bo.iDoc, 1 if k < n - 1 else 0) for k in range(n))
+            if stop: goi(bo.iDung)
+            return ra
+        def readfrom_into(self, a, b, stop=True): b[:] = self.readfrom(a, len(b), stop)
+        def readfrom_mem(self, a, m, n, *, addrsize=8):
+            self.writeto(a, m.to_bytes(addrsize // 8, "big"), False)
+            return self.readfrom(a, n)
+        def writeto_mem(self, a, m, b, *, addrsize=8): self.writeto(a, m.to_bytes(addrsize // 8, "big") + bytes(b))
+
+    class SPI:
+        MSB, LSB = 0, 1
+        def __init__(self, id=1, baudrate=1000000, *, polarity=0, phase=0, bits=8, firstbit=0, sck=None, mosi=None, miso=None):
+            goi(bo.sMo, so_chan(sck), so_chan(miso), so_chan(mosi), baudrate, polarity << 1 | phase)
+        def write_readinto(self, a, b): b[:] = bytes([goi(bo.sGui, v) for v in bytes(a)])
+        def write(self, b):
+            for v in bytes(b): goi(bo.sGui, v)
+        def read(self, n, w=0): return bytes([goi(bo.sGui, w) for _ in range(n)])
+        def readinto(self, b, w=0): b[:] = self.read(len(b), w)
+        def deinit(self): pass
+
+    class UART:
+        def __init__(self, id=1, baudrate=115200, *, tx=None, rx=None, **k):
+            self._i, self._tx, self._rx = id + 20, tx, rx
+            self.init(baudrate)
+        def init(self, baudrate=115200, **k): goi(bo.uMo, self._i, baudrate, so_chan(self._rx), so_chan(self._tx))
+        def any(self): return goi(bo.uCo, self._i)
+        def read(self, n=None):
+            n = self.any() if n is None else min(n, self.any())
+            return bytes([goi(bo.uDoc, self._i) for _ in range(n)]) or None
+        def readline(self):
+            ra = b""
+            while self.any():
+                ra += self.read(1)
+                if ra.endswith(b"\\n"): break
+            return ra or None
+        def write(self, b):
+            b = b.encode() if isinstance(b, str) else bytes(b)
+            for v in b: goi(bo.uGui, self._i, v)
+            return len(b)
+        def flush(self): goi(bo.uXong, self._i)
+
+    class _NguSau(BaseException):
+        pass
+    rtc = [b""]
+    class RTC:
+        def memory(self, b=None):
+            if b is None: return rtc[0]
+            rtc[0] = b.encode() if isinstance(b, str) else bytes(b)
+    ly_do = [1]
+    def deepsleep(ms=None):
+        goi(bo.nguDien, 2, -1 if ms is None else ms / 1e3)
+        ly_do[0] = 4
+        raise _NguSau()
+    def time_pulse_us(p, v, timeout_us=1000000):
+        return int(goi(bo.xung, so_chan(p), v, timeout_us / 1e6) * 1e6 + 0.5) or -1
+
+    class NeoPixel:
+        def __init__(self, pin, n, bpp=3, timing=1): self._p, self.n, self._m = so_chan(pin), n, [(0, 0, 0)] * n
+        def __setitem__(self, i, m): self._m[i] = tuple(m)
+        def __getitem__(self, i): return self._m[i]
+        def __len__(self): return self.n
+        def fill(self, m): self._m = [tuple(m)] * self.n
+        def write(self):
+            for r, g, b in self._m:
+                for v in (g, r, b): goi(bo.wsByte, self._p, v)
+            goi(bo.wsXong, self._p)
+
+    class DHT22:
+        def __init__(self, pin): self._p = so_chan(pin)
+        def measure(self):
+            if not goi(bo.dht, self._p): raise OSError(110, "ETIMEDOUT")
+            b = [goi(bo.dhtByte, k) for k in range(4)]
+            self._h, self._t = (b[0] << 8 | b[1]) / 10, ((b[2] & 127) << 8 | b[3]) / (-10 if b[2] & 128 else 10)
+        def temperature(self): return self._t
+        def humidity(self): return self._h
+
+    class SSD1306_I2C:
+        def __init__(self, width, height, i2c, addr=0x3C, external_vcc=False):
+            self.width, self.height, self._i, self._a, self._o = width, height, i2c, addr, bytearray(1024)
+            i2c.writeto(addr, b"\\x00" + bytes([0xAE, 0xD5, 0x80, 0xA8, 63, 0xD3, 0, 0x40, 0x8D, 0x14, 0x20, 0, 0xA1, 0xC8, 0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0xAF]))
+        def fill(self, c): self._o[:] = (b"\\xff" if c else b"\\x00") * 1024
+        def pixel(self, x, y, c=1):
+            if 0 <= x < 128 and 0 <= y < 64:
+                if c: self._o[x + (y >> 3) * 128] |= 1 << (y & 7)
+                else: self._o[x + (y >> 3) * 128] &= ~(1 << (y & 7))
+        def text(self, s, x, y, c=1):                # chữ rộng 6 điểm; bản thật rộng 8
+            f = str(bo.font)
+            for ch in str(s):
+                k = (ord(ch) - 32) * 10
+                if 0 <= k < len(f):
+                    for i in range(5):
+                        b = int(f[k + 2 * i:k + 2 * i + 2], 16)
+                        for j in range(8):
+                            if b >> j & 1: self.pixel(x + i, y + j, c)
+                x += 6
+        def fill_rect(self, x, y, w, h, c):
+            for i in range(x, x + w):
+                for j in range(y, y + h): self.pixel(i, j, c)
+        def hline(self, x, y, w, c): self.fill_rect(x, y, w, 1, c)
+        def vline(self, x, y, h, c): self.fill_rect(x, y, 1, h, c)
+        def rect(self, x, y, w, h, c):
+            self.hline(x, y, w, c); self.hline(x, y + h - 1, w, c); self.vline(x, y, h, c); self.vline(x + w - 1, y, h, c)
+        def line(self, x0, y0, x1, y1, c):
+            n = max(abs(x1 - x0), abs(y1 - y0), 1)
+            for k in range(n + 1): self.pixel(round(x0 + (x1 - x0) * k / n), round(y0 + (y1 - y0) * k / n), c)
+        def show(self):
+            self._i.writeto(self._a, bytes([0, 0x21, 0, 127, 0x22, 0, 7]))
+            self._i.writeto(self._a, b"\\x40" + bytes(self._o))
+
+    def mo_dun(ten, **k):
+        m = types.ModuleType(ten)
+        m.__dict__.update(k)
+        return m
     may = types.ModuleType("machine")
+    may.I2C = may.SoftI2C = I2C
+    may.SPI = may.SoftSPI = SPI
+    may.UART, may.RTC, may.deepsleep, may.time_pulse_us = UART, RTC, deepsleep, time_pulse_us
+    may.lightsleep = lambda ms=None: goi(bo.nguDien, 1, -1 if ms is None else ms / 1e3)
+    may.reset_cause, may.PWRON_RESET, may.DEEPSLEEP_RESET = lambda: ly_do[0], 1, 4
     may.Pin, may.PWM, may.ADC, may.Timer = Pin, PWM, ADC, Timer
     may.disable_irq, may.enable_irq = lambda: 0, lambda s=0: None
     gio = types.ModuleType("time")
@@ -147,14 +295,21 @@ def _chay_mach(ma, bo):
             if s: goi(getattr(bo, "in"), s)
             return len(s)
         def flush(self): pass
-    moi = {"machine": may, "umachine": may, "time": gio, "utime": gio}
+    moi = {"machine": may, "umachine": may, "time": gio, "utime": gio, "neopixel": mo_dun("neopixel", NeoPixel=NeoPixel), "dht": mo_dun("dht", DHT22=DHT22),
+           "ssd1306": mo_dun("ssd1306", SSD1306_I2C=SSD1306_I2C), "micropython": mo_dun("micropython", const=lambda x: x)}
     cu, ra, loi = {k: sys.modules.get(k) for k in moi}, sys.stdout, ""
     may.sleep = gio.sleep
     # Python trong trình duyệt tự nó cũng cần mô-đun time thật, nên chỉ thay trong lúc chạy mã
     sys.modules.update(moi)
     sys.stdout = _In()
     try:
-        exec(compile(ma, "bai.py", "exec"), {"__name__": "__main__"})
+        ma = compile(ma, "bai.py", "exec")
+        while True:                       # ngủ sâu rồi thức là khởi động lại: chạy lại từ đầu với biến mới, chỉ RTC.memory() còn
+            try:
+                exec(ma, {"__name__": "__main__"})
+                break
+            except _NguSau:
+                pass
         goi(bo.het)
     except (_HetGio, SystemExit):
         pass

@@ -1294,6 +1294,62 @@
   .dm-nho {
     @apply mt-4 text-xs leading-relaxed text-slate-600 dark:text-slate-400;
   }
+  .dm-nhom {
+    @apply mb-2 max-w-full overflow-x-auto;
+  }
+  .dm-lk[hidden] {
+    @apply hidden;
+  }
+  .md-hang {
+    @apply flex flex-wrap items-end gap-3;
+  }
+  .md-o {
+    @apply w-[calc(50%-0.375rem)] text-sm font-medium sm:w-40;
+  }
+  .md-o > :is(label, span) {
+    @apply mb-1 block text-slate-700 dark:text-slate-300;
+  }
+  .md-khung {
+    @apply relative my-4;
+  }
+  .md-man {
+    @apply block w-full rounded-xl border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300;
+    touch-action: pan-y;
+  }
+  .md-doc {
+    @apply mt-1 block min-h-5 font-mono text-xs text-slate-700 dark:text-slate-300;
+  }
+  .md-chay > input[type="range"] {
+    @apply min-w-40 flex-1 self-center;
+  }
+  .md-kenh {
+    @apply my-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
+  }
+  .md-kenh > fieldset {
+    @apply grid min-w-0 grid-cols-2 items-end gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800;
+  }
+  .md-kenh .md-o {
+    @apply w-full;
+  }
+  .md-kenh .md-o:last-child {
+    @apply col-span-2;
+  }
+  .md-kenh legend > label {
+    @apply flex cursor-pointer items-center gap-2 px-1 text-sm font-semibold;
+  }
+  .md-kenh legend i {
+    @apply inline-block h-1 w-4 rounded-full;
+    background: var(--k);
+  }
+  .md-vt {
+    @apply grid gap-6;
+  }
+  .md-ra {
+    @apply my-3 max-h-72 min-h-32;
+  }
+  :is(.md-vt, .dm-ma-than) form > .field {
+    @apply min-w-0 flex-1 basis-40;
+  }
   .so-do .led-sang {
     fill: rgb(239 68 68 / 0.75);
     pointer-events: none;

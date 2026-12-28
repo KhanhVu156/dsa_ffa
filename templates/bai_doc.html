@@ -51,6 +51,15 @@
         </section>
         {% endif %}
 
+        {% if bai_tap_cua_bai %}
+        <section class="card p-6 sm:p-8">
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Tự viết mã, máy chấm ngay") }}</h2>
+          <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
+            {% for k in bai_tap_cua_bai %}{% set b, url = bai_tap[k], url_for('trang_bai_tap', khoa=k) %}{% include "_muc_bai.html" %}{% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
         {% if bai.hoi %}
         <section id="kiem-tra" class="card p-6 sm:p-8">
           <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Kiểm tra nhanh") }}</h2>
@@ -81,7 +90,7 @@
       </main>
     </div>
     {% include "_chan_trang.html" %}
-    {% for tep in ('tien_trinh', 'to_mau', 'cham_bai', 'bai_doc') + (('bo_mach', 'mach', 'mach_ve', 'ma_mach', 'dung_mach', 'chon') if mach else ()) + (('may_tinh',) if bo_phan else ()) %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% for tep in ('tien_trinh', 'to_mau', 'cham_bai', 'bai_doc') + (JS_DUNG_MACH + ('chon',) if mach else ()) + (('may_tinh',) if bo_phan else ()) %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
     {% endfor %}
     <script nonce="{{ g.nonce }}">
       trangBaiDoc({ khoa: {{ khoa|tojson }}, chu: {{ chu_chay|tojson }}, dung: {{ t("Đúng.")|tojson }}, sai: {{ t("Chưa đúng, thử lại.")|tojson }},
@@ -92,7 +101,7 @@
         nut.hidden = true; o.hidden = false;
         dungMach.dung(o, {
           urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
-          tep: [{% for tep in ('bo_mach', 'mach', 'chay_mach') %}{{ url_for('static', filename='js/' ~ tep ~ '.js')|tojson }}{{ ', ' if not loop.last }}{% endfor %}],
+          tep: [{% for tep in JS_GIAI_MACH %}{{ url_for('static', filename='js/' ~ tep ~ '.js')|tojson }}{{ ', ' if not loop.last }}{% endfor %}],
           mau: {{ {'mach': mach.mach, 'nn': 'ino', 'giay': mach.giay, 'ma': mach.ma}|tojson }},
         });
         o.querySelectorAll("select.field").forEach(tuVeChon);

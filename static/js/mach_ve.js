@@ -6,7 +6,7 @@ const machVe = (() => {
   const U = 20, MAU = ["var(--mc1)", "var(--mc2)", "var(--mc3)", "var(--mc4)"];
   const giamChuyenDong = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const thoat = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const chi = (t) => { const m = !["CK", "SI", "FF", "FF1", "FF2", "PMOS", "NMOS", "BUS", "WL", "BL", "VCO", "ERR", "RN", "GT", "EQ", "LT", "PFD", "FAIL", "FB", "SW", "BE"].includes(t) && /^([A-Za-zβ])([A-Za-z\d]+)$/.exec(t); return m ? `${m[1]}<tspan dy="3" font-size="9">${m[2]}</tspan>` : thoat(t); };
+  const chi = (t) => { const m = !["CK", "SI", "FF", "FF1", "FF2", "PMOS", "NMOS", "BUS", "WL", "BL", "VCO", "ERR", "RN", "GT", "EQ", "LT", "PFD", "FAIL", "FB", "SW", "BE", "SDA", "SCL", "CLK", "DIN", "DOUT", "CS", "SCK", "MISO", "MOSI", "TX", "RX", "V5", "V33"].includes(t) && !/^(OSC|VT|NET)\d+$/.test(t) && /^([A-Za-zβ])([A-Za-z\d]+)$/.exec(t); return m ? `${m[1]}<tspan dy="3" font-size="9">${m[2]}</tspan>` : thoat(t); };
   const DON_VI = { R: "Ω", CB: "Ω", C: "F", L: "H", V: "V", I: "A" };
 
   // ---------------- Ký hiệu ----------------
@@ -39,6 +39,58 @@ const machVe = (() => {
     const than = va ? `M12,${-h} H${cuoi - 26} C${cuoi + 4},${-h} ${cuoi + 4},${h} ${cuoi - 26},${h} H12 Z` : `M12,${-h} Q${cuoi - 18},${-h} ${cuoi},0 Q${cuoi - 18},${h} 12,${h} Q22,0 12,${-h} Z`;
     return `<path d="${than}" class="nen" stroke="currentColor" stroke-width="1.8"/>` + net(ys.map((y) => `M0,${y} H${va ? 12 : 15}`).join(" ")) + (l[0] === "X" ? net(`M6,${-h} Q16,0 6,${h}`) : "")
       + (dao ? '<circle cx="53.5" r="3.5" class="nen" stroke="currentColor" stroke-width="1.8"/>' + net("M57,0 H60") : net("M55,0 H60"));
+  }
+  // ---------------- Linh kiện số: khung có tên chân, và phần thay đổi theo thời gian ----------------
+  const CONG = { and: "AND", or: "OR", nand: "NAND", nor: "NOR", xor: "XOR", not: "NOT" };
+  const TEN_LK = () => ({ osc: T("Máy hiện sóng", "Oscilloscope"), vt: T("Đầu cuối", "Terminal"), lcd: "LCD 16×2", oled: "SSD1306", mpu: "MPU6050", eeprom: "24C02", dac: "MCP4725", adc: "MCP3004", hc595: "74HC595", servo: "Servo", sr04: "HC-SR04", dht: "DHT22", enc: "Encoder", ws: "WS2812", gps: "GPS", lut: "LUT4", dem: T("Đếm 4 bit", "4-bit counter"), dff: "D FF", dc: T("Động cơ", "Motor"), led7: T("7 đoạn", "7-segment") });
+  // Ô vẽ của mỗi loại tính từ góc trên bên trái của khung: [x, y, rộng, cao]
+  const manCua = (p) => { const k = linhKien.LK[p.d.kieu]; return [44, -8, k.rong * U - 58, k.cao * U - 6]; };
+  function linhKienSo(p, m) {
+    const K = linhKien.LK[p.d.kieu], w = K.rong * U, h = K.cao * U, kieu = p.d.kieu, ten = `<tspan font-weight="600">${chi(p.ten)}</tspan>`;
+    if (CONG[kieu]) {
+      const mot = kieu === "not", n = mot ? 1 : 2;
+      return `<g transform="translate(0 ${mot ? 0 : 20})">${congLogic({ loai: CONG[kieu], nut: Array(n + 1).fill(0), diem: mot ? [[0, 0], [2, 0]] : [[0, -1], [0, 1], [3, 0]], goc: [0, 0] })}${net(`M${mot ? 40 : 60},0 H80`)}</g>${chu(34, mot ? -18 : -14, ten, 'text-anchor="middle"')}`;
+    }
+    const chan = K.chan.map((t, i) => { const [cx, cy] = K.vt[i], trai = cx === 0, X = cx * U, Y = cy * U; return net(`M${X},${Y} H${trai ? 10 : X - 10}`) + `<rect x="${trai ? 6 : X - 14}" y="${Y - 4}" width="8" height="8" class="chan-bo" data-chan-lk="${m}:${i}"/>` + (kieu === "dc" ? "" : `<text x="${trai ? 17 : X - 17}" y="${Y + 3.5}" font-size="9.5" font-weight="600" fill="currentColor" ${trai ? "" : 'text-anchor="end"'}>${t}</text>`); }).join("");
+    const phu = kieu === "vt" ? ` <tspan class="phu">${p.d.baud} baud</tspan>` : p.d.dc ? ` <tspan class="phu">0${p.d.dc}</tspan>` : "";
+    return `<rect x="10" y="-14" width="${w - 20}" height="${h + 8}" rx="6" class="nen" stroke="currentColor" stroke-width="1.8"/>${chan}<g data-may="${m}">${veMay(p, null, null)}</g>${chu(w / 2, -20, `${ten} <tspan class="phu">${TEN_LK()[kieu]}</tspan>${phu}`, 'text-anchor="middle"')}`;
+  }
+  // s: trạng thái linh kiện ghi lại lúc này; dong: dòng ra từng chân (A), chỉ LED 7 đoạn cần
+  function veMay(p, s, dong, t = 0) {
+    const kieu = p.d.kieu, [x, y, w, h] = manCua(p), cx = x + w / 2, cy = y + h / 2, d = p.d, giua = (yy, c, co = 12, them = "") => `<text x="${cx}" y="${yy}" text-anchor="middle" font-size="${co}" fill="currentColor" ${them}>${c}</text>`;
+    const o = (mau) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${mau}"/>`;
+    if (kieu === "lcd") {
+      const den = s?.den, sang = s?.a, chuMau = den ? "#e8f1ff" : "#1d2b16", kt = (c) => (c < 8 ? "▪" : c === 0xdf ? "°" : c === 0xff ? "█" : c >= 32 && c < 127 ? thoat(String.fromCharCode(c)) : " ");
+      return o(den ? "#1f4fd8" : "#8a9a6b") + (sang ?? []).map((g, r) => g.map((c, i) => (c === 32 ? "" : `<text x="${x + 8 + (i + 0.5) * (w - 16) / 16}" y="${y + h * (r ? 0.78 : 0.4)}" text-anchor="middle" font-size="15" font-family="ui-monospace,monospace" fill="${chuMau}">${kt(c)}</text>`)).join("")).join("");
+    }
+    if (kieu === "oled") {
+      const k = Math.min(w / 128, h / 64), x0 = x + (w - 128 * k) / 2, y0 = y + (h - 64 * k) / 2;
+      let r = "";
+      if (s?.a) for (let c = 0; c < 128; c++) for (let q = 0, dai = 0; q <= 64; q++) { const bat = q < 64 && parseInt(s.a.substr(((q >> 3) * 128 + c) * 2, 2), 16) >> (q & 7) & 1; if (bat) dai++; else if (dai) { r += `M${c + 0.5},${q - dai}v${dai}`; dai = 0; } }
+      return `<rect x="${x0 - 3}" y="${y0 - 3}" width="${128 * k + 6}" height="${64 * k + 6}" rx="3" fill="#05070c"/><path transform="translate(${x0} ${y0}) scale(${k})" d="${r}" stroke="#9fd8ff" stroke-width="1.04" fill="none"/>`;
+    }
+    if (kieu === "osc") return o("#0b1a14") + `<path d="M${x + 5},${cy} q${w / 8},-${h * 0.7} ${w / 4 - 2},0 t${w / 4 - 2},0 t${w / 4 - 2},0 t${w / 4 - 2},0" fill="none" stroke="#3ddc97" stroke-width="2"/>`;
+    if (kieu === "vt") return o("#0b0f19") + `<text x="${x + 8}" y="${y + 20}" font-size="13" font-family="ui-monospace,monospace" fill="#d1fae5">&gt;_</text>`;
+    if (kieu === "servo") { const g = s?.goc ?? 90; const cy = y + h / 2 - 6; return `<circle cx="${cx}" cy="${cy}" r="${h / 2 - 11}" class="nen" stroke="currentColor" stroke-width="1.6"/><g transform="rotate(${90 - g} ${cx} ${cy})"><rect x="${cx - 4}" y="${cy - h / 2 + 6}" width="8" height="${h / 2 - 4}" rx="4" fill="var(--mc1)"/></g><circle cx="${cx}" cy="${cy}" r="4" fill="currentColor"/>${giua(y + h + 2, `${Math.round(g)}°`, 11)}`; }
+    if (kieu === "dc") { const r = Math.min(w, h) / 2 - 8, v = s?.rpm ?? 0; return `<circle cx="${cx}" cy="${cy}" r="${r}" class="nen" stroke="currentColor" stroke-width="1.8"/><g transform="rotate(${(v / 60 * 360 * t / 20) % 360} ${cx} ${cy})">${net(`M${cx - r + 6},${cy} h${2 * r - 12} M${cx},${cy - r + 6} v${2 * r - 12}`, 'style="stroke-width:4"')}</g>${giua(y + h + 2, `${Math.round(v)} rpm`, 11)}`; }
+    if (kieu === "enc") { const cy = y + h / 2 - 6; return `<circle cx="${cx}" cy="${cy}" r="${h / 2 - 8}" class="nen" stroke="currentColor" stroke-width="1.6"/><g transform="rotate(${s?.goc ?? 0} ${cx} ${cy})">${net(`M${cx},${cy} V${cy - h / 2 + 11}`, 'style="stroke-width:4"')}</g>${giua(y + h + 2, `${mach.gon(d.vg, "")} ${T("vòng/s", "rev/s")}`, 10)}`; }
+    if (kieu === "ws") return Array.from({ length: 8 }, (_, i) => { const [r, g, b] = s?.mau?.[i] ?? [0, 0, 0], k = Math.max(r, g, b); return `<circle cx="${x + (i + 0.5) * w / 8}" cy="${cy}" r="${w / 20}" fill="${k ? `rgb(${[r, g, b].map((c) => Math.round(255 * (c / 255) ** 0.45)).join()})` : "#3a3f4a"}" stroke="currentColor" stroke-width="1"/>`; }).join("");
+    if (kieu === "led7") {
+      const g = Math.min(w, h * 0.6), x0 = cx - g * 0.32, x1 = cx + g * 0.32, y0 = y + 8, y1 = cy, y2 = y + h - 8, D = [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x1, y2], [x0, y2, x1, y2], [x0, y1, x0, y2], [x0, y0, x0, y1], [x0, y1, x1, y1]];
+      const sang = (i) => 0.08 + 0.92 * Math.min(1, Math.max(0, -(dong?.[i] ?? 0)) / 0.01) ** 0.6;
+      return `<rect x="${cx - g / 2}" y="${y}" width="${g}" height="${h}" rx="4" fill="#15181f"/>` + D.map(([a, b, c, e], i) => `<path d="M${a},${b} L${c},${e}" stroke="#ff4338" stroke-width="8" stroke-linecap="round" style="opacity:${sang(i)}"/>`).join("") + `<circle cx="${x1 + 13}" cy="${y2}" r="4" fill="#ff4338" style="opacity:${sang(7)}"/>`;
+    }
+    if (kieu === "hc595") return Array.from({ length: 8 }, (_, i) => { const b = (s?.q ?? 0) >> i & 1; return `<text x="${cx}" y="${i * U + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" style="opacity:${b ? 1 : 0.35}">${b}</text>`; }).join("");
+    if (kieu === "mpu") { const g = linhKien.quet(d.a1 ?? 0, d.a2 ?? 0, d.ky ?? 0, t); return `<g transform="rotate(${-g} ${cx} ${cy})"><rect x="${cx - w * 0.36}" y="${cy - 5}" width="${w * 0.72}" height="10" rx="2" fill="var(--mc1)"/></g>${giua(y + h + 2, `${Math.round(g)}°`, 11)}`; }
+    if (kieu === "sr04") { const cm = linhKien.quet(d.a1 ?? 50, d.a2 ?? d.a1 ?? 50, d.ky ?? 0, t); return `<circle cx="${cx - 18}" cy="${cy - 6}" r="13" class="nen" stroke="currentColor" stroke-width="1.8"/><circle cx="${cx + 18}" cy="${cy - 6}" r="13" class="nen" stroke="currentColor" stroke-width="1.8"/>${giua(y + h + 2, `${cm.toFixed(1)} cm`, 11)}`; }
+    if (kieu === "dht") return giua(cy, `${mach.gon(d.a1, "")} °C`, 13, 'font-weight="600"') + giua(cy + 17, `${mach.gon(d.a2, "")} %`, 13);
+    if (kieu === "gps") return giua(cy, "◉", 18) + giua(cy + 16, `${s?.n ?? 0} NMEA`, 10);
+    if (kieu === "eeprom") return giua(cy - 4, "256 × 8", 11) + giua(cy + 12, s?.a ? s.a.slice(0, 3).map((b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ") + "…" : "", 10, 'font-family="ui-monospace,monospace"');
+    if (kieu === "dac" || kieu === "adc") return giua(cy + 2, s ? String(s.ma) : "–", 14, 'font-weight="700"') + giua(cy + 18, kieu === "dac" ? "/ 4095" : s ? `CH${s.kenh}` : "", 10);
+    if (kieu === "dem") return giua(cy + 6, String(s?.n ?? 0), 22, 'font-weight="700"');
+    if (kieu === "dff") return giua(cy + 6, `Q=${s?.v ?? 0}`, 13, 'font-weight="700"');
+    if (kieu === "lut") return giua(cy - 4, String(d.lut).slice(1).toUpperCase().padStart(4, "0"), 13, 'font-weight="700" font-family="ui-monospace,monospace"') + giua(cy + 14, +d.ff ? "LUT4 + FF" : "LUT4", 10) + giua(cy + 32, `O=${s?.v ?? 0}`, 12);
+    return "";
   }
   function ve1(p, m) {
     const [x, y] = [p.diem[0][0] * U, p.diem[0][1] * U], g = [p.goc[0] * U, p.goc[1] * U], d = p.d, l = p.loai;
@@ -78,6 +130,9 @@ const machVe = (() => {
         + (b.led ? `<circle cx="${w / 2}" cy="${cao - 18}" r="8" class="led-sang" data-led-bo="${m}" style="opacity:0"/><circle cx="${w / 2}" cy="${cao - 18}" r="3.5" class="nen" stroke="currentColor"/>` : "")
         + chu(w / 2, -20, `<tspan font-weight="600">${chi(p.ten)}</tspan>`, 'text-anchor="middle"'));
     }
+    if (l === "BT") { const k = d.trai ? -1 : 1; return nhom(`${net(`M0,0 V20 L7,23 L-7,29 L7,35 L-7,41 L7,47 L-7,53 L0,58 V80 M${k * 80},40 H${k * 12} m${k * 8},-5 L${k * 11},40 l${k * 9},5`)}<path class="dong" data-lk="${m}" d="M0,0 V80"/>${chu(k * 18, 24, `<tspan font-weight="600">${chi(p.ten)}</tspan> <tspan class="phu">${mach.gon(d.R, "Ω")}, ${mach.gon(d.vtri, "%")}</tspan>`, k < 0 ? 'text-anchor="end"' : "")}`); }
+    if (l === "MX") return nhom(`<circle cx="40" cy="20" r="22" class="nen" stroke="currentColor" stroke-width="1.8"/>${net("M0,0 H16 L25,5 M0,40 H16 L25,35 M62,20 H80 M30,10 L50,30 M50,10 L30,30")}${chu(40, -10, `<tspan font-weight="600">${chi(p.ten)}</tspan>`, 'text-anchor="middle"')}`);
+    if (l === "LK") return nhom(linhKienSo(p, m));
     if (l === "PFD") return nhom(`<rect x="10" y="-34" width="100" height="68" rx="4" class="nen" stroke="currentColor" stroke-width="1.8"/>${net("M0,0 H10 M110,0 H120 M-20,-20 H10 m-6,-4 l6,4 l-6,4")}${chu(60, -8, T("So pha", "Phase detector"), 'text-anchor="middle" font-size="11" font-weight="600"')}${chu(60, 12, T("+ bơm điện tích", "+ charge pump"), 'text-anchor="middle" font-size="11"')}${chu(-24, -24, `fref ${mach.gon(d.f, "Hz")}`, 'text-anchor="end" class="phu"')}`);
     if (l === "TRI") return nhom(net("M0,0 H8 M8,-11 L30,0 L8,11 Z M30,0 H40 M20,20 V5.5") + (d.nhan ? chu(26, 18, thoat(d.nhan), 'class="phu"') : ""));
     if (l === "OA" || l === "SS") { const c = d.dao ? 1 : -1; return nhom(`<path d="M12,-40 L72,0 L12,40 Z" class="nen" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>${net(`M0,-20 H12 M0,20 H12 M72,0 H80 M17,${-20 * c * -1} h8 M17,${20 * c * -1} h8 m-4,-4 v8`)}${chu(48, -30, `<tspan font-weight="600">${chi(p.ten)}</tspan>`)}`); }
@@ -157,7 +212,7 @@ const machVe = (() => {
     const p = Object.fromEntries((C.ts ?? []).map((t) => [t.k, t.v]));
     goc.innerHTML = `<div class="mach-hinh"><div class="mach-cuon"></div><p class="mach-bao" role="status"></p><div class="mach-nut"></div></div><div class="mach-chinh"></div><div class="mach-do"></div>`;
     const [oHinh, oBao, oNut, oTs, oDo] = [".mach-cuon", ".mach-bao", ".mach-nut", ".mach-chinh", ".mach-do"].map((s) => goc.querySelector(s));
-    let chay = !giamChuyenDong(), hinh = () => {}, tinhLai = () => {}, veDau = () => {};
+    let chay = !giamChuyenDong(), hinh = () => {}, tinhLai = () => {}, veDau = () => {}, denLuc = () => {};
     const nutChay = document.createElement("button");
     nutChay.type = "button"; nutChay.className = "btn-control min-h-9 px-4 py-1.5";
     const ghiNut = () => { nutChay.textContent = chay ? T("Tạm dừng", "Pause") : T("Chạy", "Run"); };
@@ -190,10 +245,10 @@ const machVe = (() => {
 
     if (C.so) canhSo(); else canhMach();
     requestAnimationFrame(khung);
-    return { p, tinhLai: () => tinhLai(), tuDau: () => veDau() };
+    return { p, tinhLai: () => tinhLai(), tuDau: () => veDau(), denLuc: (f) => denLuc(f) };
 
     function canhMach() {
-      let ban, m, kq, cacDo, pha = [], bom = 0, cuc = 1, day = [], doan = [], lk = [], nut = [], congTac = [], den = [], denBo = [], roLe = [], chanBo = [], cucDong = 1, thu = 0;
+      let ban, m, kq, cacDo, pha = [], bom = 0, cuc = 1, day = [], doan = [], lk = [], nut = [], congTac = [], den = [], denBo = [], roLe = [], chanBo = [], mayLk = [], chanLk = [], cucDong = 1, thu = 0;
       const giay = C.giay ?? 8, tua = Object.assign(document.createElement("input"), { type: "range", min: 0, max: 1000, value: 0 });
       tua.setAttribute("aria-label", T("Thời điểm", "Time"));
       const coT = !!C.quaDo;
@@ -201,10 +256,11 @@ const machVe = (() => {
       tinhLai = () => {
         try {
           ban = mach.doc(C.mach(p)); m = mach.may(ban, p.T ?? 300);
-          kq = coT ? C.ketQua?.(m) ?? m.quaDo(...C.quaDo(p)) : m.tinh();
+          kq = coT ? (C.ketQua?.(m, p) || m.quaDo(...C.quaDo(p))) : m.tinh();
         } catch (e) {
           if (C.sua) { kq = null; oHinh.innerHTML = soDo(ban, C.ten ?? ""); oDo.innerHTML = ""; C.sua(oHinh, ban); }      // khung dựng mạch: vẫn phải thấy và sửa được mạch đang lỗi
           oBao.textContent = C.loi?.(ban) ?? T("Mạch này không giải được với các giá trị đang chọn.", "This circuit cannot be solved with the values chosen."); return; }
+        if (coT) thu = -1;
         if (!coT) { kq.t = [0]; kq.x = [kq.x]; kq.i = [kq.i]; }
         oHinh.innerHTML = (C.veThem?.(p, kq, m) ?? "") + (C.anMach ? "" : soDo(ban, C.ten ?? ""));
         C.sua?.(oHinh, ban);
@@ -213,7 +269,9 @@ const machVe = (() => {
         lk = [...oHinh.querySelectorAll("[data-lk]")].map((e) => [e, ma.get(ban.pt[+e.dataset.lk])]);
         nut = [...oHinh.querySelectorAll("[data-nut]")]; congTac = [...oHinh.querySelectorAll("[data-cong-tac]")].map((e) => [e, ban.pt[+e.dataset.congTac].d]);
         const lay = (ten) => [...oHinh.querySelectorAll(`[data-${ten}]`)].map((e) => [e, ma.get(ban.pt[+e.getAttribute("data-" + ten).split(":")[0]])]);
-        den = lay("led"); denBo = lay("led-bo"); chanBo = lay("chan-bo").map(([e, k]) => [e, m.pt[k], +e.dataset.chanBo.split(":")[1]]).filter(([, q, k]) => (q.noi ??= boMach.dungChan(ban, q))[k]); roLe = lay("ro-le").map(([e, k]) => [e, m.pt[k]]);
+        den = lay("led"); denBo = lay("led-bo"); chanBo = lay("chan-bo").map(([e, k]) => [e, m.pt[k], +e.dataset.chanBo.split(":")[1]]).filter(([, q, k]) => (q.noi ??= boMach.dungChan(ban, q))[k]); mayLk = lay("may").map(([e, k]) => [e, m.pt[k], kq.lk?.[m.pt[k].ten] ?? [], m.pt.slice(0, k).reduce((s, q) => s + mach.dongPhu(q), m.pt.length)]);
+        chanLk = lay("chan-lk").map(([e, k]) => [e, m.pt[k], +e.dataset.chanLk.split(":")[1]]).filter(([, q, k]) => q.noi[k]);
+        roLe = lay("ro-le").map(([e, k]) => [e, m.pt[k]]);
         pha = new Float64Array(doan.length + lk.length);
         cuc = Math.max(1e-9, ...kq.x.filter((_, i) => i % 8 === 0).flatMap((x) => Array.from(x.subarray(0, ban.so), Math.abs)));
         cucDong = Math.max(1e-15, ...kq.i.filter((_, i) => i % 8 === 0).flatMap((i) => i.map(Math.abs).filter(Number.isFinite)));
@@ -226,6 +284,7 @@ const machVe = (() => {
         thu = -1;
       };
       veDau = () => { bom = 0; thu = -1; };
+      denLuc = (f) => { bom = Math.min(0.999, Math.max(0, f)); tua.value = bom * 1000; thu = -1; };
       hinh = (dt, di) => {
         if (!kq) return;
         if (coT && di) { bom = (bom + dt / (C.giayChay?.() ?? giay)) % 1; tua.value = bom * 1000; }
@@ -238,6 +297,14 @@ const machVe = (() => {
           den.forEach(([e, k]) => { e.style.opacity = Math.min(1, Math.max(0, i[k]) / 0.01) ** 0.6; });          // sáng hẳn ở 10 mA
           roLe.forEach(([e, q]) => { const kin = Math.abs(x[q.nhanh]) * q.d.R / q.d.dc > (e.dataset.kin === "1" ? 0.1 : 0.75); e.dataset.kin = +kin; e.children[0].style.display = kin ? "" : "none"; e.children[1].style.display = kin ? "none" : ""; });
           chanBo.forEach(([e, q, k]) => { const v = (n) => (n < 0 ? 0 : x[n]); e.style.fill = mauAp(v(q.nut[k]) - v(q.nut[q.bo.gnd]), q.bo.vdd); });
+          chanLk.forEach(([e, q, k]) => { const v = (n) => (n < 0 ? 0 : x[n]), g = q.may.k.gnd; e.style.fill = mauAp(v(q.nut[k]) - (g < 0 ? 0 : v(q.nut[g])), 3.3); });
+          mayLk.forEach(([e, q, nhat, dau]) => {
+            const t = kq.t[j], kieu = q.d.kieu; let s = null;
+            for (const [luc, tt] of nhat) { if (luc > t) break; s = tt; }
+            const dong = q.may.k.led ? i.slice(dau, dau + q.nut.length) : null;
+            if (e._s === s && !dong && !["dc", "sr04", "mpu"].includes(kieu)) return;
+            e._s = s; e.innerHTML = veMay(q, s, dong, t);
+          });
           denBo.forEach(([e, k]) => { const { bo: b, nut: nq } = m.pt[k], v = (n) => (n < 0 ? 0 : x[n]), u = (v(nq[b.chan.indexOf(b.led[0])]) - v(nq[b.gnd])) / b.vdd; e.style.opacity = C.denBo?.(m.pt[k], j, kq) === false ? 0 : Math.max(0, Math.min(1, b.led[1] ? u : 1 - u)) ** 0.6; });
           if (coT) cacDo.forEach(([d, s]) => s.theoT && d.tai(kq.t[j]));
           C.buoc?.(j, kq, ban);
@@ -299,5 +366,5 @@ const machVe = (() => {
       tinhLai();
     }
   }
-  return { dung, soDo, doThi, mauAp, chu, net, thoat, ve1 };
+  return { dung, soDo, doThi, mauAp, chu, net, thoat, ve1, TEN_LK };
 })();

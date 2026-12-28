@@ -67,14 +67,17 @@ function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
   const ghi = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const nhap = () => "nhap-" + khoa + (nn === "py" ? "" : "-" + nn), banDau = () => KHUNG_MA[nn] ?? o.defaultValue;
   const nho = nhom && doc("ngon-ngu-ma");
-  let nn = nho && nhom.querySelector(`[value="${CSS.escape(nho)}"]`) ? nho : "py";
+  // Bài nhúng mở sẵn C; người quen viết C++ vẫn được giữ C++.
+  const goc = nhom?.querySelector(":checked").value ?? "py";
+  let nn = (goc === "c" ? ["cpp"] : ["py", "c", "cpp"]).includes(nho) ? nho : goc;
   o.value = doc(nhap()) ?? banDau();
   const ve = toMau.gan(o, () => khung?.loai ?? nn);
   function doi(moi, ma) {
+    const khac = moi !== nn;
     nn = moi;
     if (nhom) {
       nhom.querySelector(`[value=${nn}]`).checked = true;
-      ghi("ngon-ngu-ma", nn);
+      if (khac) ghi("ngon-ngu-ma", nn);
       document.querySelectorAll("[data-nn]").forEach((e) => (e.hidden = !e.dataset.nn.split(" ").includes(nn)));
     }
     o.value = ma ?? doc(nhap()) ?? banDau();

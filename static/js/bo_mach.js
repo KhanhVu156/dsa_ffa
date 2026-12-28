@@ -45,7 +45,17 @@ globalThis.boMach = (() => {
     },
   };
   const RONG = 8, R_NGUON = 0.1, R_RI = 1e8, I_USB = 0.5;     // bề ngang của bo trên lưới; điện trở của chân nguồn; điện trở rò của chân vào; dòng tối đa của cổng USB 2.0
-  for (const b of Object.values(BO)) {
+  // Chân mặc định của Serial [TX, RX], I2C [SDA, SCL], SPI [SCK, MISO, MOSI] trong lõi Arduino của từng bo
+  // dien: dòng điển hình của riêng con chip theo datasheet (A): chạy, ngủ nhẹ (giữ RAM, thức nhanh), ngủ sâu; ls: điện áp nuôi
+  const THEM = {
+    uno: { noiTiep: [1, 0], i2c: [18, 19], spi: [13, 12, 11], dien: { chay: 9.2e-3, nhe: 1.9e-3, sau: 66e-6, v: 5 } },
+    bluepill: { noiTiep: [9, 10], i2c: [23, 22], spi: [5, 6, 7], dien: { chay: 36e-3, nhe: 14.4e-3, sau: 14e-6, v: 3.3 } },
+    s3: { noiTiep: [43, 44], i2c: [8, 9], spi: [12, 13, 11], dien: { chay: 66.2e-3, nhe: 240e-6, sau: 7e-6, v: 3.3 } },
+    c3: { noiTiep: [21, 20], i2c: [8, 9], spi: [4, 5, 6], dien: { chay: 28e-3, nhe: 130e-6, sau: 5e-6, v: 3.3 } },
+    c5: { noiTiep: [11, 12], i2c: [0, 1], spi: [10, 9, 8], dien: { chay: 26e-3, nhe: 250e-6, sau: 12e-6, v: 3.3 } },
+  };
+  for (const [k, b] of Object.entries(BO)) {
+    Object.assign(b, THEM[k]);
     b.chan = [...b.trai, ...b.phai]; b.gnd = b.chan.indexOf("GND");
     b.vt = [...b.trai.map((_, i) => [0, i]), ...b.phai.map((_, i) => [RONG, i])];
     b.nguonRa = { "5V": 5, "3V3": 3.3 };
@@ -66,11 +76,22 @@ globalThis.boMach = (() => {
   // Chế độ này có dùng được ở chân này không
   const hopChan = (b, t, s) => { const c = laIo(t) && b.chan.includes(t) && che(s); return !!c && !(c.k === "adc" && !b.coAdc.test(t)) && !(c.k === "pwm" && !b.coPwm.test(t)) && !(c.keo === -1 && !b.keoXuong); };
   const mucPwm = (c, t) => { const u = (t - c.t0) * c.f; return u - Math.floor(u) < c.duty; };
+  // Chân TX: c.byte là hàng đợi [lúc bắt đầu, byte], mỗi khung 8N1 dài 10 bit. Rỗi thì ở mức 1
+  const khungUart = (c, t) => { for (const [t0, b] of c.byte) { const u = (t - t0) * c.baud; if (u >= 0 && u < 10) return [t0, b, u]; } return null; };
+  const mucUart = (c, t) => { const k = khungUart(c, t); if (!k) return 1; const n = Math.floor(k[2]); return n === 0 ? 0 : n > 8 ? 1 : k[1] >> (n - 1) & 1; };
+  function canhUart(c, t) {
+    t += 1e-9;
+    const k = khungUart(c, t);
+    if (k) for (let n = Math.floor(k[2]) + 1, m = mucUart(c, t); n < 10; n++) if (mucUart(c, k[0] + (n + 0.5) / c.baud) !== m) return k[0] + n / c.baud;
+    let som = Infinity;
+    for (const [t0] of c.byte) if (t0 > t) som = Math.min(som, t0);
+    return som;
+  }
   // Chân thành [độ dẫn, điện áp] so với GND của bo, tại thời điểm t
   function nguon(b, i, c, t) {
     const ten = b.chan[i];
     if (ten in b.nguonRa) return [1 / R_NGUON, b.nguonRa[ten]];
-    if (c.k === "ra" || c.k === "pwm") { const cao = c.k === "ra" ? c.v : mucPwm(c, t); return c.ho && cao ? [1 / R_RI, b.vdd / 2] : cao ? [1 / b.rh, b.vdd] : [1 / b.rl, 0]; }
+    if (c.k === "ra" || c.k === "pwm" || c.k === "uart") { const cao = c.k === "ra" ? c.v : c.k === "uart" ? mucUart(c, t) : mucPwm(c, t); return c.ho && cao ? [1 / R_RI, b.vdd / 2] : cao ? [1 / b.rh, b.vdd] : [1 / b.rl, 0]; }
     // Chân vào thả nổi: dòng rò kéo về giữa thang nên nó rơi vào vùng không đọc chắc được, giống chân thật bắt nhiễu
     const g = 1 / R_RI, k = c.keo ? 1 / b.keo : 0;
     return [g + k, (g * b.vdd / 2 + (c.keo > 0 ? k * b.vdd : 0)) / (g + k)];
@@ -78,7 +99,7 @@ globalThis.boMach = (() => {
   const maAdc = (b, v, thang = b.adc[1], bit = b.adc[0]) => Math.max(0, Math.min(2 ** bit - 1, Math.floor(v / thang * 2 ** bit)));
 
   // ---------- Theo dõi: gọi moi() cho từng thời điểm, đọc lại bằng loi() ----------
-  const dungChan = (ban, p) => { const dem = new Map(); ban.pt.forEach((q) => q.loai !== "NUT" && q.nut.forEach((n) => dem.set(n, (dem.get(n) ?? 0) + 1))); return p.nut.map((n) => n < 0 || dem.get(n) > 1); };
+  const dungChan = (ban, p) => { const dem = new Map(); ban.pt.forEach((q) => q.loai !== "NUT" && q.loai !== "NOI" && q.nut.forEach((n) => dem.set(n, (dem.get(n) ?? 0) + 1))); return p.nut.map((n) => n < 0 || dem.get(n) > 1); };
   const soTheo = (p) => p.nut.map(() => ({ ra: 0, vao: 0, vMax: -Infinity, vMin: Infinity, xam: 0, che: {} }));
   function moi(p, so, V, dong) {                              // V(nút) là điện áp, dong[i] là dòng đi ra khỏi chân i
     const g = V(p.nut[p.bo.gnd]);
@@ -136,5 +157,5 @@ globalThis.boMach = (() => {
     if (b === BO.bluepill && laIo(t)) ra.push(b.chiu5V.test(t) ? T("chịu được 5 V khi không bật điện trở kéo", "accepts 5 V while its pull resistor is off") : T("không chịu được 5 V", "does not accept 5 V"));
     return ra;
   }
-  return { BO, RONG, laIo, che, hopChan, mucPwm, nguon, maAdc, dungChan, soTheo, moi, loi, khoiDong, lucBat, luuY };
+  return { BO, RONG, laIo, che, hopChan, mucPwm, canhUart, nguon, maAdc, dungChan, soTheo, moi, loi, khoiDong, lucBat, luuY };
 })();

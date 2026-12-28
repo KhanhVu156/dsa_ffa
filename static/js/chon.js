@@ -1,5 +1,6 @@
 // Ô chọn tự vẽ thay cho <select class="field">. <select> gốc vẫn giữ giá trị, gửi biểu mẫu và phát "change"; tắt JavaScript thì hiện lại.
 globalThis.tuVeChon = (goc) => {
+  if (goc.hidden) return;                         // đã vẽ rồi
   const khung = document.createElement("div"), nut = document.createElement("button"), ds = document.createElement("ul");
   khung.className = "chon";
   nut.type = "button";
@@ -85,6 +86,7 @@ globalThis.tuVeChon = (goc) => {
   ds.addEventListener("mousemove", (e) => { const i = muc.indexOf(e.target); if (i >= 0 && i !== dang) toi(i); });
   ds.addEventListener("click", (e) => { const i = muc.indexOf(e.target); if (i >= 0) lay(i); });
   document.addEventListener("pointerdown", (e) => { if (!khung.contains(e.target)) dong(); });   // iOS: chạm ra ngoài không làm nút mất con trỏ
+  goc.addEventListener("ve-lai", hien);           // trang vừa đổi giá trị bằng mã
   addEventListener("pageshow", hien);             // trình duyệt khôi phục lựa chọn cũ khi bấm Quay lại
   hien();
 };

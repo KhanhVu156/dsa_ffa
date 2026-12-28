@@ -2,8 +2,8 @@
 // node chay_nhung.js <tệp mạch> <giây> <tệp kết quả>
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const js = path.join(__dirname, "../static/js/");
-for (const t of ["bo_mach", "mach", "chay_mach"]) vm.runInThisContext(fs.readFileSync(js + t + ".js", "utf8"), t);
-const [, , tepMach, giay, tepRa] = process.argv, chu = fs.readFileSync(tepMach, "utf8");
+for (const t of ["bo_mach", "linh_kien", "mach", "chay_mach"]) vm.runInThisContext(fs.readFileSync(js + t + ".js", "utf8"), t);
+const [, , tepMach, giay, tepRa, tepNhap] = process.argv, chu = fs.readFileSync(tepMach, "utf8");
 let kho = Buffer.alloc(0);
 const o = Buffer.alloc(65536);
 function dong() {
@@ -17,7 +17,7 @@ function dong() {
 }
 const gui = (s) => fs.writeSync(1, s + "\n");
 let vet = null, loi = "";
-const bo = moMach({ chu, giay: +giay, tuKhong: true, en: true }, (v) => { vet = v; });
+const bo = moMach({ chu, giay: +giay, tuKhong: true, en: true, nhap: JSON.parse(fs.readFileSync(tepNhap, "utf8")) }, (v) => { vet = v; });
 const goiLai = (ham) => { gui("c " + ham); phucVu(true); };
 function phucVu(long) {
   for (let s; (s = dong()) !== null;) {
@@ -25,9 +25,10 @@ function phucVu(long) {
     if (ten === "x") { if (long) return; continue; }
     let r = 0;
     if (ten === "in") bo.in(Buffer.from(a[0] ?? "", "hex").toString());
-    else if (ten === "ngat") bo.ngat(+a[0], +a[1], () => goiLai(a[2]));
+    else if (ten === "ngat") bo.ngat(+a[0], +a[1], a[2] === "-1" ? null : () => goiLai(a[2]));
+    else if (ten === "hen") bo.hen(a[0], +a[1], +a[2], a[3] === "-1" ? null : () => goiLai(a[3]));
     else if (ten === "tat") bo.hen("tone" + a[0], +a[1], 0, +a[1] > 0 ? () => bo.ghi(+a[0], 0) : null);
-    else r = bo[ten](...a.map(Number)) ?? 0;
+    else r = +(bo[ten](...a.map(Number)) ?? 0);
     gui("r " + r);
   }
 }
@@ -38,4 +39,4 @@ if (vet) {
   for (const [m, s] of boMach.loi(p, vet.theo, boMach.dungChan(ban, p), (vi, en) => en, (v, d) => mach.gon(v, d))) nhac.push([m, s]);
 }
 const nut = Object.fromEntries(Object.entries(ban.ten).map(([t, i]) => [t, vet && i >= 0 ? [Math.min(...vet.x.map((x) => x[i])), Math.max(...vet.x.map((x) => x[i]))] : null]));
-fs.writeFileSync(tepRa, JSON.stringify({ ra: vet?.ra ?? "", het: vet?.het ?? 0, cat: vet?.cat ?? "", doi: vet?.che?.length ?? 0, nhac, nut, loi }));
+fs.writeFileSync(tepRa, JSON.stringify({ ra: vet?.ra ?? "", het: vet?.het ?? 0, cat: vet?.cat ?? "", doi: vet?.che?.length ?? 0, nhac, nut, loi, lk: Object.fromEntries(Object.entries(vet?.lk ?? {}).map(([k, v]) => [k, v.at(-1)?.[1] ?? null])), vt: vet?.vt ?? {}, dien: vet?.dien ?? [], song: (vet?.song ?? []).map((s) => [s.ten, s.t.length]) }));

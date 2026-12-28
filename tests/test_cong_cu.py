@@ -9,7 +9,7 @@ import sys
 import pytest
 
 import khung_xem
-from app import app
+from app import JS_DUNG_MACH, JS_GIAI_MACH, app
 from giao_dien import vi_du_dich, vi_du_xem
 from mon import MON, NHOM
 from test_mach_ic import GOC, can_node, node
@@ -107,21 +107,24 @@ def test_mau_sql_chay_duoc():
         sqlite3.connect(":memory:").executescript(v["ma"])
 
 
+_DUNG = tuple(f"static/js/{t}.js" for t in JS_DUNG_MACH)
+
+
 @can_node
 def test_mach_mau_giai_duoc():
     """Mạch mẫu đọc được, không hở chân, giải ra đúng; viết lại thành chữ rồi đọc lại vẫn là mạch đó; chữ xấu thì báo lỗi."""
-    ra = json.loads(node("vi", "static/js/bo_mach.js", "static/js/mach.js", "static/js/mach_ve.js", "static/js/dung_mach.js", them="""
+    ra = json.loads(node("vi", *_DUNG, them="""
 const bao = (s) => { try { dungMach.doc(s); return 0; } catch { return 1; } };
 const V = dungMach.VI_DU.map(([ten, s]) => { const ds = dungMach.doc(s), lai = ds.map(dungMach.chu).join("\\n"), b = mach.doc(s), d = new Array(b.so).fill(0);
-  b.pt.filter((p) => p.loai !== "NUT").forEach((p) => p.nut.forEach((i) => i >= 0 && d[i]++));
-  const bo = b.pt.find((p) => p.loai === "VDK"); bo?.nut.forEach((i) => { if (i >= 0 && d[i] === 1) d[i] = 2; });
+  b.pt.filter((p) => !["NUT", "NOI"].includes(p.loai)).forEach((p) => p.nut.forEach((i) => i >= 0 && d[i]++));
+  b.pt.filter((p) => ["VDK", "LK"].includes(p.loai)).forEach((p) => p.nut.forEach((i) => { if (i >= 0 && d[i] === 1) d[i] = 2; }));
   return { ten, lai: dungMach.doc(lai).map(dungMach.chu).join("\\n") === lai, ho: d.filter((n) => n < 2).length, x: [...mach.may(b).tinh().x].every(Number.isFinite), ra: "ra" in b.ten ? mach.may(b).tinh().v("ra") : null }; });
 console.log(JSON.stringify({ V, xau: ["R R1 1,1 1,1 R=1", "X a 1,1", "R R1 1,1 2,2 onclick=1", "R R1 99,1 2,2 R=1", "R <b> 1,1 2,2 R=1", "W 1,1"].map(bao) }));"""))
     assert all(v["lai"] and not v["ho"] and v["x"] for v in ra["V"]), ra["V"]
     assert abs(ra["V"][0]["ra"] - 4) < 1e-6 and all(ra["xau"]), ra
 
 
-_MACH_BO = ("static/js/bo_mach.js", "static/js/mach.js", "static/js/chay_mach.js")
+_MACH_BO = tuple(f"static/js/{t}.js" for t in JS_GIAI_MACH)
 _CHAY = """
 const chay = (chu, giay, ma) => { let v, loi = ""; const h = moMach({ chu, giay, tuKhong: true }, (r) => { v = r; }); try { ma(h); h.het(); } catch (e) { if (!h.laHet(e)) loi = e.message; } return { v, loi, h }; };
 const nhac = (chu, giay, ma) => { const { v } = chay(chu, giay, ma), b = mach.doc(chu), m = mach.may(b), p = m.pt.find((q) => q.loai === "VDK"); return boMach.loi(p, v.theo, boMach.dungChan(b, p), (vi) => vi, mach.gon).map(([, c]) => c).join(" | "); };

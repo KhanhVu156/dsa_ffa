@@ -3,18 +3,36 @@ const dungMach = (() => {
   const RONG = 44, CAO = 24, U = 20, TOI_DA = 120, KHOA = "nhap-dung-mach";
   const so = (ten, dv, them = {}) => ({ ten, dv, min: 0, ...them });
   const F = so(T("Tần số", "Frequency"), "Hz"), BAT = { min: -Infinity }, KHONG = { min: -1e-12 };
+  const PHAN = { max: 100 }, KY = so(T("Đi rồi về trong (0: đứng yên)", "There and back in (0: fixed)"), "s", KHONG), BAUD = { ten: "Baud", dv: "", chon: ["1200", "4800", "9600", "19200", "38400", "57600", "115200"].map((v) => [v, v]) };
+  const dcI2c = (...ds) => ({ ten: T("Địa chỉ I2C", "I2C address"), dv: "", chon: ds.map((v) => ["x" + v, "0x" + v.toUpperCase()]) });
+  // Linh kiện số của linh_kien.js: [chữ đầu của tên, giá trị lúc mới đặt, các ô sửa được]
+  const SO_ = {
+    osc: ["OSC"], vt: ["VT", { baud: "9600" }, { baud: BAUD }],
+    lcd: ["U", { dc: "x27" }, { dc: dcI2c("27", "26", "25", "3f", "3e") }], oled: ["U", { dc: "x3c" }, { dc: dcI2c("3c", "3d") }], led7: ["U"], ws: ["U"],
+    servo: ["M"], dc: ["M", { R: "4", k: "10m" }, { R: so(T("Điện trở cuộn dây", "Winding resistance"), "Ω"), k: so(T("Hằng số sức điện động", "Back-EMF constant"), "V·s/rad") }],
+    mpu: ["U", { a1: "-30", a2: "30", ky: "4" }, { a1: so(T("Nghiêng từ", "Tilt from"), "°", { min: -91, max: 91 }), a2: so(T("tới", "to"), "°", { min: -91, max: 91 }), ky: KY }],
+    sr04: ["U", { a1: "10", a2: "60", ky: "4" }, { a1: so(T("Vật cách từ", "Object from"), "cm", { min: 1, max: 1000 }), a2: so(T("tới", "to"), "cm", { min: 1, max: 1000 }), ky: KY }],
+    dht: ["U", { a1: "27.5", a2: "64" }, { a1: so(T("Nhiệt độ", "Temperature"), "°C", { min: -41, max: 81 }), a2: so(T("Độ ẩm", "Humidity"), "%", { min: -1e-9, max: 100.1 }) }],
+    enc: ["U", { vg: "1", n: "20" }, { vg: so(T("Tốc độ quay", "Speed"), T("vòng/s", "rev/s"), { min: -200, max: 200 }), n: so(T("Xung mỗi vòng", "Pulses per turn"), "", { max: 5000 }) }],
+    gps: ["U", { baud: "9600" }, { baud: BAUD }], eeprom: ["U"], dac: ["U", { dc: "x60" }, { dc: dcI2c("60", "61") }], adc: ["U"], hc595: ["U"],
+    and: ["U"], or: ["U"], nand: ["U"], nor: ["U"], xor: ["U"], not: ["U"], dff: ["U"], dem: ["U"],
+    lut: ["U", { lut: "x8000", ff: "0" }, { lut: { ten: T("Bảng tra (hex 16 bit)", "Truth table (16-bit hex)"), dv: "", hex: 1 }, ff: { ten: "Flip-flop", dv: "", chon: [["0", T("Không, ra thẳng", "No, combinational")], ["1", T("Có, chốt theo CLK", "Yes, clocked")]] } }],
+  };
   // loai: dòng lệnh của mach.js; hai: có hai chân kéo được; d: giá trị lúc mới đặt; o: các ô sửa được. min: phải lớn hơn (không kể hai đầu với duty)
   const MAY = {
     R: { loai: "R", ten: T("Điện trở", "Resistor"), hai: 1, d: { R: "1k" }, o: { R: so(T("Điện trở", "Resistance"), "Ω") } },
     C: { loai: "C", ten: T("Tụ điện", "Capacitor"), hai: 1, d: { C: "1u" }, o: { C: so(T("Điện dung", "Capacitance"), "F") } },
     L: { loai: "L", ten: T("Cuộn cảm", "Inductor"), hai: 1, d: { L: "10m" }, o: { L: so(T("Điện cảm", "Inductance"), "H") } },
     V: { loai: "V", ten: T("Nguồn DC", "DC source"), hai: 1, d: { dc: "9" }, o: { dc: so(T("Điện áp", "Voltage"), "V", BAT) } },
-    VS: { loai: "V", ten: T("Nguồn sin", "Sine source"), hai: 1, d: { sin: "5", f: "1k", dc: "0" }, o: { sin: so(T("Biên độ", "Amplitude"), "V"), f: F, dc: so(T("Điện áp nền", "Offset"), "V", BAT) } },
+    VS: { loai: "V", ten: T("Nguồn sin", "Sine source"), hai: 1, d: { sin: "5", f: "1k", dc: "0" }, o: { sin: so(T("Biên độ", "Amplitude"), "V"), f: F, dc: so(T("Điện áp nền", "Offset"), "V", BAT), pha: so(T("Pha", "Phase"), "rad", { ...BAT, tuy: 1 }) } },
+    VAM: { loai: "V", ten: T("Nguồn AM/FM", "AM/FM source"), hai: 1, d: { sin: "1", f: "10k", dc: "0", am: "0.5", df: "0", fm: "500" }, o: { sin: so(T("Biên độ sóng mang", "Carrier amplitude"), "V"), f: so(T("Tần số sóng mang", "Carrier frequency"), "Hz"), am: so(T("Độ sâu AM (0–1)", "AM depth (0–1)"), "", { min: -1e-9, max: 1.001 }), df: so(T("Độ lệch FM", "FM deviation"), "Hz", KHONG), fm: so(T("Tần số tin", "Message frequency"), "Hz"), dc: so(T("Điện áp nền", "Offset"), "V", BAT) } },
     VX: { loai: "V", ten: T("Nguồn xung", "Square source"), hai: 1, d: { vuong: true, cao: "5", thap: "0", f: "1k", duty: "0.5" }, o: { cao: so(T("Mức cao", "High level"), "V", BAT), thap: so(T("Mức thấp", "Low level"), "V", BAT), f: F, duty: so(T("Phần thời gian ở mức cao", "Duty cycle"), "", { max: 1 }) } },
     I: { loai: "I", ten: T("Nguồn dòng", "Current source"), hai: 1, d: { dc: "1m" }, o: { dc: so(T("Dòng điện", "Current"), "A", BAT) } },
     SW: { loai: "SW", tien: "S", ten: T("Công tắc", "Switch"), hai: 1, d: { dong: true }, o: {} },
     BTN: { loai: "SW", tien: "B", ten: T("Nút nhấn", "Push button"), hai: 1, d: { tu: "0.5", den: "1", nay: "0", ky: "0" }, o: { tu: so(T("Bấm lúc", "Press at"), "s", KHONG), den: so(T("Nhả lúc", "Release at"), "s"), nay: so(T("Dội phím trong", "Bounce for"), "s", KHONG), ky: so(T("Lặp lại mỗi (0: một lần)", "Repeat every (0: once)"), "s", KHONG) } },
     CB: { loai: "CB", tien: "RV", ten: T("Cảm biến (điện trở)", "Resistive sensor"), hai: 1, d: { R: "10k", R2: "10k", ky: "0" }, o: { R: so(T("Điện trở lúc đầu", "Starting resistance"), "Ω"), R2: so(T("Đổi dần tới", "Drifts to"), "Ω"), ky: so(T("Đi rồi về trong (0: đứng yên)", "There and back in (0: fixed)"), "s", KHONG) } },
+    BT: { loai: "BT", tien: "RV", ten: T("Biến trở", "Potentiometer"), d: { R: "10k", vtri: "50" }, o: { R: so(T("Điện trở toàn phần", "Total resistance"), "Ω"), vtri: so(T("Vị trí con chạy", "Wiper position"), "%", { min: -1e-9, max: 100.001 }) } },
+    MX: { loai: "MX", tien: "X", ten: T("Bộ trộn (nhân)", "Mixer (multiplier)"), d: { kh: "1" }, o: { kh: so(T("Hệ số nhân", "Gain"), "1/V") } },
     RL: { loai: "RL", tien: "K", ten: T("Rơ-le", "Relay"), d: { R: "70", L: "50m", dc: "5" }, o: { dc: so(T("Điện áp cuộn dây", "Coil voltage"), "V"), R: so(T("Điện trở cuộn dây", "Coil resistance"), "Ω"), L: so(T("Điện cảm cuộn dây", "Coil inductance"), "H") } },
     D: { loai: "D", ten: T("Diode", "Diode"), hai: 1, d: {}, o: {} },
     LED: { loai: "D", ten: "LED", hai: 1, d: { nn: "2", is: "1.5e-19", nhan: "LED" }, o: {} },
@@ -25,11 +43,17 @@ const dungMach = (() => {
     OA: { loai: "OA", tien: "U", ten: "Op-amp", d: { vs: "12" }, o: { vs: so(T("Ngõ ra tới tối đa ±", "Output limit ±"), "V") } },
     GND: { loai: "GND", ten: T("Đất (0 V)", "Ground (0 V)"), d: {}, o: {} },
     NUT: { loai: "NUT", tien: "N", ten: T("Điểm đo", "Probe"), d: {}, o: {} },
+    NOI: { loai: "NOI", tien: "NET", ten: T("Nhãn nối", "Net label"), d: {}, o: {} },
+    ...Object.fromEntries(Object.entries(SO_).map(([k, [tien, d, o]]) => [k, { loai: "LK", tien, ten: { ...machVe.TEN_LK(), vt: T("Đầu cuối ảo", "Virtual terminal"), lcd: "LCD 16×2", oled: "OLED", eeprom: "EEPROM 24C02", dac: "DAC MCP4725", adc: "ADC MCP3004", mpu: "MPU6050", lut: T("LUT4 (FPGA)", "LUT4 (FPGA)") }[k] ?? k.toUpperCase(), d: { kieu: k, ...d }, o: o ?? {} }])),
     ...Object.fromEntries(Object.entries(boMach.BO).map(([k, b]) => [k, { loai: "VDK", tien: "U", ten: b.ten.replace(/-DevKit.*/, ""), d: { bo: k }, o: {} }])),
   };
+  // Thanh linh kiện chia nhóm
+  const NHOM = [[T("Cơ bản", "Basic"), ["R", "C", "L", "BT", "D", "LED", "SW", "BTN", "RL", "GND", "NUT", "NOI"]], [T("Nguồn, bán dẫn", "Sources, transistors"), ["V", "VS", "VX", "VAM", "I", "Q", "QP", "N", "P", "OA", "MX", "GND", "NOI"]],
+    [T("Bo và máy đo", "Boards, instruments"), [...Object.keys(boMach.BO), "osc", "vt", "NUT", "GND", "NOI"]], [T("Hiển thị, động cơ", "Displays, motors"), ["lcd", "oled", "led7", "ws", "servo", "dc", "GND", "NOI"]],
+    [T("Cảm biến", "Sensors"), ["CB", "sr04", "dht", "mpu", "enc", "gps", "GND", "NOI"]], [T("Logic, FPGA, bộ nhớ", "Logic, FPGA, memory"), ["and", "or", "nand", "nor", "xor", "not", "dff", "dem", "lut", "hc595", "eeprom", "dac", "adc", "GND", "NOI"]]];
   // Các chế độ đặt được cho một chân ở khung dựng mạch
   const CHE = [["", T("Chưa dùng", "Unused")], ["1", T("Ra mức 1", "Output high")], ["0", T("Ra mức 0", "Output low")], ["pwm", "PWM"], ["vao", T("Vào, thả nổi", "Input, floating")], ["len", T("Vào, kéo lên", "Input, pull-up")], ["xuong", T("Vào, kéo xuống", "Input, pull-down")], ["adc", T("Đo điện áp (ADC)", "Analog in (ADC)")]];
-  const SUA_DUOC = new Set(["R", "C", "L", "dc", "sin", "f", "cao", "thap", "duty", "nn", "is", "vt", "k", "la", "bf", "va", "vs", "ic", "pha", "tu", "den", "nay", "ky", "R2"]), CO = new Set(["vuong", "dong", "trai", "dao"]);
+  const SUA_DUOC = new Set(["R", "C", "L", "dc", "sin", "f", "cao", "thap", "duty", "nn", "is", "vt", "k", "la", "bf", "va", "vs", "ic", "pha", "tu", "den", "nay", "ky", "R2", "am", "df", "fm", "kh", "vtri", "a1", "a2", "vg", "n", "baud", "ff"]), CO = new Set(["vuong", "dong", "trai", "dao", "t"]);
   const VI_DU = [
     [T("Mạch chia áp", "Voltage divider"), "V V1 6,4 6,12 dc=12\nR R1 16,4 16,8 R=2k\nR R2 16,8 16,12 R=1k\nW 6,4 16,4\nW 6,12 16,12\nGND G1 6,12\nNUT ra 16,8"],
     [T("Tụ nạp và xả (RC)", "Charging a capacitor (RC)"), "V V1 6,4 6,12 vuong cao=5 thap=0 f=100 duty=0.5\nR R1 10,4 14,4 R=1k\nC C1 20,4 20,12 C=1u\nW 6,4 10,4\nW 14,4 20,4\nW 6,12 20,12\nGND G1 6,12\nNUT vao 6,4\nNUT ra 20,4"],
@@ -162,10 +186,11 @@ def pressed(pin):
 button.irq(handler=pressed, trigger=Pin.IRQ_FALLING)
 Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
 ` }],
+    ...(globalThis.machMau ?? []),
   ];
 
   const chu = (p) => [p.loai, p.loai === "W" ? "" : p.ten, ...p.diem.map((q) => q.join()), ...Object.entries(p.d).map(([k, v]) => (v === true ? k : `${k}=${v}`))].filter(Boolean).join(" ");
-  const kieu = (p) => (p.loai === "VDK" ? p.d.bo : p.loai === "SW" && p.d.den ? "BTN" : p.loai === "V" ? (p.d.sin ? "VS" : p.d.vuong ? "VX" : "V") : p.loai === "D" && p.d.nhan ? "LED" : p.loai);
+  const kieu = (p) => (p.loai === "VDK" ? p.d.bo : p.loai === "LK" ? p.d.kieu : p.loai === "V" && p.d.am !== undefined ? "VAM" : p.loai === "SW" && p.d.den ? "BTN" : p.loai === "V" ? (p.d.sin ? "VS" : p.d.vuong ? "VX" : "V") : p.loai === "D" && p.d.nhan ? "LED" : p.loai);
   const soCua = (s) => { const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)([fpnumkMG]?)$/.exec(s); return m ? +m[1] * ({ f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, M: 1e6, G: 1e9 }[m[2]] ?? 1) : NaN; };
   // Chữ người dùng gõ hoặc nhận qua liên kết -> danh sách linh kiện; ném lỗi có số dòng nếu có gì lạ
   function doc(vb) {
@@ -180,6 +205,8 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
         const m = /^(\d+),(\d+)$/.exec(w), [k, v] = w.split("=");
         if (m) { if (+m[1] > RONG || +m[2] > CAO) loi(T("toạ độ nằm ngoài lưới", "point outside the grid")); p.diem.push([+m[1], +m[2]]); }
         else if (loai === "VDK" && v !== undefined && (k === "bo" ? Object.hasOwn(boMach.BO, v) : Object.hasOwn(boMach.BO, p.d.bo ?? "") && boMach.hopChan(boMach.BO[p.d.bo], k, v))) p.d[k] = v;
+        else if (loai === "LK" && k === "kieu" && Object.hasOwn(SO_, v ?? "")) p.d.kieu = v;
+        else if (loai === "LK" && (k === "dc" || k === "lut") && /^x[0-9a-f]{1,4}$/.test(v)) p.d[k] = v;
         else if (v !== undefined && loai !== "VDK" && SUA_DUOC.has(k) && Number.isFinite(soCua(v))) p.d[k] = v;
         else if (v !== undefined && k === "nhan" && /^\w{1,12}$/.test(v)) p.d.nhan = v;
         else if (v === undefined && CO.has(w)) p.d[w] = true;
@@ -187,19 +214,20 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
         else loi(T(`không hiểu “${w}”`, `cannot read “${w}”`));
       }
       if (loai === "W") { if (p.diem.length < 2 || p.ten) loi(T("dây cần ít nhất hai điểm", "a wire needs at least two points")); ds.push(p); return; }
-      const c = MAY[loai === "VDK" ? p.d.bo : loai];
+      const c = MAY[loai === "VDK" ? p.d.bo : loai === "LK" ? p.d.kieu : loai];
+      if (p.d.kieu === "osc" && ds.some((q) => q.d.kieu === "osc")) loi(T("mỗi mạch chỉ đặt được một máy hiện sóng", "only one oscilloscope per circuit"));
       if (loai === "VDK" && ds.some((q) => q.loai === "VDK")) loi(T("mỗi mạch chỉ đặt được một bo", "only one board per circuit"));
       if (!c || c.loai !== loai) loi(T(`không có linh kiện “${loai}”`, `no component “${loai}”`));
       if (p.diem.length !== (c.hai ? 2 : 1) || c.hai && String(p.diem[0]) === String(p.diem[1])) loi(T(`linh kiện này cần ${c.hai ? "hai điểm khác nhau" : "một điểm"}`, `this component needs ${c.hai ? "two different points" : "one point"}`));
-      if (!p.ten || ten.has(p.ten)) loi(T("thiếu tên hoặc tên bị trùng", "missing or repeated name"));
+      if (!p.ten || ten.has(p.ten) && loai !== "NOI") loi(T("thiếu tên hoặc tên bị trùng", "missing or repeated name"));
       ten.add(p.ten);
       if (loai === "SW" && p.d.den) for (const k of ["tu", "nay", "ky"]) p.d[k] ??= "0";
-      for (const [k, o] of Object.entries(MAY[kieu(p)].o)) { if (!(k in p.d) && k !== "duty" && !(k === "dc" && p.d.sin)) loi(T("thiếu ", "missing ") + k + "="); if (k in p.d && !hop(o, p.d[k])) loi(k + T(" ngoài khoảng cho phép", " out of range")); }
+      for (const [k, o] of Object.entries(MAY[kieu(p)].o)) { if (!(k in p.d) && k !== "duty" && !o.tuy && !(k === "dc" && p.d.sin)) loi(T("thiếu ", "missing ") + k + "="); if (k in p.d && !hop(o, p.d[k])) loi(k + T(" ngoài khoảng cho phép", " out of range")); }
       ds.push(p);
     });
     return ds;
   }
-  const hop = (o, v) => { const x = soCua(v); return Number.isFinite(x) && x > o.min && x < (o.max ?? Infinity) && Math.abs(x) < 1e12; };
+  const hop = (o, v) => { if (o.hex) return /^x[0-9a-f]{1,4}$/.test(v); if (o.chon) return o.chon.some(([g]) => g === v); const x = soCua(v); return Number.isFinite(x) && x > o.min && x < (o.max ?? Infinity) && Math.abs(x) < 1e12; };
   const chan = (p) => (p.loai === "W" ? [p.diem[0], p.diem.at(-1)] : mach.doc(chu(p)).pt[0].diem);
   const duong = (a, b) => (a[0] === b[0] || a[1] === b[1] ? [a, b] : [a, [b[0], a[1]], b]);
   const trong = ([x, y]) => x >= 0 && y >= 0 && x <= RONG && y <= CAO;
@@ -210,22 +238,28 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     let ds = [], cu = [], moi = [], chon = -1, congCu = "chon", doc_ = false, keo = null, dau = null, may = null, veLai = () => {};
     const $ = (s) => goc.querySelector(s), nut = (chuHien, ham, lop = "btn-control min-h-9 px-4 py-1.5") => { const b = Object.assign(document.createElement("button"), { type: "button", className: lop, textContent: chuHien }); b.addEventListener("click", ham); return b; };
     goc.innerHTML = `<div class="dm-thanh" role="toolbar" aria-label="${T("Linh kiện", "Components")}"></div><div class="dm-khung"></div>`;
-    const thanh = $(".dm-thanh"), khung = $(".dm-khung");
+    const thanh = $(".dm-thanh"), khung = $(".dm-khung"), oNhom = Object.assign(document.createElement("div"), { className: "mach-o dm-nhom" });
+    thanh.before(oNhom);
+    oNhom.setAttribute("role", "group"); oNhom.setAttribute("aria-label", T("Nhóm linh kiện", "Component groups"));
     // ---------- Thanh linh kiện ----------
     const hinhNut = (k) => {
       if (k === "chon") return '<path d="M14,8 L14,30 L20,24 L24,33 L28,31 L24,22 L32,22 Z" fill="currentColor"/>';
       if (k === "W") return machVe.net("M4,30 H20 V10 H40") + '<circle cx="4" cy="30" r="3" fill="currentColor"/><circle cx="40" cy="10" r="3" fill="currentColor"/>';
       if (MAY[k].loai === "VDK") return `${machVe.net("M10,6 H54 V34 H10 Z " + Array.from({ length: 6 }, (_, i) => `M${14.5 + i * 7},2 V6 M${14.5 + i * 7},34 V38`).join(" "))}<text x="32" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${{ uno: "UNO", bluepill: "F103", s3: "S3", c3: "C3", c5: "C5" }[k]}</text>`;
+      if (k === "NOI") return `${machVe.net("M8,20 H22")}<circle cx="8" cy="20" r="3" fill="currentColor"/><text x="26" y="25" font-size="14" font-weight="700" fill="currentColor">SDA</text>`;
       const c = MAY[k], tam = { loai: c.loai, ten: "", diem: c.hai ? [[0, 1], [4, 1]] : [[1, k === "GND" ? 1 : 2]], d: { ...c.d } }, p = mach.doc(chu({ ...tam, ten: "x" })).pt[0];
       return `<g>${machVe.ve1(p, 0).replace(/<text[^]*?<\/text>/g, "")}</g>`;
     };
-    const khungNho = (k) => (k === "chon" ? "4 0 40 40" : k === "W" ? "-6 0 56 40" : MAY[k].hai ? "10 -2 60 44" : k === "OA" ? "10 -8 100 96" : k === "GND" ? "0 10 40 36" : MAY[k].loai === "RL" ? "0 -2 120 124" : MAY[k].loai === "VDK" ? "4 -2 56 44" : k === "NUT" ? "10 30 20 20" : "10 -8 66 96");
+    const khungNho = (k) => (k === "chon" ? "4 0 40 40" : k === "W" ? "-6 0 56 40" : MAY[k].hai ? "10 -2 60 44" : k === "OA" ? "10 -8 100 96" : k === "GND" ? "0 10 40 36" : k === "NOI" ? "0 0 60 40" : MAY[k].loai === "MX" ? "15 20 90 90" : MAY[k].loai === "BT" ? "-20 30 140 100" : MAY[k].loai === "LK" ? (([w, h]) => `20 ${20} ${w} ${h + 16}`)([linhKien.LK[k].rong * U, linhKien.LK[k].cao * U]) : MAY[k].loai === "RL" ? "0 -2 120 124" : MAY[k].loai === "VDK" ? "4 -2 56 44" : k === "NUT" ? "10 30 20 20" : "10 -8 66 96");
     for (const [k, ten] of [["chon", T("Chọn, di chuyển", "Select, move")], ["W", T("Dây nối", "Wire")], ...Object.entries(MAY).map(([k, c]) => [k, c.ten])]) {
       const b = nut("", () => datCongCu(k), "dm-lk");
       b.dataset.lk = k;
       b.innerHTML = `<svg viewBox="${khungNho(k)}" aria-hidden="true">${hinhNut(k)}</svg><span>${machVe.thoat(ten)}</span>`;
       thanh.append(b);
     }
+    const moNhom = (n) => { [...oNhom.children].forEach((b, i) => b.setAttribute("aria-pressed", i === n)); const ds_ = ["chon", "W", ...NHOM[n][1]]; thanh.querySelectorAll("button").forEach((b) => { b.hidden = !ds_.includes(b.dataset.lk); b.style.order = ds_.indexOf(b.dataset.lk); }); };
+    NHOM.forEach(([ten], n) => oNhom.append(nut(ten, () => { const tu = oNhom.querySelector("[aria-pressed=true]").getBoundingClientRect(); moNhom(n); truotO(oNhom.children[n], tu); }, "")));
+    moNhom(0);
     function datCongCu(k) {
       congCu = k; dau = null;
       thanh.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lk === k));
@@ -242,6 +276,8 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
       nutLui.disabled = !cu.length; nutToi.disabled = !moi.length;
       oChan.hidden = !bo();
       if (!bo()) oNhac.replaceChildren();
+      const cacVt = ds.filter((p) => p.d.kieu === "vt").map((p) => [p.ten, p.d.baud]);
+      for (const k of Object.keys(nhap)) if (k !== "usb" && !cacVt.some(([t]) => t === k)) delete nhap[k];
       may.tinhLai();
       bangSua();
       oMa.doiBo();
@@ -266,12 +302,12 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     }
     function xoay() {
       const p = ds[chon];
-      if (!p || p.loai === "W" || p.loai === "GND" || p.loai === "NUT" || p.loai === "VDK") return;
+      if (!p || p.loai === "W" || ["GND", "NUT", "VDK", "LK", "MX"].includes(p.loai)) return;
       nhoLai();
       const c = MAY[kieu(p)], [a, b] = p.diem;
       const ok = doiChan(p, () => {
         if (c.hai) p.diem = [a, [a[0] - (b[1] - a[1]), a[1] + (b[0] - a[0])]];
-        else { const k = p.loai === "OA" ? "dao" : "trai"; if (p.d[k]) delete p.d[k]; else p.d[k] = true; }
+        else { const k = p.loai === "OA" ? "dao" : p.loai === "NOI" ? "t" : "trai"; if (p.d[k]) delete p.d[k]; else p.d[k] = true; }
       }) || c.hai && doiChan(p, () => { p.diem = [b, a]; });       // sát mép lưới thì đảo hai đầu
       if (!ok) cu.pop();
       xong();
@@ -281,8 +317,11 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     // ---------- Cảnh cho machVe ----------
     const DAI = [[0, T("Tự động", "Auto")], [1e-5, "10 µs"], [1e-4, "100 µs"], [1e-3, "1 ms"], [1e-2, "10 ms"], [0.1, "100 ms"], [1, "1 s"], [10, "10 s"]];
     const tuDong = () => {
+      if (mauDang.giay && mauDang.chu === vanBan()) return mauDang.giay;
       const lay = (l, k) => ds.filter((p) => p.loai === l).map((p) => soCua(p.d[k])), tong = (a) => a.reduce((x, y) => x + y, 0), f = ds.flatMap((p) => (p.loai === "VDK" ? Object.values(p.d).flatMap((v) => boMach.che(v)?.f ?? []) : p.d.f ? [soCua(p.d.f)] : []));
-      if (f.length) return 4 / Math.min(...f);
+      const cacSo = ds.filter((p) => p.loai === "LK").map((p) => p.d.kieu);
+      if (f.length) return (cacSo.some((k) => ["dem", "lut", "dff"].includes(k)) ? 32 : 4) / Math.min(...f);
+      if (cacSo.some((k) => ["enc", "gps", "dc", "mpu", "sr04"].includes(k))) return 2;
       const cham = Math.max(0, ...ds.flatMap((p) => (p.d.den ? [Math.max(1.5 * soCua(p.d.den), 2 * soCua(p.d.ky))] : p.d.R2 ? [soCua(p.d.ky)] : [])));
       if (cham) return cham;
       const [R, C, L] = [lay("R", "R"), lay("C", "C"), [...lay("L", "L"), ...lay("RL", "L")]];
@@ -291,8 +330,8 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     };
     const hoChan = (ban) => {
       const dem = new Map(), ra = new Set();
-      ban.pt.forEach((p) => p.loai !== "NUT" && p.nut.forEach((n) => dem.set(n, (dem.get(n) ?? 0) + 1)));
-      ban.pt.forEach((p) => p.loai !== "NUT" && p.loai !== "GND" && p.loai !== "VDK" && p.nut.forEach((n, i) => { if (n >= 0 && dem.get(n) < 2 && !(p.loai === "OA" && i === 2)) ra.add(p.ten); }));
+      ban.pt.forEach((p) => p.loai !== "NUT" && p.loai !== "NOI" && p.nut.forEach((n) => dem.set(n, (dem.get(n) ?? 0) + 1)));
+      ban.pt.forEach((p) => p.loai !== "NUT" && p.loai !== "GND" && p.loai !== "VDK" && p.loai !== "LK" && p.nut.forEach((n, i) => { if (n >= 0 && dem.get(n) < 2 && !(p.loai === "OA" && i === 2)) ra.add(p.ten); }));
       return [...ra];
     };
     const nhacNho = (ban) => {
@@ -306,14 +345,14 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     const bo = () => ds.find((p) => p.loai === "VDK");
     const vetDung = () => (vet && vet.chu === vanBan() ? vet : null);
     const cheTai = (p, i, t) => { const v = vetDung(); if (!v) return p.d[p.bo.chan[i]] === undefined ? "" : String(p.d[p.bo.chan[i]]); let ra = ""; for (const [luc, k, c] of v.che) { if (luc > t) break; if (k === i) ra = c; } return ra; };
-    const tenChe = (s) => { const [k, d, f] = s.split(":"); return k === "pwm" ? `PWM ${mach.gon(boMach.che(s).duty * 100, "%")}, ${mach.gon(boMach.che(s).f, "Hz")}` : (CHE.find(([m]) => m === k) ?? CHE[0])[1]; };
+    const tenChe = (s) => { const [k] = s.split(":"); if (["uart", "i2c", "spi"].includes(k)) return k.toUpperCase(); return k === "pwm" ? `PWM ${mach.gon(boMach.che(s).duty * 100, "%")}, ${mach.gon(boMach.che(s).f, "Hz")}` : (CHE.find(([m]) => m === k) ?? CHE[0])[1]; };
     // Lời nhắc về bo sau mỗi lần tính: chân quá dòng, quá áp, đọc không chắc, chân khởi động bị kéo sai
     function nhacBo(kq, ban) {
       const p = kq.pt.find((q) => q.loai === "VDK");
       if (!p) return [];
       const noi = boMach.dungChan(ban, p), v = vetDung();
       let so = v?.theo;
-      if (!so) { so = boMach.soTheo(p); let dau = kq.pt.length; for (const q of kq.pt) { if (q === p) break; dau += ["Q", "QP", "RL"].includes(q.loai) ? 1 : 0; } kq.x.forEach((x, j) => j && boMach.moi(p, so, (n) => (n < 0 ? 0 : x[n]), kq.i[j].slice(dau, dau + p.nut.length))); }
+      if (!so) { so = boMach.soTheo(p); let dau = kq.pt.length; for (const q of kq.pt) { if (q === p) break; dau += mach.dongPhu(q); } kq.x.forEach((x, j) => j && boMach.moi(p, so, (n) => (n < 0 ? 0 : x[n]), kq.i[j].slice(dau, dau + p.nut.length))); }
       const ra = boMach.loi(p, so, noi, T, mach.gon);
       if (p.bo.khoiDong) try {
         const m = mach.may(mach.doc(vanBan())), q = m.pt.find((u) => u.loai === "VDK");
@@ -330,10 +369,14 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
       mach: vanBan, giay: 6,
       quaDo: (p) => [p.dai || tuDong(), 800, { tuKhong: !!p.khong }],
       sua: (o, ban) => { veLai = () => phuLen(o, ban); veLai(); },
-      ketQua: (m) => vetDung() && m.boc(vetDung()),
+      // có linh kiện số thì phải đi theo từng cạnh, không chia đều thời gian được
+      ketQua: (m, p) => vetDung() ? m.boc(vetDung()) : ds.some((q) => q.loai === "LK") && m.vetChay(p.dai || tuDong(), { tuKhong: !!p.khong }),
       giayChay: () => vetDung() && Math.max(2, vet.giay),
       denBo: (p, j, kq) => ["0", "1", "pwm"].includes(cheTai(p, p.bo.chan.indexOf(p.bo.led[0]), kq.t[j]).split(":")[0]),
       bao: (kq) => {
+        const giay = kq.giay ?? kq.t.at(-1);
+        oSong.dat(kq.song?.find((s) => s.noi.some(Boolean)), giay);
+        oVt.dat(ds.filter((q) => q.d.kieu === "vt").map((q) => [q.ten, q.d.baud]), kq.vt, nhap);
         const ban = mach.doc(vanBan()), ds_ = nhacBo(kq, ban);
         oNhac.replaceChildren(...ds_.map(([m, s]) => { const li = document.createElement("li"); li.className = m > 1 ? "nang" : ""; li.append(Object.assign(document.createElement("b"), { textContent: m > 1 ? T("Có thể hỏng chip. ", "May damage the chip. ") : T("Lưu ý. ", "Note. ") }), s); return li; }));
         return nhacNho(ban);
@@ -350,6 +393,7 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
         return ra;
       },
       buoc: (j, kq) => {
+        gioPhat = kq.t[j]; oSong.toi(gioPhat); oVt.toi(gioPhat);
         const x = kq.x[j], V = (n) => (n < 0 ? 0 : x[n]);
         oDo.querySelector("tbody").replaceChildren(...kq.pt.flatMap((p, i) => {
           if (p.nut.length !== 2) { if (p.loai === "VDK") bangChan(p, kq.x[j], kq.i[j], kq.t[j], kq); return []; }
@@ -364,7 +408,7 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     function bangChan(p, x, dong, t, kq) {
       const V = (n) => (n < 0 ? 0 : x[n]), g = V(p.nut[p.bo.gnd]), b = p.bo;
       let dau = kq.pt.length;
-      for (const q of kq.pt) { if (q === p) break; dau += ["Q", "QP", "RL"].includes(q.loai) ? 1 : 0; }
+      for (const q of kq.pt) { if (q === p) break; dau += mach.dongPhu(q); }
       oChan.hidden = false;
       const noi = p.noi;
       oChan.querySelector("tbody").replaceChildren(...b.chan.flatMap((ten, i) => {
@@ -380,7 +424,7 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     // ---------- Lớp phủ: lưới, vùng bấm, khung chọn ----------
     const hop4 = (p) => {
       const c = chan(p), xs = c.map((q) => q[0]), ys = c.map((q) => q[1]);
-      const [l, t, r, b] = { GND: [0.6, 0.2, 0.6, 0.9], NUT: [0.4, 1.1, 1.6, 0.3], Q: [0, 0, 0.8, 0], QP: [0, 0, 0.8, 0], N: [0, 0, 0.8, 0], P: [0, 0, 0.8, 0], OA: [0, 1, 0, 1], VDK: [0, 1, 0, 0.3], RL: [0.6, 0, 0.6, 0.9] }[p.loai] ?? [0.7, 0.7, 0.7, 0.7];
+      const [l, t, r, b] = { GND: [0.6, 0.2, 0.6, 0.9], NUT: [0.4, 1.1, 1.6, 0.3], Q: [0, 0, 0.8, 0], QP: [0, 0, 0.8, 0], N: [0, 0, 0.8, 0], P: [0, 0, 0.8, 0], OA: [0, 1, 0, 1], VDK: [0, 1, 0, 0.3], LK: [0, 1, 0, 0.3], MX: [0, 0.3, 0, 0.3], BT: [0.6, 0, 0.6, 0], NOI: p.d.t ? [2, 0.5, 0.3, 0.5] : [0.3, 0.5, 2, 0.5], RL: [0.6, 0, 0.6, 0.9] }[p.loai] ?? [0.7, 0.7, 0.7, 0.7];
       const [x0, y0, x1, y1] = [Math.min(...xs) - l, Math.min(...ys) - t, Math.max(...xs) + r, Math.max(...ys) + b];
       return [x0 * U, y0 * U, (x1 - x0) * U, (y1 - y0) * U];
     };
@@ -478,16 +522,22 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
       oSua.replaceChildren();
       if (!p) { oSua.append(Object.assign(document.createElement("p"), { className: "dm-nhac", textContent: T("Bấm vào một linh kiện để đổi giá trị. Kéo từ một chân sang chân khác để nối dây.", "Click a component to change its value. Drag from one pin to another to wire them.") })); return; }
       const c = MAY[kieu(p)];
-      const oNhap = (nhan, gt, dv, dat) => {
+      const oNhap = (nhan, gt, dv, dat, tho) => {
         const l = document.createElement("label"), i = Object.assign(document.createElement("input"), { className: "field font-mono", value: gt, autocomplete: "off", spellcheck: false, maxLength: 12 });
         l.append(Object.assign(document.createElement("span"), { textContent: nhan + (dv ? ` (${dv})` : "") }), i);
-        i.addEventListener("change", () => { const ok = dat(i.value.trim().replace(",", ".").replace(/[µμ]/g, "u").replace(/\s|[ΩFHVA]|Hz$/g, "")); i.setAttribute("aria-invalid", !ok); });
+        i.addEventListener("change", () => { const ok = dat(tho || nhan === T("Tên", "Name") ? i.value.trim() : i.value.trim().replace(",", ".").replace(/[µμ]/g, "u").replace(/\s|[ΩFHVA]|Hz$/g, "")); i.setAttribute("aria-invalid", !ok); });
         oSua.append(l);
       };
       if (p.loai === "W") oSua.append(Object.assign(document.createElement("b"), { textContent: T("Dây nối", "Wire") }));
       else {
-        oNhap(T("Tên", "Name"), p.ten, "", (v) => { if (!/^[A-Za-z]\w{0,9}$/.test(v) || ds.some((q) => q !== p && q.ten === v)) return false; nhoLai(); p.ten = v; xong(); return true; });
-        for (const [k, o] of Object.entries(c.o)) oNhap(o.ten, p.d[k] ?? "0", o.dv, (v) => { if (!hop(o, v)) return false; nhoLai(); p.d[k] = v; xong(); return true; });
+        oNhap(T("Tên", "Name"), p.ten, "", (v) => { if (!/^[A-Za-z]\w{0,9}$/.test(v) || p.loai !== "NOI" && ds.some((q) => q !== p && q.ten === v)) return false; nhoLai(); p.ten = v; xong(); return true; });
+        for (const [k, o] of Object.entries(c.o)) if (o.chon) {
+          const l = document.createElement("div"), s = Object.assign(document.createElement("select"), { className: "field", id: `dm-o-${k}` });
+          l.className = "md-o"; s.append(...o.chon.map(([v, t]) => new Option(t, v, v === p.d[k], v === p.d[k])));
+          s.addEventListener("change", () => { nhoLai(); p.d[k] = s.value; xong(); });
+          l.append(Object.assign(document.createElement("label"), { htmlFor: s.id, textContent: o.ten }), s); oSua.append(l);
+        } else if (o.hex) oNhap(o.ten, p.d[k].slice(1), "", (v) => { v = "x" + v.toLowerCase().replace(/^0?x/, ""); if (!hop(o, v)) return false; nhoLai(); p.d[k] = v; xong(); return true; }, true);
+        else oNhap(o.ten, p.d[k] ?? "0", o.dv, (v) => { if (!hop(o, v)) return false; nhoLai(); p.d[k] = v; xong(); return true; });
       }
       if (p.loai === "VDK") {
         const b = boMach.BO[p.d.bo], ban = mach.doc(vanBan()), noi = boMach.dungChan(ban, ban.pt.find((q) => q.loai === "VDK")), hangChan = document.createElement("div");
@@ -514,9 +564,19 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
         hangChan.querySelectorAll("select").forEach((e) => globalThis.tuVeChon?.(e));       // cần nằm trong trang rồi mới nối được với nhãn
       }
       if (p.loai === "SW" && !p.d.den) oSua.append(nut(p.d.dong ? T("Mở công tắc", "Open the switch") : T("Đóng công tắc", "Close the switch"), () => { nhoLai(); if (p.d.dong) delete p.d.dong; else p.d.dong = true; xong(); }));
-      if (!["W", "GND", "NUT", "VDK"].includes(p.loai)) oSua.append(nut(c.hai ? T("Xoay", "Rotate") : T("Lật", "Flip"), xoay));
+      oSua.querySelectorAll(".md-o select").forEach((e) => globalThis.tuVeChon?.(e));
+      if (!["W", "GND", "NUT", "VDK", "LK", "MX"].includes(p.loai)) oSua.append(nut(c.hai ? T("Xoay", "Rotate") : T("Lật", "Flip"), xoay));
       oSua.append(nut(T("Xoá", "Delete"), xoa, "btn-control btn-danger min-h-9 px-4 py-1.5"));
     }
+
+    // ---------- Máy hiện sóng, thiết bị đầu cuối ----------
+    const the_ = (lop) => Object.assign(document.createElement("section"), { className: "card dm-ma " + lop, hidden: true });
+    let gioPhat = 0, mauDang = {};
+    const nhap = {}, datNhap = (moi) => { for (const k of Object.keys(nhap)) delete nhap[k]; Object.assign(nhap, structuredClone(moi ?? {})); };
+    // chữ gõ giữa chừng: ghi lại lúc gõ rồi chạy lại từ đầu, chương trình nhận đúng chữ đó ở đúng lúc đó
+    const go = (ten, chuGo, t = gioPhat) => { (nhap[ten] ??= []).push([+t.toPrecision(6), chuGo]); nhap[ten].sort((a, b) => a[0] - b[0]); oMa.chay(Math.max(0, t - 0.02 * (vet?.giay ?? 1))); };
+    const xoaGo = (ten) => { delete nhap[ten]; oMa.chay(); };
+    const khungSong = the_("dm-song"), khungVt = the_("dm-vt"), oSong = mayDo.hienSong(khungSong), oVt = mayDo.dauCuoi(khungVt, { go, xoaGo, coMa: () => !!bo() });
 
     // ---------- Hàng nút, chữ ----------
     const oDo = document.createElement("div"); oDo.className = "mach-bang dm-do";
@@ -528,7 +588,7 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     const mau = document.createElement("select"); mau.id = "dm-mau"; mau.className = "field";
     mau.append(new Option(T("Mở mạch mẫu…", "Open a sample…"), ""), ...VI_DU.map(([t], i) => new Option(t, i)));
     const nhanMau = Object.assign(document.createElement("label"), { className: "sr-only", htmlFor: "dm-mau", textContent: T("Mở mạch mẫu", "Open a sample circuit") });
-    mau.addEventListener("change", () => { if (mau.value === "") return; nhoLai(); thay(VI_DU[mau.value][1]); vet = null; xong(); if (VI_DU[mau.value][2]) oMa.mo(VI_DU[mau.value][2]); });
+    mau.addEventListener("change", () => { if (mau.value === "") return; const [, chuMau, m = {}] = VI_DU[mau.value]; nhoLai(); thay(chuMau); vet = null; datNhap(m.nhap); mauDang = { chu: vanBan(), giay: m.nn ? 0 : m.giay }; oSong.moi(); xong(); if (m.nn) oMa.mo(m); });
     const nutLui = nut(T("Hoàn tác", "Undo"), () => lui(cu, moi)), nutToi = nut(T("Làm lại", "Redo"), () => lui(moi, cu));
     const nutChep = nut(T("Chép liên kết", "Copy link"), async () => {
       const url = `${location.origin}${mauBai ? "/dung-mach" + location.search : location.pathname}#m=${encodeURIComponent(vanBan())}${oMa.phanLink()}`;
@@ -550,10 +610,10 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     const maLink = lk && location.hash.split("&").slice(1);
     if (lk) history.replaceState(null, "", location.pathname + location.search);        // tải lại trang thì mở bản đang sửa, không quay về bản trong liên kết
     if (!nap(lk) && !nap(luu)) nap(VI_DU[0][1]);
-    const oMa = maMach.dung({ ...maChay, vanBan, bo: () => bo()?.d.bo, link: maLink, xong: (v) => { vet = v; may.tinhLai(); may.tuDau(); } });
+    const oMa = maMach.dung({ ...maChay, vanBan, bo: () => bo()?.d.bo, link: maLink, nhap, go, xoaGo, xong: (v, tu) => { vet = v; may.tinhLai(); tu ? may.denLuc(tu / v.giay) : may.tuDau(); } });
     may = machVe.dung(khung, CANH);
     khung.querySelector(".mach-hinh").before(hang);
-    khung.querySelector(".mach-hinh").after(oNhac, oSua, oMa.o);
+    khung.querySelector(".mach-hinh").after(oNhac, oSua, khungSong, khungVt, oMa.o);
     khung.append(oChan, oDo, ct);
     datCongCu("chon");
     xong();

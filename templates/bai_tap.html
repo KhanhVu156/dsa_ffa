@@ -11,9 +11,11 @@
     <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Bài tập lập trình") }}</h1>
       <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ bai_tap|length }} {{ t("bài có chấm tự động. Viết Python và chạy ngay trên trang, hoặc viết bằng C, C++, Rust… trên máy của bạn rồi dán output để so.") }}</p>
-      <h2 class="mt-12 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Theo từng thuật toán") }}</h2>
-      <p class="mt-2 max-w-[68ch] text-slate-600 dark:text-slate-300">{{ t("Mỗi bài gắn với một bài học, có mức khó và gợi ý từng bước.") }}</p>
-      {% for ten, ds in theo_chuong %}
+      <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Mỗi bài gắn với một bài học, có mức khó và gợi ý từng bước. Bài nhúng có thêm lời giải mẫu bằng C.") }}</p>
+      <nav class="mt-5 flex flex-wrap gap-3" aria-label="{{ t('Các nhóm bài tập') }}">{% for ma, ten, _ in theo_mon %}<a class="btn-control" href="#{{ ma }}">{{ t(ten) }}</a>{% endfor %}<a class="btn-control" href="#nhap-mon">{{ t("Nhập môn lập trình") }}</a></nav>
+      {% for ma, ten_mon, cac_chuong in theo_mon %}
+      <h2 id="{{ ma }}" class="{{ 'mt-12' if loop.first else 'mt-16' }} scroll-mt-24 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t(ten_mon) }}</h2>
+      {% for ten, ds in cac_chuong %}
       <section class="mt-8">
         <h3 class="flex items-baseline justify-between gap-3 text-lg font-semibold text-slate-900 dark:text-white">{{ t(ten) }}<span class="text-sm font-normal whitespace-nowrap text-slate-500 dark:text-slate-400"><span data-bai="{{ ds|join(' ') }}">{{ ds|length }}</span> {{ t("bài") }}</span></h3>
         <ul class="mt-3 grid gap-x-8 border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
@@ -21,7 +23,8 @@
         </ul>
       </section>
       {% endfor %}
-      <h2 class="mt-16 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Nhập môn lập trình") }}</h2>
+      {% endfor %}
+      <h2 id="nhap-mon" class="mt-16 scroll-mt-24 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Nhập môn lập trình") }}</h2>
       {% for ten, bai in bai_theo_nhom %}
       <section class="mt-8">
         <h3 class="flex items-baseline justify-between gap-3 text-lg font-semibold text-slate-900 dark:text-white">{{ t(ten) }}<span class="text-sm font-normal whitespace-nowrap text-slate-500 dark:text-slate-400"><span data-bai="{{ bai|join(' ') }}">{{ bai|length }}</span> {{ t("bài") }}</span></h3>
