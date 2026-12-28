@@ -1,0 +1,718 @@
+# nh_k_tong_quan | Nhân Linux nhìn từ trên cao | The Linux kernel from above | kernel_doc kernel_syscall lkmpg | emb:kernel_internals emb:kernel_topics
+. **Nhân** (kernel) là chương trình chạy ở chế độ đặc quyền của CPU: chia CPU, bộ nhớ và thiết bị cho mọi tiến trình. Ứng dụng chạy ở **user space**, không đụng được phần cứng và bộ nhớ của nhau; một ứng dụng hỏng thì nhân và ứng dụng khác vẫn sống. Giá phải trả là mỗi lần nhờ nhân phải đổi chế độ, tốn hàng trăm chu kỳ. ||| The **kernel** runs in the CPU's privileged mode and shares the CPU, memory and devices among processes. Applications run in **user space** and cannot touch hardware or each other's memory; when one crashes, the kernel and the rest live on. The price is a mode switch of hundreds of cycles for every request.
+| Kiểu nhân | Cách làm | Ví dụ ||| Kernel style | Approach | Example
+| Nguyên khối (monolithic) | Driver, hệ tệp, mạng cùng một không gian địa chỉ: nhanh, nhưng driver lỗi làm sập cả máy | Linux (nạp thêm được module) ||| Monolithic | Drivers, file systems and networking share one address space: fast, but a bad driver crashes the machine | Linux (with loadable modules)
+| Vi nhân (microkernel) | Driver là tiến trình riêng, nói chuyện bằng tin nhắn: cô lập tốt, thêm chi phí chuyển | QNX, seL4 ||| Microkernel | Drivers are separate processes exchanging messages: good isolation, extra switching | QNX, seL4
+## Đường đi của một lời gọi hệ thống ||| The path of a system call
+- `printf` là **hàm thư viện**; nó gom chữ trong bộ đệm rồi gọi `write`, là **lời gọi hệ thống**. ||| `printf` is a **library function**; it buffers text and then calls `write`, a **system call**.
+- Trên ARM 32 bit: số hiệu vào r7, tham số vào r0–r6, lệnh `svc 0`. Trên ARM64: số hiệu vào x8. CPU chuyển sang chế độ đặc quyền và nhảy tới vector định sẵn. ||| On 32-bit ARM the number goes in r7, arguments in r0–r6, then `svc 0`. On ARM64 the number goes in x8. The CPU enters privileged mode at a fixed vector.
+- Nhân lưu thanh ghi, tra bảng lời gọi, **kiểm mọi tham số**, làm việc, trả kết quả hoặc `-EINVAL`, `-EFAULT`…; thư viện đổi thành −1 và `errno`. ||| The kernel saves registers, looks up the call table, **checks every argument**, works, and returns a result or `-EINVAL`, `-EFAULT`…; the library turns that into −1 and `errno`.
+. Con trỏ từ user space phải đi qua `copy_from_user` và `copy_to_user`: địa chỉ có thể sai, có thể trỏ vào nhân (kẻ xấu), trang có thể chưa nằm trong RAM, và CPU hiện nay chặn nhân đọc thẳng vùng của user (PAN trên ARM, SMAP trên x86). ||| Pointers from user space go through `copy_from_user` and `copy_to_user`: the address may be wrong, may point into the kernel (an attack), the page may not be in RAM, and modern CPUs block direct access to user memory (PAN on ARM, SMAP on x86).
+```c chay
+#include <stdio.h>
+#include <string.h>
+enum { K_EFAULT = 14, K_EINVAL = 22, K_ENOSYS = 38 };          // Linux error numbers
+// a toy kernel: user memory is [0, 64), kernel memory is [64, 128)
+static char mem[128];
+static int access_ok(unsigned addr, unsigned n) { return addr < 64 && n <= 64 - addr; }  // written so it cannot overflow
+static long sys_write(unsigned addr, unsigned n) {
+    char k[16];
+    if (n > sizeof k) return -K_EINVAL;
+    if (!access_ok(addr, n)) return -K_EFAULT;
+    memcpy(k, mem + addr, n);                       // copy first, then use the copy
+    printf("%.*s", (int)n, k);
+    return n;
+}
+static long sys_getpid(unsigned a, unsigned b) { (void)a; (void)b; return 42; }
+static long (*const table[])(unsigned, unsigned) = { sys_write, sys_getpid };
+static long syscall_(unsigned nr, unsigned a, unsigned b) { return nr < 2 ? table[nr](a, b) : -K_ENOSYS; }
+
+int main(void) {
+    strcpy(mem, "hello\n"); strcpy(mem + 64, "kernel secret");
+    printf("-> %ld\n", syscall_(0, 0, 6));
+    printf("read kernel memory -> %ld (EFAULT=%d)\n", syscall_(0, 64, 6), K_EFAULT);
+    printf("getpid -> %ld, unknown -> %ld\n", syscall_(1, 0, 0), syscall_(9, 0, 0));
+    return 0;
+}
+```
+```ra
+hello
+-> 6
+read kernel memory -> -14 (EFAULT=14)
+getpid -> 42, unknown -> -38
+```
+. Không nên thêm syscall mới cho nhu cầu riêng: nó thành giao diện phải giữ mãi. Dùng `ioctl`, sysfs, netlink hay một driver ký tự. ||| Do not add a system call for a private need: it becomes an interface to keep forever. Use `ioctl`, sysfs, netlink or a character driver.
+## printk ||| printk
+| Mức | Tên | Hàm ||| Level | Name | Function
+| 0 1 2 3 | EMERG (cao nhất), ALERT, CRIT, ERR | `pr_emerg` … `pr_err` ||| 0 1 2 3 | EMERG (highest), ALERT, CRIT, ERR | `pr_emerg` … `pr_err`
+| 4 5 6 7 | WARNING, NOTICE, INFO, DEBUG (thấp nhất) | `pr_warn` … `pr_debug` ||| 4 5 6 7 | WARNING, NOTICE, INFO, DEBUG (lowest) | `pr_warn` … `pr_debug`
+. Tin vào bộ đệm vòng, xem bằng `dmesg -w`; chỉ mức **nhỏ hơn** console loglevel mới hiện ra cổng nối tiếp. `pr_cont` in tiếp trên cùng dòng. `printk` không in số thực, dùng được trong ngắt nhưng chậm. Trong driver hãy dùng `dev_err(dev, …)` để biết thiết bị nào. ||| Messages enter a ring buffer read with `dmesg -w`; only levels **below** the console loglevel reach the serial port. `pr_cont` continues a line. `printk` has no floating point; it works in interrupts but is slow. In drivers use `dev_err(dev, …)` so the device is named.
+## Macro hay hỏi ||| Macros interviewers ask about
+```c chay
+#include <stddef.h>
+#include <stdio.h>
+#define container_of(p, type, member) ((type *)((char *)(p) - offsetof(type, member)))
+#define likely(x)   __builtin_expect(!!(x), 1)      // hint: keep this path straight in the cache
+#define unlikely(x) __builtin_expect(!!(x), 0)
+struct list_head { struct list_head *next; };
+struct sensor { int id, bus; struct list_head node; };   // the list lives inside the data
+int main(void) {
+    struct sensor a = { 7, 1, { 0 } };
+    struct list_head *p = &a.node;                  // all a generic list knows
+    if (likely(p != NULL)) printf("offset %zu, id %d\n", offsetof(struct sensor, node), container_of(p, struct sensor, node)->id);
+    return 0;
+}
+```
+```ra
+offset 8, id 7
+```
+. Mã nhân viết bằng C (và nay có phần Rust), không có thư viện C, không có `malloc`, ngăn xếp chỉ 8–16 KB, không dùng số thực nếu không xin phép FPU. ||| Kernel code is C (with some Rust now), without the C library or `malloc`, with an 8–16 KB stack and no floating point unless the FPU is claimed.
+? Vì sao driver phải dùng `copy_from_user` dù nhân có quyền đọc mọi nơi? ||| Why must a driver use `copy_from_user` although the kernel may read anything?
++ Địa chỉ do chương trình đưa có thể sai, độc hại hoặc chưa có trong RAM ||| The address given may be wrong, hostile or not present in RAM
+~ Vì nhanh hơn memcpy ||| It is faster than memcpy
+~ Vì nhân không thấy RAM của user ||| The kernel cannot see user RAM
+= Hàm này kiểm khoảng địa chỉ và xử lý page fault thay vì làm nhân oops. ||| It checks the range and handles the page fault instead of causing an oops.
+> nh_c_struct nh_d_module hdh_fork
+
+# nh_k_tien_trinh | Tiến trình, luồng và hàng chờ trong nhân | Processes, threads and wait queues in the kernel | kernel_doc man_pages lkmpg | emb:kernel_process
+. Với nhân Linux, tiến trình và luồng là cùng một thứ: một `task_struct` (process descriptor, hay PCB) ghi trạng thái, PID, độ ưu tiên, bộ nhớ, tệp đang mở, con trỏ ngăn xếp. Luồng chỉ là các `task_struct` **dùng chung** bộ nhớ và bảng tệp, tạo bằng `clone` với cờ `CLONE_VM | CLONE_FILES | …`. ||| To Linux a process and a thread are the same thing: a `task_struct` (the process descriptor, or PCB) with state, PID, priority, memory, open files and stack pointer. Threads are simply `task_struct`s that **share** memory and the file table, made by `clone` with `CLONE_VM | CLONE_FILES | …`.
+| | Tiến trình | Luồng cùng tiến trình ||| | Processes | Threads of one process
+| Bộ nhớ | Riêng | Chung: mã, dữ liệu, heap, tệp mở ||| Memory | Separate | Shared: code, data, heap, open files
+| Của riêng | Mọi thứ | Ngăn xếp, thanh ghi, `errno`, biến thread-local ||| Private | Everything | Stack, registers, `errno`, thread-local variables
+| Khi hỏng | Chỉ mình nó chết | Cả nhóm chết ||| On a crash | Dies alone | The whole group dies
+| Chọn khi | Cần cô lập, quyền khác nhau | Cần chia dữ liệu nhanh ||| Choose when | Isolation or different privileges | Fast data sharing
+. Chạy cùng một tệp ở hai cửa sổ: phần mã được dùng chung trong RAM, biến toàn cục thì mỗi bên một bản, kể cả khi in ra **cùng một địa chỉ ảo**. ||| Run one binary in two terminals: the code is shared in RAM, but each has its own globals, even when both print **the same virtual address**.
+## Sinh ra và chết đi ||| Birth and death
+- `fork`: chép tiến trình, bộ nhớ chép lười (copy-on-write). `vfork`: cha đứng chờ và **dùng chung** bộ nhớ tới khi con gọi `exec` hoặc `_exit`; nay ít cần, hãy dùng `posix_spawn`. ||| `fork` copies the process, memory lazily (copy-on-write). `vfork` suspends the parent and **shares** memory until the child calls `exec` or `_exit`; rarely needed now, prefer `posix_spawn`.
+- PID 0 là tác vụ nhàn rỗi (swapper) dựng sẵn; nó sinh PID 1 (`init`, thường là systemd) và PID 2 (`kthreadd`, cha của mọi luồng nhân). ||| PID 0 is the built-in idle task (swapper); it creates PID 1 (`init`, usually systemd) and PID 2 (`kthreadd`, parent of all kernel threads).
+- **Zombie**: con đã thoát mà cha chưa gọi `wait`; chỉ còn mục trong bảng. **Mồ côi**: cha chết trước, PID 1 nhận nuôi. ||| **Zombie**: the child exited but the parent has not called `wait`; only its table entry remains. **Orphan**: the parent died first and PID 1 adopts the child.
+| Trạng thái | `ps` | Nghĩa ||| State | `ps` | Meaning
+| `TASK_RUNNING` | R | Đang chạy hoặc sẵn sàng ||| `TASK_RUNNING` | R | Running or ready
+| `TASK_INTERRUPTIBLE` | S | Ngủ, tín hiệu đánh thức được ||| `TASK_INTERRUPTIBLE` | S | Asleep, signals can wake it
+| `TASK_UNINTERRUPTIBLE` | D | Ngủ chờ phần cứng, `kill -9` cũng không thức ||| `TASK_UNINTERRUPTIBLE` | D | Waiting for hardware; even `kill -9` does not wake it
+| `TASK_KILLABLE` | D | Như trên nhưng tín hiệu chết người đánh thức được ||| `TASK_KILLABLE` | D | As above, but fatal signals wake it
+## Ngăn xếp nhân, thread_info và current ||| Kernel stack, thread_info and current
+. Mỗi tác vụ có một ngăn xếp nhân riêng (8 KB trên ARM 32 bit, 16 KB trên ARM64 và x86-64), vì khi nó đang ngủ giữa một syscall thì khung hàm phải còn nguyên. Ngăn xếp user lớn hơn nhiều (thường tối đa 8 MB) và cấp dần. ||| Every task has its own kernel stack (8 KB on 32-bit ARM, 16 KB on ARM64 and x86-64), because its frames must survive while it sleeps inside a system call. The user stack is far larger (typically up to 8 MB) and grows on demand.
+. Kiểu cũ đặt `thread_info` ở đáy ngăn xếp nhân, nên che bớt bit thấp của SP là ra nó rồi ra `task_struct`. Nhân mới đặt nó trong `task_struct`; ARM64 giữ `current` trong thanh ghi `sp_el0`. `preempt_count` trong đó khác 0 nghĩa là không được chuyển tác vụ (đang giữ spinlock hoặc trong ngắt). ||| The classic layout put `thread_info` at the end of the kernel stack, so masking the low bits of SP found it and then the `task_struct`. Newer kernels embed it in `task_struct`; ARM64 keeps `current` in `sp_el0`. A non-zero `preempt_count` there means no task switch is allowed (a spinlock is held, or we are in an interrupt).
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#define THREAD_SIZE 8192u
+struct thread_info { int pid; int preempt_count; };
+static struct thread_info *current_info(uintptr_t sp) { return (struct thread_info *)(sp & ~(uintptr_t)(THREAD_SIZE - 1)); }
+int main(void) {
+    char *stack = aligned_alloc(THREAD_SIZE, THREAD_SIZE);      // must be aligned, or the mask fails
+    *(struct thread_info *)stack = (struct thread_info){ 1234, 0 };
+    uintptr_t sp = (uintptr_t)stack + THREAD_SIZE - 700;        // somewhere deep in a system call
+    printf("pid %d, stack left %u bytes\n", current_info(sp)->pid, (unsigned)(sp - (uintptr_t)stack - sizeof(struct thread_info)));
+    free(stack);
+    return 0;
+}
+```
+```ra
+pid 1234, stack left 7484 bytes
+```
+## Hàng chờ (wait queue) ||| Wait queues
+```c
+static DECLARE_WAIT_QUEUE_HEAD(wq);
+static bool ready;
+/* read(): */   if (wait_event_interruptible(wq, ready)) return -ERESTARTSYS;   /* a signal arrived */
+/* interrupt: */ ready = true; wake_up_interruptible(&wq);
+```
+- `wait_event_interruptible_timeout(wq, dk, jiffies)`: trả 0 nếu hết giờ mà điều kiện vẫn sai, số dương nếu điều kiện đúng, `-ERESTARTSYS` nếu có tín hiệu. ||| `wait_event_interruptible_timeout(wq, cond, jiffies)` returns 0 on timeout with the condition still false, a positive number if it became true, `-ERESTARTSYS` on a signal.
+- `wake_up` đánh thức cả hai loại ngủ, `wake_up_interruptible` chỉ loại nghe tín hiệu. Dùng cặp cùng kiểu với `wait_event…`. ||| `wake_up` wakes both kinds of sleeper, `wake_up_interruptible` only the interruptible ones. Pair it with the matching `wait_event…`.
+- Hàm cũ `sleep_on` và `interruptible_sleep_on` đã bị bỏ từ bản 3.15 vì có thể lỡ lời đánh thức xảy ra ngay trước khi ngủ. ||| The old `sleep_on` and `interruptible_sleep_on` were removed in 3.15: a wake-up arriving just before sleeping was lost.
+! Tự viết `if (!ready) schedule();`. Ngắt có thể đến giữa hai bước và bạn ngủ mãi. `wait_event` đặt trạng thái ngủ **trước** khi kiểm điều kiện. ||| Writing `if (!ready) schedule();` yourself. The interrupt may land between the two steps and you sleep forever. `wait_event` sets the sleeping state **before** checking the condition.
+? `ps` cho thấy tiến trình ở trạng thái D nhiều phút. Nghĩ tới đâu? ||| `ps` shows a process in state D for minutes. What do you suspect?
++ Driver hoặc ổ đĩa không trả lời ||| A driver or disk that does not answer
+~ Vòng lặp vô hạn ăn CPU ||| An endless loop eating CPU
+~ Zombie ||| A zombie
+= D là ngủ sâu chờ I/O; vòng lặp vô hạn hiện R, zombie hiện Z. ||| D is uninterruptible sleep for I/O; an endless loop shows R, a zombie Z.
+> hdh_fork nh_rtos_ngu_canh nh_k_lap_lich
+
+# nh_k_lap_lich | Bộ lập lịch của Linux | The Linux scheduler | kernel_sched kernel_rt | emb:kernel_process
+. Bộ lập lịch là hàm `schedule()`: không ai "lập lịch cho nó", nó được gọi khi tác vụ tự ngủ, khi quay về từ ngắt hay syscall mà cờ `TIF_NEED_RESCHED` bật. Nhịp tick (HZ, thường 100–1000 lần mỗi giây) và lúc đánh thức tác vụ khác là nơi bật cờ đó. ||| The scheduler is the function `schedule()`; nobody "schedules the scheduler". It is called when a task sleeps, or on return from an interrupt or system call when `TIF_NEED_RESCHED` is set. The tick (HZ, usually 100–1000 per second) and wake-ups set that flag.
+| Lớp, ưu tiên từ cao xuống | Chính sách | Dùng cho ||| Class, highest first | Policy | For
+| stop | (nội bộ) | Di chuyển tác vụ, dừng CPU ||| stop | (internal) | Migration, stopping a CPU
+| deadline | `SCHED_DEADLINE` | Khai báo thời gian chạy, hạn, chu kỳ ||| deadline | `SCHED_DEADLINE` | Declares runtime, deadline and period
+| realtime | `SCHED_FIFO`, `SCHED_RR`, mức 1–99 | Điều khiển, âm thanh ||| realtime | `SCHED_FIFO`, `SCHED_RR`, 1–99 | Control, audio
+| fair | `SCHED_OTHER`, `SCHED_BATCH`, `SCHED_IDLE` | Mọi thứ còn lại ||| fair | `SCHED_OTHER`, `SCHED_BATCH`, `SCHED_IDLE` | Everything else
+| idle | (nội bộ) | Khi không còn gì: cho CPU ngủ ||| idle | (internal) | When nothing is left: put the CPU to sleep
+. Từ bản 6.12 còn có `sched_ext`: viết bộ lập lịch bằng BPF. ||| Since 6.12 there is also `sched_ext`, schedulers written in BPF.
+## nice và vruntime ||| nice and vruntime
+. `nice` từ −20 (được nhiều CPU nhất) tới 19. Mỗi bậc đổi trọng số khoảng 1,25 lần; nice 0 có trọng số 1024. **vruntime** = thời gian chạy thật × 1024 / trọng số: tác vụ nặng ký thì đồng hồ ảo trôi chậm nên được chạy nhiều hơn. ||| `nice` runs from −20 (most CPU) to 19. Each step changes the weight by about 1.25; nice 0 weighs 1024. **vruntime** = real run time × 1024 / weight: a heavy task's virtual clock runs slower, so it gets more.
+. CFS (2007–2023) luôn chọn vruntime nhỏ nhất trong cây đỏ đen. Từ bản 6.6, **EEVDF** thay thế: chỉ xét tác vụ chưa dùng quá phần của mình (eligible), rồi chọn hạn chót ảo sớm nhất; tác vụ xin lát ngắn được phục vụ sớm hơn. ||| CFS (2007–2023) always picked the smallest vruntime from a red-black tree. Since 6.6 **EEVDF** replaces it: only tasks that have not used more than their share (eligible) compete, and the earliest virtual deadline wins, so tasks asking for short slices are served sooner.
+```c chay
+#include <stdio.h>
+struct task { const char *name; int weight; double vruntime; int ran; };
+int main(void) {
+    struct task t[] = { {"editor nice 0", 1024, 0, 0}, {"backup nice 5", 335, 0, 0}, {"video nice -5", 3121, 0, 0} };
+    for (int tick = 0; tick < 1000; tick++) {              // CFS idea: always run the smallest vruntime
+        int best = 0;
+        for (int i = 1; i < 3; i++) if (t[i].vruntime < t[best].vruntime) best = i;
+        t[best].vruntime += 1.0 * 1024 / t[best].weight;   // 1 ms of real time
+        t[best].ran++;
+    }
+    for (int i = 0; i < 3; i++) printf("%-14s ran %4d ms, vruntime %.1f\n", t[i].name, t[i].ran, t[i].vruntime);
+    return 0;
+}
+```
+```ra
+editor nice 0  ran  229 ms, vruntime 229.0
+backup nice 5  ran   75 ms, vruntime 229.3
+video nice -5  ran  696 ms, vruntime 228.4
+```
+## Chen ngang ||| Preemption
+- **Hợp tác** (cooperative): tác vụ phải tự nhường (yield); một vòng lặp hỏng là treo cả máy. **Chen ngang** (preemptive): nhân lấy lại CPU. ||| **Cooperative**: tasks must yield; one bad loop hangs everything. **Preemptive**: the kernel takes the CPU back.
+- **User preemption**: đổi tác vụ khi sắp quay về user space. **Kernel preemption**: đổi cả khi đang chạy trong nhân, trừ lúc `preempt_count` khác 0. Tắt bằng `preempt_disable()`, thường là do `spin_lock` làm giúp. ||| **User preemption**: switch on the way back to user space. **Kernel preemption**: switch even inside the kernel, unless `preempt_count` is non-zero. `preempt_disable()` turns it off, usually through `spin_lock`.
+- Cấu hình: `PREEMPT_NONE` (máy chủ), `VOLUNTARY`, `PREEMPT` (máy bàn), `PREEMPT_LAZY` (6.13), và `PREEMPT_RT` vào nhân chính từ 6.12: spinlock thành mutex ngủ được, trình xử lý ngắt thành luồng. ||| Options: `PREEMPT_NONE` (servers), `VOLUNTARY`, `PREEMPT` (desktops), `PREEMPT_LAZY` (6.13), and `PREEMPT_RT`, merged in 6.12: spinlocks become sleeping mutexes and interrupt handlers become threads.
+- Mỗi CPU có hàng chạy riêng; cân bằng tải chạy định kỳ và khi một CPU rảnh, dời tác vụ giữa các hàng. Gắn cứng bằng `taskset` hoặc `sched_setaffinity`. ||| Each CPU has its own run queue; load balancing runs periodically and when a CPU goes idle. Pin a task with `taskset` or `sched_setaffinity`.
+- Tác vụ **I/O bound** ngủ nhiều, chạy ngắn; **CPU bound** dùng hết phần của mình. ||| **I/O-bound** tasks sleep a lot and run briefly; **CPU-bound** ones use their full share.
+. Máy ì ạch? `top` hoặc `htop` xem ai ăn CPU, `ps -eo pid,cls,rtprio,ni,comm` tìm tác vụ thời gian thực, `perf top` xem hàm nào, `vmstat 1` xem đổi trang. ||| Sluggish system? `top` or `htop` for CPU hogs, `ps -eo pid,cls,rtprio,ni,comm` for real-time tasks, `perf top` for hot functions, `vmstat 1` for swapping.
+! Đặt `SCHED_FIFO` mức 99 cho một vòng lặp không ngủ: mọi tác vụ thường trên lõi đó chết đói. Mặc định nhân chừa 5 % thời gian cho lớp thường để bạn còn gõ được `kill`. ||| `SCHED_FIFO` 99 on a loop that never sleeps: normal tasks on that core starve. By default the kernel reserves 5 % for the normal class so you can still type `kill`.
+? Hai tác vụ CPU bound, nice 0 và nice 5, trên một lõi. Phần CPU xấp xỉ? ||| Two CPU-bound tasks at nice 0 and 5 on one core. Roughly what shares?
++ 75 % và 25 % ||| 75 % and 25 %
+~ 50 % và 50 % ||| 50 % and 50 %
+~ 100 % và 0 % ||| 100 % and 0 %
+= 1024 : 335 ≈ 3 : 1. nice không phải thứ tự tuyệt đối như ưu tiên thời gian thực. ||| 1024 : 335 ≈ 3 : 1. nice is not an absolute order like real-time priority.
+> hdh_lap_lich hdh_eevdf nh_rtos_dao_uu_tien
+
+# nh_k_dong_bo | Đồng bộ trong nhân | Synchronization in the kernel | kernel_lock kernel_rcu | emb:kernel_internals emb:ipc
+. Trong nhân, một biến có thể bị đụng cùng lúc từ bốn phía: CPU khác, ngắt, nửa dưới (softirq) và tác vụ khác chen ngang. Chọn khoá theo câu hỏi "**ai** tranh với tôi và tôi **có được ngủ** không?". ||| In the kernel a variable can be touched at once by another CPU, an interrupt, a bottom half (softirq) or a preempting task. Choose a lock by asking "**who** competes with me, and **may I sleep**?".
+| Công cụ | Ngủ | Dùng khi ||| Tool | Sleeps | Use when
+| `atomic_t`, `refcount_t` | Không | Chỉ một con số ||| `atomic_t`, `refcount_t` | No | A single number
+| `spin_lock` | Không, xoay chờ | Đoạn rất ngắn, tranh với CPU khác ||| `spin_lock` | No, spins | Very short, against other CPUs
+| `spin_lock_bh` | Không | Tranh thêm với softirq ||| `spin_lock_bh` | No | Also against softirqs
+| `spin_lock_irqsave` | Không | Tranh thêm với ngắt cứng ||| `spin_lock_irqsave` | No | Also against hard interrupts
+| `mutex` | Có | Đoạn dài, chỉ trong process context, một chủ ||| `mutex` | Yes | Long sections, process context only, one owner
+| `semaphore` | Có | Đếm N chỗ; hiếm dùng trong mã mới ||| `semaphore` | Yes | N slots; rare in new code
+| `completion` | Có | "Việc kia xong chưa" một lần ||| `completion` | Yes | "Is that finished yet", once
+| `rwlock_t`, `rw_semaphore` | Không / có | Đọc nhiều, ghi ít; rwlock hay thua RCU ||| `rwlock_t`, `rw_semaphore` | No / yes | Many readers, few writers; rwlock often loses to RCU
+| `seqlock` | Không | Dữ liệu nhỏ, bên ghi không được chờ (đồng hồ) ||| `seqlock` | No | Small data whose writer must not wait (clocks)
+| RCU | Bên đọc gần như miễn phí | Đọc rất nhiều, sửa hiếm: bảng định tuyến, danh sách ||| RCU | Readers nearly free | Mostly read, rarely changed: routing tables, lists
+## Spinlock trên một và nhiều CPU ||| Spinlocks on one and many CPUs
+- Nhiều CPU: xoay cho tới khi lấy được (nhân dùng khoá có hàng đợi, MCS/qspinlock, trên ARM64 dựng từ `LDAXR/STXR` hoặc lệnh LSE `CASA`). Lấy khoá kèm rào chắn acquire, nhả kèm release. ||| Many CPUs: spin until acquired (the kernel uses queued MCS/qspinlocks, built on ARM64 from `LDAXR/STXR` or LSE `CASA`). Taking it has acquire ordering, releasing it release ordering.
+- Một CPU: không có ai để xoay chờ, `spin_lock` chỉ còn là tắt chen ngang. ||| One CPU: there is nobody to spin for; `spin_lock` merely disables preemption.
+- Giữ `spin_lock` thường rồi ngắt trên **cùng CPU** cũng đòi khoá đó: treo cứng. Vì vậy phải dùng `_irqsave`, nó tắt ngắt trên CPU này và nhớ trạng thái cũ. `_irq` bật lại ngắt vô điều kiện nên chỉ dùng khi chắc chắn ngắt đang mở. ||| Holding a plain `spin_lock` while an interrupt on the **same CPU** wants it: deadlock. Hence `_irqsave`, which disables interrupts on this CPU and remembers the old state. `_irq` re-enables unconditionally, so use it only when interrupts are certainly on.
+```c
+static DEFINE_SPINLOCK(lock);
+static irqreturn_t isr(int irq, void *dev) {          /* interrupts already off here */
+    spin_lock(&lock);  count++;  spin_unlock(&lock);
+    return IRQ_HANDLED;
+}
+static int take(void) {                               /* process context */
+    unsigned long flags; int n;
+    spin_lock_irqsave(&lock, flags);  n = count; count = 0;  spin_unlock_irqrestore(&lock, flags);
+    return n;                                         /* copy_to_user happens after the lock */
+}
+```
+## RCU trong một phút ||| RCU in a minute
+. Bên đọc chỉ đánh dấu `rcu_read_lock()`. Bên ghi **chép** bản cũ, sửa bản mới, đổi con trỏ một nhịp, rồi chờ mọi bên đọc cũ ra hết mới giải phóng bản cũ. ||| Readers only mark `rcu_read_lock()`. A writer **copies** the old version, edits the copy, swaps one pointer, then waits for all earlier readers before freeing the old one.
+```c chay
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+struct config { int rate, limit; };
+static _Atomic(struct config *) cfg;
+int main(void) {
+    struct config *a = malloc(sizeof *a); *a = (struct config){ 100, 5 };
+    atomic_store_explicit(&cfg, a, memory_order_release);            // rcu_assign_pointer
+    struct config *reader = atomic_load_explicit(&cfg, memory_order_acquire); // a reader is in the middle
+    struct config *b = malloc(sizeof *b); *b = *a; b->rate = 200; b->limit = 9; // copy, then update
+    atomic_store_explicit(&cfg, b, memory_order_release);
+    struct config *late = atomic_load(&cfg);
+    printf("old reader %d/%d, new reader %d/%d\n", reader->rate, reader->limit, late->rate, late->limit);
+    // synchronize_rcu(): wait until the old reader has left, only then:
+    free(a); free(b);
+    return 0;
+}
+```
+```ra
+old reader 100/5, new reader 200/9
+```
+. Không ai thấy bản nửa mới nửa cũ, và bên đọc không phải ghi gì nên không tranh cache. ||| Nobody sees a half-updated version, and readers write nothing, so no cache line bounces.
+## Mutex, semaphore, khoá chết ||| Mutexes, semaphores and deadlock
+- Mutex có **chủ**: ai khoá thì người đó mở; `rt_mutex` có thừa kế ưu tiên. Semaphore nhị phân không có chủ, dùng để **báo hiệu**. ||| A mutex has an **owner**: whoever locks it unlocks it; `rt_mutex` adds priority inheritance. A binary semaphore has no owner and is for **signalling**.
+- Khoá chết cần đủ bốn điều: loại trừ, giữ và chờ, không tước được, chờ vòng. Phá một điều là đủ; thường là quy định **thứ tự khoá**. ||| Deadlock needs four things: mutual exclusion, hold and wait, no preemption, circular wait. Break one, usually by fixing a **lock order**.
+- **lockdep** (`CONFIG_PROVE_LOCKING`) ghi lại thứ tự khoá đã thấy và báo khoá chết **có thể** xảy ra dù chưa xảy ra. ||| **lockdep** (`CONFIG_PROVE_LOCKING`) records lock orders it has seen and reports **possible** deadlocks before they happen.
+- Rào chắn: `rmb` cho đọc, `wmb` cho ghi, `mb` cho cả hai, và `mb` mạnh hơn `rmb` cộng `wmb` vì nó còn giữ thứ tự ghi trước đọc sau. `smp_*` chỉ dùng giữa các CPU. ||| Barriers: `rmb` for loads, `wmb` for stores, `mb` for both, and `mb` is stronger than `rmb` plus `wmb` because it also orders a store before a later load. The `smp_*` forms only matter between CPUs.
+! Gọi `mutex_lock`, `kmalloc(GFP_KERNEL)` hay `copy_to_user` khi đang giữ spinlock hoặc trong ngắt: chúng có thể ngủ, nhân báo "BUG: scheduling while atomic". ||| Calling `mutex_lock`, `kmalloc(GFP_KERNEL)` or `copy_to_user` under a spinlock or in an interrupt: they may sleep, and the kernel reports "BUG: scheduling while atomic".
+? Biến dùng chung giữa hàm `read()` của driver và trình xử lý ngắt. Khoá nào trong `read()`? ||| A variable is shared by a driver's `read()` and its interrupt handler. Which lock in `read()`?
++ `spin_lock_irqsave` ||| `spin_lock_irqsave`
+~ `mutex_lock` ||| `mutex_lock`
+~ `spin_lock` ||| `spin_lock`
+= Trình xử lý ngắt không ngủ được nên loại mutex; spin_lock thường sẽ khoá chết khi ngắt đến trên cùng CPU. ||| The handler cannot sleep, so no mutex; a plain spin_lock deadlocks if the interrupt lands on the same CPU.
+> hdh_tranh_chap hdh_semaphore hdh_be_tac nh_rtos_dong_bo
+
+# nh_k_ngat | Ngắt và nửa dưới trong Linux | Interrupts and bottom halves in Linux | kernel_irq kernel_workqueue lkmpg | emb:kernel_interrupts emb:kernel_internals
+. Đường đi trên ARM: thiết bị kéo dây → bộ điều khiển ngắt (GIC) → CPU nhảy tới vector, lưu thanh ghi → nhân đọc số ngắt, tra `irq_desc` → bộ xử lý luồng (level, edge) → gọi hàm bạn đăng ký → báo hết ngắt (EOI). `do_IRQ` là tên hàm vào của x86 cũ, `handle_irq` là của ARM. ||| The path on ARM: the device raises its line → the interrupt controller (GIC) → the CPU enters its vector and saves registers → the kernel reads the number and finds `irq_desc` → a flow handler (level, edge) → your registered function → end of interrupt (EOI). `do_IRQ` was the older x86 entry point, `handle_irq` the ARM one.
+```c
+irq = platform_get_irq(pdev, 0);                 /* the number comes from the device tree */
+ret = devm_request_threaded_irq(dev, irq, quick, slow, IRQF_ONESHOT | IRQF_SHARED, "mysensor", priv);
+
+static irqreturn_t quick(int irq, void *p) {     /* top half: microseconds, no sleeping */
+    if (!(readl(p_regs(p) + STATUS) & MINE)) return IRQ_NONE;   /* shared line: not my device */
+    writel(ACK, p_regs(p) + STATUS);
+    return IRQ_WAKE_THREAD;
+}
+static irqreturn_t slow(int irq, void *p) { /* a thread: may sleep, may talk I2C */ return IRQ_HANDLED; }
+```
+| Cờ | Nghĩa ||| Flag | Meaning
+| `IRQF_SHARED` | Nhiều thiết bị một dây; `dev_id` phải khác NULL, mỗi hàm tự hỏi thiết bị của mình ||| `IRQF_SHARED` | Several devices on one line; `dev_id` must not be NULL and each handler asks its own device
+| `IRQF_ONESHOT` | Giữ dây bị che tới khi luồng xong ||| `IRQF_ONESHOT` | Keep the line masked until the thread finishes
+| `IRQF_TRIGGER_RISING`, `_LOW`… | Theo sườn hay theo mức; nếu không ghi thì lấy từ device tree ||| `IRQF_TRIGGER_RISING`, `_LOW`… | Edge or level; if omitted, taken from the device tree
+## Vì sao chia hai nửa ||| Why two halves
+. Nửa trên chạy khi ngắt của CPU đó đang tắt: mọi thứ khác phải chờ. Nó chỉ xác nhận với phần cứng, cất dữ liệu gấp, rồi hẹn phần còn lại. ||| The top half runs with that CPU's interrupts off, so everything else waits. It acknowledges the hardware, saves urgent data and defers the rest.
+| Nửa dưới | Chạy ở | Ngủ được | Ghi chú ||| Bottom half | Runs in | May sleep | Notes
+| softirq | Ngữ cảnh ngắt | Không | Cố định trong nhân (mạng, khối, timer…), chạy song song trên nhiều CPU ||| softirq | Interrupt context | No | Fixed in the kernel (net, block, timer…), runs on several CPUs at once
+| tasklet | Trên softirq | Không | Một tasklet chỉ chạy trên một CPU; bị khuyên bỏ, thay bằng workqueue `WQ_BH` (6.9) ||| tasklet | On softirqs | No | One tasklet runs on one CPU at a time; deprecated, replaced by `WQ_BH` workqueues (6.9)
+| workqueue | Luồng nhân (kworker) | Có | Mặc định tốt cho việc dài; `INIT_WORK` rồi `queue_work`, `queue_delayed_work` ||| workqueue | Kernel thread (kworker) | Yes | Good default for longer work; `INIT_WORK`, then `queue_work` or `queue_delayed_work`
+| threaded irq | Luồng riêng, ưu tiên thời gian thực | Có | Gọn nhất cho một driver I2C, SPI ||| threaded irq | Its own real-time thread | Yes | Simplest for an I2C or SPI driver
+. Khi softirq dồn quá nhiều, luồng `ksoftirqd/N` nhận tiếp để ứng dụng còn được chạy. Khoá giữa process context và nửa dưới: `spin_lock_bh` hoặc `local_bh_disable`. ||| When softirqs pile up, the `ksoftirqd/N` thread takes over so applications still run. Lock process context against a bottom half with `spin_lock_bh` or `local_bh_disable`.
+```c chay
+#include <stdio.h>
+#define N 8
+static int ring[N]; static unsigned head, tail, lost;
+static int hw = 100;
+static int top_half(void)    { if (head - tail == N) { lost++; return 0; } ring[head++ % N] = hw++; return 1; }  // grab and leave
+static int bottom_half(int budget) { int n = 0; while (tail != head && n < budget) { tail++; n++; } return n; } // slow part, limited
+int main(void) {
+    int irqs = 0, polled = 0, polling = 0;
+    for (int ms = 0; ms < 12; ms++) {
+        int arrivals = ms >= 3 && ms < 7 ? 6 : 1;                     // a burst between 3 and 6 ms
+        for (int i = 0; i < arrivals; i++) { if (!polling) { irqs++; polling = 1; } top_half(); } // NAPI: one interrupt, then poll
+        polled += bottom_half(4);
+        if (tail == head) polling = 0;                                 // empty: turn the interrupt back on
+        printf("%s%u", ms ? " " : "queued: ", head - tail);
+    }
+    printf("\ninterrupts %d, handled %d, lost %u\n", irqs, polled, lost);
+    return 0;
+}
+```
+```ra
+queued: 0 0 0 2 4 4 4 1 0 0 0 0
+interrupts 7, handled 28, lost 4
+```
+. Đó là ý của **NAPI** trong driver mạng: gói đầu tạo ngắt, sau đó tắt ngắt và hỏi vòng tới khi cạn. Nhờ vậy bão gói không thành **bão ngắt**. Cách khác: gộp ngắt bằng phần cứng (coalescing). Nếu 99 900 trên 100 000 ngắt không ai nhận, nhân tắt dây đó và báo "irq N: nobody cared". ||| That is **NAPI** in network drivers: the first packet interrupts, then the interrupt is turned off and polling continues until empty, so a packet storm is not an **interrupt storm**. Hardware can also coalesce interrupts. If 99,900 of 100,000 interrupts go unclaimed, the kernel disables the line and prints "irq N: nobody cared".
+## Hỏi nhanh ||| Quick answers
+- **Ngắt lồng nhau**: từ 2.6.35 nhân chạy trình xử lý với ngắt tắt trên CPU đó, nên không lồng. Cùng một ngắt không chạy đồng thời trên hai CPU, vì vậy hàm không cần viết kiểu tái nhập. ||| **Nesting**: since 2.6.35 handlers run with interrupts off on that CPU, so they do not nest. One interrupt never runs on two CPUs at once, so the handler need not be re-entrant.
+- **Vì sao ngắt không được ngủ**: nó mượn ngữ cảnh của tác vụ bị cắt ngang, không có `task_struct` của mình để đặt vào hàng chờ. ||| **Why interrupts cannot sleep**: they borrow the interrupted task's context and have no task of their own to put on a wait queue.
+- **Tắt ngắt**: `disable_irq(n)` chờ hàm đang chạy xong nên không gọi từ chính hàm đó (dùng `_nosync`); `local_irq_save` tắt mọi ngắt của CPU này. ||| **Disabling**: `disable_irq(n)` waits for a running handler, so never call it from that handler (use `_nosync`); `local_irq_save` turns off all interrupts on this CPU.
+- **Gắn CPU**: `/proc/irq/N/smp_affinity`; đếm ngắt ở `/proc/interrupts`. **Đo trễ**: `cyclictest`, bộ vết `irqsoff`, hoặc bật chân GPIO rồi nhìn máy hiện sóng. ||| **Affinity**: `/proc/irq/N/smp_affinity`; counts in `/proc/interrupts`. **Latency**: `cyclictest`, the `irqsoff` tracer, or a GPIO and an oscilloscope.
+- **IRQ và FIQ**: trên ARM 32 bit, FIQ có ưu tiên cao hơn và thanh ghi riêng r8–r14; ARM64 thường dành FIQ cho phần an toàn (TrustZone). ||| **IRQ and FIQ**: on 32-bit ARM an FIQ has higher priority and private r8–r14; ARM64 usually leaves FIQ to the secure side (TrustZone).
+- **Ngắt, ngoại lệ, tín hiệu**: ngắt đến từ phần cứng, bất kỳ lúc nào; ngoại lệ do chính lệnh đang chạy (page fault, chia 0); tín hiệu là lời nhắn của nhân tới tiến trình. ||| **Interrupt, exception, signal**: an interrupt comes from hardware at any time; an exception from the running instruction (page fault, divide by zero); a signal is the kernel's message to a process.
+- Trên PREEMPT_RT, hầu hết trình xử lý và softirq đã là luồng, có độ ưu tiên và bị chen ngang được. ||| On PREEMPT_RT most handlers and softirqs are threads with priorities and can be preempted.
+! Quên trả `IRQ_NONE` khi dây dùng chung mà thiết bị của mình không báo: nhân tưởng ngắt đã xử lý, lỗi của driver khác bị che. ||| Not returning `IRQ_NONE` on a shared line when your device did not interrupt: the kernel believes it was handled and another driver's fault stays hidden.
+? Cảm biến I2C báo ngắt, phải đọc 6 byte qua I2C. Làm ở đâu? ||| An I2C sensor interrupts and 6 bytes must be read over I2C. Where?
++ Trong threaded irq hoặc workqueue ||| In a threaded irq or workqueue
+~ Trong nửa trên ||| In the top half
+~ Trong tasklet ||| In a tasklet
+= Giao dịch I2C ngủ chờ bộ điều khiển; nửa trên và tasklet không được ngủ. ||| An I2C transfer sleeps waiting for the controller; top halves and tasklets may not sleep.
+> nh_arm_ngat nh_k_dong_bo
+
+# nh_k_bo_nho | Bộ nhớ trong nhân Linux | Memory in the Linux kernel | kernel_mm man_pages lkmpg | emb:kernel_internals
+. CPU đưa ra **địa chỉ ảo**; MMU tra bảng trang (kết quả giữ trong TLB) để ra **địa chỉ vật lý**. Nhờ vậy mỗi tiến trình có không gian riêng, trang được cấp khi cần, quyền đọc-ghi-chạy đặt theo trang. Linux hầu như không dùng phân đoạn (segmentation). ||| The CPU issues **virtual addresses**; the MMU walks page tables (cached in the TLB) to get **physical addresses**. Each process gets its own space, pages arrive on demand, and read-write-execute rights are set per page. Linux makes almost no use of segmentation.
+| Từ | Nghĩa ||| Term | Meaning
+| Trang (page), khung (frame) | Khối 4 KB của địa chỉ ảo, của RAM thật; ARM64 có thể dùng 16 hoặc 64 KB ||| Page, frame | A 4 KB block of virtual addresses, of real RAM; ARM64 may use 16 or 64 KB
+| Page fault | Trang chưa có ánh xạ hoặc sai quyền. **Minor**: chỉ cần gắn khung; **major**: phải đọc từ đĩa ||| Page fault | No mapping or wrong rights. **Minor**: just attach a frame; **major**: read from disk
+| Swapping | Đẩy trang ít dùng ra đĩa. Thiết bị nhúng thường tắt vì flash mòn và chậm; có thể dùng zram (nén trong RAM) ||| Swapping | Moving cold pages to disk. Embedded systems usually disable it because flash wears and is slow; zram (compressed RAM) is an option
+| Thrashing | Đổi trang liên tục, gần như không làm được việc ||| Thrashing | Constant paging, hardly any work done
+| Writeback | Ghi trang đã sửa (dirty) xuống đĩa sau; ép ngay bằng `fsync` ||| Writeback | Dirty pages written later; force with `fsync`
+## Xử lý page fault ||| Handling a page fault
+```c chay
+#include <stdio.h>
+#include <string.h>
+enum { NONE, READ_ = 1, WRITE_ = 2 };
+struct vma { unsigned start, end; int prot; } vma[] = { {0x1000, 0x3000, READ_ | WRITE_}, {0x8000, 0x9000, READ_} };
+struct pte { int present, writable, frame, cow; } table[16];
+static int next_frame = 5;
+static const char *touch(unsigned addr, int write) {
+    struct pte *p = &table[addr >> 12];
+    if (p->present && (!write || p->writable)) return "TLB/page table hit";
+    struct vma *v = NULL;
+    for (int i = 0; i < 2; i++) if (addr >= vma[i].start && addr < vma[i].end) v = &vma[i];
+    if (!v) return "SIGSEGV: no such region";
+    if (write && !(v->prot & WRITE_)) return "SIGSEGV: read-only region";
+    if (p->present && p->cow) { p->frame = next_frame++; p->cow = 0; p->writable = 1; return "copy on write: new frame"; }
+    *p = (struct pte){ 1, (v->prot & WRITE_) != 0, next_frame++, 0 };
+    return "minor fault: frame attached";
+}
+int main(void) {
+    printf("read  0x1010: %s\n", touch(0x1010, 0));
+    printf("write 0x1014: %s\n", touch(0x1014, 1));
+    table[1].writable = 0; table[1].cow = 1;                    // what fork() does
+    printf("write 0x1014 after fork: %s\n", touch(0x1014, 1));
+    printf("write 0x8000: %s\n", touch(0x8000, 1));
+    printf("read  0x0000: %s\n", touch(0, 0));
+    return 0;
+}
+```
+```ra
+read  0x1010: minor fault: frame attached
+write 0x1014: TLB/page table hit
+write 0x1014 after fork: copy on write: new frame
+write 0x8000: SIGSEGV: read-only region
+read  0x0000: SIGSEGV: no such region
+```
+. Trên ARM việc thiếu ánh xạ tạo **data abort** hoặc **prefetch abort**; nhân đọc thanh ghi FAR (địa chỉ) và ESR (lý do), tìm vùng `vm_area_struct`, rồi gắn trang hoặc gửi `SIGSEGV`. `SIGBUS` là chuyện khác: địa chỉ hợp lệ nhưng không truy cập được, như đọc quá cuối tệp đã `mmap`. ||| On ARM a missing mapping raises a **data abort** or **prefetch abort**; the kernel reads FAR (address) and ESR (reason), finds the `vm_area_struct`, then attaches a page or sends `SIGSEGV`. `SIGBUS` is different: a valid address that cannot be accessed, such as reading past the end of an `mmap`ed file.
+## Xin bộ nhớ trong nhân ||| Getting memory in the kernel
+| Hàm | Liền vật lý | Dùng khi ||| Function | Physically contiguous | Use when
+| `kmalloc`, `kzalloc` | Có | Cỡ nhỏ (dưới vài trang), dùng được cho DMA. Lựa chọn thường ngày ||| `kmalloc`, `kzalloc` | Yes | Small sizes (up to a few pages), usable for DMA. The everyday choice
+| `vmalloc` | Không, chỉ liền ảo | Bảng lớn, không cần DMA; chậm hơn vì dựng bảng trang ||| `vmalloc` | No, only virtually | Large tables without DMA; slower because it builds page tables
+| `kvmalloc` | Thử kmalloc rồi vmalloc | Cỡ không biết trước ||| `kvmalloc` | Tries kmalloc, then vmalloc | Unknown sizes
+| `kmem_cache_create` | Có | Rất nhiều đối tượng cùng cỡ (slab) ||| `kmem_cache_create` | Yes | Many objects of one size (slab)
+| `alloc_pages(gfp, order)` | Có | 2^{order} trang từ bộ cấp phát buddy ||| `alloc_pages(gfp, order)` | Yes | 2^{order} pages from the buddy allocator
+| `dma_alloc_coherent` | Có (hoặc qua IOMMU) | Bộ đệm DMA ||| `dma_alloc_coherent` | Yes (or via an IOMMU) | DMA buffers
+- `GFP_KERNEL` được ngủ để chờ bộ nhớ; `GFP_ATOMIC` không ngủ, dùng trong ngắt hoặc khi giữ spinlock, dễ thất bại hơn. ||| `GFP_KERNEL` may sleep for memory; `GFP_ATOMIC` does not, for interrupts or under a spinlock, and fails more easily.
+- Ba bộ slab: SLOB bỏ ở 6.4, SLAB bỏ ở 6.8, nay chỉ còn **SLUB**. ||| Of the three slab allocators, SLOB left in 6.4 and SLAB in 6.8; only **SLUB** remains.
+- Lúc mới khởi động, trước khi buddy chạy, nhân dùng `memblock`. Giữ riêng một vùng bằng nút `reserved-memory` trong device tree hoặc tham số `mem=`. ||| Early in boot, before the buddy allocator, the kernel uses `memblock`. Reserve a region with a `reserved-memory` node in the device tree or the `mem=` parameter.
+- **CMA** giữ một vùng lớn liền nhau cho camera và màn hình; khi chưa ai cần, vùng đó vẫn cho các trang dời được ở nhờ. Đặt bằng `cma=64M` hoặc device tree. ||| **CMA** keeps a large contiguous area for cameras and displays, lending it to movable pages meanwhile. Set with `cma=64M` or the device tree.
+- Vùng: `ZONE_DMA` (thiết bị chỉ thấy địa chỉ thấp), `ZONE_DMA32`, `ZONE_NORMAL`, `ZONE_HIGHMEM` (chỉ ở máy 32 bit có hơn khoảng 896 MB: nhân không ánh xạ thường trực hết RAM, phải `kmap_local_page`). Máy 64 bit có thừa địa chỉ nên không cần. ||| Zones: `ZONE_DMA` (devices that only see low addresses), `ZONE_DMA32`, `ZONE_NORMAL`, `ZONE_HIGHMEM` (only 32-bit machines above about 896 MB: the kernel cannot map all RAM permanently and uses `kmap_local_page`). 64-bit has addresses to spare.
+## mmap và malloc ở user space ||| mmap and malloc in user space
+. `malloc` của glibc lấy khối nhỏ từ heap (nới bằng `brk`) và khối từ 128 KB trở lên bằng `mmap`, ngưỡng này tự điều chỉnh. `mmap` một tệp thì đọc tệp như đọc mảng: khỏi chép từ page cache sang bộ đệm, nhiều tiến trình dùng chung; đổi lại lỗi đĩa thành `SIGBUS` và mỗi trang đầu tốn một page fault. ||| glibc's `malloc` takes small blocks from the heap (grown with `brk`) and blocks of 128 KB or more with `mmap`; that threshold adapts. Mapping a file lets you read it like an array: no copy from the page cache, shared between processes; in exchange disk errors become `SIGBUS` and each first page costs a fault.
+. Bố cục tiến trình từ thấp lên cao: mã (text), hằng (rodata), dữ liệu có giá trị đầu (data), bằng 0 (bss), heap lớn lên, vùng mmap và thư viện, ngăn xếp lớn xuống. Có trang canh (guard page) dưới ngăn xếp nên tràn thì `SIGSEGV`, không đè heap. ||| A process from low to high: code (text), constants (rodata), initialised data, zeroed data (bss), heap growing up, mmap area and libraries, stack growing down. A guard page below the stack turns overflow into `SIGSEGV` instead of overwriting the heap.
+! Tìm rò rỉ trong nhân bằng mắt. Bật `kmemleak` (rò rỉ) và **KASAN** (tràn, dùng sau khi giải phóng); ở user space dùng Valgrind hoặc `-fsanitize=address`. ||| Hunting kernel leaks by eye. Enable `kmemleak` (leaks) and **KASAN** (overflows, use after free); in user space use Valgrind or `-fsanitize=address`.
+? Driver cần bộ đệm 8 MB liền vật lý cho camera, máy không có IOMMU. Dùng gì? ||| A driver needs 8 MB of physically contiguous memory for a camera, with no IOMMU. What?
++ `dma_alloc_coherent`, lấy từ vùng CMA ||| `dma_alloc_coherent`, backed by CMA
+~ `kmalloc(8 << 20)` ||| `kmalloc(8 << 20)`
+~ `vmalloc` ||| `vmalloc`
+= kmalloc giới hạn khoảng 4 MB và dễ thất bại khi RAM đã phân mảnh; vmalloc không liền vật lý. ||| kmalloc is limited to about 4 MB and fails once RAM fragments; vmalloc is not physically contiguous.
+> hdh_bang_trang hdh_thay_trang hdh_cap_phat kt_bo_nho_ao kt_cache
+
+# nh_k_dma | DMA trong nhân: địa chỉ và cache | DMA in the kernel: addresses and caches | kernel_dma | emb:kernel_dma
+. DMA để thiết bị tự chép dữ liệu, CPU chỉ ra lệnh và nhận ngắt khi xong. Ở vi điều khiển chỉ cần đưa địa chỉ; trong Linux có hai rắc rối: **ba loại địa chỉ** và **cache**. ||| DMA lets a device copy data itself while the CPU only starts it and gets an interrupt at the end. On a microcontroller you pass an address; Linux adds two complications: **three kinds of address** and **caches**.
+| Địa chỉ | Ai dùng ||| Address | Used by
+| Ảo của nhân (`void *`) | CPU ||| Kernel virtual (`void *`) | The CPU
+| Vật lý (`phys_addr_t`) | Bộ điều khiển RAM ||| Physical (`phys_addr_t`) | The RAM controller
+| DMA hay bus (`dma_addr_t`) | Thiết bị; khác địa chỉ vật lý khi có IOMMU ||| DMA or bus (`dma_addr_t`) | The device; differs from physical when an IOMMU is present
+## Hai kiểu ánh xạ ||| Two kinds of mapping
+- **Coherent** (nhất quán): `dma_alloc_coherent`. CPU và thiết bị thấy cùng dữ liệu, không cần làm gì thêm. Dùng cho vòng mô tả (descriptor ring), sống lâu. Nhiều cái nhỏ thì dùng `dma_pool`. ||| **Coherent**: `dma_alloc_coherent`. CPU and device see the same data with no extra step. For long-lived descriptor rings. Many small ones: `dma_pool`.
+- **Streaming**: `dma_map_single`, `dma_map_sg` cho một lần chép trên bộ đệm có sẵn; phải nói hướng. ||| **Streaming**: `dma_map_single`, `dma_map_sg` for one transfer on an existing buffer; you state the direction.
+| Hướng | Trước khi chép | Sau khi chép ||| Direction | Before | After
+| `DMA_TO_DEVICE` | Đẩy cache xuống RAM (clean) | không gì ||| `DMA_TO_DEVICE` | Write the cache back (clean) | nothing
+| `DMA_FROM_DEVICE` | Bỏ dòng cache cũ | Bỏ lần nữa (CPU có thể đã nạp trước) ||| `DMA_FROM_DEVICE` | Drop old cache lines | Drop again (the CPU may have prefetched)
+| `DMA_BIDIRECTIONAL` | cả hai, chậm nhất | cả hai ||| `DMA_BIDIRECTIONAL` | both, slowest | both
+```c chay
+#include <stdio.h>
+#include <string.h>
+// one cache line in front of RAM; the device only sees RAM
+static char ram[16], cache[16]; static int valid, dirty;
+static void cpu_write(const char *s) { strcpy(cache, s); valid = dirty = 1; }
+static const char *cpu_read(void)    { if (!valid) { memcpy(cache, ram, 16); valid = 1; } return cache; }
+static void clean(void)      { if (dirty) memcpy(ram, cache, 16); dirty = 0; }
+static void invalidate(void) { valid = dirty = 0; }
+int main(void) {
+    cpu_write("hello");
+    printf("device sees '%s' without clean\n", ram);
+    clean();                                            // dma_map_single(..., DMA_TO_DEVICE)
+    printf("device sees '%s' after map\n", ram);
+    strcpy(ram, "from dev");                            // the device writes RAM
+    printf("cpu sees '%s' without invalidate\n", cpu_read());
+    invalidate();                                       // dma_unmap_single(..., DMA_FROM_DEVICE)
+    printf("cpu sees '%s' after unmap\n", cpu_read());
+    return 0;
+}
+```
+```ra
+device sees '' without clean
+device sees 'hello' after map
+cpu sees 'hello' without invalidate
+cpu sees 'from dev' after unmap
+```
+## Các bước trong driver ||| Steps in a driver
+```c
+if (dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32))) return -EIO;   /* how many address bits the device has */
+d = dma_map_single(dev, buf, len, DMA_FROM_DEVICE);
+if (dma_mapping_error(dev, d)) return -ENOMEM;
+writel(lower_32_bits(d), regs + DMA_ADDR);  writel(len, regs + DMA_LEN);  writel(GO, regs + CTRL);
+/* ... completion interrupt ... */
+dma_unmap_single(dev, d, len, DMA_FROM_DEVICE);                       /* only now may the CPU read buf */
+```
+- `dma_set_mask` là cho streaming, `dma_set_coherent_mask` cho coherent; hàm gộp đặt cả hai. Thiết bị 32 bit trên máy nhiều RAM sẽ được nhân chép qua vùng đệm thấp (swiotlb) nếu cần. ||| `dma_set_mask` covers streaming, `dma_set_coherent_mask` coherent mappings; the combined call sets both. On machines with more RAM the kernel bounces data through a low buffer (swiotlb) for 32-bit devices.
+- PCI cũ: địa chỉ 32 bit gửi trong một chu kỳ (SAC), địa chỉ 64 bit cần hai chu kỳ (DAC). ||| On classic PCI a 32-bit address takes one cycle (SAC), a 64-bit one two (DAC).
+- **Bộ đệm** chứa dữ liệu; **mô tả** (descriptor) là bản ghi nhỏ nói địa chỉ, độ dài, cờ "của ai", và địa chỉ mô tả kế tiếp. **Scatter-gather**: một chuỗi mô tả gom nhiều mảnh rời thành một lần chép. ||| The **buffer** holds data; a **descriptor** is a small record with address, length, an ownership flag and the next descriptor. **Scatter-gather** chains descriptors so scattered pieces move in one transfer.
+- Kiểu chép: từng khối liên tục (burst), xen kẽ khi CPU rảnh bus (cycle stealing), chỉ khi CPU không dùng bus (transparent). Bộ điều khiển dùng chung của SoC có nhiều **kênh**, xin qua `dma_request_chan` (dmaengine); nhiều thiết bị có DMA riêng của mình (bus master). ||| Styles: burst, cycle stealing between CPU accesses, transparent (only when the CPU leaves the bus). A shared SoC controller has several **channels**, requested with `dma_request_chan` (dmaengine); many devices have their own (bus master) DMA.
+! Đưa bộ đệm nằm trên ngăn xếp hoặc từ `vmalloc` cho DMA. Ngăn xếp nay cũng có thể là vmalloc, không liền vật lý. Dùng `kmalloc`. Đừng ghi vào bộ đệm đang map. ||| Passing a stack or `vmalloc` buffer to DMA. Stacks may now be vmalloc'ed too and are not physically contiguous. Use `kmalloc`. Do not write to a buffer while it is mapped.
+? CPU đọc dữ liệu DMA vừa nhận mà thấy số cũ, thỉnh thoảng mới đúng. Thiếu gì? ||| The CPU reads freshly received DMA data but sees old values, right only sometimes. What is missing?
++ `dma_unmap_single` hoặc `dma_sync_single_for_cpu` trước khi đọc ||| `dma_unmap_single` or `dma_sync_single_for_cpu` before reading
+~ `volatile` ||| `volatile`
+~ Tăng tốc độ DMA ||| A faster DMA
+= Dòng cache cũ vẫn còn. `volatile` buộc CPU đọc lại, nhưng đọc lại từ cache. ||| A stale cache line remains. `volatile` forces a re-read, but from the cache.
+> nh_stm_dma kt_cache nh_arm_mpu
+
+# nh_k_thoi_gian | Thời gian và quản lý năng lượng | Time and power management | kernel_timers kernel_pm | emb:kernel_internals emb:regulator
+## jiffies, HZ và đồng hồ ||| jiffies, HZ and clocks
+. Ngắt timer đều đặn gọi là **tick**, `HZ` lần mỗi giây; mỗi tick tăng `jiffies`, cập nhật thời gian chạy của tác vụ, kiểm timer hết hạn và nhìn xem có cần đổi tác vụ. `jiffies` khởi đầu ở **−300 giây** (`INITIAL_JIFFIES`) để lỗi tràn lộ ra sau 5 phút chứ không phải sau 49 ngày. Nhân tickless bỏ tick khi CPU rảnh. ||| The regular timer interrupt is the **tick**, `HZ` times per second; each one increments `jiffies`, charges run time, checks expired timers and whether to reschedule. `jiffies` starts at **−300 seconds** (`INITIAL_JIFFIES`) so wrap-around bugs appear after 5 minutes, not 49 days. Tickless kernels skip ticks while idle.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#define HZ 1000
+#define time_after(a, b) ((int32_t)((b) - (a)) < 0)       // the kernel's trick: subtract, then look at the sign
+int main(void) {
+    uint32_t jiffies = (uint32_t)(-300 * HZ);
+    printf("start %u, wraps after %u s\n", (unsigned)jiffies, (unsigned)((0u - jiffies) / HZ));
+    uint32_t now = 0xFFFFFFF0u, timeout = now + 50;        // the sum wraps to a small number
+    printf("naive now > timeout: %d, time_after: %d\n", now > timeout, time_after(now, timeout));
+    now += 60;
+    printf("later: naive %d, time_after %d\n", now > timeout, time_after(now, timeout));
+    return 0;
+}
+```
+```ra
+start 4294667296, wraps after 300 s
+naive now > timeout: 1, time_after: 0
+later: naive 1, time_after 1
+```
+| Cần | Dùng ||| Need | Use
+| Hẹn thô, theo tick | `timer_setup`, `mod_timer` (chạy trong softirq) ||| Coarse, tick-based | `timer_setup`, `mod_timer` (runs in softirq)
+| Hẹn chính xác tới micro giây | `hrtimer`, dựa trên timer phần cứng của từng CPU (ARM generic timer) ||| Precise to microseconds | `hrtimer`, based on per-CPU hardware timers (ARM generic timer)
+| Chờ dưới 10 µs, trong ngắt | `udelay`, `ndelay`: bận chờ ||| Under 10 µs, in atomic code | `udelay`, `ndelay`: busy waiting
+| Chờ 10 µs–20 ms | `usleep_range(min, max)` ||| 10 µs–20 ms | `usleep_range(min, max)`
+| Chờ lâu hơn | `msleep`, hoặc `fsleep` tự chọn ||| Longer | `msleep`, or `fsleep` to choose for you
+| Việc định kỳ cần ngủ | `queue_delayed_work` ||| Periodic work that sleeps | `queue_delayed_work`
+| Đo khoảng | `ktime_get()` (đơn điệu), không dùng giờ treo tường ||| Measuring intervals | `ktime_get()` (monotonic), not wall time
+. **RTC** là đồng hồ chạy pin giữ giờ khi tắt máy; nhân đọc nó lúc khởi động (`hctosys`) rồi tự đếm, NTP chỉnh lại. ||| The **RTC** is a battery clock that keeps time while off; the kernel reads it at boot (`hctosys`), then counts itself and NTP corrects it.
+## Các khung năng lượng ||| Power frameworks
+. Công suất động ∝ C × V² × f: hạ cả điện áp lẫn tần số lợi hơn nhiều so với chỉ hạ tần số. ||| Dynamic power ∝ C × V² × f: lowering voltage together with frequency saves far more than frequency alone.
+| Khung | Việc ||| Framework | Job
+| **clk** | Cây xung nhịp: `clk_prepare_enable`, `clk_set_rate`; tắt nhánh không ai dùng ||| **clk** | The clock tree: `clk_prepare_enable`, `clk_set_rate`; gates unused branches
+| **regulator** | Nguồn áp và dòng: `regulator_enable`, `regulator_set_voltage`; đếm người dùng chung ||| **regulator** | Voltage and current supplies: `regulator_enable`, `regulator_set_voltage`; counts shared users
+| **cpufreq** | Đổi tần số khi chạy (DVFS), theo governor: `schedutil`, `performance`, `powersave` ||| **cpufreq** | Changes speed while running (DVFS) by governor: `schedutil`, `performance`, `powersave`
+| **cpuidle** | Khi rảnh, chọn mức ngủ: ngủ sâu tiết kiệm hơn nhưng thức lâu hơn ||| **cpuidle** | When idle, picks a sleep state: deeper saves more but wakes slower
+| **runtime PM** | Tắt từng thiết bị khi không dùng: `pm_runtime_get_sync`, `pm_runtime_put` ||| **runtime PM** | Powers down single devices: `pm_runtime_get_sync`, `pm_runtime_put`
+| **system suspend** | Cả máy ngủ: đông tiến trình, gọi `suspend` của từng driver, tắt CPU phụ, RAM tự làm tươi; `echo mem > /sys/power/state` ||| **system suspend** | The whole system: freeze tasks, call each driver's `suspend`, stop secondary CPUs, RAM in self-refresh; `echo mem > /sys/power/state`
+- **Wakelock** là cách của Android để cấm ngủ khi đang có việc; nhân chính có **wakeup source** (`pm_stay_awake`, `pm_relax`). *Early suspend* và *late resume* cũng của Android cũ (tắt màn hình trước), đã bỏ. ||| A **wakelock** is Android's way to forbid suspend while work is pending; mainline has **wakeup sources** (`pm_stay_awake`, `pm_relax`). *Early suspend* and *late resume* were also old Android ideas (screen off first), now gone.
+- **Notifier chain**: danh sách hàm được gọi khi có sự kiện, như mạng lên/xuống, CPU cắm rút, sắp ngủ; module đăng ký mà không cần biết nhau. ||| A **notifier chain** is a list of functions called on an event such as a network change, CPU hotplug or suspend; modules register without knowing each other.
+! So sánh thời gian bằng `jiffies > timeout`. Đúng 49 ngày rồi sai (với HZ = 1000 trên máy 32 bit). Luôn dùng `time_after`. ||| Comparing with `jiffies > timeout`. Right for 49 days, then wrong (HZ = 1000 on 32-bit). Always use `time_after`.
+? Trình xử lý ngắt phải đợi thanh ghi ổn định 3 µs. Dùng gì? ||| An interrupt handler must wait 3 µs for a register to settle. What?
++ `udelay(3)` ||| `udelay(3)`
+~ `msleep(1)` ||| `msleep(1)`
+~ `usleep_range(3, 5)` ||| `usleep_range(3, 5)`
+= Hai hàm kia ngủ, cấm trong ngắt. ||| The other two sleep, which interrupts forbid.
+> nh_clock nh_8051_timer
+
+# nh_k_khoi_dong | Linux nhúng khởi động thế nào | How embedded Linux boots | kernel_admin uboot_doc bootlin kernel_arm64_boot | emb:linux_booting emb:kernel_topics emb:todo_bootloader
+| Bước | Chạy ở | Việc ||| Stage | Runs in | Job
+| ROM trong chip | SRAM nhỏ | Đọc chân boot, tìm thiết bị, nạp tầng một, kiểm chữ ký nếu bật secure boot ||| On-chip ROM | Small SRAM | Reads boot pins, finds the device, loads stage one, checks its signature if secure boot is on
+| SPL (hay MLO, TF-A BL2) | SRAM | Bật RAM ngoài, xung nhịp, nạp tầng hai ||| SPL (or MLO, TF-A BL2) | SRAM | Starts external RAM and clocks, loads stage two
+| U-Boot | RAM ngoài | Nạp nhân, device tree, initramfs; có dòng lệnh, mạng, cập nhật ||| U-Boot | External RAM | Loads kernel, device tree and initramfs; offers a shell, networking, updates
+| Nhân | RAM ngoài | Giải nén, bật MMU, chạy initcall, gắn rootfs ||| Kernel | External RAM | Decompresses, enables the MMU, runs initcalls, mounts the root file system
+| init (PID 1) | User space | systemd hoặc BusyBox init, khởi động dịch vụ ||| init (PID 1) | User space | systemd or BusyBox init starts services
+. Vì sao cần hai bootloader: ROM chỉ nạp được vào SRAM vài trăm KB, trong khi U-Boot đầy đủ to hơn và cần RAM ngoài, mà RAM ngoài chưa ai cấu hình. ||| Why two bootloaders: the ROM can only load into a few hundred KB of SRAM, while full U-Boot is larger and needs external RAM, which nobody has configured yet.
+```c
+=> setenv bootargs console=ttymxc0,115200 root=/dev/mmcblk0p2 rootwait
+=> load mmc 0:1 ${loadaddr} Image
+=> load mmc 0:1 ${fdt_addr} board.dtb
+=> booti ${loadaddr} - ${fdt_addr}
+```
+. Tham số nhân đi qua nút `chosen` của device tree; kiểu cũ của ARM là danh sách **ATAGS** với số hiệu máy. Trên ARM64 địa chỉ device tree nằm trong x0, trên ARM 32 bit trong r2. ||| Kernel arguments travel in the device tree's `chosen` node; the old ARM way was an **ATAGS** list plus a machine number. ARM64 passes the device tree address in x0, 32-bit ARM in r2.
+## Bên trong nhân ||| Inside the kernel
+. `head.S` bật MMU → `start_kernel()` dựng bộ nhớ, ngắt, bộ lập lịch → `rest_init()` tạo PID 1 và PID 2 rồi thành tác vụ nhàn rỗi → `do_initcalls()` gọi hàng trăm hàm khởi tạo theo mức. ||| `head.S` enables the MMU → `start_kernel()` sets up memory, interrupts and the scheduler → `rest_init()` creates PIDs 1 and 2 and becomes the idle task → `do_initcalls()` runs hundreds of init functions by level.
+```c chay
+#include <stdio.h>
+// the linker trick behind initcalls: each driver registers a pointer with a level; start-up sorts by level
+typedef int (*initcall_t)(void);
+struct call { int level; const char *name; initcall_t fn; };
+static int clk(void) { return 0; }
+static int i2c_bus(void) { return 0; }
+static int sensor(void) { return -19; }          // -ENODEV: not fatal, just reported
+static int late(void) { return 0; }
+static const struct call calls[] = {             // source order does not matter
+    {6, "device_initcall(sensor)", sensor}, {1, "core_initcall(clk)", clk},
+    {7, "late_initcall(late)", late},       {4, "subsys_initcall(i2c_bus)", i2c_bus},
+};
+int main(void) {
+    for (int level = 0; level <= 7; level++)
+        for (unsigned i = 0; i < sizeof calls / sizeof *calls; i++)
+            if (calls[i].level == level) printf("level %d %-26s returned %d\n", level, calls[i].name, calls[i].fn());
+    puts("Freeing unused kernel memory");        // __init functions are no longer needed
+    return 0;
+}
+```
+```ra
+level 1 core_initcall(clk)         returned 0
+level 4 subsys_initcall(i2c_bus)   returned 0
+level 6 device_initcall(sensor)    returned -19
+level 7 late_initcall(late)        returned 0
+Freeing unused kernel memory
+```
+- `module_init` trong driver dựng sẵn chính là `device_initcall` (mức 6). `early_initcall` chạy khi mới có một CPU và chỉ dùng cho mã dựng sẵn; `late_initcall` chạy sau cùng. ||| `module_init` in a built-in driver is `device_initcall` (level 6). `early_initcall` runs while only one CPU is up and only for built-in code; `late_initcall` comes last.
+- Driver cần một thứ chưa sẵn sàng thì trả `-EPROBE_DEFER`, nhân sẽ thử lại sau; đừng dựa vào thứ tự biên dịch. ||| A driver needing something not ready returns `-EPROBE_DEFER` and is retried; do not rely on link order.
+- **initrd** là ảnh đĩa trong RAM, cần driver hệ tệp; **initramfs** là gói cpio bung thẳng vào tmpfs, nay là cách chuẩn. Nó chứa vài driver và script để tìm rootfs thật rồi `switch_root`. Khi phát triển có thể gắn rootfs qua mạng: `root=/dev/nfs nfsroot=…`. ||| An **initrd** is a RAM disk image needing a file system driver; an **initramfs** is a cpio archive unpacked into tmpfs and is the standard now. It holds a few drivers and a script that finds the real root and calls `switch_root`. During development mount the root over the network: `root=/dev/nfs nfsroot=…`.
+## Dựng nhân ||| Building the kernel
+```bash
+echo 'make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig   # .config from Kconfig files'
+echo 'make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- menuconfig  # y = built in, m = module, n = off'
+echo 'make -j8 ... Image dtbs modules && make modules_install INSTALL_MOD_PATH=rootfs'
+```
+```ra
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig   # .config from Kconfig files
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- menuconfig  # y = built in, m = module, n = off
+make -j8 ... Image dtbs modules && make modules_install INSTALL_MOD_PATH=rootfs
+```
+. `Kconfig` mô tả các lựa chọn, `Makefile` có `obj-$(CONFIG_X) += x.o`. `vmlinux` là ELF đủ ký hiệu để gỡ lỗi, `Image` là nhị phân thô, `zImage` là bản tự giải nén. ||| `Kconfig` describes options and `Makefile` has `obj-$(CONFIG_X) += x.o`. `vmlinux` is the ELF with symbols for debugging, `Image` the raw binary, `zImage` a self-extracting one.
+## Khởi động nhanh hơn ||| Booting faster
+- Đo trước: `initcall_debug`, `printk.time=1`, `systemd-analyze blame`, chân GPIO với máy hiện sóng. ||| Measure first: `initcall_debug`, `printk.time=1`, `systemd-analyze blame`, a GPIO and an oscilloscope.
+- `quiet` (cổng nối tiếp chậm), bỏ thời gian chờ của U-Boot hoặc dùng **falcon mode** (SPL nạp thẳng nhân), đổi sang nén LZ4, driver không cần gấp chuyển thành module, chạy probe bất đồng bộ. ||| `quiet` (serial output is slow), remove U-Boot's delay or use **falcon mode** (SPL loads the kernel directly), LZ4 compression, non-urgent drivers as modules, asynchronous probing.
+! Bo im lặng hoàn toàn và bạn sửa driver màn hình. Kiểm theo thứ tự: nguồn, dao động, chân boot, cổng nối tiếp đúng tốc độ; rồi `earlycon` (thay cho `early_printk`) để thấy tin nhân trước khi console thật sẵn sàng. ||| A completely silent board and you start editing the display driver. Check in order: power, oscillator, boot pins, serial speed; then `earlycon` (successor of `early_printk`) shows kernel messages before the real console exists.
+? Nhân in "VFS: Unable to mount root fs on unknown-block(179,2)". Ý nghĩa? ||| The kernel prints "VFS: Unable to mount root fs on unknown-block(179,2)". Meaning?
++ Nhân đã chạy nhưng thiếu driver thẻ hoặc hệ tệp, hoặc sai `root=` ||| The kernel runs but lacks the card or file system driver, or `root=` is wrong
+~ RAM hỏng ||| Bad RAM
+~ U-Boot chưa chạy ||| U-Boot never ran
+= 179 là số major của thẻ MMC, phân vùng 2. Thử thêm `rootwait` và dựng sẵn driver ext4. ||| 179 is the MMC major number, partition 2. Try `rootwait` and build ext4 in.
+> nh_khoi_dong nh_boot_vi_sao nh_d_dt nh_y_bsp
+
+# nh_k_tep | VFS, hệ tệp và lưu trữ flash | VFS, file systems and flash storage | kernel_vfs man_pages bootlin | emb:linux_fs emb:todo_file_systems emb:kernel_topics
+. **VFS** là lớp chung: `read()` giống nhau dù tệp nằm ở ext4, NFS hay `/proc`. Mỗi hệ tệp điền các bảng con trỏ hàm, đúng kiểu đa hình bằng C. ||| The **VFS** is the common layer: `read()` is the same on ext4, NFS or `/proc`. Each file system fills tables of function pointers, polymorphism in C.
+| Đối tượng | Là gì ||| Object | What it is
+| `super_block` | Một hệ tệp đang gắn ||| `super_block` | One mounted file system
+| `inode` | Một tệp: cỡ, quyền, chỗ dữ liệu; **không có tên** ||| `inode` | One file: size, rights, data location; **no name**
+| `dentry` | Tên trong thư mục → inode, được giữ trong cache ||| `dentry` | A name in a directory → inode, cached
+| `file` | Một lần mở: vị trí đọc, cờ. Số fd là chỉ số vào bảng của tiến trình ||| `file` | One open: position, flags. The fd is an index into the process table
+```c chay
+#include <stdio.h>
+#include <string.h>
+struct file; struct file_operations { int (*read)(struct file *, char *, int); };
+struct file { const struct file_operations *op; const char *data; int pos; };
+static int ram_read(struct file *f, char *b, int n) { int m = (int)strlen(f->data + f->pos); if (n > m) n = m; memcpy(b, f->data + f->pos, n); f->pos += n; return n; }
+static int uptime_read(struct file *f, char *b, int n) { if (f->pos) return 0; f->pos = 1; return snprintf(b, n, "12.34"); }   // made on demand, like /proc
+static const struct file_operations ram_ops = { ram_read }, proc_ops = { uptime_read };
+static struct file fds[] = { { &ram_ops, "stored text", 0 }, { &proc_ops, NULL, 0 } };
+static int sys_read(int fd, char *b, int n) { return fd >= 0 && fd < 2 ? fds[fd].op->read(&fds[fd], b, n) : -9; }
+int main(void) {
+    char b[8];
+    for (int fd = 0; fd < 3; fd++) for (int n; (n = sys_read(fd, b, sizeof b)); ) { if (n < 0) { printf("fd %d: error %d\n", fd, n); break; } printf("fd %d: '%.*s'\n", fd, n, b); }
+    return 0;
+}
+```
+```ra
+fd 0: 'stored t'
+fd 0: 'ext'
+fd 1: '12.34'
+fd 2: error -9
+```
+| Hệ tệp | Dùng khi ||| File system | Use when
+| ext4 | Thẻ SD, eMMC: có nhật ký, chịu mất điện ||| ext4 | SD cards, eMMC: journalled, survives power loss
+| F2FS | Bộ nhớ flash có bộ điều khiển, thiết kế ghi nối tiếp ||| F2FS | Managed flash, log-structured
+| UBIFS (trên UBI) | Flash NAND/NOR **trần** qua MTD: tự lo cân bằng mòn, khối hỏng ||| UBIFS (on UBI) | **Raw** NAND/NOR via MTD: handles wear levelling and bad blocks
+| SquashFS | Chỉ đọc, nén: rootfs của thiết bị; ghép `overlayfs` cho phần ghi ||| SquashFS | Read-only, compressed: device roots; add `overlayfs` for writes
+| tmpfs | Trong RAM: `/tmp`, `/run`, log tạm ||| tmpfs | In RAM: `/tmp`, `/run`, temporary logs
+| FAT | Trao đổi với máy khác, phân vùng boot; không có nhật ký ||| FAT | Exchange with other machines, boot partition; no journal
+| procfs, sysfs, debugfs, configfs | Không có đĩa: cửa sổ vào nhân ||| procfs, sysfs, debugfs, configfs | No disk: windows into the kernel
+- Đăng ký hệ tệp mới bằng `register_filesystem`; khi `mount`, nhân gọi hàm của bạn để đọc superblock và trả về dentry gốc. Tạo và gắn từ dòng lệnh: `mkfs.ext4 /dev/sda1`, `mount /dev/sda1 /mnt`. ||| Register a new type with `register_filesystem`; on `mount` the kernel calls your function to read the superblock and return the root dentry. From the shell: `mkfs.ext4 /dev/sda1`, `mount /dev/sda1 /mnt`.
+- `/proc`: tiến trình và số liệu (`/proc/PID/maps`, `meminfo`, `interrupts`). `/sys`: cây thiết bị, mỗi tệp một giá trị. Đổi thông số đang chạy qua `/proc/sys` hay lệnh `sysctl`. ||| `/proc`: processes and statistics (`/proc/PID/maps`, `meminfo`, `interrupts`). `/sys`: the device tree, one value per file. Change live settings in `/proc/sys` or with `sysctl`.
+! Ghi tệp cấu hình rồi rút điện: tệp rỗng. Ghi ra tệp tạm, `fsync`, rồi `rename` đè lên; `rename` là nguyên tử. ||| Writing a config file and losing power: an empty file. Write a temporary file, `fsync`, then `rename` over the old one; `rename` is atomic.
+? Vì sao đổi tên một tệp 4 GB trong cùng phân vùng xong ngay? ||| Why is renaming a 4 GB file within a partition instant?
++ Chỉ sửa mục tên trong thư mục, inode và dữ liệu đứng yên ||| Only the directory entry changes; the inode and data stay
+~ Đĩa SSD rất nhanh ||| SSDs are very fast
+~ Nhân chép ở nền ||| The kernel copies in the background
+= Sang phân vùng khác thì `mv` phải chép thật rồi xoá. ||| Across partitions `mv` must copy and delete.
+> hdh_inode hdh_dia nh_stm_flash
+
+# nh_k_go_loi | Gỡ lỗi nhân: oops, ftrace, kgdb, kdump | Debugging the kernel: oops, ftrace, kgdb, kdump | kernel_debug kernel_trace kernel_dyndbg | emb:kernel_debug emb:todo_debugging_tools
+## Đọc một oops ||| Reading an oops
+. **Oops**: nhân gặp lỗi (thường là con trỏ hỏng), in trạng thái, giết tác vụ đang chạy rồi đi tiếp với tình trạng không còn tin được. **Panic**: dừng hẳn. Oops thành panic khi xảy ra trong ngắt, trong PID 1 hoặc tác vụ nhàn rỗi, hay khi đặt `panic_on_oops=1`. ||| **Oops**: the kernel hit a fault (usually a bad pointer), prints its state, kills the current task and continues in an untrustworthy state. **Panic**: a full stop. An oops becomes a panic in an interrupt, in PID 1 or the idle task, or with `panic_on_oops=1`.
+```c
+Unable to handle kernel NULL pointer dereference at virtual address 0000000000000018
+pc : mydrv_read+0x24/0x90 [mydrv]
+lr : vfs_read+0xc4/0x2f0
+Call trace:
+ mydrv_read+0x24/0x90 [mydrv]
+ vfs_read+0xc4/0x2f0
+ ksys_read+0x6c/0x100
+```
+- Dòng đầu: loại lỗi và địa chỉ. 0x18 rất nhỏ → đọc trường cách đầu struct 24 byte qua con trỏ NULL. ||| First line: the fault and address. A tiny 0x18 → reading a field 24 bytes into a struct through NULL.
+- `pc`: hàm `mydrv_read`, cách đầu 0x24, hàm dài 0x90. Đổi ra dòng mã: `./scripts/faddr2line mydrv.ko mydrv_read+0x24` hoặc `addr2line -e vmlinux`. ||| `pc`: function `mydrv_read`, offset 0x24 of 0x90. Turn it into a source line with `./scripts/faddr2line mydrv.ko mydrv_read+0x24` or `addr2line -e vmlinux`.
+```c chay
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+struct priv { uint64_t id, regs, irq; int count; };
+struct sym { unsigned long addr; const char *name; } map[] = { {0x1000, "mydrv_open"}, {0x1080, "mydrv_read"}, {0x1110, "mydrv_write"} };
+int main(void) {
+    unsigned long fault = 0x18, pc = 0x10A4;
+    printf("offset 0x%lx is priv.%s\n", fault, fault == offsetof(struct priv, count) ? "count" : "?");
+    int i = 2; while (map[i].addr > pc) i--;                                    // what kallsyms does
+    printf("pc = %s+0x%lx/0x%lx\n", map[i].name, pc - map[i].addr, map[i + 1].addr - map[i].addr);
+    return 0;
+}
+```
+```ra
+offset 0x18 is priv.count
+pc = mydrv_read+0x24/0x90
+```
+## Hộp đồ nghề ||| The toolbox
+| Muốn | Dùng ||| Goal | Use
+| Bật `pr_debug` từng tệp khi đang chạy | Dynamic debug: `echo 'file mydrv.c +p' > /sys/kernel/debug/dynamic_debug/control` ||| Enable `pr_debug` per file at run time | Dynamic debug: `echo 'file mydrv.c +p' > /sys/kernel/debug/dynamic_debug/control`
+| In ngăn xếp tại một chỗ | `dump_stack()`, `WARN_ON(dk)` ||| Print the stack at a point | `dump_stack()`, `WARN_ON(cond)`
+| Hàm nào gọi hàm nào, mất bao lâu | ftrace: `trace-cmd record -p function_graph`, tracepoint ||| Who calls whom, how long | ftrace: `trace-cmd record -p function_graph`, tracepoints
+| Cài thăm dò vào hàm bất kỳ | kprobes, dễ nhất qua `bpftrace` ||| Probe any function | kprobes, most easily with `bpftrace`
+| Chỗ tốn thời gian | `perf top`, `perf record -g` ||| Where time goes | `perf top`, `perf record -g`
+| Dừng nhân, chạy từng bước | KGDB qua cổng nối tiếp với `gdb vmlinux`; KDB là dòng lệnh ngay trên máy; hoặc JTAG ||| Stop and step the kernel | KGDB over serial with `gdb vmlinux`; KDB is the on-machine shell; or JTAG
+| Mổ xác sau khi panic | **kdump**: `kexec` nhảy sang nhân dự phòng, ghi `/proc/vmcore`, đọc bằng `crash` ||| Post-mortem | **kdump**: `kexec` jumps to a spare kernel, saves `/proc/vmcore`, read it with `crash`
+| Log còn lại sau khi khởi động lại | pstore/ramoops ||| Logs surviving a reboot | pstore/ramoops
+| Bộ nhớ, khoá, chạy đua | KASAN, kmemleak, lockdep, KCSAN, UBSAN ||| Memory, locks, races | KASAN, kmemleak, lockdep, KCSAN, UBSAN
+| Máy treo | Magic SysRq: `echo w > /proc/sysrq-trigger` (tác vụ kẹt), `t` (mọi tác vụ), hung task và soft lockup detector ||| A hang | Magic SysRq: `echo w > /proc/sysrq-trigger` (blocked tasks), `t` (all tasks), the hung-task and soft-lockup detectors
+| Ứng dụng gọi gì | `strace -f`, `ltrace`; core dump với `gdb app core`; từ xa thì `gdbserver` ||| What an application calls | `strace -f`, `ltrace`; core dumps with `gdb app core`; remotely `gdbserver`
+| Hồi quy | `git bisect`, KUnit, kselftest, LTP ||| Regressions | `git bisect`, KUnit, kselftest, LTP
+. Lệnh gdb hay dùng: `break`, `watch`, `next`, `step`, `finish`, `bt`, `frame 2`, `info locals`, `p *dev`, `x/16xb addr`, `list *(mydrv_read+0x24)`. ||| Common gdb commands: `break`, `watch`, `next`, `step`, `finish`, `bt`, `frame 2`, `info locals`, `p *dev`, `x/16xb addr`, `list *(mydrv_read+0x24)`.
+. **Đo hiệu năng**: giữ mã nóng trong cache, giảm chép (zero-copy), gộp việc, dùng biến per-CPU để khỏi tranh khoá, đặt trường hay dùng cùng dòng cache; luôn đo bằng `perf` trước và sau. ||| **Performance**: keep hot code in cache, copy less (zero-copy), batch, use per-CPU variables instead of locks, keep hot fields on one cache line; always measure with `perf` before and after.
+! Thêm `printk` vào đường nóng để tìm lỗi thời gian. In chậm hàng mili giây làm lỗi biến mất. Dùng `trace_printk` ghi vào bộ đệm ftrace. ||| Adding `printk` to a hot path to chase a timing bug. Printing takes milliseconds and hides it. Use `trace_printk`, which writes to the ftrace buffer.
+? Oops báo địa chỉ lỗi 0x18. Nghi điều gì trước? ||| An oops reports fault address 0x18. What do you suspect first?
++ Con trỏ struct bằng NULL ||| A NULL struct pointer
+~ RAM hỏng ở ô 24 ||| Bad RAM at cell 24
+~ Tràn ngăn xếp ||| Stack overflow
+= Địa chỉ nhỏ là độ lệch của trường tính từ 0. ||| A small address is a field's offset from 0.
+> nh_debug_ky_thuat git_bisect
+
+# nh_ipc | IPC và socket trong Linux nhúng | IPC and sockets in embedded Linux | man_pages tlpi | emb:ipc emb:kernel_internals
+. Tiến trình không thấy bộ nhớ của nhau nên phải nhờ nhân chuyển lời. Luồng trong một tiến trình dùng chung biến, chỉ cần khoá; tuy vậy một hàng đợi vẫn dễ đúng hơn biến toàn cục vì nó chuyển luôn quyền sở hữu dữ liệu. ||| Processes cannot see each other's memory, so the kernel relays. Threads of one process share variables and only need locks; still, a queue is easier to get right than a global because it hands over ownership.
+| Cách | Hợp với | Khác máy ||| Mechanism | Good for | Across machines
+| Tín hiệu | Báo sự kiện (`SIGTERM`), không chở dữ liệu | Không ||| Signals | Notifying (`SIGTERM`), no data | No
+| Pipe, FIFO | Luồng byte một chiều, cha con hoặc có tên | Không ||| Pipe, FIFO | One-way byte stream, parent-child or named | No
+| Hàng thông điệp (`mq_open`) | Tin rời có ưu tiên | Không ||| Message queue (`mq_open`) | Discrete prioritised messages | No
+| Bộ nhớ chung (`shm_open` + `mmap`) | Dữ liệu lớn (khung ảnh), không chép; phải tự khoá | Không ||| Shared memory (`shm_open` + `mmap`) | Big data (video frames), no copy; you must lock | No
+| Semaphore, futex | Đồng bộ | Không ||| Semaphore, futex | Synchronisation | No
+| Socket Unix | Hai chiều, gửi được cả fd (`SCM_RIGHTS`) | Không ||| Unix socket | Two-way, can pass file descriptors (`SCM_RIGHTS`) | No
+| Socket TCP/UDP | Như trên | **Có** ||| TCP/UDP socket | The same | **Yes**
+| D-Bus | Gọi dịch vụ hệ thống có tên | Không ||| D-Bus | Calling named system services | No
+## Bộ nhớ chung kiểu một ghi một đọc ||| Shared memory, one writer and one reader
+```c chay
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+struct frame { int seq; char data[12]; };
+struct shared { _Atomic int latest; struct frame slot[3]; } shm = { -1, {{0, ""}, {0, ""}, {0, ""}} };  // would live in shm_open + mmap
+static void produce(int seq, int reader_slot) {
+    int s = 0; while (s == atomic_load(&shm.latest) || s == reader_slot) s++;       // three slots: one is always free
+    shm.slot[s].seq = seq; snprintf(shm.slot[s].data, 12, "frame%d", seq);
+    atomic_store_explicit(&shm.latest, s, memory_order_release);                     // publish after the data
+}
+int main(void) {
+    produce(1, -1);
+    int r = atomic_load_explicit(&shm.latest, memory_order_acquire);                 // the reader starts on frame 1
+    produce(2, r); produce(3, r); produce(4, r);                                     // a faster writer never touches it
+    printf("reading %s, newest %s\n", shm.slot[r].data, shm.slot[atomic_load(&shm.latest)].data);
+    return 0;
+}
+```
+```ra
+reading frame1, newest frame4
+```
+## Trình tự socket ||| Socket call order
+| Máy chủ TCP | Máy khách ||| TCP server | Client
+| `socket` → `bind` → `listen` → `accept` → `read`/`write` → `close` | `socket` → `connect` → `write`/`read` → `close` ||| `socket` → `bind` → `listen` → `accept` → `read`/`write` → `close` | `socket` → `connect` → `write`/`read` → `close`
+. Gửi số qua mạng: đổi sang big endian (`htonl`), đóng từng trường thay vì gửi nguyên struct, vì khoảng đệm và thứ tự byte khác nhau giữa các máy. ||| Sending numbers: convert to big endian (`htonl`) and pack field by field instead of sending a struct, since padding and byte order differ between machines.
+| Chờ nhiều fd | Giới hạn ||| Waiting on many fds | Limits
+| `select` | Tối đa fd 1023, phải dựng lại tập mỗi lần ||| `select` | fds up to 1023, set rebuilt every call
+| `poll` | Không giới hạn số, nhưng nhân quét hết mảng mỗi lần ||| `poll` | Any number, but the kernel scans the whole array each time
+| `epoll` | Đăng ký một lần, chỉ trả về cái có việc: dùng cho hàng nghìn kết nối ||| `epoll` | Register once, returns only ready ones: for thousands of connections
+. Gọi **chặn** (blocking) thì tiến trình ngủ tới khi có dữ liệu; đặt `O_NONBLOCK` thì trả `EAGAIN` ngay. ||| A **blocking** call sleeps until data arrives; with `O_NONBLOCK` it returns `EAGAIN` at once.
+! Cho rằng một `write` 100 byte ở TCP sẽ thành một `read` 100 byte. TCP là luồng byte: có thể nhận 60 rồi 40. Tự thêm độ dài hoặc dấu kết thúc. ||| Assuming one 100-byte TCP `write` becomes one 100-byte `read`. TCP is a byte stream: you may get 60, then 40. Add a length or terminator.
+? Chuyển khung ảnh 6 MB giữa hai tiến trình 30 lần mỗi giây. Chọn gì? ||| Passing 6 MB frames between two processes 30 times a second. Which?
++ Bộ nhớ chung, kèm semaphore hoặc eventfd báo khung mới ||| Shared memory plus a semaphore or eventfd to announce frames
+~ Pipe ||| A pipe
+~ Tín hiệu ||| Signals
+= Pipe phải chép hai lần qua nhân, 360 MB mỗi giây. ||| A pipe copies twice through the kernel, 360 MB per second.
+> hk_tcp hdh_semaphore nh_ring

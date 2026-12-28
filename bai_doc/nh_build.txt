@@ -1,0 +1,181 @@
+# nh_build_qt | Từ mã nguồn tới tệp nạp | From source code to a flashable file | gcc_opt gnu_binutils | b016 b017 b019 b024 b028 b032 emb:toolchains
+| Bước | Lệnh | Ra ||| Step | Command | Output
+| Tiền xử lý | `gcc -E main.c` | `.i`: đã chép `#include`, thay macro ||| Preprocess | `gcc -E main.c` | `.i`: `#include` copied, macros replaced
+| Biên dịch | `gcc -S main.i` | `.s`: hợp ngữ ||| Compile | `gcc -S main.i` | `.s`: assembly
+| Hợp dịch | `gcc -c main.s` | `.o`: mã máy, địa chỉ chưa chốt ||| Assemble | `gcc -c main.s` | `.o`: machine code, addresses not final
+| Liên kết | `gcc main.o uart.o -T chip.ld` | `.elf`: mọi thứ có địa chỉ ||| Link | `gcc main.o uart.o -T chip.ld` | `.elf`: everything has an address
+| Đổi dạng | `objcopy -O binary app.elf app.bin` | `.bin`, `.hex` để nạp ||| Convert | `objcopy -O binary app.elf app.bin` | `.bin`, `.hex` for flashing
+. **Trình biên dịch chéo** chạy trên máy tính (*host*) nhưng tạo mã cho chip khác (*target*). Tên nói lên đích: `arm-none-eabi-gcc` là ARM, không hãng, không hệ điều hành, chuẩn gọi hàm EABI. `aarch64-linux-gnu-gcc` tạo chương trình cho Linux ARM 64 bit. ||| A **cross compiler** runs on your PC (*host*) but generates code for another chip (*target*). Its name states the target: `arm-none-eabi-gcc` is ARM, no vendor, no OS, EABI. `aarch64-linux-gnu-gcc` builds programs for 64-bit ARM Linux.
+## Bộ công cụ gồm gì ||| What a toolchain contains
+- Trình biên dịch, hợp dịch, liên kết, thư viện C (newlib cho vi điều khiển; glibc, musl, uClibc-ng cho Linux nhúng), trình gỡ lỗi. ||| Compiler, assembler, linker, C library (newlib for microcontrollers; glibc, musl, uClibc-ng for embedded Linux), debugger.
+- `nm` liệt kê tên hàm và biến, `objdump -d` dịch ngược, `readelf` xem cấu trúc, `size` xem dung lượng, `addr2line` đổi địa chỉ lỗi thành số dòng, `strip` bỏ thông tin gỡ lỗi. ||| `nm` lists symbols, `objdump -d` disassembles, `readelf` shows structure, `size` shows usage, `addr2line` turns a crash address into a line, `strip` removes debug data.
+- Tự dựng bộ công cụ bằng crosstool-NG, Buildroot hoặc Yocto khi cần đúng phiên bản thư viện của thiết bị. ||| Build your own with crosstool-NG, Buildroot or Yocto when the device needs exact library versions.
+## Một dự án vi điều khiển trần có gì ||| What a bare-metal project contains
+. Mã nguồn, tệp khởi động (bảng vector và `Reset_Handler`), tệp liên kết `.ld`, tệp CMSIS của chip, và Makefile hoặc CMake. IDE chỉ là trình soạn thảo gắn với ba thứ: bộ biên dịch, mạch nạp, trình gỡ lỗi. ||| Source files, a startup file (vector table and `Reset_Handler`), a linker script `.ld`, the chip's CMSIS files, and a Makefile or CMake. An IDE is just an editor wired to three things: a compiler, a flasher and a debugger.
+? `undefined reference to 'uart_init'` là lỗi của bước nào? ||| Which step reports `undefined reference to 'uart_init'`?
++ Liên kết ||| Linking
+~ Biên dịch ||| Compiling
+~ Tiền xử lý ||| Preprocessing
+= Trình biên dịch chỉ cần khai báo; trình liên kết mới cần thân hàm. Thường do quên thêm tệp `.c`. ||| The compiler needs only the declaration; the linker needs the body. Usually a `.c` file was left out.
+> nh_lien_ket
+
+# nh_lien_ket | Liên kết, tệp .ld, thư viện tĩnh và động | Linking, .ld files, static and shared libraries | gnu_ld | b031 b032 b033 emb:toolchains
+. Trình liên kết gom các đoạn cùng loại (`.text`, `.rodata`, `.data`, `.bss`) từ mọi tệp `.o`, xếp vào địa chỉ, rồi điền địa chỉ thật vào những chỗ gọi. Tệp `.ld` là bản hướng dẫn xếp chỗ. ||| The linker gathers sections of the same kind (`.text`, `.rodata`, `.data`, `.bss`) from every `.o`, places them at addresses and patches the real addresses into the calls. The `.ld` file is the seating plan.
+```c
+MEMORY {
+  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 512K
+  RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 96K
+}
+_estack = ORIGIN(RAM) + LENGTH(RAM);
+SECTIONS {
+  .isr_vector : { KEEP(*(.isr_vector)) } > FLASH      /* must come first */
+  .text  : { *(.text*) *(.rodata*) } > FLASH
+  .data  : { _sdata = .; *(.data*) _edata = .; } > RAM AT> FLASH   /* lives in RAM, stored in Flash */
+  _sidata = LOADADDR(.data);
+  .bss (NOLOAD) : { _sbss = .; *(.bss*) *(COMMON) _ebss = .; } > RAM
+}
+```
+. `.data` có **hai địa chỉ**: chỗ chạy trong RAM (VMA) và chỗ cất trong Flash (LMA). Mã khởi động chép từ LMA sang VMA. `KEEP` giữ bảng vector lại khi `--gc-sections` dọn hàm không dùng. ||| `.data` has **two addresses**: where it runs in RAM (VMA) and where it is stored in Flash (LMA). Startup copies LMA to VMA. `KEEP` protects the vector table when `--gc-sections` removes unused functions.
+```py chay
+sections = {".isr_vector": 408, ".text": 21_640, ".rodata": 3_112, ".data": 512, ".bss": 6_144}
+flash = sum(size for name, size in sections.items() if name != ".bss")
+ram = sections[".data"] + sections[".bss"]
+print(f"Flash {flash} of {512 * 1024} bytes ({flash / (512 * 1024):.1%})")
+print(f"RAM   {ram} of {96 * 1024} bytes ({ram / (96 * 1024):.1%}), the rest is heap and stack")
+```
+```ra
+Flash 25672 of 524288 bytes (4.9%)
+RAM   6656 of 98304 bytes (6.8%), the rest is heap and stack
+```
+| | Tĩnh `.a` | Động `.so`, `.dll` ||| | Static `.a` | Shared `.so`, `.dll`
+| Mã nằm ở | Chép vào chương trình | Tệp riêng, nạp lúc chạy ||| Code lives in | The program itself | A separate file loaded at run time
+| Kích thước | Lớn hơn | Nhỏ, nhiều chương trình dùng chung ||| Size | Larger | Small, shared by many programs
+| Sửa lỗi thư viện | Phải liên kết lại | Thay tệp là xong ||| Fixing the library | Relink | Replace the file
+| Vi điều khiển trần | Dùng được | Không, vì không có trình nạp ||| Bare-metal MCU | Yes | No, there is no loader
+- `ar rcs libuart.a uart.o` tạo thư viện tĩnh; `gcc -shared -fPIC` tạo thư viện động; `ldd app` xem chương trình cần gì. ||| `ar rcs libuart.a uart.o` makes a static library; `gcc -shared -fPIC` a shared one; `ldd app` shows what a program needs.
+! Đặt `-luart` **trước** `main.o`: trình liên kết đọc từ trái sang phải, chưa ai cần nên bỏ qua. Để thư viện ở cuối. ||| Putting `-luart` **before** `main.o`: the linker reads left to right and nobody needs it yet, so it is skipped. Put libraries last.
+? Biến `int limit = 5;` toàn cục chiếm chỗ ở đâu? ||| Where does the global `int limit = 5;` take space?
++ Cả Flash lẫn RAM ||| Both Flash and RAM
+~ Chỉ RAM ||| RAM only
+~ Chỉ Flash ||| Flash only
+= Giá trị đầu cất ở Flash, bản chạy ở RAM. ||| The initial value is stored in Flash; the live copy is in RAM.
+> nh_c_luu_tru nh_khoi_dong
+
+# nh_khoi_dong | Viết mã khởi động cho vi điều khiển | Writing startup code | arm_m4 gnu_ld | b041 b017
+```c
+#include <stdint.h>
+extern uint32_t _estack, _sidata, _sdata, _edata, _sbss, _ebss;    /* addresses made by the linker script */
+extern int main(void);
+void Reset_Handler(void);
+void Default_Handler(void) { for (;;) {} }                          /* the debugger will show you stuck here */
+void SysTick_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void HardFault_Handler(void) __attribute__((weak, alias("Default_Handler")));
+
+__attribute__((section(".isr_vector"), used))
+void (*const vectors[])(void) = {
+    (void (*)(void))&_estack, Reset_Handler, Default_Handler /* NMI */, HardFault_Handler,
+    Default_Handler, Default_Handler, Default_Handler, 0, 0, 0, 0,
+    Default_Handler /* SVC */, Default_Handler, 0, Default_Handler /* PendSV */, SysTick_Handler,
+};
+void Reset_Handler(void) {
+    uint32_t *from = &_sidata;
+    for (uint32_t *to = &_sdata; to < &_edata; ) *to++ = *from++;
+    for (uint32_t *to = &_sbss; to < &_ebss; ) *to++ = 0;
+    main();
+    for (;;) {}
+}
+```
+. `weak` nghĩa là "dùng tạm bản này": khi bạn viết `SysTick_Handler` của mình ở tệp khác, trình liên kết lấy bản của bạn. Viết sai một chữ trong tên thì nó im lặng dùng bản mặc định và chương trình kẹt ở vòng lặp vô hạn. ||| `weak` means "use this for now": when you write your own `SysTick_Handler` elsewhere, the linker picks yours. Misspell one letter and it silently keeps the default, leaving the program in the endless loop.
+. `_sdata` là **địa chỉ**, không phải biến chứa địa chỉ; vì thế phải viết `&_sdata`. ||| `_sdata` is an **address**, not a variable holding one; hence `&_sdata`.
+- Chip có FPU: bật quyền dùng (`SCB->CPACR ¦= 0xF << 20`) trước lệnh số thực đầu tiên, nếu không sẽ UsageFault. ||| Chips with an FPU: enable access (`SCB->CPACR ¦= 0xF << 20`) before the first float instruction or you get a UsageFault.
+- C++: gọi `__libc_init_array()` trước `main` để chạy hàm tạo toàn cục. ||| C++: call `__libc_init_array()` before `main` to run global constructors.
+? Biến toàn cục có giá trị đầu lại đọc ra rác trong main. Nghi chỗ nào trước? ||| Initialised globals read as garbage in main. What do you suspect first?
++ Đoạn chép `.data` trong mã khởi động ||| The `.data` copy in the startup code
+~ Trình biên dịch hỏng ||| A broken compiler
+~ Thiếu `volatile` ||| Missing `volatile`
+= RAM lúc bật nguồn chứa rác cho tới khi có người chép vào. ||| RAM holds garbage at power-on until someone copies into it.
+> nh_arm_bo_nho nh_lien_ket
+
+# nh_make | Makefile cho C và vi điều khiển | Makefiles for C and microcontrollers | gnu_make | b000 b001 b034 b035 b036 b147
+. Make xây lại **chỉ những gì đã cũ**: nó so thời gian sửa của đích với các tệp đích phụ thuộc. Một luật có ba phần: đích, phụ thuộc, lệnh (dòng lệnh bắt đầu bằng **Tab**). ||| Make rebuilds **only what is out of date** by comparing modification times of a target and its prerequisites. A rule has three parts: target, prerequisites, recipe (recipe lines start with a **Tab**).
+```c
+TARGET  := blink
+CC      := arm-none-eabi-gcc
+CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+CFLAGS  := $(CPU) -std=gnu11 -Wall -Wextra -Og -g3 -ffunction-sections -fdata-sections -MMD -MP -IInc
+LDFLAGS := $(CPU) -T stm32f401.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map --specs=nano.specs
+SRC     := $(wildcard Src/*.c)
+OBJ     := $(patsubst Src/%.c,build/%.o,$(SRC))
+
+all: build/$(TARGET).bin
+
+build/%.o: Src/%.c | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/$(TARGET).elf: $(OBJ)
+	$(CC) $(OBJ) $(LDFLAGS) -o $@
+	arm-none-eabi-size $@
+build/%.bin: build/%.elf
+	arm-none-eabi-objcopy -O binary $< $@
+build:
+	mkdir -p $@
+clean:
+	rm -rf build
+flash: all
+	openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "program build/$(TARGET).elf verify reset exit"
+.PHONY: all clean flash
+-include $(OBJ:.o=.d)
+```
+| Ký hiệu | Nghĩa ||| Symbol | Meaning
+| `$@` | Tên đích ||| `$@` | The target
+| `$<` | Phụ thuộc đầu tiên ||| `$<` | The first prerequisite
+| `$^` | Mọi phụ thuộc, bỏ trùng ||| `$^` | All prerequisites, no duplicates
+| `%` | Phần tên khớp chung ||| `%` | The matching part of the name
+| `:=` và `=` | Tính ngay, và tính lại mỗi lần dùng ||| `:=` and `=` | Evaluated now, and on every use
+| `?=`, `+=` | Chỉ gán nếu chưa có; nối thêm ||| `?=`, `+=` | Assign only if unset; append
+. Hàm hay dùng: `$(wildcard *.c)`, `$(patsubst %.c,%.o,…)`, `$(addprefix -I,…)`, `$(notdir …)`, `$(foreach d,a b c,$(wildcard $(d)/*.c))`, `$(shell …)`. ||| Common functions: `$(wildcard *.c)`, `$(patsubst %.c,%.o,…)`, `$(addprefix -I,…)`, `$(notdir …)`, `$(foreach d,a b c,$(wildcard $(d)/*.c))`, `$(shell …)`.
+. `-MMD -MP` cùng dòng `-include` cuối cho Make biết tệp `.c` nào dùng tệp `.h` nào. Thiếu nó, sửa `.h` mà chương trình vẫn chạy bản cũ. ||| `-MMD -MP` with the final `-include` tells Make which `.c` uses which `.h`. Without it, editing a header leaves the old program in place.
+! `missing separator`: dòng lệnh dùng dấu cách thay vì Tab. ||| `missing separator`: the recipe uses spaces instead of a Tab.
+! Có thư mục tên `clean` mà quên `.PHONY`: Make báo "đã mới nhất" và không làm gì. ||| A folder named `clean` without `.PHONY`: Make says "up to date" and does nothing.
+? Sửa một tệp `.c` trong 200 tệp rồi gõ `make`. Bao nhiêu tệp được biên dịch? ||| You edit one of 200 `.c` files and run `make`. How many are compiled?
++ Một, rồi liên kết lại ||| One, then a relink
+~ 200 ||| 200
+~ Không tệp nào ||| None
+= Chạy `make -j8` để biên dịch song song. ||| Run `make -j8` to compile in parallel.
+> git_ba_vung
+
+# nh_cmake | CMake cho dự án STM32 | CMake for an STM32 project | cmake_tut cmake_tc | b328 b329 b330
+. CMake không biên dịch; nó đọc `CMakeLists.txt` rồi **sinh ra** tệp cho Ninja, Make hay Visual Studio. Một bản mô tả dùng được trên mọi máy và mọi IDE. ||| CMake does not compile; it reads `CMakeLists.txt` and **generates** files for Ninja, Make or Visual Studio. One description works on every machine and IDE.
+```c
+# CMakeLists.txt
+cmake_minimum_required(VERSION 3.22)
+project(blink C ASM)
+add_executable(blink.elf Src/main.c Src/gpio.c startup.c)
+target_include_directories(blink.elf PRIVATE Inc)
+target_compile_options(blink.elf PRIVATE -Wall -Wextra -ffunction-sections -fdata-sections)
+target_link_options(blink.elf PRIVATE -T${CMAKE_SOURCE_DIR}/stm32f401.ld -nostartfiles -Wl,--gc-sections)
+add_custom_command(TARGET blink.elf POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:blink.elf> blink.bin)
+
+# arm.cmake (toolchain file)
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+set(CMAKE_C_COMPILER arm-none-eabi-gcc)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+set(CMAKE_C_FLAGS_INIT "-mcpu=cortex-m4 -mthumb")
+
+# configure once, then build
+# cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=arm.cmake -DCMAKE_BUILD_TYPE=Debug
+# cmake --build build
+```
+- Ba giai đoạn: **cấu hình** (đọc tệp, tìm trình biên dịch), **sinh** (viết tệp build), **build**. ||| Three stages: **configure** (read files, find the compiler), **generate** (write build files), **build**.
+- `add_library(driver STATIC uart.c)` rồi `target_link_libraries(blink.elf PRIVATE driver)`. ||| `add_library(driver STATIC uart.c)` then `target_link_libraries(blink.elf PRIVATE driver)`.
+- `PRIVATE` chỉ cho đích này, `INTERFACE` cho ai dùng nó, `PUBLIC` cho cả hai. ||| `PRIVATE` is for this target, `INTERFACE` for its users, `PUBLIC` for both.
+- `set(SRC a.c b.c)` tạo biến, `${SRC}` lấy giá trị, `message(STATUS "...")` in ra. ||| `set(SRC a.c b.c)` creates a variable, `${SRC}` reads it, `message(STATUS "...")` prints.
+! Không khai báo `CMAKE_TRY_COMPILE_TARGET_TYPE`: CMake thử tạo một chương trình chạy trên chip trần và báo "compiler is broken". ||| Without `CMAKE_TRY_COMPILE_TARGET_TYPE`, CMake tries to link a full program for the bare chip and claims "compiler is broken".
+! Build ngay trong thư mục mã nguồn. Luôn dùng `-B build`, muốn làm lại thì xoá thư mục đó. ||| Building inside the source folder. Always use `-B build`; to start over, delete that folder.
+? CMake khác Make ở điểm nào? ||| How does CMake differ from Make?
++ CMake sinh ra tệp build cho Make hoặc Ninja ||| CMake generates build files for Make or Ninja
+~ CMake là trình biên dịch nhanh hơn ||| CMake is a faster compiler
+~ CMake chỉ chạy trên Windows ||| CMake runs only on Windows
+= Nó ở tầng trên Make. ||| It sits one level above Make.
+> nh_make

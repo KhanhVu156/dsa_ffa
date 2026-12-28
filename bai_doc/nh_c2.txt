@@ -1,0 +1,509 @@
+# nh_c_tien_xu_ly | Tiền xử lý, macro và X-macro | The preprocessor, macros and X-macros | gnu_cpp cert_pre | b038 b056 b350 b320 emb:c_easy
+. Bộ tiền xử lý **chỉ thay chữ** trước khi trình biên dịch nhìn thấy mã. Nó không biết kiểu, không biết phạm vi. ||| The preprocessor **only replaces text** before the compiler sees the code. It knows nothing of types or scope.
+| Chỉ thị | Dùng để ||| Directive | Use
+| `#include <x.h>` | Tìm trong thư mục hệ thống ||| `#include <x.h>` | Search the system directories
+| `#include "x.h"` | Tìm cạnh tệp hiện tại trước, rồi mới tới thư mục hệ thống ||| `#include "x.h"` | Search next to the current file first, then the system directories
+| `#if`, `#ifdef`, `#elif`, `#else`, `#endif` | Chọn mã theo chip hoặc cấu hình ||| `#if`, `#ifdef`, `#elif`, `#else`, `#endif` | Select code per chip or configuration
+| `#error`, `#warning` | Dừng hoặc nhắc khi cấu hình sai ||| `#error`, `#warning` | Stop or warn on a bad configuration
+| `#pragma once` | Chống nạp một tệp hai lần, được hầu hết trình biên dịch hỗ trợ ||| `#pragma once` | Prevents double inclusion, supported by nearly all compilers
+## Macro có tham số: ba bẫy ||| Function-like macros: three traps
+```c chay
+#include <stdio.h>
+
+#define BAD_SQUARE(x)  x * x
+#define SQUARE(x)      ((x) * (x))
+#define SWAP(T, a, b)  do { T tmp_ = (a); (a) = (b); (b) = tmp_; } while (0)
+#define ARRAY_LEN(a)   (sizeof(a) / sizeof((a)[0]))
+#define STR_(x) #x
+#define STR(x) STR_(x)
+#define MAJOR 2
+#define MINOR 7
+
+/* One list, three uses: enum, names, and it can never get out of step */
+#define ERROR_LIST(X) X(ERR_NONE, "ok") X(ERR_TIMEOUT, "timeout") X(ERR_CRC, "bad checksum")
+typedef enum {
+#define AS_ENUM(name, text) name,
+    ERROR_LIST(AS_ENUM)
+    ERR_COUNT
+} Error;
+static const char *const error_text[] = {
+#define AS_TEXT(name, text) [name] = text,
+    ERROR_LIST(AS_TEXT)
+};
+
+static inline int square(int x) { return x * x; }
+
+int main(void) {
+    int data[] = {4, 5, 6}, a = 1, b = 2;
+    printf("%d %d\n", BAD_SQUARE(1 + 2), SQUARE(1 + 2));
+    if (a < b) SWAP(int, a, b); else puts("never");       /* do-while(0) makes this legal */
+    printf("a=%d b=%d len=%zu version " STR(MAJOR) "." STR(MINOR) "\n", a, b, ARRAY_LEN(data));
+    int i = 3, r = square(i++);
+    printf("%d, i=%d\n", r, i);                 /* SQUARE(i++) would be undefined */
+    for (int e = 0; e < ERR_COUNT; e++) printf("%d=%s ", e, error_text[e]);
+    putchar('\n');
+    return 0;
+}
+```
+```ra
+5 9
+a=2 b=1 len=3 version 2.7
+9, i=4
+0=ok 1=timeout 2=bad checksum 
+```
+- Bọc từng tham số và cả biểu thức trong ngoặc. ||| Parenthesise every parameter and the whole expression.
+- Nhiều câu lệnh: bọc trong `do { … } while (0)`. ||| Several statements: wrap in `do { … } while (0)`.
+- Tham số có tác dụng phụ như `i++` bị tính nhiều lần. Dùng `static inline` khi có thể. ||| Arguments with side effects such as `i++` are evaluated more than once. Prefer `static inline`.
+. **X-macro**: viết danh sách một lần, rồi sinh enum, bảng tên và bảng xử lý từ cùng danh sách. Đổi lại, mã khó đọc với người mới, nên chỉ dùng khi danh sách thật sự phải khớp ở nhiều chỗ. ||| **X-macros**: write the list once and generate the enum, the names and the handler table from it. The cost is readability for newcomers, so use it only when a list really must match in several places.
+. `#x` biến tham số thành chuỗi, `a##b` nối hai mẩu thành một tên. Muốn mở macro trước khi biến thành chuỗi thì cần hai tầng như `STR` ở trên. ||| `#x` turns an argument into a string, `a##b` joins two pieces into one name. To expand a macro before stringifying you need two levels, as in `STR` above.
+! Dấu `;` hoặc `=` trong `#define`: `#define N = 10;` thay nguyên văn cả hai ký tự đó. ||| A `;` or `=` in a `#define`: `#define N = 10;` pastes both characters verbatim.
+? `#define DOUBLE(x) x + x`. `3 * DOUBLE(2)` bằng? ||| `#define DOUBLE(x) x + x`. What is `3 * DOUBLE(2)`?
++ 8 ||| 8
+~ 12 ||| 12
+~ 6 ||| 6
+= Sau khi thay chữ: `3 * 2 + 2` = 8. ||| After substitution: `3 * 2 + 2` = 8.
+
+# nh_c_volatile | volatile, và những gì nó không làm | volatile, and what it does not do | c_ref arm_barrier barr_volatile | b060 emb:c_medium emb:c_easy
+. Trình biên dịch được phép giữ một biến trong thanh ghi CPU nếu nó không thấy ai đổi biến đó. **volatile** nói: giá trị này có thể đổi ngoài tầm nhìn của bạn, hãy đọc và ghi bộ nhớ thật mỗi lần. ||| The compiler may keep a variable in a CPU register if it sees nobody changing it. **volatile** says: this value can change behind your back; really read and write memory every time.
+- Thanh ghi ngoại vi. ||| Peripheral registers.
+- Biến mà ngắt ghi còn vòng lặp chính đọc. ||| Variables written in an interrupt and read in the main loop.
+- Biến đếm trong vòng trễ rỗng. ||| The counter of an empty delay loop.
+```c
+static volatile bool data_ready;                 /* set in the interrupt */
+
+void USART1_IRQHandler(void) { data_ready = true; }
+
+int main(void) {
+    for (;;) {
+        if (data_ready) { data_ready = false; process(); }
+    }
+}
+```
+## Ba điều volatile không làm ||| Three things volatile does not do
+- **Không nguyên tử.** `count++` vẫn là đọc, cộng, ghi; ngắt chen giữa là mất một lần đếm. ||| **Not atomic.** `count++` is still read, add, write; an interrupt in between loses a count.
+- **Không khoá giữa các luồng.** Trên máy tính nhiều nhân, dùng `_Atomic` hoặc mutex. Dùng volatile làm cờ dừng luồng là lỗi tranh chấp dữ liệu theo chuẩn C11, dù thường "chạy được". ||| **Not a thread lock.** On a multi-core PC use `_Atomic` or a mutex. A volatile stop flag between threads is a data race under C11 even though it often "works".
+- **Không chặn CPU đổi thứ tự.** Cần thì dùng lệnh rào `__DMB()`, `__DSB()`. ||| **Not a CPU barrier.** Use `__DMB()` or `__DSB()` when ordering matters.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* A 64-bit value on a 32-bit CPU is two reads. This replays an interrupt landing between them. */
+static uint32_t lo = 0xFFFFFFFFu, hi = 0;
+static void timer_isr(void) { if (++lo == 0) hi++; }
+
+static uint64_t torn_read(void) { uint32_t h = hi; timer_isr(); return (uint64_t)h << 32 | lo; }
+
+static uint64_t safe_read(void) {                /* read again until the top half is stable */
+    uint32_t h, l;
+    do { h = hi; l = lo; } while (h != hi);
+    return (uint64_t)h << 32 | l;
+}
+
+int main(void) {
+    printf("torn: %llu\n", (unsigned long long)torn_read());
+    printf("safe: %llu\n", (unsigned long long)safe_read());
+    return 0;
+}
+```
+```ra
+torn: 0
+safe: 4294967296
+```
+. Cách chắc nhất với dữ liệu nhiều byte: tắt ngắt, chép ra biến cục bộ, bật lại. Đoạn tắt ngắt càng ngắn càng tốt. ||| The surest way with multi-byte data: disable interrupts, copy to a local, enable again. Keep that section as short as possible.
+. `const volatile` có nghĩa: chương trình không được ghi, nhưng phần cứng vẫn đổi. Đó là thanh ghi trạng thái chỉ đọc như IDR của GPIO. ||| `const volatile` makes sense: the program may not write it, but hardware changes it. A read-only status register such as GPIO's IDR is one.
+? Chương trình chạy đúng ở `-O0`, treo trong `while (!flag)` ở `-O2`. Nghi gì trước? ||| It works at `-O0` but hangs in `while (!flag)` at `-O2`. What do you suspect first?
++ `flag` thiếu `volatile` ||| `flag` is missing `volatile`
+~ Trình biên dịch có lỗi ||| A compiler bug
+~ Thiếu Flash ||| Not enough Flash
+= Ở `-O2`, `flag` được đọc một lần rồi giữ trong thanh ghi. ||| At `-O2`, `flag` is read once and kept in a register.
+
+# nh_c_con_tro_ham | Con trỏ hàm và callback | Function pointers and callbacks | c_ref cert_exp | b345 emb:c_medium
+. Mỗi hàm nằm ở một địa chỉ. Con trỏ hàm giữ địa chỉ đó, nên mã tầng dưới có thể gọi hàm tầng trên **mà không cần biết tên nó**. Driver UART viết một lần, ứng dụng nào cũng gắn phần xử lý của mình vào được. ||| Every function has an address. A function pointer holds it, so lower-layer code can call upper-layer code **without knowing its name**. Write the UART driver once and any application plugs in its handler.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+typedef void (*RxCallback)(uint8_t byte, void *context);
+
+/* --- driver: knows nothing about the application --- */
+static RxCallback on_byte;
+static void *on_byte_context;
+static void uart_on_receive(RxCallback cb, void *context) { on_byte = cb; on_byte_context = context; }
+static void uart_isr(uint8_t byte) { if (on_byte) on_byte(byte, on_byte_context); }
+
+/* --- application: frame AA len id payload... checksum --- */
+typedef struct { uint8_t data[16]; uint8_t used; } Parser;
+
+static void led(const uint8_t *p, uint8_t n)   { printf("led %s\n", n && p[0] ? "on" : "off"); }
+static void blink(const uint8_t *p, uint8_t n) { printf("blink %u Hz\n", (unsigned)(n ? p[0] : 0)); }
+
+static const struct { uint8_t id; void (*run)(const uint8_t *, uint8_t); } COMMANDS[] = {{0x01, led}, {0x03, blink}};
+
+static void parse(uint8_t byte, void *context) {
+    Parser *p = context;
+    if (p->used == 0 && byte != 0xAA) return;                       /* wait for the header */
+    p->data[p->used++] = byte;
+    if (p->used == 2 && byte > 12) { puts("bad length"); p->used = 0; return; }
+    if (p->used < 3 || p->used < p->data[1] + 4) return;
+    uint8_t sum = 0;
+    for (int i = 0; i < p->used - 1; i++) sum = (uint8_t)(sum + p->data[i]);
+    int found = 0;
+    if (sum != byte) puts("bad checksum");
+    else for (unsigned i = 0; i < sizeof COMMANDS / sizeof COMMANDS[0]; i++)
+        if (COMMANDS[i].id == p->data[2]) { COMMANDS[i].run(p->data + 3, p->data[1]); found = 1; }
+    if (sum == byte && !found) puts("unknown command");
+    p->used = 0;
+}
+
+int main(void) {
+    static Parser parser = {{0}, 0};     // must outlive the callback
+    uart_on_receive(parse, &parser);
+    const uint8_t wire[] = {0x55, 0xAA, 1, 0x01, 1, 0xAD, 0xAA, 1, 0x03, 5, 0xB3, 0xAA, 1, 0x01, 0, 0x00, 0xAA, 200};
+    for (unsigned i = 0; i < sizeof wire; i++) uart_isr(wire[i]);
+    return 0;
+}
+```
+```ra
+led on
+blink 5 Hz
+bad checksum
+bad length
+```
+. Thêm lệnh mới là thêm một dòng vào bảng `COMMANDS`; hàm `parse` không phải sửa. Tham số `context` cho phép dùng cùng callback cho nhiều cổng. ||| Adding a command is one more line in `COMMANDS`; `parse` stays unchanged. The `context` argument lets one callback serve several ports.
+| Dùng ở đâu | Địa chỉ hàm nằm ở ||| Where it is used | Where the address lives
+| Bảng vector ngắt | Đầu Flash, phần cứng đọc trực tiếp ||| Interrupt vector table | Start of Flash, read by hardware
+| Bootloader nhảy sang ứng dụng | Từ thứ hai của ảnh ứng dụng ||| Bootloader jumping to the app | Second word of the app image
+| Máy trạng thái dạng bảng | Mỗi trạng thái một hàm ||| Table-driven state machine | One function per state
+| `qsort`, tạo tác vụ RTOS | Tham số của hàm ||| `qsort`, RTOS task creation | A function argument
+! Gọi con trỏ hàm chưa gán: CPU nhảy tới địa chỉ 0 hoặc địa chỉ rác và HardFault. Luôn kiểm tra khác NULL. ||| Calling an unset function pointer: the CPU jumps to 0 or garbage and faults. Always check for NULL.
+! Callback chạy **trong ngắt**. Không chờ, không `printf`, không `malloc` trong đó. ||| The callback runs **inside the interrupt**. No waiting, no `printf`, no `malloc` there.
+? `int *f(int);` và `int (*f)(int);` khác nhau thế nào? ||| How do `int *f(int);` and `int (*f)(int);` differ?
++ Cái đầu là hàm trả con trỏ, cái sau là con trỏ tới hàm ||| The first is a function returning a pointer, the second a pointer to a function
+~ Giống nhau ||| They are the same
+~ Cái đầu là con trỏ tới hàm ||| The first is a pointer to a function
+= Dấu ngoặc gắn `*` vào tên `f`. ||| The parentheses bind `*` to the name `f`.
+> c_con_tro_ham
+
+# nh_c_fsm | Máy trạng thái | State machines | umldi samek_fsm | b131 b132 b371
+. Khi hành vi phụ thuộc "đang ở chế độ nào", các cờ và `if` lồng nhau tăng rất nhanh. **Máy trạng thái** liệt kê rõ: có những trạng thái nào, sự kiện nào đưa tới trạng thái nào, và làm gì khi chuyển. Cặp nào không liệt kê thì bị bỏ qua, nên không có hành vi bất ngờ. ||| When behaviour depends on "which mode are we in", flags and nested `if`s multiply. A **state machine** lists the states, which event leads to which state, and what to do on the way. Unlisted pairs are ignored, so nothing surprising happens.
+| Trạng thái | Sự kiện | Sang | Hành động ||| State | Event | Next | Action
+| Khoá | Mật khẩu đúng | Chạy | Mở khoá ||| LOCKED | correct code | RUNNING | Unlock
+| Khoá | Sai lần 3 | Báo động | Hú còi ||| LOCKED | third wrong code | ALARM | Sound the siren
+| Chạy | Tắt khoá | Khoá | Khoá lại ||| RUNNING | key off | LOCKED | Lock
+| Báo động | Hết 30 giây | Khoá | Tắt còi ||| ALARM | 30 s passed | LOCKED | Silence
+```c chay
+#include <stdio.h>
+
+typedef enum { LOCKED, RUNNING, ALARM, STATES } State;
+typedef enum { CODE_OK, CODE_BAD, KEY_OFF, TIMEOUT } Event;
+
+typedef struct { State state; int wrong; } Bike;
+
+static const char *const NAME[STATES] = {"LOCKED", "RUNNING", "ALARM"};
+
+typedef struct { State from; Event on; State to; int (*allowed)(Bike *); void (*action)(Bike *); } Row;
+
+static int third_time(Bike *b)  { return b->wrong >= 2; }
+static void unlock(Bike *b)     { b->wrong = 0; puts("  unlock"); }
+static void count_wrong(Bike *b) { b->wrong++; printf("  wrong %d\n", b->wrong); }
+static void siren(Bike *b)      { b->wrong = 0; puts("  siren on"); }
+static void quiet(Bike *b)      { (void)b; puts("  siren off"); }
+
+static const Row TABLE[] = {
+    {LOCKED,  CODE_OK,  RUNNING, NULL,       unlock},
+    {LOCKED,  CODE_BAD, ALARM,   third_time, siren},          /* the guarded row comes first */
+    {LOCKED,  CODE_BAD, LOCKED,  NULL,       count_wrong},
+    {RUNNING, KEY_OFF,  LOCKED,  NULL,       NULL},
+    {ALARM,   TIMEOUT,  LOCKED,  NULL,       quiet},
+};
+
+static void dispatch(Bike *b, Event e) {
+    for (unsigned i = 0; i < sizeof TABLE / sizeof TABLE[0]; i++) {
+        const Row *r = &TABLE[i];
+        if (r->from != b->state || r->on != e || (r->allowed && !r->allowed(b))) continue;
+        printf("%s -> %s\n", NAME[b->state], NAME[r->to]);
+        if (r->action) r->action(b);
+        b->state = r->to;
+        return;
+    }
+    printf("%s ignores event %d\n", NAME[b->state], (int)e);
+}
+
+int main(void) {
+    Bike bike = {LOCKED, 0};
+    Event story[] = {CODE_BAD, CODE_OK, CODE_OK, KEY_OFF, CODE_BAD, CODE_BAD, CODE_BAD, CODE_OK, TIMEOUT};
+    for (unsigned i = 0; i < sizeof story / sizeof story[0]; i++) dispatch(&bike, story[i]);
+    return 0;
+}
+```
+```ra
+LOCKED -> LOCKED
+  wrong 1
+LOCKED -> RUNNING
+  unlock
+RUNNING ignores event 0
+RUNNING -> LOCKED
+LOCKED -> LOCKED
+  wrong 1
+LOCKED -> LOCKED
+  wrong 2
+LOCKED -> ALARM
+  siren on
+ALARM ignores event 0
+ALARM -> LOCKED
+  siren off
+```
+| Cách viết | Hợp khi ||| Style | When
+| `switch` lồng `switch` | Dưới khoảng năm trạng thái ||| Nested `switch` | Fewer than about five states
+| Bảng chuyển như trên | Nhiều sự kiện, muốn đối chiếu với tài liệu ||| A transition table as above | Many events; easy to compare with the spec
+| Mảng hai chiều [trạng thái][sự kiện] | Cần tra O(1), bảng gần kín ||| 2-D array [state][event] | O(1) lookup, nearly full table
+| Phân cấp (HSM) | Nhiều trạng thái chung một phản ứng, như "lỗi thì dừng động cơ" ||| Hierarchical (HSM) | Many states share a reaction, such as "stop the motor on fault"
+! Chờ (`delay`) ngay trong một trạng thái: cả máy đứng lại và mất sự kiện. Hãy đặt mốc thời gian rồi phát sự kiện TIMEOUT. ||| Calling `delay` inside a state: everything stops and events are lost. Record a time stamp and raise a TIMEOUT event.
+! Để mật khẩu so sánh trong mã nguồn. Trong sản phẩm thật, lưu bản băm và giới hạn số lần thử theo thời gian. ||| Keeping the password in source code. In a real product store a hash and rate-limit attempts.
+? Lợi ích lớn nhất của bảng chuyển trạng thái so với nhiều cờ là gì? ||| What is the main benefit of a transition table over many flags?
++ Mọi chuyển đổi hợp lệ nằm một chỗ, cặp khác bị bỏ qua ||| Every legal transition is in one place; other pairs are ignored
+~ Chạy nhanh hơn ||| It runs faster
+~ Không cần kiểm thử ||| It needs no testing
+= Cũng nhờ vậy mà kiểm thử đủ mọi cặp trạng thái và sự kiện dễ hơn. ||| It also makes it easy to test every state and event pair.
+
+# nh_c_toi_uu | Mức tối ưu và hợp ngữ trong C | Optimisation levels and assembly in C | gcc_opt gcc_asm godbolt | b354 b125 b126 b123
+| Cờ GCC | Làm gì | Dùng khi ||| GCC flag | Effect | Use
+| `-O0` | Không tối ưu, mã đi sát từng dòng | Học hợp ngữ; hiếm khi cần khác ||| `-O0` | None; code follows each line | Learning assembly, little else
+| `-Og` | Tối ưu nhẹ nhưng vẫn gỡ lỗi tốt | Phát triển hằng ngày ||| `-Og` | Light, still debuggable | Daily development
+| `-O2` | Tối ưu tốc độ không đánh đổi lớn | Bản phát hành ||| `-O2` | Speed without big trade-offs | Release builds
+| `-Os` | Như `-O2` nhưng ưu tiên nhỏ | Flash chật ||| `-Os` | Like `-O2` but favours size | Tight Flash
+| `-O3` | Mở vòng lặp, chép hàm mạnh tay | Tính toán nặng, phải đo ||| `-O3` | Aggressive unrolling and inlining | Heavy maths; measure first
+| `-Ofast` | `-O3` và bỏ quy tắc số thực chuẩn | Tránh; GCC 15 đã cho là lỗi thời ||| `-Ofast` | `-O3` plus non-standard float rules | Avoid; deprecated in GCC 15
+| `-flto` | Tối ưu xuyên tệp lúc liên kết | Bản phát hành, thử kỹ ||| `-flto` | Optimise across files at link time | Release, test well
+. `-ffunction-sections -fdata-sections` cùng `-Wl,--gc-sections` bỏ hàm không ai gọi, thường tiết kiệm Flash nhiều hơn mọi mẹo viết mã. ||| `-ffunction-sections -fdata-sections` with `-Wl,--gc-sections` drops uncalled functions, often saving more Flash than any coding trick.
+## Mẹo nào còn đúng ||| Which tips still hold
+| Lời khuyên hay gặp | Thực tế ||| Common advice | Reality
+| "Dùng `if` thay `switch` cho nhanh" | Sai làm quy tắc chung. Trình biên dịch tự chọn bảng nhảy hoặc chuỗi so sánh ||| "Use `if` instead of `switch`, it's faster" | Wrong as a rule. The compiler picks a jump table or comparisons itself
+| "`++i` nhanh hơn `i++`" | Với số nguyên khi không dùng kết quả, mã máy giống hệt ||| "`++i` is faster than `i++`" | For integers with the result unused, identical code
+| "Mảng 1 chiều đỡ bộ nhớ hơn mảng 2 chiều" | `int a[N][M]` chiếm đúng bằng `int a[N*M]` ||| "1-D arrays use less memory than 2-D" | `int a[N][M]` takes exactly as much as `int a[N*M]`
+| "Tránh `float` khi chip không có FPU" | Đúng: mỗi phép là một lời gọi hàm hàng chục tới hàng trăm chu kỳ ||| "Avoid `float` without an FPU" | True: each operation is a library call of tens to hundreds of cycles
+| "Đưa phép tính không đổi ra ngoài vòng lặp" | Trình biên dịch thường tự làm; vẫn cần tự làm với lời gọi hàm như `strlen` ||| "Move constant work out of the loop" | Usually automatic; still do it for calls such as `strlen`
+| "Chia cho luỹ thừa của 2 bằng dịch bit" | Trình biên dịch tự làm; cứ viết `/ 8` cho rõ ||| "Divide by powers of two with shifts" | Automatic; write `/ 8` for clarity
+. Quy trình đúng: **đo, tìm chỗ nóng, sửa, đo lại**. Cortex-M3 trở lên có bộ đếm chu kỳ `DWT->CYCCNT`. ||| The right process: **measure, find the hot spot, change, measure again**. Cortex-M3 and up have the cycle counter `DWT->CYCCNT`.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* Q15 fixed point: a fraction stored as value * 32768 */
+static int16_t to_q15(double x) { return (int16_t)(x * 32768.0 + (x < 0 ? -0.5 : 0.5)); }
+static int16_t q15_mul(int16_t a, int16_t b) { return (int16_t)(((int32_t)a * b + (1 << 14)) >> 15); }
+
+int main(void) {
+    int16_t gain = to_q15(0.7071), sample = to_q15(-0.5);
+    int16_t y = q15_mul(gain, sample);
+    printf("%d = %.5f (float gives %.5f)\n", y, y / 32768.0, 0.7071 * -0.5);
+    return 0;
+}
+```
+```ra
+-11585 = -0.35355 (float gives -0.35355)
+```
+## Hợp ngữ trong C ||| Assembly in C
+. Chỉ cần khi C không nói được: đọc thanh ghi đặc biệt, đổi ngữ cảnh RTOS, mã khởi động. Trước hết tìm hàm có sẵn trong CMSIS như `__disable_irq()`, `__WFI()`. ||| Only needed where C cannot express it: special registers, RTOS context switches, startup code. First look for CMSIS functions such as `__disable_irq()` and `__WFI()`.
+```c
+static inline uint32_t get_primask(void) {
+    uint32_t value;
+    __asm volatile ("mrs %0, primask" : "=r" (value));       /* output goes to any register */
+    return value;
+}
+```
+. Phải khai báo đủ đầu vào, đầu ra và những gì bị phá. Quên khai báo, trình biên dịch vẫn tin thanh ghi cũ còn nguyên. Hàm hợp ngữ dài thì để ở tệp `.s` riêng và khai báo nguyên mẫu trong `.h`. ||| Declare every input, output and clobber. If you forget one, the compiler trusts a register you destroyed. Put long assembly in its own `.s` file with a prototype in a header.
+! Mã chỉ hỏng khi bật `-O2` thì gần như luôn là lỗi sẵn có trong mã (thiếu volatile, tràn số có dấu, biến chưa khởi tạo), không phải lỗi trình biên dịch. ||| Code that only breaks at `-O2` almost always had a bug already (missing volatile, signed overflow, uninitialised variable), not a compiler fault.
+? Đang gỡ lỗi hằng ngày trên STM32, chọn cờ nào? ||| Which flag for everyday debugging on STM32?
++ `-Og`
+~ `-O3`
+~ `-Ofast`
+= `-Og` giữ biến và thứ tự dòng đủ để đi từng bước. ||| `-Og` keeps variables and line order good enough to step through.
+
+# nh_c_an_toan | Viết C an toàn: MISRA, rò rỉ và tràn ngăn xếp | Writing safe C: MISRA, leaks and stack overflow | misra cert_mem freertos_stack | b122 b203 b176 b139 emb:c_easy emb:c_medium
+. **MISRA C** là bộ quy tắc dùng C ở nơi lỗi gây hại cho người: ô tô, y tế, tàu bay. Mỗi quy tắc thuộc một trong ba mức: *mandatory* (không được phá), *required* (phá thì phải viết lý do được duyệt), *advisory* (nên theo). Bản mới nhất khi viết bài là MISRA C:2025. ||| **MISRA C** is a rule set for C where bugs can hurt people: cars, medicine, aircraft. Rules are *mandatory* (never break), *required* (break only with an approved written deviation) or *advisory*. The latest edition at the time of writing is MISRA C:2025.
+| Quy tắc | Vì sao ||| Rule | Why
+| 17.2 Không đệ quy | Không tính được độ sâu ngăn xếp ||| 17.2 No recursion | Stack depth cannot be bounded
+| 21.3 Không `malloc`, `free` | Phân mảnh, thời gian không đoán được ||| 21.3 No `malloc`, `free` | Fragmentation and unpredictable timing
+| 19.2 Không nên dùng union | Dễ đọc nhầm trường ||| 19.2 Avoid unions | Easy to read the wrong member
+| 16.4 `switch` phải có `default` | Bắt giá trị lạ ||| 16.4 Every `switch` has `default` | Catches bad values
+## Thói quen phòng thủ ||| Defensive habits
+- Kiểm tra tham số ở cửa vào mô-đun và trả mã lỗi; bên trong thì dùng `assert`. ||| Check arguments at a module's entry and return an error code; use `assert` inside.
+- Khởi tạo mọi biến. Bật `-Wall -Wextra -Werror`. ||| Initialise every variable. Enable `-Wall -Wextra -Werror`.
+- `if (5 == x)` chặn lỗi gõ thiếu dấu `=`, nhưng `-Wall` cũng đã cảnh báo rồi; chọn cách dễ đọc. ||| `if (5 == x)` prevents a missing `=`, but `-Wall` already warns; prefer the readable form.
+- Mỗi tệp `.h` có chặn nạp lặp. ||| Every header has an include guard.
+## Rò rỉ bộ nhớ ||| Memory leaks
+. Rò rỉ là vùng nhớ đã xin mà không còn con trỏ nào giữ để trả. Hai chỗ hay gặp: xin trong vòng lặp nhưng chỉ trả sau vòng lặp, và thoát sớm khi lỗi mà quên trả. Trên thiết bị chạy cả năm, mỗi giờ mất 16 byte cũng đủ làm nó chết. ||| A leak is allocated memory that no pointer can free any more. Two classic spots: allocating in a loop but freeing only after it, and returning early on error without freeing. On a device that runs for a year, 16 bytes per hour is fatal.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* Fixed-size block pool: no fragmentation, constant time, impossible to lose track of usage */
+#define BLOCKS 3
+typedef union Block { union Block *next; uint8_t data[32]; } Block;
+static Block pool[BLOCKS], *free_list;
+static int used, peak;
+
+static void pool_init(void) { for (int i = 0; i < BLOCKS; i++) { pool[i].next = free_list; free_list = &pool[i]; } }
+static void *pool_get(void) {
+    Block *b = free_list;
+    if (!b) return NULL;
+    free_list = b->next;
+    if (++used > peak) peak = used;
+    return b;
+}
+static void pool_put(void *p) { if (!p) return; Block *b = p; b->next = free_list; free_list = b; used--; }
+
+/* Fill the stack with a pattern, run, then count what was never touched */
+static uint32_t stack[64];
+static void fake_task(int words) { for (int i = 0; i < words; i++) stack[63 - i] = 1; }
+static int stack_free(void) { int n = 0; while (n < 64 && stack[n] == 0xDEADBEEFu) n++; return n; }
+
+int main(void) {
+    pool_init();
+    void *a = pool_get(), *b = pool_get(), *c = pool_get(), *d = pool_get();
+    printf("fourth block: %s\n", d ? "ok" : "refused");
+    pool_put(a); pool_put(b); pool_put(c); pool_put(d);
+    printf("in use %d, peak %d\n", used, peak);
+    for (int i = 0; i < 64; i++) stack[i] = 0xDEADBEEFu;
+    fake_task(50);
+    printf("stack never used: %d of 64 words\n", stack_free());
+    return 0;
+}
+```
+```ra
+fourth block: refused
+in use 0, peak 3
+stack never used: 14 of 64 words
+```
+## Tràn ngăn xếp ||| Stack overflow
+. Nguyên nhân: đệ quy, mảng cục bộ lớn, ngắt lồng nhau, hoặc đặt ngăn xếp quá nhỏ. Hậu quả là ghi đè biến ở cạnh, nên lỗi hiện ra ở một nơi chẳng liên quan. ||| Causes: recursion, large local arrays, nested interrupts, or a stack set too small. It overwrites neighbouring variables, so the symptom appears somewhere unrelated.
+- **Tô mẫu** `0xDEADBEEF` rồi đếm phần còn nguyên, như trên. FreeRTOS có sẵn `uxTaskGetStackHighWaterMark`. ||| **Paint** it with `0xDEADBEEF` and count what survives, as above. FreeRTOS provides `uxTaskGetStackHighWaterMark`.
+- Cờ `-fstack-usage` cho kích thước khung từng hàm lúc biên dịch. ||| `-fstack-usage` reports each function's frame size at compile time.
+- Dùng MPU đặt vùng cấm ngay dưới ngăn xếp: tràn là báo lỗi ngay. ||| Use the MPU to forbid the region just below the stack: overflow then faults at once.
+- Trên máy tính, chạy cùng mã với `-fsanitize=address,undefined` hoặc Valgrind. ||| On a PC, run the same code with `-fsanitize=address,undefined` or Valgrind.
+? Vì sao thiết bị nhúng hay cấm `malloc` sau khi khởi động xong? ||| Why do embedded devices often ban `malloc` after start-up?
++ Bộ nhớ phân mảnh dần và không biết trước lúc nào xin sẽ hỏng ||| Memory fragments over time and you cannot predict when an allocation fails
+~ Vì `malloc` không có trong C ||| Because C has no `malloc`
+~ Vì Flash đầy ||| Because Flash fills up
+= Cấp phát tĩnh hoặc bể khối cố định cho hành vi đoán trước được. ||| Static allocation or a fixed block pool behaves predictably.
+> c_heap c_phong_thu
+
+# nh_c_hoi | Hỏi và đáp C khi phỏng vấn nhúng | C questions in embedded interviews | c_ref emb_repo | emb:c_easy emb:c_medium emb:c_advanced emb:c_cpp_easy b216
+. Che cột phải, tự trả lời, rồi mới xem. Người phỏng vấn thường hỏi tiếp "vì sao", nên học lý do chứ không học câu. ||| Cover the right column, answer, then look. Interviewers usually ask "why" next, so learn the reason, not the sentence.
+| Câu hỏi | Trả lời ngắn ||| Question | Short answer
+| Trình biên dịch khác trình thông dịch? | Một bên dịch cả chương trình ra mã máy trước khi chạy, một bên đọc và chạy từng phần lúc chạy ||| Compiler vs interpreter? | One translates the whole program to machine code first; the other reads and executes while running
+| `malloc` khác `calloc`? | `calloc(n, size)` xoá về 0 và kiểm tra phép nhân có tràn không ||| `malloc` vs `calloc`? | `calloc(n, size)` zeroes the memory and checks the multiplication for overflow
+| `malloc(0)` trả gì? | Tuỳ hệ: NULL hoặc một con trỏ khác nhau vẫn `free` được. Không phải lúc nào cũng NULL ||| What does `malloc(0)` return? | Implementation-defined: NULL or a unique pointer you may free. Not always NULL
+| `strcpy` khác `memcpy`? | `strcpy` dừng ở byte 0; `memcpy` chép đúng n byte. Vùng chồng nhau phải dùng `memmove` ||| `strcpy` vs `memcpy`? | `strcpy` stops at the zero byte; `memcpy` copies exactly n bytes. Overlapping regions need `memmove`
+| Biến `const volatile` có lý không? | Có: thanh ghi trạng thái chỉ đọc ||| Does `const volatile` make sense? | Yes: a read-only status register
+| Lợi ích của `.bss`? | Không tốn Flash để lưu toàn số 0 ||| Why have `.bss`? | No Flash is wasted storing zeros
+| Ngắt gọi `sleep` được không? | Không: ngữ cảnh ngắt không có tác vụ nào để tạm dừng ||| Can an ISR sleep? | No: interrupt context has no task to suspend
+| ISR nhận tham số, trả giá trị được không? | Không: phần cứng gọi nó, không ai truyền hay nhận ||| Can an ISR take parameters or return a value? | No: hardware calls it; nobody passes or receives anything
+| Chương trình C không có `main`? | Được khi tự viết điểm vào, như mã khởi động (`-nostartfiles`, "freestanding") ||| A C program without `main`? | Possible with your own entry point, as startup code does (`-nostartfiles`, freestanding)
+| Hệ 32 bit dùng quá 4 GB RAM? | Một tiến trình thì không; cả hệ thống thì được nhờ PAE hoặc LPAE ||| 32-bit OS with more than 4 GB of RAM? | Not for one process; the system can through PAE or LPAE
+| `int` rộng bao nhiêu? | Do ABI của trình biên dịch, không phải do bit của hệ điều hành ||| How wide is `int`? | Set by the compiler's ABI, not by the OS's bitness
+| `typedef` khác `#define`? | `typedef` là kiểu thật: `char_ptr a, b;` cho hai con trỏ; macro `char *` chỉ cho một ||| `typedef` vs `#define`? | `typedef` is a real type: `char_ptr a, b;` gives two pointers; a `char *` macro gives one
+| `extern "C"` để làm gì? | Báo C++ không đổi tên hàm, để liên kết với mã C ||| What is `extern "C"` for? | Tells C++ not to mangle names so it links with C code
+| Struct rỗng? | Không hợp lệ trong C chuẩn (GCC cho cỡ 0); trong C++ cỡ là 1 ||| An empty struct? | Not valid standard C (GCC allows size 0); in C++ its size is 1
+| Mã C không biên dịch được bằng C++? | `int *p = malloc(4);`, hoặc biến tên `class` ||| C code that fails in C++? | `int *p = malloc(4);`, or a variable named `class`
+| Biến khai báo trong `case`? | Cần khối `{ }`; phạm vi tới hết `switch` nếu không có khối, và có thể chưa khởi tạo ||| A variable declared in a `case`? | Needs a `{ }` block; otherwise its scope is the whole `switch` and it may be uninitialised
+| Tệp có phụ thuộc thứ tự byte không? | Văn bản thì không; định dạng nhị phân phải quy định rõ, JPEG là big-endian ||| Do files depend on endianness? | Text does not; binary formats must specify it, JPEG is big-endian
+| Bi-endian là gì? | CPU chọn được thứ tự byte, như ARM ||| What is bi-endian? | A CPU whose byte order can be selected, such as ARM
+| Xem lời gọi hệ thống của chương trình? | `strace ./app` ||| See a program's system calls? | `strace ./app`
+| Vì sao SPI không có ACK? | Giao thức chỉ dịch bit; muốn biết phải đọc lại hoặc dùng CRC. I2C có bit ACK sau mỗi byte ||| Why has SPI no ACK? | It only shifts bits; read back or use a CRC. I2C has an ACK bit after every byte
+? `char *a, b;` khai báo gì? ||| What does `char *a, b;` declare?
++ Một con trỏ và một `char` ||| One pointer and one `char`
+~ Hai con trỏ ||| Two pointers
+~ Lỗi cú pháp ||| A syntax error
+= Dấu `*` gắn với từng tên. ||| The `*` belongs to each name.
+
+# nh_c_bai | Các bài lập trình C hay gặp khi phỏng vấn | Common C programming tasks in interviews | c_ref emb_repo | emb:c_easy emb:c_medium emb:c_advanced
+. Viết được những hàm này từ trang giấy trắng, kèm trường hợp biên, là đủ cho vòng lập trình cơ bản. Đọc từng hàm, đoán kết quả, rồi chạy. ||| If you can write these from a blank page with their edge cases, you are ready for the basic coding round. Read each, predict the result, then run it.
+```c chay
+#include <ctype.h>
+#include <limits.h>
+#include <stdio.h>
+#include <string.h>
+
+static int my_atoi(const char *s) {
+    while (isspace((unsigned char)*s)) s++;
+    int neg = *s == '-';
+    if (*s == '-' || *s == '+') s++;
+    long long n = 0;
+    for (; isdigit((unsigned char)*s); s++) if ((n = n * 10 + (*s - '0')) > INT_MAX) return neg ? INT_MIN : INT_MAX;
+    return (int)(neg ? -n : n);
+}
+static char *my_itoa(int value, char *out, int base) {
+    char tmp[33]; int n = 0;
+    unsigned v = value < 0 && base == 10 ? 0u - (unsigned)value : (unsigned)value;
+    do tmp[n++] = "0123456789ABCDEF"[v % (unsigned)base]; while (v /= (unsigned)base);
+    if (value < 0 && base == 10) tmp[n++] = '-';
+    for (int i = 0; i < n; i++) out[i] = tmp[n - 1 - i];
+    out[n] = 0;
+    return out;
+}
+static void reverse(char *s) { for (size_t i = 0, j = strlen(s); i + 1 < j; i++) { char t = s[i]; s[i] = s[--j]; s[j] = t; } }
+
+static int longest_unique(const char *s) {            /* sliding window */
+    int last[256], best = 0, start = 0;
+    for (int i = 0; i < 256; i++) last[i] = -1;
+    for (int i = 0; s[i]; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (last[c] >= start) start = last[c] + 1;
+        last[c] = i;
+        if (i - start + 1 > best) best = i - start + 1;
+    }
+    return best;
+}
+static int balanced(const char *s) {
+    char stack[64]; int n = 0;
+    for (; *s; s++) {
+        if (strchr("([{", *s)) { if (n == 64) return 0; stack[n++] = *s; }
+        else if (strchr(")]}", *s)) { if (!n) return 0; char open = stack[--n]; if ((open == '(' && *s != ')') || (open == '[' && *s != ']') || (open == '{' && *s != '}')) return 0; }
+    }
+    return n == 0;
+}
+static void remove_duplicates(char *s) {              /* no extra buffer */
+    char *w = s;
+    for (char *r = s; *r; r++) { char *q = s; while (q < w && *q != *r) q++; if (q == w) *w++ = *r; }
+    *w = 0;
+}
+
+int main(void) {
+    char b[40], text[] = "programming";
+    printf("%d %d\n", my_atoi("  -42abc"), my_atoi("99999999999"));
+    printf("%s %s %s\n", my_itoa(-255, b, 10), my_itoa(255, b + 10, 16), my_itoa(10, b + 20, 2));
+    reverse(text); printf("%s\n", text);
+    remove_duplicates(text); printf("%s\n", text);
+    printf("%d %d %d\n", longest_unique("theembedeadinterview"), balanced("[()]{<>}{[()()]()}"), balanced("[(])"));
+    char name[20]; int marks;
+    if (sscanf("Sunil : 50", "%19[^ :] : %d", name, &marks) == 2) printf("%s got %d\n", name, marks);
+    return 0;
+}
+```
+```ra
+-42 2147483647
+-255 FF 1010
+gnimmargorp
+gnimarop
+8 1 0
+Sunil got 50
+```
+| Bài | Ý chính ||| Task | Key idea
+| Đổi chỗ không dùng biến thứ ba | `a ^= b; b ^= a; a ^= b;` hỏng nếu hai con trỏ trùng nhau; thực tế cứ dùng biến tạm ||| Swap without a third variable | `a ^= b; b ^= a; a ^= b;` breaks if both pointers are equal; in practice use a temporary
+| Năm nhuận | Chia hết cho 4 và không cho 100, hoặc chia hết cho 400 ||| Leap year | Divisible by 4 and not by 100, or divisible by 400
+| Kiểm tra bit cao nhất | `(unsigned)x >> 31` với số 32 bit ||| Test the top bit | `(unsigned)x >> 31` for 32-bit
+| Phần tử thứ n từ cuối danh sách | Hai con trỏ cách nhau n bước, đi cùng nhau ||| Nth node from the end | Two pointers n apart, moving together
+| Tam giác sao, hình thoi | Tính số dấu cách và số sao theo chỉ số dòng ||| Star triangles | Compute spaces and stars from the row index
+| `sizeof` tự viết | `((char *)(&(x) + 1) - (char *)&(x))` với biến ||| Custom `sizeof` | `((char *)(&(x) + 1) - (char *)&(x))` for a variable
+| Tự viết `malloc` | Danh sách khối trống, tách khối, gộp khối cạnh nhau khi trả; xem bể khối ở bài trước ||| Write `malloc` | Free list, split, merge neighbours on free; see the pool in the previous lesson
+| Chèn M vào N từ bit i tới j | `(n & ~GENMASK(j, i)) ¦ (m << i)` ||| Insert M into N at bits i to j | `(n & ~GENMASK(j, i)) ¦ (m << i)`
+| Bỏ ít ngoặc nhất, cờ ca-rô, Sudoku | Quay lui; xem các bài thuật toán liên quan bên dưới ||| Minimum parenthesis removal, tic-tac-toe, Sudoku | Backtracking; see the related algorithm lessons below
+! Quên ký tự kết thúc `\0`, quên chuỗi rỗng và quên số âm là ba lỗi khiến ứng viên mất điểm nhiều nhất trong nhóm bài này. ||| Forgetting the terminating `\0`, the empty string and negative numbers are the errors that cost candidates most here.
+? Vì sao `isdigit` cần ép `(unsigned char)`? ||| Why cast to `(unsigned char)` before `isdigit`?
++ `char` có thể âm, và giá trị âm khác EOF là không xác định ||| `char` may be negative, and a negative value other than EOF is undefined
+~ Để chạy nhanh hơn ||| To run faster
+~ Vì `isdigit` chỉ nhận chữ số ||| Because `isdigit` only accepts digits
+= Byte trên 127 thành số âm nếu `char` có dấu. ||| Bytes above 127 become negative when `char` is signed.
+> ngoac_ngan_xep sudoku caro cua_so

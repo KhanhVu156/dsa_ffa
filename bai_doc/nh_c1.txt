@@ -1,0 +1,457 @@
+# nh_c_chuong_trinh | Một chương trình C cho vi điều khiển | A C program for a microcontroller | c_ref gcc_dialect | b020 b335 b336 b236 b202 b188 emb:c_easy
+. C được chọn cho nhúng vì mã sinh ra nhỏ, chạy đoán trước được, và ghi thẳng được vào một địa chỉ bộ nhớ. Phiên bản chuẩn mới nhất là **C23** (ISO/IEC 9899:2024); nhiều dự án nhúng vẫn viết theo C99 hoặc C11 vì trình biên dịch của hãng chip. ||| C is chosen for embedded work because the generated code is small, predictable, and can write straight to a memory address. The latest standard is **C23** (ISO/IEC 9899:2024); many embedded projects still use C99 or C11 because of the vendor's compiler.
+```c
+#include <stdint.h>                      /* 1. exact-width types */
+#define LED_PIN 5u                       /* 2. a named constant */
+
+static void delay(volatile uint32_t n);  /* 3. a prototype */
+
+int main(void) {                         /* 4. called by the startup code */
+    /* configure clock and pins here */
+    for (;;) {                           /* 5. firmware never returns */
+        /* toggle LED_PIN */
+        delay(100000u);
+    }
+}
+
+static void delay(volatile uint32_t n) { while (n) n = n - 1u; }
+```
+## Từ mã nguồn tới con chip ||| From source to chip
+| Bước | Vào → ra | Lỗi hay gặp ở đây ||| Step | In → out | Typical error
+| Tiền xử lý | `.c` → `.i`: thay `#include`, `#define` | Không thấy tệp `.h` ||| Preprocess | `.c` → `.i`: expands `#include`, `#define` | Header file not found
+| Biên dịch | `.i` → `.s`: hợp ngữ | Sai cú pháp, sai kiểu ||| Compile | `.i` → `.s`: assembly | Syntax and type errors
+| Hợp dịch | `.s` → `.o`: mã máy, chưa có địa chỉ | Lệnh không có trên chip ||| Assemble | `.s` → `.o`: machine code, no addresses yet | Instruction not supported by the chip
+| Liên kết | nhiều `.o` → `.elf` | `undefined reference`, tràn Flash ||| Link | many `.o` → `.elf` | `undefined reference`, Flash overflow
+. `main` không phải thứ chạy đầu tiên. Mã khởi động đặt con trỏ ngăn xếp, chép biến có giá trị đầu từ Flash sang RAM, xoá vùng `.bss` về 0, rồi mới gọi `main`. ||| `main` is not what runs first. Startup code sets the stack pointer, copies initialised variables from Flash to RAM, clears `.bss`, then calls `main`.
+## argc và argv ||| argc and argv
+. Trên máy tính, `main(int argc, char *argv[])` nhận các từ gõ sau tên chương trình lúc **chạy**, không phải lúc biên dịch. `argv[0]` là tên chương trình. Firmware không có dòng lệnh nên dùng `main(void)`. ||| On a PC, `main(int argc, char *argv[])` receives the words typed after the program name at **run** time, not at compile time. `argv[0]` is the program name. Firmware has no command line, so use `main(void)`.
+! Truyền mật khẩu qua argv: mọi người dùng khác trên máy có thể thấy nó trong danh sách tiến trình. ||| Passing a password through argv: other users on the machine can see it in the process list.
+## Chú thích ||| Comments
+. Chú thích nói **vì sao**, còn mã đã nói cái gì. "Chờ 40 ms vì datasheet yêu cầu" có ích; "tăng i lên 1" thì không. ||| Comments explain **why**; the code already says what. "Wait 40 ms, required by the datasheet" helps; "increase i by 1" does not.
+? `undefined reference to 'spi_init'` xuất hiện ở bước nào? ||| At which step does `undefined reference to 'spi_init'` appear?
++ Liên kết ||| Linking
+~ Tiền xử lý ||| Preprocessing
+~ Biên dịch ||| Compiling
+= Trình biên dịch đã tin lời khai báo; trình liên kết mới phát hiện không có thân hàm. ||| The compiler trusted the declaration; the linker discovers there is no body.
+> c_printf cpp_shared nh_lien_ket
+
+# nh_c_kieu | Kiểu dữ liệu: chọn sai một chữ là hỏng máy | Data types: one wrong word breaks the device | c_ref c_int cert_int | b337 b339 b238 b255 b257 emb:c_easy
+. Chuẩn C chỉ hứa `int` có ít nhất 16 bit. Trên AVR 8 bit nó là 16 bit, trên ARM là 32 bit. Firmware vì thế dùng kiểu có độ dài rõ trong `<stdint.h>`. ||| The C standard only promises that `int` has at least 16 bits. It is 16 bits on an 8-bit AVR and 32 on ARM. So firmware uses the exact-width types from `<stdint.h>`.
+| Kiểu | Khoảng giá trị | Dùng cho ||| Type | Range | Use for
+| `uint8_t` | 0 … 255 | Byte truyền thông ||| `uint8_t` | 0 … 255 | Communication bytes
+| `int16_t` | −32768 … 32767 | Số đo có dấu của cảm biến ||| `int16_t` | −32768 … 32767 | Signed sensor readings
+| `uint32_t` | 0 … 4 294 967 295 | Thanh ghi, mốc thời gian ms ||| `uint32_t` | 0 … 4,294,967,295 | Registers, millisecond time stamps
+| `float` | Khoảng 7 chữ số đúng | Tính toán khi chip có FPU ||| `float` | About 7 correct digits | Maths when the chip has an FPU
+| `size_t` | Kích thước lớn nhất của một đối tượng | Độ dài mảng ||| `size_t` | The largest object size | Array lengths
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    uint8_t a = 200, b = 100, sum = (uint8_t)(a + b);
+    printf("200 + 100 in uint8_t = %u, in int = %d\n", (unsigned)sum, a + b);
+
+    int32_t raw = -5; uint32_t limit = 10;
+    printf("-5 < 10u is %d\n", (uint32_t)raw < limit);          /* what the compiler does without a cast */
+
+    uint32_t start = 0xFFFFFFF0u, now = 0x00000010u;             /* the ms counter wrapped */
+    printf("elapsed = %u ms\n", (unsigned)(now - start));
+
+    float f = 0.1f + 0.2f;
+    uint32_t bits;
+    memcpy(&bits, &f, sizeof bits);
+    printf("%.9f sign=%u exponent=%d\n", f, (unsigned)(bits >> 31), (int)(bits >> 23 & 0xFF) - 127);
+    printf("'A' + 1 = %c, sizeof 'A' = %zu\n", 'A' + 1, sizeof 'A');
+    return 0;
+}
+```
+```ra
+200 + 100 in uint8_t = 44, in int = 300
+-5 < 10u is 0
+elapsed = 32 ms
+0.300000012 sign=0 exponent=-2
+'A' + 1 = B, sizeof 'A' = 4
+```
+- Phép tính trên kiểu nhỏ hơn `int` được **nâng lên int** trước, nên `a + b` ra 300; chỉ khi gán về `uint8_t` mới mất phần dư. ||| Arithmetic on types smaller than `int` is **promoted to int** first, so `a + b` is 300; the excess is lost only when stored back in a `uint8_t`.
+- So số có dấu với số không dấu: số có dấu bị đổi thành không dấu, −5 thành hơn 4 tỉ. Bật cảnh báo `-Wsign-compare`. ||| Comparing signed with unsigned converts the signed one: −5 becomes over 4 billion. Enable `-Wsign-compare`.
+- Phép trừ không dấu quay vòng đúng cách, nên `now - start` vẫn đúng khi bộ đếm mili giây tràn. Viết `now > start + 100` thì sai. ||| Unsigned subtraction wraps correctly, so `now - start` stays right when the millisecond counter overflows. Writing `now > start + 100` does not.
+- **Tràn số có dấu là hành vi không xác định**: trình biên dịch được phép coi nó không bao giờ xảy ra. ||| **Signed overflow is undefined behaviour**: the compiler may assume it never happens.
+! `for (uint8_t i = 0; i < 256; i++)` chạy mãi: `i` không bao giờ đạt 256. ||| `for (uint8_t i = 0; i < 256; i++)` never ends: `i` can never reach 256.
+! So sánh `float` bằng `==`. Hãy so khoảng cách với một dung sai phù hợp độ lớn của số. ||| Comparing `float` with `==`. Compare the difference with a tolerance suited to the size of the numbers.
+## Hằng số viết trong mã ||| Literals
+. `10u` không dấu, `10ul` là `unsigned long`, `0x1F` hệ 16, `0b1010` hệ 2 (chính thức từ C23), `1.5f` là `float`. Thiếu chữ `f`, `1.5` là `double` và chip chỉ có FPU đơn sẽ phải tính bằng phần mềm. ||| `10u` is unsigned, `10ul` is `unsigned long`, `0x1F` is hex, `0b1010` binary (standard since C23), `1.5f` is `float`. Without the `f`, `1.5` is `double` and a chip with a single-precision FPU falls back to software.
+? `uint32_t` đếm ms, cần biết đã qua 100 ms kể từ `t0` chưa. Viết thế nào? ||| With a `uint32_t` ms counter, how do you check that 100 ms have passed since `t0`?
++ `now - t0 >= 100u`
+~ `now >= t0 + 100u`
+~ `(int)now > (int)t0 + 100`
+= Hiệu không dấu đúng cả khi bộ đếm quay về 0. ||| The unsigned difference is right even after the counter wraps to 0.
+> c_kieu kt_bu_hai kt_float
+
+# nh_c_bit | Phép toán bit và thanh ghi | Bitwise operators and registers | c_ref cs_st_rm hacker_delight | b342 b237 b122 emb:c_easy emb:c_medium emb:c_advanced
+. Mỗi bit của một thanh ghi là một công tắc. Quy tắc: **chỉ đụng bit của mình**. Ghi đè cả thanh ghi sẽ tắt những thứ người khác đã bật. ||| Each bit of a register is a switch. The rule: **touch only your own bits**. Overwriting the whole register turns off what others turned on.
+| Việc | Viết ||| Task | Write
+| Bật bit n | `r ¦= 1u << n` ||| Set bit n | `r ¦= 1u << n`
+| Tắt bit n | `r &= ~(1u << n)` ||| Clear bit n | `r &= ~(1u << n)`
+| Đảo bit n | `r ^= 1u << n` ||| Toggle bit n | `r ^= 1u << n`
+| Đọc bit n | `(r >> n) & 1u` ||| Read bit n | `(r >> n) & 1u`
+| Ghi trường w bit tại n | `r = (r & ~(mask << n)) ¦ (v << n)` ||| Write a w-bit field at n | `r = (r & ~(mask << n)) ¦ (v << n)`
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+#define GENMASK(hi, lo) (((~0u) >> (31u - (hi))) & ~((1u << (lo)) - 1u))
+
+static uint32_t put_field(uint32_t r, unsigned hi, unsigned lo, uint32_t v) {
+    uint32_t m = GENMASK(hi, lo);
+    return (r & ~m) | ((v << lo) & m);
+}
+static int ones(uint32_t x) { int n = 0; while (x) { x &= x - 1u; n++; } return n; }
+static uint32_t swap_odd_even(uint32_t x) { return (x & 0x55555555u) << 1 | (x & 0xAAAAAAAAu) >> 1; }
+
+/* next larger number with the same count of ones (Gosper) */
+static uint32_t next_same_ones(uint32_t x) {
+    uint32_t low = x & -x, ripple = x + low;
+    return ripple | ((x ^ ripple) >> 2) / low;
+}
+
+int main(void) {
+    printf("GENMASK(4,3) = %02X\n", GENMASK(4, 3));
+    uint32_t moder = 0xA8000000u;
+    moder = put_field(moder, 11, 10, 1);                     /* pin 5 as output */
+    printf("MODER = %08X\n", (unsigned)moder);
+    printf("ones(31 ^ 14) = %d\n", ones(31 ^ 14));             /* bits to flip to turn 31 into 14 */
+    printf("swap(0x2) = %X, next(6) = %u\n", (unsigned)swap_odd_even(2), (unsigned)next_same_ones(6));
+    for (unsigned i = 0; i < 4; i++) printf("gray %u ", i ^ i >> 1);
+    printf("\npower of two: %d %d\n", (64 & 63) == 0, (65 & 64) == 0);
+    return 0;
+}
+```
+```ra
+GENMASK(4,3) = 18
+MODER = A8000400
+ones(31 ^ 14) = 2
+swap(0x2) = 1, next(6) = 9
+gray 0 gray 1 gray 3 gray 2 
+power of two: 1 0
+```
+. `x & (x - 1)` xoá bit 1 thấp nhất. Từ mẹo đó có hàm đếm bit 1 và phép thử luỹ thừa của 2. Mã Gray `i ^ (i >> 1)` chỉ đổi một bit mỗi bước, nên encoder quay dùng nó để không đọc nhầm lúc chuyển. ||| `x & (x - 1)` clears the lowest set bit. That trick gives a bit counter and a power-of-two test. Gray code `i ^ (i >> 1)` changes one bit per step, so rotary encoders use it to avoid misreads during transitions.
+! `1 << 31`: số 1 là `int` có dấu, dịch vào bit dấu là không xác định. Viết `1u << 31`. Dịch từ 32 bit trở lên cũng không xác định. ||| `1 << 31`: the 1 is a signed `int`, and shifting into the sign bit is undefined. Write `1u << 31`. Shifting by 32 or more is undefined too.
+! `if (r & 0x04 == 0)` tính `==` trước. Luôn thêm ngoặc: `(r & 0x04) == 0`. ||| `if (r & 0x04 == 0)` evaluates `==` first. Always add parentheses: `(r & 0x04) == 0`.
+. Đọc rồi sửa rồi ghi là ba bước. Nếu ngắt chen vào giữa và sửa cùng thanh ghi, thay đổi của ngắt bị mất. STM32 có thanh ghi BSRR để bật hoặc tắt chân chỉ bằng một lần ghi. ||| Read-modify-write is three steps. If an interrupt modifies the same register in between, its change is lost. STM32 has BSRR to set or clear a pin with a single write.
+? Tắt bit 3 của `r`, giữ nguyên các bit khác: ||| Clear bit 3 of `r` and keep the others:
++ `r &= ~(1u << 3)`
+~ `r = ~(1u << 3)`
+~ `r ^= 1u << 3`
+= Phép XOR sẽ **bật** bit nếu nó đang tắt. ||| XOR would **set** the bit if it was already clear.
+> c_toan_tu kt_bu_hai
+
+# nh_c_dieu_khien | Rẽ nhánh và vòng lặp trong firmware | Branches and loops in firmware | c_ref cert_goto | b340 b240 b241 b243 b246 b253 b254 emb:c_easy
+. `if` hợp với điều kiện khoảng; `switch` hợp với một biến có nhiều giá trị rời rạc. `for` khi biết số lần, `while` khi chờ một điều kiện, `do…while` khi phải làm ít nhất một lần. ||| `if` suits range conditions; `switch` suits one variable with many discrete values. `for` when the count is known, `while` when waiting for a condition, `do…while` when it must run at least once.
+- Thiếu `break`, `switch` **chạy tiếp** xuống nhánh dưới. Cố ý thì ghi rõ: `[[fallthrough]]` (C23) hoặc chú thích. ||| Without `break`, a `switch` **falls through** to the next case. If intended, say so: `[[fallthrough]]` (C23) or a comment.
+- Luôn có `default` để bắt giá trị lạ do nhiễu hoặc tràn bộ nhớ. ||| Always have a `default` to catch values corrupted by noise or memory errors.
+- `break` và `continue` chỉ tác động vòng lặp gần nhất. ||| `break` and `continue` affect only the innermost loop.
+## Mọi vòng chờ phần cứng cần thời hạn ||| Every hardware wait needs a timeout
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+typedef enum { DRV_OK, DRV_TIMEOUT, DRV_NACK } Status;
+
+static uint32_t ticks;                                   /* stands in for the SysTick counter */
+static uint32_t now_ms(void) { return ticks++; }
+static int flag_ready(uint32_t ready_at) { return ticks >= ready_at; }
+
+static Status wait_ready(uint32_t ready_at, uint32_t timeout_ms) {
+    uint32_t start = now_ms();
+    while (!flag_ready(ready_at))
+        if (now_ms() - start >= timeout_ms) return DRV_TIMEOUT;
+    return DRV_OK;
+}
+
+static Status read_register(uint32_t ready_at, int acked) {
+    Status s = wait_ready(ready_at, 10);
+    if (s != DRV_OK) goto release;
+    if (!acked) { s = DRV_NACK; goto release; }
+    /* read the data here */
+release:                                                 /* one exit: the bus is always released */
+    printf("bus released, status %d\n", (int)s);
+    return s;
+}
+
+int main(void) {
+    ticks = 0; read_register(5, 1);
+    ticks = 0; read_register(1000, 1);
+    ticks = 0; read_register(5, 0);
+    return 0;
+}
+```
+```ra
+bus released, status 0
+bus released, status 1
+bus released, status 2
+```
+. `goto` nhảy **tới** một chỗ dọn dẹp duy nhất là cách dùng được chấp nhận rộng rãi, kể cả trong nhân Linux. Nhảy lùi hoặc nhảy vào giữa khối thì tránh. ||| Jumping **forward** with `goto` to one cleanup point is widely accepted, including in the Linux kernel. Avoid jumping backward or into a block.
+! `while (!(SPI1->SR & RXNE));` không có thời hạn: một dây lỏng làm treo cả thiết bị. ||| `while (!(SPI1->SR & RXNE));` with no timeout: one loose wire hangs the whole device.
+! Dấu chấm phẩy thừa: `while (x); { … }` lặp mãi với thân rỗng. ||| A stray semicolon: `while (x); { … }` loops forever with an empty body.
+? Vì sao firmware hay kết thúc bằng `for (;;)`? ||| Why does firmware often end in `for (;;)`?
++ Vì sau `main` không còn hệ điều hành nào để quay về ||| Because there is no operating system to return to after `main`
+~ Vì nó nhanh hơn `while (1)` ||| Because it is faster than `while (1)`
+~ Vì chuẩn C bắt buộc ||| Because the C standard requires it
+= Hai cách viết cho cùng mã máy. ||| Both forms compile to the same machine code.
+> c_if c_switch c_while c_for
+
+# nh_c_con_tro | Địa chỉ và con trỏ | Addresses and pointers | c_ref cert_mem | b346 b338 b181 b225 b249 b260 b261 b262 emb:c_easy emb:c_medium
+. Biến nằm ở một địa chỉ. **Con trỏ là biến chứa địa chỉ**, và kiểu của nó cho biết đọc mấy byte tại đó. Trên vi điều khiển, thanh ghi cũng là địa chỉ, nên điều khiển phần cứng chính là ghi qua con trỏ. ||| A variable lives at an address. **A pointer is a variable holding an address**, and its type says how many bytes to read there. On a microcontroller, registers are addresses too, so controlling hardware is writing through a pointer.
+```c
+#define GPIOA_ODR (*(volatile uint32_t *)0x4001080Cu)   /* STM32F103 */
+GPIOA_ODR |= 1u << 5;                                   /* drive pin PA5 high */
+```
+| Khai báo | Đọc từ phải sang trái | Đổi được gì ||| Declaration | Read right to left | What may change
+| `const int *p` | con trỏ tới int hằng | Đổi được `p`, không đổi `*p` ||| `const int *p` | pointer to const int | `p` may change, `*p` may not
+| `int *const p` | con trỏ hằng tới int | Đổi được `*p`, không đổi `p` ||| `int *const p` | const pointer to int | `*p` may change, `p` may not
+| `const int *const p` | con trỏ hằng tới int hằng | Không đổi gì ||| `const int *const p` | const pointer to const int | Neither
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }
+
+static size_t length_inside(const char text[]) { return strlen(text); }   /* arrives as a pointer */
+
+int main(void) {
+    int x = 1, y = 2;
+    swap(&x, &y);
+    printf("x=%d y=%d\n", x, y);
+
+    uint32_t word = 0x11223344u;
+    const uint8_t *byte = (const uint8_t *)&word;
+    printf("first byte %02X: %s endian\n", (unsigned)byte[0], byte[0] == 0x44 ? "little" : "big");
+
+    uint16_t readings[4] = {10, 20, 30, 40};
+    uint16_t *p = readings;
+    printf("p[2]=%d, *(p+2)=%d, bytes moved=%zu\n", p[2], *(p + 2), (size_t)((char *)(p + 2) - (char *)p));
+
+    char in_ram[] = "String";
+    const char *in_flash = "String";
+    in_ram[0] = 's';
+    printf("%s %s sizeof=%zu length=%zu\n", in_ram, in_flash, sizeof in_ram, length_inside(in_flash));
+    return 0;
+}
+```
+```ra
+x=2 y=1
+first byte 44: little endian
+p[2]=30, *(p+2)=30, bytes moved=4
+string String sizeof=7 length=6
+```
+. Cộng 1 vào con trỏ là nhảy một **phần tử**, không phải một byte. Mảng truyền vào hàm biến thành con trỏ, nên trong hàm `sizeof` không cho độ dài mảng: phải truyền độ dài kèm theo. ||| Adding 1 to a pointer moves one **element**, not one byte. An array passed to a function becomes a pointer, so `sizeof` inside the function does not give the array length: pass the length too.
+. `char s[] = "…"` tạo bản sao sửa được trong RAM. `char *s = "…"` trỏ vào chuỗi nằm ở vùng chỉ đọc, trên vi điều khiển thường là Flash; ghi vào đó là không xác định. Hãy khai báo `const char *`. ||| `char s[] = "…"` makes a modifiable copy in RAM. `char *s = "…"` points into read-only storage, usually Flash on a microcontroller; writing there is undefined. Declare it `const char *`.
+## Con trỏ hỏng có mấy loại ||| Kinds of bad pointers
+| Loại | Vì sao | Phòng ||| Kind | Cause | Prevention
+| NULL | Chưa trỏ đi đâu | Kiểm tra trước khi dùng ||| NULL | Points nowhere | Check before use
+| Con trỏ hoang | Chưa khởi tạo, chứa rác | Khởi tạo ngay khi khai báo ||| Wild | Uninitialised, holds garbage | Initialise at declaration
+| Con trỏ treo | Vùng nhớ đã `free` hoặc hàm đã thoát | Gán NULL sau `free`; không trả địa chỉ biến cục bộ ||| Dangling | Memory freed or function returned | Set to NULL after `free`; never return a local's address
+| `void *` | Không biết kiểu, là công cụ chứ không phải lỗi | Ép về kiểu đúng trước khi đọc ||| `void *` | Type unknown; a tool, not an error | Cast to the right type before reading
+! Ép `uint8_t *` thành `uint32_t *` rồi đọc: địa chỉ lẻ gây HardFault trên Cortex-M0, và vi phạm quy tắc bí danh kiểu. Dùng `memcpy`. ||| Casting `uint8_t *` to `uint32_t *` and reading: an odd address causes a HardFault on Cortex-M0, and it breaks the aliasing rule. Use `memcpy`.
+? `uint32_t *p = (uint32_t *)0x20000000;` Sau `p++`, `p` bằng bao nhiêu? ||| `uint32_t *p = (uint32_t *)0x20000000;` What is `p` after `p++`?
++ `0x20000004`
+~ `0x20000001`
+~ `0x20000020`
+= Mỗi phần tử 4 byte. ||| Each element is 4 bytes.
+> c_con_tro c_mang c_chuoi
+
+# nh_c_ham | Hàm, ngăn xếp gọi hàm và số tham số thay đổi | Functions, the call stack and variadic functions | c_ref aapcs gcc_inline | b341 b142 b030 b024 b202 emb:c_easy emb:c_medium
+. Gọi hàm tạo một **khung ngăn xếp**: địa chỉ quay về, thanh ghi cần giữ, biến cục bộ. Theo quy ước ARM (AAPCS), bốn tham số đầu đi bằng thanh ghi R0–R3, từ tham số thứ năm mới vào ngăn xếp; kết quả trả về ở R0. ||| A call creates a **stack frame**: return address, saved registers, local variables. In the ARM convention (AAPCS) the first four arguments use registers R0–R3, the fifth onward goes on the stack; the result returns in R0.
+- Struct lớn: truyền con trỏ `const`, đừng sao chép cả khối vào ngăn xếp. ||| Large structs: pass a `const` pointer rather than copying the block onto the stack.
+- Đệ quy: mỗi tầng tốn một khung. RAM 20 KB thì chuẩn MISRA cấm đệ quy là có lý do. ||| Recursion: each level costs a frame. With 20 KB of RAM, MISRA's ban on recursion makes sense.
+- Hàm chỉ dùng trong một tệp: thêm `static` để không đụng tên và để trình biên dịch tối ưu mạnh hơn. ||| Functions used in one file only: add `static` to avoid name clashes and let the compiler optimise harder.
+## inline ||| inline
+. `inline` là gợi ý, không phải lệnh; trình biên dịch tự quyết có chép thân hàm vào chỗ gọi hay không. Trong tệp `.h` hãy viết `static inline`. ||| `inline` is a hint, not an order; the compiler decides whether to paste the body at the call site. In a header write `static inline`.
+! Chỉ viết `inline` (không `static`) rồi biên dịch bằng `-O0` thì gặp `undefined reference`. Nguyên nhân là quy tắc C99: khai báo đó không sinh ra bản hàm thường. Cách sửa là thêm `static`, không phải đổi mức tối ưu. ||| Writing plain `inline` (no `static`) and compiling with `-O0` gives `undefined reference`. The cause is the C99 rule that such a definition emits no ordinary copy. The fix is `static`, not changing the optimisation level.
+## Hàm có số tham số thay đổi ||| Variadic functions
+```c chay
+#include <stdarg.h>
+#include <stdio.h>
+
+static int sum(int count, ...) {
+    va_list ap;
+    int total = 0;
+    va_start(ap, count);
+    for (int i = 0; i < count; i++) total += va_arg(ap, int);
+    va_end(ap);
+    return total;
+}
+
+static void log_line(const char *level, const char *format, ...) {
+    va_list ap;
+    printf("[%s] ", level);
+    va_start(ap, format);
+    vprintf(format, ap);                 /* the v-versions take a va_list */
+    va_end(ap);
+    putchar('\n');
+}
+
+int main(void) {
+    printf("%d %d\n", sum(2, 3, 4), sum(5, 1, 2, 3, 4, 5));
+    log_line("ERR", "sensor %d timeout after %u ms", 3, 250u);
+    return 0;
+}
+```
+```ra
+7 15
+[ERR] sensor 3 timeout after 250 ms
+```
+. Hàm không tự biết có bao nhiêu tham số: phải có số đếm, chuỗi định dạng, hoặc dấu kết thúc. Trình biên dịch không kiểm tra kiểu, nên `printf("%d", 3.14)` in ra rác; thêm `__attribute__((format(printf, 2, 3)))` để GCC kiểm giúp. ||| The function cannot know how many arguments there are: it needs a count, a format string or a terminator. Types are not checked, so `printf("%d", 3.14)` prints garbage; add `__attribute__((format(printf, 2, 3)))` to make GCC check.
+? Trên ARM Cortex-M, tham số thứ năm của hàm nằm ở đâu? ||| On ARM Cortex-M, where is a function's fifth argument?
++ Trên ngăn xếp ||| On the stack
+~ Ở R4 ||| In R4
+~ Trong Flash ||| In Flash
+= R0–R3 chỉ chở được bốn tham số 32 bit. ||| R0–R3 carry only four 32-bit arguments.
+> c_ham c_doi_so nh_c_con_tro_ham
+
+# nh_c_luu_tru | Biến nằm ở đâu: lớp lưu trữ và bản đồ bộ nhớ | Where variables live: storage classes and the memory map | c_ref gnu_size | b042 b251 b259 b370 b146 emb:c_easy emb:c_medium
+| Khai báo | Sống bao lâu | Ai thấy | Nằm ở ||| Declaration | Lifetime | Visible to | Lives in
+| Biến cục bộ (`auto`) | Trong một lần gọi hàm | Khối đó | Ngăn xếp hoặc thanh ghi ||| Local (`auto`) | One call | That block | Stack or a register
+| `static` trong hàm | Suốt chương trình | Chỉ hàm đó | `.data` hoặc `.bss` ||| `static` in a function | Whole program | That function only | `.data` or `.bss`
+| `static` ngoài hàm | Suốt chương trình | Chỉ tệp đó | `.data` hoặc `.bss` ||| `static` at file level | Whole program | That file only | `.data` or `.bss`
+| Toàn cục, dùng ở tệp khác qua `extern` | Suốt chương trình | Mọi tệp | `.data` hoặc `.bss` ||| Global, reached with `extern` | Whole program | Every file | `.data` or `.bss`
+| `const` toàn cục | Suốt chương trình | Tuỳ | `.rodata`, trong Flash ||| Global `const` | Whole program | Depends | `.rodata`, in Flash
+| `malloc` | Tới khi `free` | Ai có con trỏ | Heap ||| `malloc` | Until `free` | Whoever holds the pointer | Heap
+## Đọc kích thước firmware ||| Reading firmware size
+. `arm-none-eabi-size` in ba cột. **Flash dùng = text + data; RAM tĩnh dùng = data + bss.** Biến có giá trị đầu tốn cả hai nơi: bản gốc trong Flash và chỗ sống trong RAM. Vùng `.bss` chỉ ghi lại kích thước vì toàn số 0, đó là lý do nó được tách riêng. ||| `arm-none-eabi-size` prints three columns. **Flash used = text + data; static RAM used = data + bss.** An initialised variable costs both: its original in Flash and its home in RAM. `.bss` only records a size because it is all zeros, which is why it is separate.
+```c chay
+#include <stdio.h>
+#include <stdint.h>
+
+static const uint16_t sine[4] = {0, 707, 1000, 707};   /* .rodata: Flash only */
+static uint32_t calibrated = 5;                         /* .data: Flash and RAM */
+static uint8_t rx_buffer[256];                          /* .bss: RAM only */
+
+static uint32_t next_id(void) { static uint32_t id = 100; return id++; }
+
+int main(void) {
+    uint32_t a = next_id(), b = next_id();
+    printf("%u %u\n", (unsigned)a, (unsigned)b);
+    printf("rodata %zu, data %zu, bss %zu bytes\n", sizeof sine, sizeof calibrated, sizeof rx_buffer);
+    return 0;
+}
+```
+```ra
+100 101
+rodata 8, data 4, bss 256 bytes
+```
+- Bảng tra lớn: thêm `const` để nó ở lại Flash, không chiếm RAM. ||| Big lookup tables: add `const` so they stay in Flash and take no RAM.
+- `register` chỉ là gợi ý cũ; không lấy địa chỉ của nó được. Trình biên dịch ngày nay tự chọn tốt hơn. ||| `register` is an old hint; you cannot take its address. Modern compilers choose better on their own.
+- `extern int a;` là **khai báo**, không cấp chỗ. `int a;` ở mức tệp là định nghĩa; viết nó trong `.h` sẽ làm trùng định nghĩa. ||| `extern int a;` is a **declaration** and allocates nothing. `int a;` at file level is a definition; put it in a header and you get duplicates.
+? Chương trình có text = 20000, data = 1000, bss = 3000. Cần bao nhiêu Flash? ||| A program has text = 20000, data = 1000, bss = 3000. How much Flash does it need?
++ 21000 byte ||| 21,000 bytes
+~ 24000 byte ||| 24,000 bytes
+~ 20000 byte ||| 20,000 bytes
+= Giá trị đầu của `.data` cũng phải nằm trong Flash; `.bss` thì không. ||| Initial values for `.data` must also be in Flash; `.bss` need not.
+> c_pham_vi c_heap nh_lien_ket
+
+# nh_c_struct | Struct, khoảng đệm và gói tin | Structs, padding and packets | c_ref gcc_attr | b343 b271 b347 emb:c_easy
+. Bộ xử lý đọc nhanh nhất khi biến n byte nằm ở địa chỉ chia hết cho n. Trình biên dịch vì thế chèn **byte đệm** giữa các trường, và thêm ở cuối để mảng struct vẫn thẳng hàng. ||| A processor reads fastest when an n-byte variable sits at an address divisible by n. So the compiler inserts **padding** between fields, and at the end so arrays of the struct stay aligned.
+```c chay
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct { uint8_t id; uint32_t time; uint8_t flags; uint16_t value; } Loose;
+typedef struct { uint32_t time; uint16_t value; uint8_t id; uint8_t flags; } Tight;
+typedef struct __attribute__((packed)) { uint8_t id; uint32_t time; uint8_t flags; uint16_t value; } Packed;
+
+/* Send field by field, low byte first: works on every compiler and CPU */
+static size_t serialize(const Tight *m, uint8_t out[8]) {
+    out[0] = m->id; out[1] = m->flags;
+    for (int i = 0; i < 4; i++) out[2 + i] = (uint8_t)(m->time >> 8 * i);
+    out[6] = (uint8_t)m->value; out[7] = (uint8_t)(m->value >> 8);
+    return 8;
+}
+
+int main(void) {
+    printf("loose %zu, tight %zu, packed %zu\n", sizeof(Loose), sizeof(Tight), sizeof(Packed));
+    printf("time is at byte %zu, value at %zu\n", offsetof(Loose, time), offsetof(Loose, value));
+    Tight m = {.time = 0x01020304, .value = 0xABCD, .id = 7};     /* flags becomes 0 */
+    uint8_t wire[8];
+    for (size_t i = 0, n = serialize(&m, wire); i < n; i++) printf("%02X ", (unsigned)wire[i]);
+    putchar('\n');
+    return 0;
+}
+```
+```ra
+loose 12, tight 8, packed 8
+time is at byte 4, value at 10
+07 00 04 03 02 01 CD AB 
+```
+. Xếp trường từ lớn xuống nhỏ là cách miễn phí để bớt đệm. ||| Ordering fields from largest to smallest removes padding for free.
+! Gửi thẳng `(uint8_t *)&struct` qua UART. Hai đầu có thể đệm khác nhau và đảo byte khác nhau. Hãy ghi từng trường theo thứ tự byte đã thống nhất. ||| Sending `(uint8_t *)&struct` over UART. The two ends may pad and order bytes differently. Write each field in an agreed byte order.
+! Lấy địa chỉ một trường của struct `packed` rồi truyền cho hàm nhận `uint32_t *`: địa chỉ có thể lệch, Cortex-M0 báo lỗi phần cứng. ||| Taking the address of a field in a `packed` struct and passing it as `uint32_t *`: it may be misaligned and a Cortex-M0 faults.
+## Bitfield ||| Bit-fields
+. `uint32_t enable : 1;` gói nhiều cờ vào một từ và để trình biên dịch lo che bit. Đổi lại, thứ tự bit và cách vắt qua ranh giới là do trình biên dịch chọn, nên dùng cho cờ nội bộ thì tốt, dùng cho gói tin hay thanh ghi thì phải chắc về trình biên dịch. ||| `uint32_t enable : 1;` packs many flags into one word and lets the compiler do the masking. In exchange, bit order and straddling are up to the compiler: fine for internal flags, risky for packets or registers unless you know your compiler.
+- Không lấy được địa chỉ của một bitfield. ||| You cannot take the address of a bit-field.
+- Bitfield một bit kiểu có dấu chỉ chứa 0 và −1; dùng kiểu không dấu. ||| A signed one-bit field holds only 0 and −1; use an unsigned type.
+? `struct { char a; char b; int c; }` trên ARM 32 bit chiếm mấy byte? ||| How many bytes does `struct { char a; char b; int c; }` take on 32-bit ARM?
++ 8 ||| 8
+~ 6 ||| 6
+~ 12 ||| 12
+= a, b, hai byte đệm, rồi bốn byte của c. ||| a, b, two padding bytes, then the four bytes of c.
+> c_struct
+
+# nh_c_union | Union và enum trong giao thức | Unions and enums in protocols | c_ref cert_exp | b348 b043 b044 b058 b344 emb:c_easy emb:c_medium
+. Các trường của **union** dùng chung một vùng nhớ, kích thước bằng trường lớn nhất. Hợp khi mỗi lúc chỉ một trường có nghĩa: một bản tin hoặc là số đo, hoặc là lệnh. Phải có thêm một nhãn cho biết trường nào đang dùng. ||| The members of a **union** share the same storage; its size is that of the largest. It fits when only one member is meaningful at a time: a message is either a reading or a command. A tag must say which.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef enum { MSG_READING = 1, MSG_COMMAND, MSG_TEXT } MsgType;
+
+typedef struct {
+    MsgType type;                              /* the tag */
+    union {
+        struct { float celsius; float humidity; } reading;
+        struct { uint8_t id; uint16_t value; } command;
+        char text[8];
+    } as;
+} Message;
+
+static void show(const Message *m) {
+    switch (m->type) {
+        case MSG_READING: printf("reading %.1f C %.0f%%\n", m->as.reading.celsius, m->as.reading.humidity); break;
+        case MSG_COMMAND: printf("command %u = %u\n", (unsigned)m->as.command.id, (unsigned)m->as.command.value); break;
+        case MSG_TEXT:    printf("text %s\n", m->as.text); break;
+        default:          printf("unknown type %d\n", (int)m->type);
+    }
+}
+
+int main(void) {
+    Message a = {.type = MSG_READING, .as.reading = {27.5f, 60}};
+    Message b = {.type = MSG_COMMAND, .as.command = {3, 900}};
+    show(&a); show(&b);
+    printf("message takes %zu bytes\n", sizeof(Message));
+
+    float t = 27.5f;
+    uint8_t wire[4];
+    memcpy(wire, &t, sizeof wire);             /* the safe way to see a float's bytes */
+    printf("%02X %02X %02X %02X\n", (unsigned)wire[0], (unsigned)wire[1], (unsigned)wire[2], (unsigned)wire[3]);
+    return 0;
+}
+```
+```ra
+reading 27.5 C 60%
+command 3 = 900
+message takes 12 bytes
+00 00 DC 41
+```
+. Ghi trường này rồi đọc trường kia để xem lại từng byte (type punning) hợp lệ trong C nhưng **không xác định trong C++**. `memcpy` đúng ở cả hai và được tối ưu thành cùng mã máy. ||| Writing one member and reading another to view the bytes (type punning) is allowed in C but **undefined in C++**. `memcpy` is right in both and compiles to the same code.
+## Enum thay cho số bí ẩn ||| Enums instead of magic numbers
+. `MODE_SLEEP` dễ đọc hơn `2`, trình gỡ lỗi hiện tên thay vì số, và GCC cảnh báo khi `switch` thiếu một giá trị (bật `-Wswitch-enum`). Giá trị tự tăng từ 0 nếu không gán. ||| `MODE_SLEEP` reads better than `2`, the debugger shows names, and GCC warns when a `switch` misses a value (enable `-Wswitch-enum`). Values count up from 0 unless assigned.
+! Tưởng enum chặn được giá trị lạ. Trong C nó vẫn là số nguyên; `mode = 57` biên dịch bình thường, nên vẫn cần nhánh `default`. ||| Believing an enum rejects bad values. In C it is still an integer; `mode = 57` compiles, so keep the `default` case.
+? Union gồm `uint32_t`, `float` và `char[6]` chiếm bao nhiêu byte? ||| How many bytes does a union of `uint32_t`, `float` and `char[6]` take?
++ 8, vì làm tròn lên bội của 4 ||| 8, rounded up to a multiple of 4
+~ 6 ||| 6
+~ 14 ||| 14
+= Trường lớn nhất 6 byte, nhưng phải thẳng hàng 4 byte. ||| The largest member is 6 bytes, but alignment is 4.

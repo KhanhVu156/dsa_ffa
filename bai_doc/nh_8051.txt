@@ -1,0 +1,179 @@
+# nh_8051_kien_truc | 8051: vì sao vẫn đáng học | The 8051: why it is still worth learning | at89s52 mcs51 | b003 b008 b010 b063 b101 b295 b187 b059
+. 8051 ra đời năm 1980 và vẫn nằm trong nhiều chip rẻ. Nó nhỏ tới mức học **trọn** được trong vài tuần: bốn cổng, hai timer, một UART, năm nguồn ngắt. Hiểu hết một con chip rồi thì STM32 chỉ là nhiều thứ hơn, không phải thứ khác. ||| The 8051 dates from 1980 and still lives inside many cheap chips. It is small enough to learn **completely** in a few weeks: four ports, two timers, one UART, five interrupt sources. After knowing one chip fully, an STM32 is just more of the same.
+| Khối | AT89S52 ||| Block | AT89S52
+| Flash | 8 KB ||| Flash | 8 KB
+| RAM trong | 256 byte, 32 byte đầu là bốn băng R0–R7, 0x20–0x2F truy cập được từng bit ||| Internal RAM | 256 bytes; the first 32 are four R0–R7 banks, 0x20–0x2F is bit-addressable
+| Thanh ghi đặc biệt (SFR) | 0x80–0xFF, địa chỉ chia hết cho 8 thì chỉnh được từng bit ||| Special function registers | 0x80–0xFF; those divisible by 8 are bit-addressable
+| Chu kỳ máy | 12 xung thạch anh: 12 MHz cho 1 µs ||| Machine cycle | 12 crystal clocks: 1 µs at 12 MHz
+## Vi xử lý hay vi điều khiển ||| Microprocessor or microcontroller
+. Vi xử lý chỉ có phần tính toán, cần RAM, ROM và ngoại vi bên ngoài. Vi điều khiển có đủ trong một chip, rẻ và ăn ít điện, nhưng bộ nhớ nhỏ. ||| A microprocessor has only the computing part and needs external RAM, ROM and peripherals. A microcontroller has everything on one chip: cheap and low-power, but with little memory.
+## Von Neumann và Harvard ||| Von Neumann and Harvard
+. **Von Neumann**: lệnh và dữ liệu chung một đường bộ nhớ, đơn giản nhưng phải xếp hàng. **Harvard**: hai đường riêng, đọc lệnh và dữ liệu cùng lúc. 8051 có hai không gian địa chỉ riêng, vì thế bảng hằng phải khai báo `code` trong Keil. Cortex-M3 trở lên có nhiều bus nhưng chung một bản đồ địa chỉ, thường gọi là Harvard cải biên. ||| **Von Neumann**: instructions and data share one memory path; simple but they queue. **Harvard**: separate paths, fetched at the same time. The 8051 has two address spaces, so constant tables need `code` in Keil. Cortex-M3 and up have several buses but one address map, usually called modified Harvard.
+| CISC | RISC
+| Lệnh dài ngắn khác nhau, có lệnh làm nhiều việc | Lệnh đều, phép tính chỉ trên thanh ghi, nạp và lưu là lệnh riêng ||| Variable-length instructions, some doing a lot | Regular instructions, arithmetic on registers only, separate load and store
+| x86, 8051 | ARM, RISC-V, AVR
+## Quy trình làm một sản phẩm nhỏ ||| Building a small product
+- Yêu cầu và ràng buộc: nguồn, giá, nhiệt độ, thời hạn đáp ứng. ||| Requirements and constraints: power, cost, temperature, response time.
+- Chọn chip theo chân, ngoại vi, Flash và RAM (dự phòng ít nhất 30 %), khả năng mua lâu dài. ||| Choose the chip by pins, peripherals, Flash and RAM (leave at least 30 % spare) and long-term supply.
+- Vẽ sơ đồ mạch và lưu đồ, thử trên bo phát triển, viết phần mềm theo tầng, rồi mới vẽ mạch in. ||| Draw the schematic and flowchart, prototype on a development board, write layered software, then lay out the PCB.
+? 8051 dùng thạch anh 12 MHz. Một chu kỳ máy dài bao lâu? ||| An 8051 runs from a 12 MHz crystal. How long is one machine cycle?
++ 1 µs ||| 1 µs
+~ 83 ns ||| 83 ns
+~ 12 µs ||| 12 µs
+= 12 xung chia cho 12 MHz. Nhiều chip 8051 đời mới chỉ cần 1 xung mỗi chu kỳ. ||| 12 clocks divided by 12 MHz. Many modern 8051 cores need just 1 clock per cycle.
+> kt_lc3 kt_mips
+
+# nh_8051_gpio | GPIO 8051 và AVR: LED, nút bấm, chống dội | 8051 and AVR GPIO: LEDs, buttons, debouncing | at89s52 atmega32 | b011 b012 b013 b053 b065 b102 b064 b050 b051 b103 b104
+. Chân 8051 là "gần hai chiều": kéo xuống mạnh, kéo lên yếu bằng điện trở trong. Vì thế LED nên mắc kiểu **hút dòng**: nguồn → điện trở → LED → chân, ghi 0 thì sáng. Cổng P0 không có điện trở kéo lên trong, phải mắc ngoài khi dùng làm cổng vào ra thường. ||| 8051 pins are "quasi-bidirectional": strong pull-down, weak internal pull-up. So wire LEDs to **sink** current: supply → resistor → LED → pin, lit by writing 0. Port P0 has no internal pull-ups and needs external ones for general I/O.
+| Việc | 8051 (Keil) | AVR (GCC) ||| Task | 8051 (Keil) | AVR (GCC)
+| Chân ra mức thấp | `P1_0 = 0;` | `DDRB ¦= 1<<0; PORTB &= ~(1<<0);` ||| Drive low | `P1_0 = 0;` | `DDRB ¦= 1<<0; PORTB &= ~(1<<0);`
+| Chân vào có kéo lên | `P1_1 = 1;` rồi đọc `P1_1` | `DDRD &= ~(1<<2); PORTD ¦= 1<<2;` ||| Input with pull-up | `P1_1 = 1;` then read `P1_1` | `DDRD &= ~(1<<2); PORTD ¦= 1<<2;`
+| Đọc | `if (!P1_1)` | `if (!(PIND & (1<<2)))` ||| Read | `if (!P1_1)` | `if (!(PIND & (1<<2)))`
+. AVR có ba thanh ghi mỗi cổng: **DDRx** chọn chiều, **PORTx** là mức ra (hoặc bật kéo lên khi là đầu vào), **PINx** để đọc. Nhầm PORT với PIN khi đọc nút là lỗi kinh điển. ||| Each AVR port has three registers: **DDRx** for direction, **PORTx** for the output level (or the pull-up when it is an input), **PINx** for reading. Reading PORT instead of PIN is a classic mistake.
+## Chống dội không chặn chương trình ||| Debouncing without blocking
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* Called every 5 ms. Eight equal samples in a row (40 ms) make a stable level. */
+typedef struct { uint8_t history; uint8_t down; } Button;
+
+static int button_pressed(Button *b, int level) {
+    b->history = (uint8_t)(b->history << 1 | (level ? 1 : 0));
+    if (b->history == 0x00 && !b->down) { b->down = 1; return 1; }     /* pulled up: 0 means pressed */
+    if (b->history == 0xFF) b->down = 0;
+    return 0;
+}
+
+int main(void) {
+    const char *signal = "111101011000000000000001011111111110100000000000";
+    Button b = {0xFF, 0};
+    int presses = 0;
+    for (int i = 0; signal[i]; i++)
+        if (button_pressed(&b, signal[i] == '1')) printf("press %d at %d ms\n", ++presses, i * 5);
+    return 0;
+}
+```
+```ra
+press 1 at 80 ms
+press 2 at 220 ms
+```
+. Tiếp điểm nảy khoảng 1–20 ms, nên một lần bấm có thể thành chục lần nếu đọc thẳng. Cách trên chỉ tốn hai byte mỗi nút và không chờ. ||| Contacts bounce for about 1–20 ms, so one press can read as ten. This method takes two bytes per button and never waits.
+! Trễ bằng vòng `for` lồng nhau: độ trễ đổi theo mức tối ưu, theo xung nhịp và theo ngắt. Chỉ dùng để thử nhanh. ||| Delays from nested `for` loops change with optimisation level, clock and interrupts. Use them only for quick tests.
+? Nút nối xuống GND, chân có điện trở kéo lên. Khi bấm, chân đọc gì? ||| A button connects to GND and the pin has a pull-up. What does it read when pressed?
++ 0 ||| 0
+~ 1 ||| 1
+~ Không xác định ||| Undefined
+= Nút nối chân thẳng xuống đất; khi thả, điện trở kéo lên 1. ||| The button ties the pin to ground; released, the resistor pulls it to 1.
+> nh_lcd nh_c_bit
+
+# nh_8051_timer | Ngắt, timer và PWM trên 8051 | Interrupts, timers and PWM on the 8051 | at89s52 mcs51 | b014 b052 b046 b004 b005 b002
+. Năm nguồn ngắt, mỗi nguồn một địa chỉ cố định và một bit cho phép trong thanh ghi IE; bit `EA` là công tắc tổng. IP chọn hai mức ưu tiên. ||| Five interrupt sources, each with a fixed address and an enable bit in IE; `EA` is the master switch. IP selects between two priority levels.
+| Nguồn | Số trong Keil | Địa chỉ | Cờ ||| Source | Keil number | Address | Flag
+| INT0 | 0 | 0x03 | IE0
+| Timer 0 | 1 | 0x0B | TF0
+| INT1 | 2 | 0x13 | IE1
+| Timer 1 | 3 | 0x1B | TF1
+| UART | 4 | 0x23 | RI, TI (tự xoá bằng tay) ||| UART | 4 | 0x23 | RI, TI (clear by hand)
+## Bốn chế độ timer ||| Four timer modes
+| Chế độ | Độ rộng | Dùng ||| Mode | Width | Use
+| 0 | 13 bit | Tương thích đời cũ ||| 0 | 13 bits | Legacy compatibility
+| 1 | 16 bit, tự nạp lại bằng tay | Trễ dài ||| 1 | 16 bits, reload by hand | Long delays
+| 2 | 8 bit, tự nạp từ TH | Tạo baud cho UART ||| 2 | 8 bits, auto-reload from TH | UART baud rate
+| 3 | Tách Timer 0 thành hai timer 8 bit | Hiếm ||| 3 | Splits Timer 0 into two 8-bit timers | Rare
+. Timer đếm lên và báo khi tràn, nên giá trị nạp = 2^{n} − số_chu_kỳ. Muốn 50 ms ở 12 MHz: 65536 − 50000 = 15536 = `0x3CB0`. ||| Timers count up and signal on overflow, so reload = 2^{n} − cycles. For 50 ms at 12 MHz: 65536 − 50000 = 15536 = `0x3CB0`.
+```py chay
+def reload(crystal_hz, delay_s, bits=16):
+    cycles = round(crystal_hz / 12 * delay_s)
+    if cycles > 1 << bits:
+        return None
+    return (1 << bits) - cycles
+
+for crystal, delay in ((12e6, 0.05), (11.0592e6, 0.05), (12e6, 0.1)):
+    value = reload(crystal, delay)
+    print(crystal, delay, hex(value) if value is not None else "too long: count several overflows")
+
+def pwm_steps(crystal_hz, pwm_hz, duty):
+    period = round(crystal_hz / 12 / pwm_hz)
+    on = round(period * duty)
+    return hex(65536 - on), hex(65536 - (period - on))
+
+print(pwm_steps(12e6, 1000, 0.25))
+```
+```ra
+12000000.0 0.05 0x3cb0
+11059200.0 0.05 0x4c00
+12000000.0 0.1 too long: count several overflows
+('0xff06', '0xfd12')
+```
+```c
+void timer0_isr(void) __interrupt(1) {       /* software PWM: alternate on and off times */
+    if (PWM_PIN) { PWM_PIN = 0; TH0 = OFF_H; TL0 = OFF_L; }
+    else         { PWM_PIN = 1; TH0 = ON_H;  TL0 = ON_L;  }
+}
+```
+! Quên nạp lại TH, TL ở chế độ 1: lần tràn sau phải đếm đủ 65536. ||| Forgetting to reload TH and TL in mode 1: the next overflow takes the full 65536 counts.
+! Ngắt ngoài đặt theo **mức** thay vì sườn: giữ nút là ngắt chạy liên tục. Đặt `IT0 = 1` để bắt sườn xuống. ||| Leaving an external interrupt **level**-triggered: holding the button fires it endlessly. Set `IT0 = 1` for falling edges.
+? Timer 8 bit tự nạp lại, thạch anh 12 MHz, muốn tràn mỗi 100 µs. TH bằng? ||| 8-bit auto-reload, 12 MHz crystal, overflow every 100 µs. What is TH?
++ 156 ||| 156
+~ 100 ||| 100
+~ 255 ||| 255
+= 256 − 100 = 156. ||| 256 − 100 = 156.
+
+# nh_8051_uart | UART, SPI, I2C mềm và tiết kiệm điện trên 8051 | UART, bit-banged SPI and I2C, and low power on the 8051 | at89s52 nxp_i2c | b047 b048 b006 b007 b009 b061 b062 b049
+. 8051 có một UART phần cứng. Timer 1 chế độ 2 tạo tốc độ baud: baud = f / (12 × 32 × (256 − TH1)), nhân đôi nếu bit SMOD = 1. ||| The 8051 has one hardware UART. Timer 1 in mode 2 sets the rate: baud = f / (12 × 32 × (256 − TH1)), doubled when SMOD = 1.
+```py chay
+def best(crystal, baud, smod=0):
+    base = crystal * (1 + smod) / 384
+    n = max(1, round(base / baud))
+    actual = base / n
+    return 256 - n, actual, (actual - baud) / baud
+
+for crystal in (11.0592e6, 12e6):
+    th1, actual, error = best(crystal, 9600)
+    print(f"{crystal / 1e6} MHz: TH1={th1:#x} gives {actual:.0f} baud, error {error:+.1%}")
+```
+```ra
+11.0592 MHz: TH1=0xfd gives 9600 baud, error +0.0%
+12.0 MHz: TH1=0xfd gives 10417 baud, error +8.5%
+```
+. Đó là lý do bo 8051 dùng thạch anh **11,0592 MHz**: chia ra đúng tròn. UART chịu được lệch tổng khoảng 4–5 % giữa hai đầu; 12 MHz ở 9600 lệch 8,5 % là hỏng. ||| That is why 8051 boards use an **11.0592 MHz** crystal: it divides exactly. UART tolerates about 4–5 % total mismatch; 12 MHz at 9600 is off by 8.5 % and fails.
+## Tạo SPI và I2C bằng phần mềm ||| Bit-banging SPI and I2C
+. AT89S52 không có SPI hay I2C phần cứng cho người dùng, nên ta tự đưa chân lên xuống. SPI chỉ là thanh ghi dịch: đặt bit, đẩy xung, đọc bit. ||| The AT89S52 has no user SPI or I2C peripheral, so you move the pins yourself. SPI is just a shift register: set a bit, pulse the clock, read a bit.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+static uint8_t slave = 0x3C;                       /* an 8-bit shift register at the other end */
+
+static int clock_edge(int mosi) {                  /* mode 0: both sides sample on the rising edge */
+    int miso = slave >> 7;
+    slave = (uint8_t)(slave << 1 | mosi);
+    return miso;
+}
+static uint8_t spi_transfer(uint8_t out) {
+    uint8_t in = 0;
+    for (int i = 7; i >= 0; i--) in = (uint8_t)(in << 1 | clock_edge(out >> i & 1));
+    return in;
+}
+
+int main(void) {
+    uint8_t in = spi_transfer(0xA5);
+    printf("master got %02X, slave now holds %02X\n", (unsigned)in, (unsigned)slave);
+    return 0;
+}
+```
+```ra
+master got 3C, slave now holds A5
+```
+. Gửi và nhận là **một** việc: muốn đọc một byte phải gửi một byte, thường là 0xFF. ||| Sending and receiving are **one** action: to read a byte you must send one, usually 0xFF.
+## Tiết kiệm điện ||| Saving power
+| Chế độ | Cái gì còn chạy | Thức dậy bằng ||| Mode | Still running | Wakes on
+| Idle (`PCON ¦= 1`) | Timer, UART, ngắt | Ngắt bất kỳ hoặc reset ||| Idle (`PCON ¦= 1`) | Timers, UART, interrupts | Any interrupt or reset
+| Power-down (`PCON ¦= 2`) | Chỉ giữ RAM, dao động tắt | Reset; AT89S52 còn cho INT0, INT1 ||| Power-down (`PCON ¦= 2`) | RAM only, oscillator off | Reset; the AT89S52 also allows INT0, INT1
+? Vì sao SPI đọc một byte mà vẫn phải gửi một byte? ||| Why must SPI send a byte to read one?
++ Chỉ master tạo xung nhịp, và mỗi xung dịch bit cả hai chiều ||| Only the master makes the clock, and every pulse shifts a bit both ways
+~ Để slave biết địa chỉ ||| So the slave knows the address
+~ Để kiểm tra lỗi ||| For error checking
+= Slave không tự đẩy dữ liệu ra được. ||| A slave cannot push data out by itself.
+> nh_uart nh_spi nh_i2c

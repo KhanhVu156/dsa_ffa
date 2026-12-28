@@ -170,7 +170,7 @@ const machVe = (() => {
       if (t.chon) {
         o.className = "mach-chon";
         o.innerHTML = `<span>${thoat(t.ten)}</span><span class="mach-o"></span>`;
-        t.chon.forEach(([gt, chuHien]) => { const n = document.createElement("button"); n.type = "button"; n.textContent = chuHien; n.setAttribute("aria-pressed", gt === t.v); n.addEventListener("click", () => { p[t.k] = gt; o.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === n)); doiTs(); }); o.lastChild.append(n); });
+        t.chon.forEach(([gt, chuHien]) => { const n = document.createElement("button"); n.type = "button"; n.textContent = chuHien; n.setAttribute("aria-pressed", gt === t.v); n.addEventListener("click", () => { const cu = n.parentNode.querySelector("[aria-pressed=true]"), tu = cu.getBoundingClientRect(); cu.setAttribute("aria-pressed", false); n.setAttribute("aria-pressed", true); truotO(n, tu); p[t.k] = gt; doiTs(); }); o.lastChild.append(n); });
         const d = document.createElement("div"); d.className = o.className; d.append(...o.childNodes); oTs.append(d);
         continue;
       }

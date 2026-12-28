@@ -1,0 +1,197 @@
+# nh_debug_cong_cu | Công cụ: IDE, mạch nạp, trình gỡ lỗi | Tools: IDEs, probes and debuggers | gdb_doc openocd renode_doc st_cubeide | b283 b284 b288 b289 b332 b334 b355 b368 b369 b364 b365 b366 b212 b274
+| Công cụ | Ghi chú ||| Tool | Notes
+| STM32CubeIDE, MCUXpresso (NXP) | Miễn phí, theo hãng chip; NXP nay khuyên dùng bản cho VS Code ||| STM32CubeIDE, MCUXpresso (NXP) | Free, per chip maker; NXP now recommends its VS Code extension
+| IAR, Keil MDK | Trả phí, có chứng nhận an toàn; bản miễn phí giới hạn ||| IAR, Keil MDK | Commercial, safety-certified; free editions are limited
+| VS Code + Cortex-Debug, CMake Tools | Nhẹ, dùng cho mọi chip ||| VS Code + Cortex-Debug, CMake Tools | Light, works with any chip
+| Notepad++ | Sửa tệp nhanh, tìm bằng regex, NppExec chạy lệnh build ||| Notepad++ | Quick edits, regex search, NppExec to run the build
+| GCC trên Windows | MSYS2 hoặc WSL; Cygwin là cách cũ hơn ||| GCC on Windows | MSYS2 or WSL; Cygwin is the older way
+## Trình gỡ lỗi gồm những gì ||| What makes up a debugger
+. GDB trên máy tính → **máy chủ GDB** (OpenOCD, J-Link, ST-LINK) → **mạch dò** qua USB → **SWD** hoặc **JTAG** → khối gỡ lỗi trong chip. SWD cần 2 dây (SWDIO, SWCLK) và GND; JTAG cần 4–5 dây, nối tiếp được nhiều chip. ||| GDB on the PC → a **GDB server** (OpenOCD, J-Link, ST-LINK) → a USB **probe** → **SWD** or **JTAG** → the debug block in the chip. SWD needs 2 wires (SWDIO, SWCLK) plus GND; JTAG needs 4–5 and can chain chips.
+```c
+# terminal 1
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg
+# terminal 2
+arm-none-eabi-gdb build/blink.elf
+(gdb) target extended-remote :3333
+(gdb) load
+(gdb) break main
+(gdb) watch rx.lost          # stop when this variable changes
+(gdb) continue
+(gdb) bt                     # who called whom
+(gdb) p/x *GPIOA             # needs -g3 for macros
+(gdb) x/8xw $sp
+```
+| Loại | Khi nào ||| Kind | When
+| Gỡ lỗi phần mềm trên máy tính | Thuật toán, không cần chip ||| Software debugger on a PC | Algorithms, no chip needed
+| Mạch dò phần cứng | Mọi việc thật; dừng được lõi, đọc thanh ghi ||| Hardware probe | All real work; halts the core, reads registers
+| Chương trình giám sát (monitor) | Chip không có chân gỡ lỗi; nằm sẵn trong Flash ||| Monitor program | Chips without debug pins; resident in Flash
+| Trình giả lập: QEMU, Renode | Chưa có phần cứng, chạy trong CI ||| Emulators: QEMU, Renode | No hardware yet, runs in CI
+. **Renode** giả lập cả bo với UART, nhiều nút mạng, chạy đúng tệp `.elf` thật: `mach create`, `machine LoadPlatformDescription @platforms/boards/stm32f4_discovery-kit.repl`, `sysbus LoadELF @blink.elf`, `start`. Nó không mô phỏng chính xác thời gian và tín hiệu tương tự. ||| **Renode** emulates whole boards with UARTs and several networked nodes, running the real `.elf`: `mach create`, `machine LoadPlatformDescription @platforms/boards/stm32f4_discovery-kit.repl`, `sysbus LoadELF @blink.elf`, `start`. It does not model exact timing or analog signals.
+## Chuyện nhỏ hay làm mất giờ ||| Small things that waste hours
+- **Kết thúc dòng**: Windows dùng CR LF (`\r\n`), Linux và macOS dùng LF (`\n`), Mac trước năm 2001 dùng CR. Script Bash có `\r` báo `bad interpreter`. Đặt `* text=auto` trong `.gitattributes`. ||| **Line endings**: Windows uses CR LF (`\r\n`), Linux and macOS LF (`\n`), pre-2001 Macs CR. A Bash script with `\r` says `bad interpreter`. Put `* text=auto` in `.gitattributes`.
+- **Kiểu viết mã**: để máy làm bằng `clang-format` (hoặc Artistic Style), chạy trước khi commit; đừng tranh luận bằng tay. ||| **Code style**: let `clang-format` (or Artistic Style) do it before every commit; do not argue by hand.
+- **Sơ đồ bằng chữ**: Mermaid vẽ lưu đồ, tuần tự, máy trạng thái ngay trong Markdown của GitHub, nên sửa sơ đồ là sửa văn bản. ||| **Diagrams as text**: Mermaid draws flowcharts, sequences and state machines inside GitHub Markdown, so changing a diagram is a text edit.
+- Đổi hệ số, tạo mã QR cho nhãn thiết bị: có sẵn vô số công cụ nhỏ; `python -c "print(hex(200))"` thường nhanh nhất. ||| Base conversion, QR labels for devices: many small tools exist; `python -c "print(hex(200))"` is often fastest.
+```c
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Sampling: timer
+    Sampling --> Sending: buffer full
+    Sending --> Idle: ack
+    Sending --> Sending: timeout, retry
+```
+! Gỡ lỗi mã đã tối ưu `-O2`: dòng nhảy lung tung, biến "optimized out". Dùng `-Og -g3` khi gỡ lỗi. ||| Debugging `-O2` code: lines jump around and variables are "optimized out". Use `-Og -g3` while debugging.
+? SWD cần ít nhất những dây nào? ||| Which wires does SWD need at minimum?
++ SWDIO, SWCLK, GND ||| SWDIO, SWCLK, GND
+~ TX, RX ||| TX, RX
+~ Năm dây như JTAG ||| Five, like JTAG
+= Thêm NRST thì cứu được cả chip đang khoá chân gỡ lỗi. ||| Adding NRST rescues chips whose firmware disables the debug pins.
+> nh_build_qt nh_c_fsm
+
+# nh_debug_ky_thuat | Kỹ thuật tìm lỗi trên vi điều khiển | Finding bugs on a microcontroller | arm_m4 arm_semihost memfault_hf | b213 b199 b365 emb:kernel_debug
+## Quy trình ||| Procedure
+- **Làm lỗi xuất hiện lại được** trước khi sửa. ||| **Reproduce** before fixing.
+- Đoán nguyên nhân, nghĩ một phép đo có thể bác bỏ nó, đo, thu hẹp một nửa. ||| Form a guess, find a measurement that could disprove it, measure, halve the search.
+- Mỗi lần đổi **một** thứ. Sửa xong thì viết bài kiểm để lỗi không quay lại. ||| Change **one** thing at a time. Afterwards add a test so it cannot return.
+| Loại lỗi | Bắt bằng ||| Kind of bug | Caught by
+| Cú pháp, kiểu | Trình biên dịch với `-Wall -Wextra` ||| Syntax, types | The compiler with `-Wall -Wextra`
+| Lúc chạy: chia 0, tràn, con trỏ | Sanitizer trên máy tính, HardFault trên chip ||| Run-time: divide by 0, overflow, pointers | Sanitizers on a PC, HardFault on the chip
+| Logic | Bài kiểm, điểm dừng có điều kiện ||| Logic | Tests, conditional breakpoints
+| Thời gian | Máy hiện sóng, máy phân tích logic, bật chân quanh đoạn mã ||| Timing | Oscilloscope, logic analyser, toggling a pin around the code
+. Đổi trạng thái một chân ở đầu và cuối hàm rồi đo bằng máy phân tích logic: cách rẻ nhất để biết một ngắt chạy bao lâu, và gần như không làm lệch chương trình. ||| Toggle a pin at the start and end of a function and look with a logic analyser: the cheapest way to time an interrupt, with almost no disturbance.
+## In log ||| Logging
+| Cách | Tốc độ | Cần ||| Method | Speed | Needs
+| UART | 115200: khoảng 87 µs mỗi ký tự | Một chân ||| UART | 115200: about 87 µs per character | One pin
+| SWO / ITM | Vài µs | Chân SWO, M3 trở lên ||| SWO / ITM | A few µs | SWO pin, M3 and up
+| SEGGER RTT | Dưới 1 µs | Mạch dò, vài trăm byte RAM ||| SEGGER RTT | Under 1 µs | Probe, a few hundred bytes of RAM
+| **Semihosting** | Vài mili giây, dừng cả lõi | Mạch dò luôn cắm ||| **Semihosting** | Milliseconds, halts the core | Probe always attached
+. Semihosting dùng lệnh `BKPT 0xAB` để nhờ máy tính `printf`, đọc bàn phím, mở tệp: thêm `--specs=rdimon.specs` và gọi `initialise_monitor_handles()`. Rút mạch dò ra thì chương trình đứng hoặc HardFault, nên phải bỏ khỏi bản phát hành. ||| Semihosting uses `BKPT 0xAB` to ask the PC for `printf`, keyboard input and files: add `--specs=rdimon.specs` and call `initialise_monitor_handles()`. Without a probe the program stops or HardFaults, so remove it from releases.
+## Đọc HardFault ||| Reading a HardFault
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* On the chip these come from SCB->CFSR and from the frame at the stack pointer */
+static void explain(uint32_t cfsr, const uint32_t frame[8], uint32_t bfar) {
+    static const struct { int bit; const char *text; } why[] = {
+        {0, "tried to execute from a no-execute region"}, {1, "MPU: data access not allowed"},
+        {8, "bus error fetching an instruction"}, {9, "bus error, exact address known"},
+        {10, "bus error, reported late (write buffer)"}, {16, "undefined instruction"},
+        {17, "jumped to an even address (Thumb bit clear)"}, {19, "FPU used while disabled"},
+        {24, "unaligned access"}, {25, "divide by zero"}};
+    for (unsigned i = 0; i < sizeof why / sizeof *why; i++)
+        if (cfsr >> why[i].bit & 1) printf("  %s\n", why[i].text);
+    if (cfsr >> 15 & 1) printf("  address %08X\n", (unsigned)bfar);
+    printf("  at PC=%08X called from LR=%08X\n", (unsigned)frame[6], (unsigned)(frame[5] & ~1u));
+}
+
+int main(void) {
+    const uint32_t frame[8] = {0, 0x40, 0, 0, 0, 0x080012F7, 0x08000A3C, 0x61000000};
+    puts("fault 1"); explain(1u << 9 | 1u << 15, frame, 0x00000040 + 0x60000000);
+    puts("fault 2"); explain(1u << 25, frame, 0);
+    return 0;
+}
+```
+```ra
+fault 1
+  bus error, exact address known
+  address 60000040
+  at PC=08000A3C called from LR=080012F6
+fault 2
+  divide by zero
+  at PC=08000A3C called from LR=080012F6
+```
+. Có địa chỉ PC thì `arm-none-eabi-addr2line -e app.elf 0x08000A3C` cho ra tên tệp và số dòng. ||| With the PC, `arm-none-eabi-addr2line -e app.elf 0x08000A3C` prints the file and line.
+! "Thêm `printf` vào thì hết lỗi": thường là tranh chấp, thiếu `volatile`, tràn ngăn xếp hoặc biến chưa khởi tạo. Lỗi chưa hết, chỉ trốn đi. ||| "It works when I add `printf`": usually a race, missing `volatile`, stack overflow or an uninitialised variable. The bug is hiding, not gone.
+! Dừng ở điểm dừng khi động cơ đang chạy: PWM đứng ở mức cao và cháy tầng công suất. Bật "dừng timer khi gỡ lỗi" (DBGMCU). ||| Hitting a breakpoint while a motor runs: the PWM freezes high and burns the power stage. Enable "stop timers in debug" (DBGMCU).
+? CFSR báo "bus error, reported late". Dòng tại PC có phải thủ phạm? ||| CFSR says "bus error, reported late". Is the line at PC the culprit?
++ Không chắc; thủ phạm là một lệnh ghi ngay trước đó ||| Not necessarily; a store shortly before it is
+~ Luôn luôn ||| Always
+~ Không bao giờ có lỗi ||| There is no error
+= Tắt bộ đệm ghi (`DISDEFWBUF` trên M3, M4) để lỗi thành chính xác khi điều tra. ||| Turn off write buffering (`DISDEFWBUF` on M3 and M4) to make the fault precise while investigating.
+> nh_arm_bo_nho nh_c_volatile
+
+# nh_kiem_thu | Kiểm thử đơn vị và độ phủ | Unit testing and coverage | unity_doc nasa_mcdc gcov | b140 b141 b168
+. Kiểm thử đơn vị thử **một hàm** với nhiều đầu vào, chạy trong một giây, trên máy tính. Muốn vậy, tách phần tính toán khỏi phần chạm thanh ghi. ||| A unit test checks **one function** with many inputs, in a second, on your PC. For that, separate computation from register access.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* code under test: the register block is a parameter, so a test can pass an ordinary variable */
+typedef struct { uint32_t MODER, ODR; } Gpio;
+typedef enum { OK, BAD_PIN, BAD_MODE } Status;
+static Status gpio_mode(Gpio *g, unsigned pin, unsigned mode) {
+    if (pin > 15) return BAD_PIN;
+    if (mode > 3) return BAD_MODE;
+    g->MODER = (g->MODER & ~(3u << pin * 2)) | mode << pin * 2;
+    return OK;
+}
+
+/* a tiny test framework */
+static int failed, total;
+#define CHECK(cond) do { total++; if (!(cond)) { failed++; printf("FAIL line %d: %s\n", __LINE__, #cond); } } while (0)
+
+static void test_sets_only_its_pin(void) {
+    Gpio g = {.MODER = 0xFFFFFFFFu};
+    CHECK(gpio_mode(&g, 5, 1) == OK);
+    CHECK(g.MODER == 0xFFFFF7FFu);
+}
+static void test_limits(void) {
+    Gpio g = {0};
+    CHECK(gpio_mode(&g, 15, 3) == OK);
+    CHECK(gpio_mode(&g, 16, 1) == BAD_PIN);
+    CHECK(gpio_mode(&g, 0, 4) == BAD_MODE);
+    CHECK(g.MODER == 0xC0000000u);                /* rejected calls changed nothing */
+}
+
+int main(void) {
+    test_sets_only_its_pin();
+    test_limits();
+    printf("%d checks, %d failed\n", total, failed);
+    return failed != 0;
+}
+```
+```ra
+6 checks, 0 failed
+```
+- Chọn đầu vào: bình thường, hai biên, ngay ngoài biên, vô lý. ||| Choose inputs: normal, both limits, just beyond, nonsense.
+- Thứ hàm gọi tới (đồng hồ, cảm biến) thay bằng bản giả. Khung có sẵn: Unity + CMock, CppUTest, GoogleTest. ||| Replace dependencies (clock, sensor) with fakes. Ready frameworks: Unity + CMock, CppUTest, GoogleTest.
+- `assert_param` trong thư viện ST kiểm tham số lúc chạy; bật khi phát triển, tắt ở bản phát hành. ||| `assert_param` in ST's libraries checks arguments at run time; on during development, off in release.
+## Độ phủ ||| Coverage
+| Loại | Đòi hỏi ||| Kind | Requires
+| Câu lệnh | Mỗi dòng chạy ít nhất một lần ||| Statement | Every line runs at least once
+| Nhánh | Mỗi `if` đi cả hai hướng; bao gồm luôn độ phủ câu lệnh ||| Branch | Every `if` goes both ways; implies statement coverage
+| MC/DC | Mỗi điều kiện con phải **tự mình** làm đổi kết quả; bắt buộc ở mức cao nhất của máy bay, ô tô ||| MC/DC | Each condition must **on its own** change the result; mandatory at the top levels in aircraft and cars
+```py chay
+from itertools import product
+
+def coffee(water, beans, power, forced):
+    return water and beans and (power or forced)
+
+names = ["water", "beans", "power", "forced"]
+cases = list(product([False, True], repeat=4))
+needed = set()
+for i, name in enumerate(names):
+    for c in cases:
+        other = c[:i] + (not c[i],) + c[i + 1:]
+        if c[i] and coffee(*c) != coffee(*other):
+            print(f"{name:7}", *("FT"[v] for v in c), "vs", *("FT"[v] for v in other))
+            needed |= {c, other}
+            break
+print(len(needed), "tests are enough instead of", len(cases))
+```
+```ra
+water   T T F T vs F T F T
+beans   T T F T vs T F F T
+power   T T T F vs T T F F
+forced  T T F T vs T T F F
+5 tests are enough instead of 16
+```
+. Với n điều kiện độc lập, MC/DC cần ít nhất n + 1 bài thử. Đo bằng `gcc --coverage` rồi `gcov` hoặc `lcov`. ||| With n independent conditions MC/DC needs at least n + 1 tests. Measure with `gcc --coverage` then `gcov` or `lcov`.
+! Phủ 100 % không có nghĩa là hết lỗi: nó chỉ nói dòng đó **đã chạy**, không nói kết quả đúng. ||| 100 % coverage does not mean bug-free: it says the line **ran**, not that the result was right.
+? `if (a && b)` được thử với (T,T) và (F,F). Độ phủ nhánh và MC/DC thế nào? ||| `if (a && b)` is tested with (T,T) and (F,F). Branch and MC/DC coverage?
++ Đủ nhánh, chưa đủ MC/DC ||| Full branch, not MC/DC
+~ Đủ cả hai ||| Both full
+~ Chưa đủ cả hai ||| Neither
+= MC/DC cần thêm (T,F) và (F,T) để thấy từng điều kiện tự tác động. ||| MC/DC needs (T,F) and (F,T) to show each condition acting alone.
+> nh_gpio

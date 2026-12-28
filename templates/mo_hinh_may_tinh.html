@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Bên trong máy tính") }} · {{ ten_trang }}</title>
+    <meta name="description" content="{{ t("Mô hình 2D chạy từng bước của bo mạch chủ, CPU, ALU, RAM, cache, đường ống lệnh, ổ đĩa, ngắt và DMA.") }}" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Bên trong máy tính") }}</h1>
+      <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Chọn một bộ phận, bấm Chạy và xem dữ liệu đi tới đâu. Mỗi mô hình đổi được dữ liệu và đi từng bước.") }}</p>
+      <nav class="mt-6 flex flex-wrap gap-2" aria-label="{{ t("Bộ phận") }}">{% for ma, (ten, _) in cac_bo_phan.items() %}<a class="btn-control min-h-10 px-4 py-1.5{% if ma == bo_phan %} btn-primary{% endif %}" href="{{ url_for('mo_hinh_may_tinh', mo=ma) }}"{% if ma == bo_phan %} aria-current="page"{% endif %}>{{ t(ten) }}</a>{% endfor %}</nav>
+      <section class="card mt-6 p-5 sm:p-7">
+        <h2 class="mb-3 text-xl font-semibold text-slate-900 dark:text-white">{{ t(cac_bo_phan[bo_phan][0]) }}</h2>
+        <div id="may-tinh"></div>
+      </section>
+      <section class="mt-8">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Học sâu hơn") }}</h2>
+        <ul class="mt-2 grid gap-x-8 sm:grid-cols-2">{% for k in cac_bo_phan[bo_phan][1] %}{% set ten, _, url = muc_hoc(k) %}<li><a class="inline-block py-1 font-medium text-brand-700 hover:underline dark:text-brand-300" href="{{ url }}">{{ t(ten) }}</a></li>{% endfor %}</ul>
+      </section>
+    </main>
+    {% include "_chan_trang.html" %}
+    <script src="{{ url_for('static', filename='js/may_tinh.js') }}"></script>
+    <script nonce="{{ g.nonce }}">mayTinh.dung(document.getElementById("may-tinh"), {{ bo_phan|tojson }});</script>
+  </body>
+</html>

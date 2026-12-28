@@ -1,0 +1,1509 @@
+@ led
+VDK U1 6,3 bo=uno
+W 6,5 3,5 3,6
+GND G1 3,6
+W 14,8 18,8
+R R1 18,8 22,8 R=220
+D D1 22,8 22,12 nn=2 is=1.5e-19 nhan=LED
+GND G2 22,12
+
+@ den3
+VDK U1 6,3 bo=uno
+W 6,5 3,5 3,6
+GND G1 3,6
+W 14,6 18,6
+R R1 18,6 22,6 R=220
+D D1 22,6 26,6 nn=2 is=1.5e-19 nhan=LED
+W 14,8 18,8
+R R2 18,8 22,8 R=220
+D D2 22,8 26,8 nn=2 is=1.5e-19 nhan=LED
+W 14,10 18,10
+R R3 18,10 22,10 R=220
+D D3 22,10 26,10 nn=2 is=1.5e-19 nhan=LED
+W 26,6 28,6 28,12
+W 26,8 28,8
+W 26,10 28,10
+GND G2 28,12
+
+@ nut
+VDK U1 6,3 bo=uno
+W 6,5 3,5 3,6
+GND G1 3,6
+W 14,8 18,8
+R R1 18,8 22,8 R=220
+D D1 22,8 22,12 nn=2 is=1.5e-19 nhan=LED
+GND G2 22,12
+W 14,14 18,14
+SW B1 18,14 18,18 tu=0.3 den=0.6 nay=8m ky=1
+GND G3 18,18
+
+@ cb
+VDK U1 16,3 bo=uno
+W 16,5 14,5
+GND G1 14,5
+W 16,3 8,3
+CB RV1 8,3 8,7 R=30k R2=2k ky=4
+R R2 8,7 8,11 R=10k
+GND G2 8,11
+W 8,7 16,7
+NUT cam_bien 8,7
+W 24,7 28,7
+R R1 28,7 32,7 R=220
+D D1 32,7 32,11 nn=2 is=1.5e-19 nhan=LED
+GND G3 32,11
+
+@ rc
+VDK U1 16,3 bo=uno
+W 16,5 14,5
+GND G1 14,5
+W 24,7 28,7
+R R1 28,7 32,7 R=10k
+C C1 32,7 32,11 C=10u
+GND G3 32,11
+W 32,7 36,7 36,20 12,20 12,7 16,7
+NUT xung 26,7
+NUT loc 36,7
+
+@ dongco
+VDK U1 16,3 bo=uno
+W 16,5 14,5
+GND G1 14,5
+V V1 40,4 40,18 dc=12
+W 34,4 37,4 40,4
+R RM 34,4 34,8 R=60
+L LM 34,8 34,12 L=10m
+D D1 37,12 37,4
+W 34,12 37,12
+W 24,7 26,7 26,14
+R R1 26,14 32,14 R=1k
+Q Q1 32,14 bf=200
+W 34,16 34,18 40,18
+GND G2 34,18
+NUT collector 34,12
+
+@ noi
+VDK U1 6,3 bo=uno
+W 6,5 3,5 3,6
+GND G1 3,6
+W 14,8 18,8
+R R1 18,8 18,12 R=1k
+W 18,12 14,12
+NUT TX 18,8
+NUT RX 18,12
+
+@ spi
+VDK U1 6,3 bo=uno
+W 6,5 3,5 3,6
+GND G1 3,6
+W 14,5 22,5
+R R1 22,5 22,4 R=330
+W 22,4 14,4
+R R2 14,3 26,3 R=100k
+GND G2 26,3
+NUT SCK 14,3
+NUT MOSI 22,5
+
+@ i2c
+VDK U1 16,3 bo=uno
+W 16,5 14,5
+GND G1 14,5
+W 16,3 14,3 14,1 30,1 40,1 40,18 30,18
+W 24,5 30,5 34,5
+R R1 30,1 30,5 R=4.7k
+C C1 34,5 34,8 C=100p
+GND G2 34,8
+W 24,12 30,12 34,12
+R R2 30,12 30,18 R=4.7k
+C C2 34,12 34,15 C=100p
+GND G3 34,15
+NUT SDA 34,5
+NUT SCL 34,12
+
+@ chung
+VDK U1 16,3 bo=uno
+W 16,5 14,5
+GND G1 14,5
+W 16,3 14,3 14,1 28,1
+R R1 28,1 28,8 R=1k
+W 24,8 28,8 28,12 24,12
+NUT bus 28,12
+
+@ bpled
+VDK U1 6,3 bo=bluepill
+W 6,21 3,21 3,22
+GND G1 3,22
+W 14,6 18,6
+R R1 18,6 22,6 R=150
+D D1 22,6 22,10 nn=2 is=1.5e-19 nhan=LED
+GND G2 22,10
+
+@ bpnut
+VDK U1 6,3 bo=bluepill
+W 6,21 3,21 3,22
+GND G1 3,22
+W 14,6 18,6
+R R1 18,6 22,6 R=150
+D D1 22,6 22,10 nn=2 is=1.5e-19 nhan=LED
+GND G2 22,10
+W 14,14 18,14
+SW B1 18,14 18,18 tu=0.3 den=0.6 nay=8m ky=1
+GND G3 18,18
+
+@ bpcb
+VDK U1 6,3 bo=bluepill
+W 6,21 3,21 3,22
+GND G1 3,22
+W 14,6 18,6
+R R1 18,6 22,6 R=150
+D D1 22,6 22,10 nn=2 is=1.5e-19 nhan=LED
+GND G2 22,10
+W 6,22 5,22 5,1 28,1
+CB RV1 28,1 28,8 R=30k R2=2k ky=4
+W 28,8 28,14 14,14
+R R2 28,14 28,18 R=10k
+GND G3 28,18
+NUT cam_bien 28,8
+
+@ bpnoi
+VDK U1 6,3 bo=bluepill
+W 6,21 3,21 3,22
+GND G1 3,22
+W 14,12 20,12
+R R1 20,12 20,11 R=1k
+W 20,11 14,11
+NUT TX 20,12
+
+@ c3
+VDK U1 16,3 bo=c3
+W 16,10 14,10
+GND G1 14,10
+W 16,3 8,3
+CB RV1 8,3 8,7 R=30k R2=4k ky=4
+R R2 8,7 8,11 R=10k
+GND G2 8,11
+W 8,7 16,7
+NUT cam_bien 8,7
+W 24,7 28,7
+R R1 28,7 32,7 R=100
+D D1 32,7 32,11 nn=2 is=1.5e-19 nhan=LED
+GND G3 32,11
+
+# nh_la_gi | cb | 4 | Một hệ nhúng thu nhỏ: cảm biến, chip, đèn báo. Điện trở cảm biến đổi dần, vượt ngưỡng thì đèn sáng. ||| A miniature embedded system: sensor, chip, indicator. The sensor resistance drifts and the lamp lights past a threshold.
+const int SENSOR = A1, LAMP = 9;
+void setup() { Serial.begin(115200); pinMode(LAMP, OUTPUT); }
+void loop() {
+  int x = analogRead(SENSOR);             // sense
+  bool dark = x > 512;                    // decide
+  digitalWrite(LAMP, dark);               // act
+  Serial.printf("%d %s\n", x, dark ? "LAMP ON" : "off");
+  delay(400);
+}
+
+# nh_hoc_the_nao | led | 3 | Bài tập đầu tiên của mọi người: nháy LED. Đổi hai số thời gian rồi chạy lại. ||| Everyone's first exercise: blink an LED. Change the two times and run again.
+const int LED = 8;
+void setup() { Serial.begin(115200); pinMode(LED, OUTPUT); }
+void loop() {
+  digitalWrite(LED, HIGH); Serial.println("on");  delay(300);
+  digitalWrite(LED, LOW);  Serial.println("off"); delay(700);
+}
+
+# nh_doc_so_do | nut | 3 | So hình vẽ với mã: D8 qua R1 tới LED rồi xuống đất, D2 qua nút xuống đất. ||| Match the drawing to the code: D8 through R1 to the LED and ground, D2 through the button to ground.
+const int LED = 8, BUTTON = 2;            // read these two numbers from the schematic
+void setup() { pinMode(LED, OUTPUT); pinMode(BUTTON, INPUT_PULLUP); }
+void loop() { digitalWrite(LED, digitalRead(BUTTON) == LOW); delay(1); }
+
+# nh_linh_kien | rc | 2 | Tụ nạp qua điện trở 10 kΩ. Sau 100 ms (một hằng số thời gian) áp lên khoảng 63 %. ||| A capacitor charging through 10 kΩ. After 100 ms (one time constant) it reaches about 63 %.
+void setup() {
+  Serial.begin(115200); pinMode(9, OUTPUT);
+  digitalWrite(9, LOW); delay(200);
+  digitalWrite(9, HIGH);
+  for (int ms = 0; ms <= 500; ms += 100) {
+    Serial.printf("%3d ms: %.2f V\n", ms, analogRead(A1) * 5.0 / 1024);
+    delay(100);
+  }
+}
+void loop() { digitalWrite(9, LOW); delay(500); digitalWrite(9, HIGH); delay(500); }
+
+# nh_nguon | cb | 4 | Bo tự đo đường chia áp như đo pin: áp tụt dưới ngưỡng thì báo. ||| The board measures a divider as it would a battery, and warns when the voltage drops.
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  float v = analogRead(A1) * 5.0 / 1024;
+  static bool low = false;
+  if (v < 2.0) low = true;                // two thresholds: no flicker at the border
+  if (v > 2.4) low = false;
+  digitalWrite(9, low);
+  Serial.printf("%.2f V %s\n", v, low ? "LOW BATTERY" : "ok");
+  delay(400);
+}
+
+# nh_dong_cat | dongco | 1 | Chân chỉ cấp vài mA cho cực gốc, transistor đóng cắt cả 200 mA của tải 12 V. Xoá D1 rồi xem áp ở collector vọt lên. ||| The pin supplies a few mA to the base while the transistor switches 200 mA of a 12 V load. Delete D1 and watch the collector voltage spike.
+void setup() { pinMode(9, OUTPUT); }
+void loop() {
+  digitalWrite(9, HIGH); delay(100);
+  digitalWrite(9, LOW);  delay(100);      // the coil pushes current through D1 here
+}
+
+# nh_do_dong | cb | 4 | Dòng qua R2 tính từ áp đo được: định luật Ohm trong mã. ||| The current through R2 from the measured voltage: Ohm's law in code.
+const float R2 = 10000;
+void setup() { Serial.begin(115200); }
+void loop() {
+  float v = analogRead(A1) * 5.0 / 1024, ma = v / R2 * 1000;
+  Serial.printf("%.2f V -> %.3f mA, sensor %.1f kohm\n", v, ma, (5 - v) / ma);
+  delay(500);
+}
+
+# nh_tuong_tu_ra | rc | 2 | PWM qua lọc RC thành áp một chiều. Mỗi nửa giây tăng một nấc. ||| PWM through an RC filter becomes a steady voltage, one step up every half second.
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  for (int duty = 51; duty < 255; duty += 51) {
+    analogWrite(9, duty); delay(490);
+    Serial.printf("duty %d%% -> %.2f V\n", duty * 100 / 255, analogRead(A1) * 5.0 / 1024);
+  }
+}
+
+# nh_mo_phong_mach | rc | 1 | Đo hằng số thời gian bằng chính vi điều khiển, rồi so với R × C. ||| Let the microcontroller measure the time constant and compare it with R × C.
+void setup() {
+  Serial.begin(115200); pinMode(9, OUTPUT);
+  digitalWrite(9, HIGH);
+  unsigned long start = micros();
+  while (analogRead(A1) < 1024 * 0.632) {}
+  Serial.printf("measured %.1f ms, R*C = %.1f ms\n", (micros() - start) / 1000.0, 10e3 * 10e-6 * 1000);
+}
+void loop() { delay(10); }
+
+# nh_adc_cam_bien | cb | 4 | Lấy trung bình 8 mẫu rồi mới dùng. ||| Average 8 samples before using them.
+int average(int pin) { long sum = 0; for (int i = 0; i < 8; i++) sum += analogRead(pin); return sum / 8; }
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  int raw = average(A1);
+  analogWrite(9, map(raw, 0, 1023, 0, 255));
+  Serial.printf("raw=%d  %d mV\n", raw, (int)(raw * 5000L / 1024));
+  delay(400);
+}
+
+# nh_nhiet_dien_tro | cb | 4 | Cảm biến đi từ 30 kΩ xuống 2 kΩ, như một NTC 10 kΩ ấm dần. ||| The sensor goes from 30 kΩ to 2 kΩ, like a 10 kΩ NTC warming up.
+float celsius(int raw) {
+  float r = 10000.0 * (1024.0 / raw - 1);              // NTC on top, 10k below
+  return 1 / (1 / 298.15 + log(r / 10000) / 3950) - 273.15;
+}
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  float t = celsius(analogRead(A1));
+  digitalWrite(9, t > 40);                              // fan
+  Serial.printf("%.1f C%s\n", t, t > 40 ? "  FAN" : "");
+  delay(400);
+}
+
+# nh_cam_bien_so | chung | 0.01 | D8 giả làm DHT11, D4 đọc, chung một dây có kéo lên. Bit 0 là xung cao 26 µs, bit 1 là 70 µs. ||| D8 plays the DHT11 and D4 reads, on one pulled-up wire. A 0 is a 26 µs high pulse, a 1 is 70 µs.
+void low(int us)     { pinMode(8, OUTPUT); digitalWrite(8, LOW); delayMicroseconds(us); }
+void release(int us) { pinMode(8, INPUT); delayMicroseconds(us); }
+void setup() {
+  Serial.begin(115200); pinMode(4, INPUT);
+  byte value = 0b00011001, got = 0;                     // 25 degrees
+  for (int i = 7; i >= 0; i--) {
+    low(50); release(26);                               // sensor: every bit starts with 26 us high
+    if (!bitRead(value, i)) digitalWrite(8, LOW), pinMode(8, OUTPUT);
+    delayMicroseconds(14);
+    got = got << 1 | digitalRead(4);                    // reader: sample 40 us after the rise
+    if (bitRead(value, i)) delayMicroseconds(30);
+  }
+  low(50); release(0);
+  Serial.printf("sent %d, received %d\n", value, got);
+}
+void loop() { delay(1); }
+
+# nh_khoang_cach | noi | 0.5 | D8 giả chân ECHO, D4 đo độ rộng xung rồi đổi ra cm. ||| D8 plays the ECHO pin; D4 measures the pulse and converts to cm.
+unsigned long start, width;
+void edge() { if (digitalRead(4)) start = micros(); else width = micros() - start; }
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); pinMode(4, INPUT);
+}
+void loop() {
+  static int us = 580;                                  // 58 us per cm
+  digitalWrite(8, HIGH);
+  unsigned long a = micros(); while (!digitalRead(4)) {}
+  delayMicroseconds(us); digitalWrite(8, LOW);
+  width = micros() - a;
+  Serial.printf("%lu us -> %.1f cm\n", width, width / 58.0);
+  us += 580; delay(60);
+}
+
+# nh_imu | cb | 4 | Điện áp cảm biến đóng vai góc nghiêng; mã trộn nó với tốc độ xoay bằng bộ lọc bù. ||| The sensor voltage plays the tilt angle; the code blends it with a turn rate in a complementary filter.
+float angle = 0, last = 0;
+void setup() { Serial.begin(115200); }
+void loop() {
+  float accel = analogRead(A1) * 90.0 / 1023;           // slow, noisy but never drifts
+  float gyro = (accel - last) / 0.1 + 2; last = accel;  // fast, but with a 2 deg/s bias
+  angle = 0.96 * (angle + gyro * 0.1) + 0.04 * accel;
+  static int n; if (n++ % 5 == 0) Serial.printf("accel %.1f  filtered %.1f\n", accel, angle);
+  delay(100);
+}
+
+# nh_dong_co | dongco | 1 | PWM 490 Hz chỉnh dòng trung bình của động cơ. Tăng dần từ 25 % lên 100 %. ||| 490 Hz PWM sets the motor's average current, rising from 25 % to 100 %.
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  for (int percent = 25; percent <= 100; percent += 25) {
+    analogWrite(9, percent * 255 / 100);
+    Serial.printf("speed %d%%\n", percent);
+    delay(250);
+  }
+}
+
+# nh_hong_ngoai | noi | 0.1 | Một byte NEC qua dây: xung 562 µs, khoảng nghỉ ngắn là 0, dài là 1. ||| One NEC byte on a wire: 562 µs pulse, a short gap is 0, a long gap is 1.
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); pinMode(4, INPUT);
+  byte code = 0xA2, got = 0;
+  for (int i = 0; i < 8; i++) {                         // least significant bit first
+    digitalWrite(8, HIGH); delayMicroseconds(562);
+    digitalWrite(8, LOW);
+    delayMicroseconds(850);
+    if (bitRead(code, i)) delayMicroseconds(840);
+    unsigned long gap = bitRead(code, i) ? 1690 : 850;
+    if (gap > 1100) bitSet(got, i);
+  }
+  digitalWrite(8, HIGH); delayMicroseconds(562); digitalWrite(8, LOW);
+  Serial.printf("sent %02X received %02X\n", code, got);
+}
+void loop() { delay(1); }
+
+# nh_lcd | spi | 0.05 | Ba dây như RS, E, D4: dữ liệu chỉ được chốt khi E đi từ cao xuống thấp. ||| Three wires like RS, E and D4: data latches only when E falls.
+const int E = 13, DATA = 11;                             // SCK trace shows E, MOSI shows the data line
+void pulse() { digitalWrite(E, HIGH); delayMicroseconds(20); digitalWrite(E, LOW); delayMicroseconds(50); }
+void nibble(byte n) { for (int i = 3; i >= 0; i--) { digitalWrite(DATA, bitRead(n, i)); pulse(); } }
+void send(byte b) { nibble(b >> 4); nibble(b & 15); }
+void setup() {
+  Serial.begin(115200); pinMode(E, OUTPUT); pinMode(DATA, OUTPUT);
+  const char *text = "Hi!";
+  for (const char *p = text; *p; p++) { send(*p); Serial.printf("%c = %02X\n", *p, *p); delay(2); }
+}
+void loop() { delay(1); }
+
+# nh_eeprom | i2c | 0.02 | Dạng sóng ghi EEPROM: START, địa chỉ A0, ô nhớ, dữ liệu, STOP. Sườn lên cong vì tụ dây nạp qua 4,7 kΩ. ||| An EEPROM write: START, address A0, cell, data, STOP. Rising edges curve because the line capacitance charges through 4.7 kΩ.
+const int SDA_ = 11, SCL_ = 4;
+void line(int pin, bool up) { pinMode(pin, up ? INPUT : OUTPUT); if (!up) digitalWrite(pin, LOW); delayMicroseconds(20); }
+void byteOut(byte b) {
+  for (int i = 7; i >= 0; i--) { line(SDA_, bitRead(b, i)); line(SCL_, 1); line(SCL_, 0); }
+  line(SDA_, 1); line(SCL_, 1);
+  Serial.printf("%02X %s\n", b, digitalRead(SDA_) ? "NACK (no chip here)" : "ACK");
+  line(SCL_, 0);
+}
+void setup() {
+  Serial.begin(115200); line(SDA_, 1); line(SCL_, 1);
+  line(SDA_, 0); line(SCL_, 0);                          // START
+  byteOut(0xA0); byteOut(0x10); byteOut(0x55);
+  line(SDA_, 0); line(SCL_, 1); line(SDA_, 1);           // STOP
+}
+void loop() { delay(1); }
+
+# nh_c_chuong_trinh | led | 2 | setup chạy một lần, loop chạy mãi: main của chương trình nhúng không bao giờ kết thúc. ||| setup runs once, loop forever: the main of an embedded program never ends.
+int count = 0;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); Serial.println("setup, once"); }
+void loop() { digitalWrite(8, count % 2); Serial.printf("loop %d\n", ++count); delay(300); }
+
+# nh_c_kieu | led | 1 | uint8_t quay về 0 sau 255. Đèn đổi trạng thái đúng lúc tràn. ||| uint8_t wraps to 0 after 255. The LED toggles at the wrap.
+uint8_t small = 250;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); }
+void loop() {
+  small++;
+  if (small == 0) { digitalWrite(8, !digitalRead(8)); Serial.println("wrapped to 0"); }
+  else if (small > 250 || small < 3) Serial.println(small);
+  delay(5);
+}
+
+# nh_c_bit | den3 | 3 | Ba bit của một số điều khiển ba đèn: đếm nhị phân từ 0 tới 7. ||| Three bits of one number drive three lamps, counting 0 to 7 in binary.
+const int PIN[] = {6, 8, 10};
+void setup() { Serial.begin(115200); for (int p : PIN) pinMode(p, OUTPUT); }
+void loop() {
+  static uint8_t n = 0;
+  for (int i = 0; i < 3; i++) digitalWrite(PIN[i], n >> i & 1);
+  Serial.printf("%d%d%d = %d\n", n >> 2 & 1, n >> 1 & 1, n & 1, n);
+  n = (n + 1) & 7;                                       // the mask replaces "if (n == 8) n = 0"
+  delay(350);
+}
+
+# nh_c_dieu_khien | den3 | 6 | Đèn giao thông bằng switch: xanh, vàng, đỏ. ||| Traffic lights with a switch: green, yellow, red.
+enum { GREEN, YELLOW, RED } state = GREEN;
+void show(int r, int y, int g) { digitalWrite(10, r); digitalWrite(8, y); digitalWrite(6, g); }
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); }
+void loop() {
+  switch (state) {
+    case GREEN:  show(0, 0, 1); Serial.println("green");  delay(1200); state = YELLOW; break;
+    case YELLOW: show(0, 1, 0); Serial.println("yellow"); delay(500);  state = RED;    break;
+    case RED:    show(1, 0, 0); Serial.println("red");    delay(1000); state = GREEN;  break;
+  }
+}
+
+# nh_c_con_tro | den3 | 3 | Con trỏ đi qua mảng chân, mỗi lần sáng một đèn. ||| A pointer walks the pin array and lights one lamp at a time.
+const int pins[] = {6, 8, 10};
+const int *p = pins;
+void setup() { Serial.begin(115200); for (int x : pins) pinMode(x, OUTPUT); }
+void loop() {
+  digitalWrite(*p, HIGH); Serial.printf("index %d -> pin %d\n", (int)(p - pins), *p);
+  delay(300); digitalWrite(*p, LOW);
+  if (++p == pins + 3) p = pins;
+}
+
+# nh_c_ham | nut | 3 | Truyền giá trị thì bản gốc không đổi; truyền địa chỉ thì đổi. ||| Passing a value leaves the original alone; passing an address changes it.
+void by_value(int n) { n++; }
+void by_address(int *n) { (*n)++; }
+int presses = 0;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); }
+void loop() {
+  static int last = HIGH; int now = digitalRead(2);
+  if (last == HIGH && now == LOW) { by_value(presses); by_address(&presses); Serial.printf("press %d\n", presses); digitalWrite(8, presses & 1); delay(20); }
+  last = now; delay(1);
+}
+
+# nh_c_luu_tru | led | 2 | static giữ giá trị giữa các lần gọi, biến thường thì không. ||| A static variable keeps its value between calls; a normal one does not.
+void tick() { int normal = 0; static int kept = 0; normal++; kept++; Serial.printf("normal=%d static=%d\n", normal, kept); digitalWrite(8, kept & 1); }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); }
+void loop() { tick(); delay(300); }
+
+# nh_c_struct | den3 | 3 | Mỗi đèn là một struct có chân, chu kỳ và thời điểm riêng. ||| Each lamp is a struct with its own pin, period and time.
+struct Lamp { int pin; unsigned long period, last; bool on; };
+Lamp lamps[] = {{6, 200, 0, false}, {8, 350, 0, false}, {10, 500, 0, false}};
+void setup() { Serial.begin(115200); Serial.printf("sizeof(Lamp)=%d\n", (int)sizeof(Lamp)); for (Lamp &l : lamps) pinMode(l.pin, OUTPUT); }
+void loop() {
+  for (Lamp &l : lamps)
+    if (millis() - l.last >= l.period) { l.last += l.period; l.on = !l.on; digitalWrite(l.pin, l.on); }
+  delay(1);
+}
+
+# nh_c_union | cb | 2 | Số thực được gửi đi thành bốn byte rồi ghép lại. ||| A float is sent as four bytes and rebuilt.
+union Packet { float value; uint8_t bytes[4]; };
+void setup() { Serial.begin(115200); }
+void loop() {
+  Packet out, in;
+  out.value = analogRead(A1) * 5.0f / 1024;
+  for (int i = 0; i < 4; i++) { in.bytes[i] = out.bytes[i]; Serial.printf("%02X ", out.bytes[i]); }
+  Serial.printf("= %.3f V\n", in.value);
+  delay(400);
+}
+
+# nh_c_tien_xu_ly | led | 2 | Đổi BOARD thành 2 rồi chạy lại: cùng mã, khác chân và nhịp. ||| Change BOARD to 2 and run again: same code, different pin and pace.
+#define BOARD 1
+#if BOARD == 1
+  #define LED_PIN 8
+  #define PERIOD_MS 200
+#else
+  #define LED_PIN 13
+  #define PERIOD_MS 600
+#endif
+void setup() { Serial.begin(115200); pinMode(LED_PIN, OUTPUT); Serial.printf("pin %d, %d ms\n", LED_PIN, PERIOD_MS); }
+void loop() { digitalWrite(LED_PIN, !digitalRead(LED_PIN)); delay(PERIOD_MS); }
+
+# nh_c_volatile | nut | 3 | Cờ do ngắt dựng phải là volatile. ||| A flag set by an interrupt must be volatile.
+volatile bool pressed = false;
+void on_press() { pressed = true; }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), on_press, FALLING); }
+void loop() {
+  if (pressed) { delay(20); pressed = false; digitalWrite(8, !digitalRead(8)); Serial.println("event"); }
+  delay(1);
+}
+
+# nh_c_con_tro_ham | den3 | 3 | Bảng con trỏ hàm chọn hiệu ứng đèn. ||| A table of function pointers selects the light effect.
+void all(int on) { digitalWrite(6, on); digitalWrite(8, on); digitalWrite(10, on); }
+void flash(int s) { all(s & 1); }
+void run_(int s)  { all(0); digitalWrite(6 + 2 * (s % 3), HIGH); }
+void (*const effect[])(int) = {flash, run_};
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); }
+void loop() {
+  static int step = 0;
+  int which = step / 6 % 2;
+  if (step % 6 == 0) Serial.printf("effect %d\n", which);
+  effect[which](step++); delay(150);
+}
+
+# nh_c_fsm | nut | 4 | Mỗi lần bấm chuyển trạng thái: tắt, sáng, nháy. ||| Every press moves to the next state: off, on, blinking.
+enum State { OFF, ON, BLINK } state = OFF;
+const char *name[] = {"OFF", "ON", "BLINK"};
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); }
+void loop() {
+  static int last = HIGH; static unsigned long t = 0;
+  int now = digitalRead(2);
+  if (now != last && millis() - t > 20) { t = millis(); last = now; if (now == LOW) { state = (State)((state + 1) % 3); Serial.println(name[state]); } }
+  digitalWrite(8, state == ON || (state == BLINK && millis() / 100 % 2));
+  delay(1);
+}
+
+# nh_c_toi_uu | noi | 0.02 | Đo thời gian một đoạn mã bằng cách bật chân quanh nó, như với máy hiện sóng. ||| Time a piece of code by raising a pin around it, as with an oscilloscope.
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); pinMode(4, INPUT);
+  const int n[] = {2, 5, 10};
+  for (int samples : n) {
+    unsigned long t = micros();
+    digitalWrite(8, HIGH);
+    for (int i = 0; i < samples; i++) analogRead(A0);    // 112 us each on an Uno
+    digitalWrite(8, LOW);
+    Serial.printf("%d reads: %lu us\n", samples, micros() - t);
+    delay(1);
+  }
+}
+void loop() { delay(1); }
+
+# nh_c_an_toan | cb | 4 | Kiểm tra số đo trước khi dùng. Rút cảm biến (xoá RV1) rồi chạy lại để thấy nhánh lỗi. ||| Check the reading before using it. Remove the sensor (delete RV1) and rerun to see the fault branch.
+bool read_sensor(int *out) {
+  int raw = analogRead(A1);
+  if (raw < 20 || raw > 1003) return false;              // broken wire or short circuit
+  *out = raw; return true;
+}
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  int raw;
+  if (read_sensor(&raw)) { Serial.printf("ok %d\n", raw); digitalWrite(9, LOW); }
+  else { Serial.println("FAULT: safe state"); digitalWrite(9, HIGH); }
+  delay(400);
+}
+
+# nh_c_hoi | den3 | 2 | Câu hỏi quen: đảo thứ tự bit. Đèn cho thấy ba bit thấp trước và sau. ||| A classic question: reverse the bits. The lamps show the low three bits before and after.
+uint8_t reverse(uint8_t b) { uint8_t r = 0; for (int i = 0; i < 8; i++) { r = r << 1 | (b & 1); b >>= 1; } return r; }
+void show(uint8_t v) { for (int i = 0; i < 3; i++) digitalWrite(6 + 2 * i, v >> i & 1); }
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); }
+void loop() {
+  uint8_t v = 0b01100011;
+  show(v); Serial.println(v, BIN); delay(500);
+  show(reverse(v)); Serial.println(reverse(v), BIN); delay(500);
+}
+
+# nh_c_bai | cb | 4 | Bài gộp: đọc, lọc, so ngưỡng có trễ, báo ra. ||| Putting it together: read, filter, compare with hysteresis, report.
+int filter(int x) { static long acc = -1; if (acc < 0) acc = (long)x << 3; acc += x - (acc >> 3); return acc >> 3; }
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  static bool alarm = false; static int n = 0;
+  int x = filter(analogRead(A1));
+  if (x > 600) alarm = true; else if (x < 500) alarm = false;
+  digitalWrite(9, alarm);
+  if (n++ % 10 == 0) Serial.printf("%d %s\n", x, alarm ? "ALARM" : "-");
+  delay(40);
+}
+
+# nh_cpp_khac_c | den3 | 3 | Tham chiếu và vòng for theo phần tử: hai thứ C không có. ||| References and range-based for: two things C lacks.
+int pins[] = {6, 8, 10}, level[] = {0, 1, 0};
+void invert(int &x) { x = !x; }
+void setup() { Serial.begin(115200); for (int p : pins) pinMode(p, OUTPUT); }
+void loop() {
+  for (int &x : level) invert(x);
+  for (int i = 0; i < 3; i++) { digitalWrite(pins[i], level[i]); Serial.print(level[i]); }
+  Serial.println(); delay(400);
+}
+
+# nh_cpp_lop | den3 | 3 | Lớp Blinker giấu chân và thời gian; ba đối tượng chạy độc lập, không dùng delay. ||| Class Blinker hides the pin and timing; three objects run independently without delay.
+class Blinker {
+  int pin_; unsigned long period_, last_ = 0; bool on_ = false;
+ public:
+  Blinker(int pin, unsigned long period) : pin_(pin), period_(period) {}
+  void begin() { pinMode(pin_, OUTPUT); }
+  void update() { if (millis() - last_ >= period_) { last_ += period_; on_ = !on_; digitalWrite(pin_, on_); } }
+};
+Blinker lamps[] = {{6, 150}, {8, 300}, {10, 600}};
+void setup() { for (auto &l : lamps) l.begin(); }
+void loop() { for (auto &l : lamps) l.update(); delay(1); }
+
+# nh_cpp_hoi | cb | 3 | Hàm ảo cho phép đổi cảm biến thật lấy cảm biến giả mà không sửa phần dùng. ||| Virtual functions let you swap a real sensor for a fake one without touching the user code.
+struct Sensor { virtual ~Sensor() {} virtual int read() = 0; };
+struct Analog : Sensor { int read() override { return analogRead(A1); } };
+struct Fake : Sensor { int v = 0; int read() override { return v += 300; } };
+void control(Sensor &s) { int x = s.read(); digitalWrite(9, x > 512); Serial.printf("%d %s\n", x, x > 512 ? "on" : "off"); }
+Analog real; Fake fake;
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); Serial.println("fake:"); control(fake); control(fake); Serial.println("real:"); }
+void loop() { control(real); delay(500); }
+
+# nh_ring | nut | 4 | Ngắt đẩy thời điểm bấm vào hàng đợi vòng, vòng lặp chậm lấy ra sau, không mất lần nào. ||| The interrupt pushes press times into a ring; the slow loop takes them out later without losing any.
+const unsigned SIZE = 8;
+volatile unsigned head = 0, tail = 0;
+unsigned long ring[SIZE], last = 0;
+void on_press() {
+  unsigned long t = millis();
+  if (t - last < 20) return;                              // debounce
+  last = t;
+  if (head - tail < SIZE) { ring[head % SIZE] = t; head = head + 1; }
+}
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), on_press, FALLING); }
+void loop() {
+  delay(1500);                                            // busy with something slow
+  Serial.printf("%u waiting:", head - tail);
+  while (tail != head) { Serial.printf(" %lu", ring[tail % SIZE]); tail = tail + 1; }
+  Serial.println();
+}
+
+# nh_uu_tien | den3 | 2 | Bitmap ưu tiên: đèn của việc có ưu tiên cao nhất đang chờ sẽ sáng trước. ||| A priority bitmap: the lamp of the most urgent waiting job lights first.
+uint8_t ready = 0b111;
+void setup() { Serial.begin(115200); for (int p = 6; p <= 10; p += 2) pinMode(p, OUTPUT); }
+void loop() {
+  if (!ready) { ready = 0b111; Serial.println("--"); }
+  int top = 31 - __builtin_clz((unsigned)ready);
+  digitalWrite(6 + 2 * top, HIGH); Serial.printf("job priority %d\n", top); delay(200);
+  digitalWrite(6 + 2 * top, LOW); ready &= ~(1 << top);
+}
+
+# nh_loc | cb | 4 | Số đo bị cộng thêm gai giả cứ mỗi 7 mẫu; trung vị xoá được, trung bình thì không. ||| Every seventh sample gets a fake spike; the median removes it, the mean does not.
+int a = 0, b = 0;
+int median3(int x, int y, int z) { return max(min(x, y), min(max(x, y), z)); }
+void setup() { Serial.begin(115200); a = b = analogRead(A1); }
+void loop() {
+  static int n = 0;
+  int c = analogRead(A1) + (++n % 7 == 0 ? 400 : 0);
+  if (n > 2 && n % 7 < 2) Serial.printf("raw %d  mean %d  median %d\n", c, (a + b + c) / 3, median3(a, b, c));
+  a = b; b = c; delay(60);
+}
+
+# nh_8051_kien_truc | led | 0.02 | Ở 12 MHz, 8051 làm một lệnh đơn mỗi 1 µs. Uno trong mô hình này mất khoảng 4 µs mỗi digitalWrite. ||| At 12 MHz an 8051 runs a simple instruction every 1 µs. The Uno in this model spends about 4 µs per digitalWrite.
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT);
+  unsigned long t = micros();
+  for (int i = 0; i < 100; i++) { digitalWrite(8, HIGH); digitalWrite(8, LOW); }
+  Serial.printf("200 writes: %lu us\n", micros() - t);
+}
+void loop() { delay(1); }
+
+# nh_8051_gpio | nut | 4 | Nút dội 8 ms mỗi lần bấm. Đổi 40 thành 0 để thấy một lần bấm đếm thành nhiều. ||| The button bounces for 8 ms. Change 40 to 0 to see one press counted many times.
+const unsigned long STABLE_MS = 40;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); }
+void loop() {
+  static int raw = HIGH, stable = HIGH, count = 0; static unsigned long since = 0;
+  int now = digitalRead(2);
+  if (now != raw) { raw = now; since = millis(); }
+  if (raw != stable && millis() - since >= STABLE_MS) {
+    stable = raw;
+    if (stable == LOW) { digitalWrite(8, ++count & 1); Serial.printf("press %d at %lu ms\n", count, millis()); }
+  }
+  delay(1);
+}
+
+# nh_8051_timer | led | 1 | PWM tự làm bằng mã: sáng 25 % của mỗi 20 ms. ||| Home-made PWM: on for 25 % of every 20 ms.
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); Serial.printf("reload for 50 ms at 12 MHz: %04X\n", 65536 - 50000); }
+void loop() { digitalWrite(8, HIGH); delay(5); digitalWrite(8, LOW); delay(15); }
+
+# nh_8051_uart | spi | 0.01 | Thanh ghi dịch bằng tay: MOSI nối thẳng về MISO nên byte gửi đi quay lại nguyên vẹn. ||| A hand-made shift register: MOSI is wired back to MISO, so the byte returns intact.
+byte transfer(byte out) {
+  byte in = 0;
+  for (int i = 7; i >= 0; i--) {
+    digitalWrite(11, bitRead(out, i)); digitalWrite(13, HIGH);
+    in = in << 1 | digitalRead(12); digitalWrite(13, LOW);
+  }
+  return in;
+}
+void setup() {
+  Serial.begin(115200); pinMode(13, OUTPUT); pinMode(11, OUTPUT); pinMode(12, INPUT);
+  for (byte b : {0xA5, 0x3C, 0x00}) Serial.printf("sent %02X got %02X\n", b, transfer(b));
+}
+void loop() { delay(1); }
+
+# nh_arm_loi | bpled | 2 | Blue Pill dùng Cortex-M3 và chân 3,3 V, nên LED cần điện trở nhỏ hơn trên Uno. ||| The Blue Pill has a Cortex-M3 and 3.3 V pins, so the LED needs a smaller resistor than on the Uno.
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); }
+void loop() { digitalWrite(PB0, !digitalRead(PB0)); Serial.printf("%lu ms\n", millis()); delay(250); }
+
+# nh_arm_thanh_ghi | bpled | 2 | Hai hàm gọi lồng nhau: LR bị đè nên hàm ngoài phải cất nó. Đèn cho thấy độ sâu. ||| Nested calls: LR is overwritten, so the outer function must save it. The lamp shows the depth.
+int depth = 0;
+void inner() { depth++; Serial.printf("  depth %d\n", depth); digitalWrite(PB0, HIGH); delay(150); depth--; }
+void outer() { depth++; Serial.printf("depth %d\n", depth); inner(); digitalWrite(PB0, LOW); delay(250); depth--; }
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); }
+void loop() { outer(); }
+
+# nh_arm_bo_nho | bpled | 2 | Trước khi chép .data biến toàn cục là rác, sau đó mới đúng. Đèn chỉ nháy khi đã chép xong. ||| Before .data is copied, globals hold garbage. The lamp blinks only after the copy.
+const uint32_t flash_image[] = {8, 250};                  // initial values stored in Flash
+uint32_t ram[2] = {0xDEADBEEF, 0xDEADBEEF};               // RAM at power-on
+void setup() {
+  Serial.begin(115200); pinMode(PB0, OUTPUT);
+  Serial.printf("before: %08X\n", (unsigned)ram[0]);
+  for (int i = 0; i < 2; i++) ram[i] = flash_image[i];
+  Serial.printf("after: %u blinks, %u ms\n", (unsigned)ram[0], (unsigned)ram[1]);
+}
+void loop() { static unsigned n = 0; if (n++ < ram[0]) { digitalWrite(PB0, n & 1); } delay(ram[1]); }
+
+# nh_arm_ngat | bpnut | 3 | Ngắt chỉ ghi giờ và dựng cờ; phần in chậm nằm ở vòng lặp. ||| The interrupt only records the time and sets a flag; slow printing stays in the loop.
+volatile unsigned long at = 0; volatile bool flag = false;
+void isr() { if (!flag) { at = micros(); flag = true; } }
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); pinMode(PA0, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(PA0), isr, FALLING); }
+void loop() {
+  if (flag) { digitalWrite(PB0, !digitalRead(PB0)); Serial.printf("edge at %lu us\n", at); delay(20); flag = false; }
+  delay(1);
+}
+
+# nh_arm_mpu | bpled | 2 | Dải ô canh 0xA5 dưới ngăn xếp: ghi tràn thì phát hiện ngay và bật đèn. ||| Guard cells of 0xA5 under the stack: an overflow is caught and the lamp turns on.
+uint8_t memory[40];                                       // 8 guard bytes, then a 32-byte "stack" growing down
+bool guard_ok() { for (int i = 0; i < 8; i++) if (memory[i] != 0xA5) return false; return true; }
+void setup() {
+  Serial.begin(115200); pinMode(PB0, OUTPUT);
+  for (int i = 0; i < 8; i++) memory[i] = 0xA5;
+}
+void loop() {
+  static int used = 8;
+  for (int i = 0; i < used; i++) memory[39 - i] = i;
+  Serial.printf("used %d: %s\n", used, guard_ok() ? "ok" : "OVERFLOW");
+  digitalWrite(PB0, !guard_ok());
+  if (guard_ok()) used += 8;
+  delay(350);
+}
+
+# nh_stm_lo_trinh | bpled | 2 | Cùng một việc: ghi cả thanh ghi hay gọi hàm. Ở đây thanh ghi là biến để bạn thấy giá trị. ||| The same job through a register or a function. Here the register is a variable so you can see it.
+uint32_t ODR = 0;
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); }
+void loop() {
+  ODR ^= 1u << 0;                                         // register level: GPIOB->ODR
+  digitalWrite(PB0, ODR & 1);                             // library level
+  Serial.printf("ODR=%04X\n", (unsigned)ODR); delay(300);
+}
+
+# nh_clock | bpled | 2 | Bộ chia trước và giá trị nạp quyết định nhịp ngắt timer; đèn đổi mỗi 250 ms. ||| Prescaler and reload set the timer rate; the lamp toggles every 250 ms.
+const double clock_hz = 72e6;
+void setup() {
+  Serial.begin(115200); pinMode(PB0, OUTPUT);
+  int psc = 7200 - 1, arr = 2500 - 1;
+  Serial.printf("72 MHz / %d / %d = %.2f Hz\n", psc + 1, arr + 1, clock_hz / (psc + 1) / (arr + 1));
+}
+void loop() { digitalWrite(PB0, !digitalRead(PB0)); delay(250); }
+
+# nh_gpio | bpnut | 3 | Kéo lên trong chip: thả nút đọc 1, bấm đọc 0. ||| Internal pull-up: released reads 1, pressed reads 0.
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); pinMode(PA0, INPUT_PULLUP); }
+void loop() {
+  static int last = -1; int now = digitalRead(PA0);
+  digitalWrite(PB0, !now);
+  if (now != last) { Serial.printf("PA0=%d at %lu ms\n", now, millis()); last = now; delay(10); }
+  delay(1);
+}
+
+# nh_exti | bpnut | 4 | Hẹn giờ bằng phép trừ không dấu: đèn tự tắt 400 ms sau lần bấm cuối. ||| Timing with unsigned subtraction: the lamp turns off 400 ms after the last press.
+volatile unsigned long pressed_at = 0; volatile bool lit = false;
+void isr() { pressed_at = millis(); lit = true; }
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); pinMode(PA0, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(PA0), isr, FALLING); }
+void loop() {
+  static bool shown = false;
+  if (lit && millis() - pressed_at >= 400) lit = false;
+  if (lit != shown) { shown = lit; digitalWrite(PB0, shown); Serial.printf("%lu ms: %s\n", millis(), shown ? "on" : "off"); }
+  delay(1);
+}
+
+# nh_stm_uart | bpnoi | 0.01 | Gửi byte 0x55 ở 9600 baud bằng tay từ PA2 về PA3. Nhìn dạng sóng xen kẽ. ||| Byte 0x55 at 9600 baud by hand from PA2 to PA3. Look at the alternating waveform.
+const int BIT_US = 104;
+void setup() {
+  Serial.begin(115200); pinMode(PA2, OUTPUT); pinMode(PA3, INPUT); digitalWrite(PA2, HIGH); delay(1);
+  byte out = 0x55, in = 0;
+  digitalWrite(PA2, LOW); delayMicroseconds(BIT_US);      // start bit
+  for (int i = 0; i < 8; i++) {
+    digitalWrite(PA2, bitRead(out, i)); delayMicroseconds(BIT_US / 2);
+    bitWrite(in, i, digitalRead(PA3)); delayMicroseconds(BIT_US / 2);
+  }
+  digitalWrite(PA2, HIGH); delayMicroseconds(BIT_US);     // stop bit
+  Serial.printf("sent %02X, received %02X\n", out, in);
+}
+void loop() { delay(1); }
+
+# nh_stm_adc | bpcb | 4 | ADC 12 bit trên thang 3,3 V, kèm canh ngưỡng như analog watchdog. ||| A 12-bit ADC over 3.3 V with window limits like the analog watchdog.
+const int LOW_LIMIT = 1200, HIGH_LIMIT = 2800;
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); analogReadResolution(12); }
+void loop() {
+  int raw = analogRead(PA0); bool out = raw < LOW_LIMIT || raw > HIGH_LIMIT;
+  digitalWrite(PB0, out);
+  Serial.printf("%4d = %4d mV%s\n", raw, raw * 3300 / 4096, out ? "  OUTSIDE" : "");
+  delay(400);
+}
+
+# nh_stm_dma | bpcb | 4 | Đệm hai nửa: xử lý nửa vừa đầy trong khi nửa kia đang nhận. ||| A double buffer: process the full half while the other fills.
+uint16_t buffer[16]; int at = 0;
+void process(const uint16_t *half, const char *name) { long sum = 0; for (int i = 0; i < 8; i++) sum += half[i]; Serial.printf("%s half, mean %ld\n", name, sum / 8); }
+void setup() { Serial.begin(115200); analogReadResolution(12); }
+void loop() {
+  buffer[at++] = analogRead(PA0);
+  if (at == 8) process(buffer, "first");                  // on the chip: half-transfer interrupt
+  if (at == 16) { process(buffer + 8, "second"); at = 0; }
+  delay(30);
+}
+
+# nh_stm_flash | bpnut | 4 | Đếm số lần bấm và ghi nối tiếp vào "Flash"; hết chỗ mới xoá. ||| Count presses and append to "Flash"; erase only when full.
+uint16_t sector[4]; int erases = 0;
+void erase() { for (uint16_t &c : sector) c = 0xFFFF; erases++; }
+void save(uint16_t v) { int i = 0; while (i < 4 && sector[i] != 0xFFFF) i++; if (i == 4) { erase(); i = 0; } sector[i] &= v; }
+void setup() { Serial.begin(115200); pinMode(PB0, OUTPUT); pinMode(PA0, INPUT_PULLUP); erase(); }
+void loop() {
+  static int last = HIGH; static uint16_t count = 0; int now = digitalRead(PA0);
+  if (last == HIGH && now == LOW) { save(++count); digitalWrite(PB0, count & 1); Serial.printf("%04X %04X %04X %04X erases=%d\n", sector[0], sector[1], sector[2], sector[3], erases); delay(20); }
+  last = now; delay(1);
+}
+
+# nh_truyen_thong | spi | 0.01 | Có dây nhịp thì bên nhận lấy mẫu theo SCK, không cần biết tốc độ trước. ||| With a clock wire the receiver samples on SCK and need not know the speed.
+void setup() {
+  Serial.begin(115200); pinMode(13, OUTPUT); pinMode(11, OUTPUT); pinMode(12, INPUT);
+  byte got = 0, sent = 0xC3;
+  for (int i = 7; i >= 0; i--) {
+    digitalWrite(11, bitRead(sent, i));
+    delayMicroseconds(random(20, 300));                   // uneven clock, still correct
+    digitalWrite(13, HIGH); got = got << 1 | digitalRead(12);
+    delayMicroseconds(random(20, 300)); digitalWrite(13, LOW);
+  }
+  Serial.printf("%02X -> %02X\n", sent, got);
+}
+void loop() { delay(1); }
+
+# nh_uart | noi | 0.01 | Khung UART vẽ ra thật: bit bắt đầu, 8 bit thấp trước, bit dừng. Đổi RX_US thành 115 để thấy lệch nhịp làm hỏng. ||| A real UART frame: start bit, 8 bits low first, stop bit. Set RX_US to 115 to see mismatch corrupt it.
+const int TX_US = 104, RX_US = 104;
+volatile unsigned long began;
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); pinMode(4, INPUT); digitalWrite(8, HIGH); delay(1);
+  uint16_t frame = 0x200 | 'K' << 1;                      // stop, data, start
+  byte got = 0; int next = 0;
+  unsigned long t0 = micros();
+  digitalWrite(8, LOW);
+  while (next < 8) {
+    unsigned long t = micros() - t0;
+    if (t < TX_US * 10UL) digitalWrite(8, frame >> t / TX_US & 1); else digitalWrite(8, HIGH);
+    if (t >= RX_US * (3 + 2 * next) / 2UL) { bitWrite(got, next, digitalRead(4)); next++; }
+  }
+  delayMicroseconds(200);
+  Serial.printf("sent K (%02X), received %02X\n", 'K', got);
+}
+void loop() { delay(1); }
+
+# nh_spi | spi | 0.01 | Ba byte đọc mã nhận dạng: phải gửi byte giả để có xung nhịp. ||| Three ID bytes: dummy bytes must be sent to make the clock.
+byte transfer(byte out) {                                  // mode 0
+  byte in = 0;
+  for (byte m = 0x80; m; m >>= 1) { digitalWrite(11, out & m ? HIGH : LOW); digitalWrite(13, HIGH); if (digitalRead(12)) in |= m; digitalWrite(13, LOW); }
+  return in;
+}
+void setup() {
+  Serial.begin(115200); pinMode(13, OUTPUT); pinMode(11, OUTPUT); pinMode(12, INPUT); pinMode(10, OUTPUT);
+  digitalWrite(10, LOW);                                   // select
+  for (byte b : {0x9F, 0xEF, 0x40, 0x18}) Serial.printf("%02X ", transfer(b));   // loopback wire returns what we send
+  digitalWrite(10, HIGH);
+  Serial.println();
+}
+void loop() { delay(1); }
+
+# nh_i2c | i2c | 0.02 | Đổi R1, R2 thành 100k: sườn lên quá chậm, tín hiệu không kịp lên mức 1. ||| Change R1 and R2 to 100k: the edges become too slow to reach a 1.
+const int SDA_ = 11, SCL_ = 4, T = 5;
+void line(int pin, bool up) { pinMode(pin, up ? INPUT : OUTPUT); if (!up) digitalWrite(pin, LOW); delayMicroseconds(T); }
+bool address(byte a) {
+  line(SDA_, 0); line(SCL_, 0);
+  for (int i = 7; i >= 0; i--) { line(SDA_, bitRead(a, i)); line(SCL_, 1); if (bitRead(a, i) && !digitalRead(SDA_)) Serial.println("SDA too slow or held low"); line(SCL_, 0); }
+  line(SDA_, 1); line(SCL_, 1); bool ack = !digitalRead(SDA_); line(SCL_, 0);
+  line(SDA_, 0); line(SCL_, 1); line(SDA_, 1);
+  return ack;
+}
+void setup() {
+  Serial.begin(115200); line(SDA_, 1); line(SCL_, 1);
+  for (byte a : {0x3C, 0x68}) Serial.printf("0x%02X: %s\n", a, address(a << 1) ? "found" : "no answer");
+}
+void loop() { delay(1); }
+
+# nh_can | chung | 0.01 | Hai nút D8 và D4 cùng gửi ID trên một dây. Bên gửi 1 mà thấy 0 thì rút lui. ||| Nodes D8 and D4 send their IDs on one wire. Whoever sends 1 but sees 0 backs off.
+void drive(int pin, bool one) { pinMode(pin, one ? INPUT : OUTPUT); if (!one) digitalWrite(pin, LOW); }
+void setup() {
+  Serial.begin(115200);
+  int id[] = {0x124, 0x120}, pin[] = {8, 4}; bool on[] = {true, true};
+  for (int b = 10; b >= 0; b--) {
+    for (int k = 0; k < 2; k++) drive(pin[k], on[k] ? id[k] >> b & 1 : 1);
+    delayMicroseconds(50);
+    int bus = digitalRead(8) & digitalRead(4);
+    for (int k = 0; k < 2; k++) if (on[k] && (id[k] >> b & 1) && !bus) { on[k] = false; Serial.printf("bit %d: node 0x%X stops\n", b, id[k]); }
+    delayMicroseconds(50);
+  }
+  drive(8, 1); drive(4, 1);
+  Serial.printf("winner 0x%X\n", on[0] ? id[0] : id[1]);
+}
+void loop() { delay(1); }
+
+# nh_build_qt | led | 1 | Trình duyệt vừa tiền xử lý, biên dịch và liên kết đoạn này rồi mới chạy. Xoá một dấu chấm phẩy để đọc lỗi thật. ||| Your browser preprocesses, compiles and links this before running it. Delete a semicolon to read a real error.
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT);
+  Serial.printf("%s line %d\n", __FILE__, __LINE__);
+#ifdef __OPTIMIZE__
+  Serial.println("optimised build");
+#else
+  Serial.println("unoptimised build");
+#endif
+}
+void loop() { digitalWrite(8, !digitalRead(8)); delay(100); }
+
+# nh_lien_ket | led | 1 | Biến có giá trị đầu, biến bằng 0 và hằng số nằm ở ba đoạn khác nhau. ||| Initialised variables, zeroed variables and constants live in three sections.
+int in_data = 5; int in_bss; const char in_rodata[] = "constant"; 
+extern int defined_below;                                  // the linker finds it
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); Serial.printf("%d %d %s %d\n", in_data, in_bss, in_rodata, defined_below); }
+void loop() { digitalWrite(8, !digitalRead(8)); delay(100); }
+int defined_below = 42;
+
+# nh_khoi_dong | led | 2 | Hàm tạo toàn cục chạy trước setup, đúng như mã khởi động gọi __libc_init_array. ||| Global constructors run before setup, as startup code calls __libc_init_array.
+struct Early { int value; Early() : value(7) {} } early;
+int zeroed;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); Serial.printf("constructor ran: %d, .bss is %d\n", early.value, zeroed); }
+void loop() { digitalWrite(8, !digitalRead(8)); delay(200); }
+
+# nh_make | led | 1 | Trình biên dịch nhận cờ -D từ Makefile; ở đây đặt bằng #ifndef. ||| A Makefile passes -D flags; here a default stands in.
+#ifndef PERIOD_MS
+#define PERIOD_MS 125                                      // make CFLAGS+=-DPERIOD_MS=500
+#endif
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); Serial.printf("built with PERIOD_MS=%d\n", PERIOD_MS); }
+void loop() { digitalWrite(8, !digitalRead(8)); delay(PERIOD_MS); }
+
+# nh_cmake | led | 1 | Bản Debug in thêm log, bản Release thì không: cùng mã, khác cấu hình. ||| A Debug build logs, a Release build does not: same code, different configuration.
+#define DEBUG_BUILD 1                                      // target_compile_definitions(app PRIVATE DEBUG_BUILD=1)
+#if DEBUG_BUILD
+#define LOG(...) Serial.printf(__VA_ARGS__)
+#else
+#define LOG(...) ((void)0)
+#endif
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); }
+void loop() { digitalWrite(8, !digitalRead(8)); LOG("led=%d\n", digitalRead(8)); delay(200); }
+
+# nh_boot_vi_sao | nut | 4 | Giữ nút lúc khởi động thì ở lại bootloader. Ở mạch này nút bấm lúc 0,3 s, bootloader chờ 0,5 s. ||| Hold the button at boot to stay in the bootloader. Here it is pressed at 0.3 s and the bootloader waits 0.5 s.
+bool stay_in_bootloader() { for (int i = 0; i < 50; i++) { if (digitalRead(2) == LOW) return true; delay(10); } return false; }
+bool boot_mode;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); boot_mode = stay_in_bootloader(); Serial.println(boot_mode ? "bootloader: waiting for firmware" : "application"); }
+void loop() { digitalWrite(8, !digitalRead(8)); delay(boot_mode ? 80 : 500); }
+
+# nh_boot_nhay | led | 3 | "Nhảy" bằng con trỏ hàm sau khi kiểm hai từ đầu của ảnh. ||| "Jumping" through a function pointer after checking the first two words of the image.
+struct Image { uint32_t stack; void (*reset)(); };
+void application() { Serial.println("application running"); for (;;) { digitalWrite(8, !digitalRead(8)); delay(300); } }
+Image empty = {0xFFFFFFFF, nullptr}, good = {0x20005000, application};
+void try_boot(const Image &im) {
+  if (im.stack < 0x20000000 || im.stack > 0x20018000) { Serial.printf("stack %08X: no image\n", (unsigned)im.stack); return; }
+  im.reset();
+}
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); try_boot(empty); try_boot(good); }
+void loop() {}
+
+# nh_hex | led | 1 | Kiểm một dòng Intel HEX: đúng thì đèn sáng. Sửa một chữ số để thấy báo sai. ||| Check one Intel HEX line: the lamp lights if it is right. Change a digit to see it fail.
+const char *line = ":0B0010006164647265737320676170A7";
+int digit(char c) { return c <= '9' ? c - '0' : c - 'A' + 10; }
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT);
+  uint8_t sum = 0;
+  for (const char *p = line + 1; *p; p += 2) sum += digit(p[0]) << 4 | digit(p[1]);
+  Serial.println(sum == 0 ? "checksum ok" : "checksum BAD"); digitalWrite(8, sum == 0);
+}
+void loop() { delay(10); }
+
+# nh_rtos_la_gi | den3 | 3 | Ba việc có chu kỳ riêng chạy "song song" bằng một bộ lập lịch 5 dòng. ||| Three jobs with their own periods run "in parallel" under a five-line scheduler.
+struct Task { void (*run)(); unsigned long period, next; };
+void fast() { digitalWrite(6, !digitalRead(6)); }
+void medium() { digitalWrite(8, !digitalRead(8)); }
+void slow() { digitalWrite(10, !digitalRead(10)); Serial.printf("slow at %lu\n", millis()); }
+Task tasks[] = {{fast, 100, 0}, {medium, 250, 0}, {slow, 600, 0}};
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); }
+void loop() { for (Task &t : tasks) if (millis() >= t.next) { t.next += t.period; t.run(); } delay(1); }
+
+# nh_rtos_ngu_canh | den3 | 3 | Mỗi "tác vụ" nhớ mình đang ở dòng nào: ngữ cảnh nhỏ nhất có thể (kiểu protothread). ||| Each "task" remembers its own line: the smallest possible context (protothread style).
+struct Ctx { int line = 0; unsigned long wake = 0; };
+#define BEGIN(c) switch ((c).line) { case 0:
+#define WAIT(c, ms) do { (c).wake = millis() + (ms); (c).line = __LINE__; return; case __LINE__: if (millis() < (c).wake) return; } while (0)
+#define END(c) } (c).line = 0
+void task_a(Ctx &c) { 
+  BEGIN(c);
+  digitalWrite(6, 1); WAIT(c, 100);
+  digitalWrite(6, 0); WAIT(c, 300);
+  END(c);
+}
+void task_b(Ctx &c) { 
+  BEGIN(c);
+  digitalWrite(10, 1); WAIT(c, 500);
+  digitalWrite(10, 0); WAIT(c, 200);
+  Serial.printf("b done %lu\n", millis());
+  END(c);
+}
+Ctx a, b;
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(10, OUTPUT); }
+void loop() { task_a(a); task_b(b); delay(1); }
+
+# nh_rtos_dong_bo | nut | 4 | Ngắt "cho" semaphore, vòng lặp "lấy": không mất lần bấm nào dù đang bận. ||| The interrupt gives a semaphore, the loop takes it: no press is lost even while busy.
+volatile int semaphore = 0; unsigned long last = 0;
+void give() { if (millis() - last > 20) semaphore = semaphore + 1; last = millis(); }
+bool take() { noInterrupts(); bool ok = semaphore > 0; if (ok) semaphore = semaphore - 1; interrupts(); return ok; }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), give, FALLING); }
+void loop() { delay(900); while (take()) { digitalWrite(8, !digitalRead(8)); Serial.printf("handled at %lu\n", millis()); } }
+
+# nh_rtos_dao_uu_tien | den3 | 3 | Đèn dưới: việc thấp giữ khoá. Đèn giữa: việc vừa chen ngang. Đèn trên: việc cao phải chờ cả hai. Đổi INHERIT thành true. ||| Bottom lamp: the low job holds the lock. Middle: the medium job cuts in. Top: the high job waits for both. Set INHERIT to true.
+const bool INHERIT = false;
+int low = 4, medium = 6, high = 2;                         // work left, in 100 ms steps; low holds the lock until it ends
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); }
+void loop() {
+  static int t = 0;
+  bool high_waits = t >= 1 && high > 0 && low > 0;
+  int run = 0;
+  if (t >= 1 && high > 0 && low == 0) { run = 3; high--; if (!high) Serial.printf("high done at %d ms\n", (t + 1) * 100); }
+  else if (low > 0 && INHERIT && high_waits) { run = 1; low--; }
+  else if (t >= 2 && medium > 0) { run = 2; medium--; }
+  else if (low > 0) { run = 1; low--; }
+  digitalWrite(6, run == 1); digitalWrite(8, run == 2); digitalWrite(10, run == 3);
+  t++; delay(100);
+}
+
+# nh_rtos_hang_doi | cb | 4 | Bên đọc lấy mẫu mỗi 100 ms, bên in chạy mỗi 500 ms; hàng đợi đứng giữa. ||| The producer samples every 100 ms, the printer runs every 500 ms, with a queue between.
+struct Reading { unsigned long when; int value; };
+Reading queue[8]; unsigned head = 0, tail = 0, lost = 0;
+bool send(Reading r) { if (head - tail == 8) { lost++; return false; } queue[head++ % 8] = r; return true; }
+bool receive(Reading *r) { if (head == tail) return false; *r = queue[tail++ % 8]; return true; }
+void setup() { Serial.begin(115200); }
+void loop() {
+  static unsigned long a = 0, b = 500;
+  if (millis() >= a) { a += 100; send({millis(), analogRead(A1)}); }
+  if (millis() >= b) { b += 500; Reading r; int n = 0; long sum = 0; while (receive(&r)) { n++; sum += r.value; } Serial.printf("%d readings, mean %ld, lost %u\n", n, sum / n, lost); }
+  delay(1);
+}
+
+# nh_da_loi | den3 | 2 | "Lõi 1" tính, "lõi 0" hiện kết quả; hai bên nói qua một FIFO. ||| "Core 1" computes, "core 0" shows the result; they talk through a FIFO.
+int fifo[4]; unsigned in = 0, out = 0;
+void core1() { static int n = 0; if (in - out < 4) { fifo[in++ % 4] = n * n; n++; } }
+void core0() { if (in != out) { int v = fifo[out++ % 4]; Serial.println(v); for (int i = 0; i < 3; i++) digitalWrite(6 + 2 * i, v >> i & 1); } }
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); }
+void loop() { core1(); core0(); delay(250); }
+
+# nh_python_nhung | cb | 4 | Bo in CSV sạch để script Python trên máy tính đọc được ngay. ||| The board prints clean CSV that a Python script on the PC can read directly.
+void setup() { Serial.begin(115200); Serial.println("ms,raw,volt"); }
+void loop() { int x = analogRead(A1); Serial.printf("%lu,%d,%.3f\n", millis(), x, x * 5.0 / 1024); delay(300); }
+
+# nh_pico | c3 | 3 | Bản C++ của ví dụ Pico: nháy đèn và đọc ADC trên một bo 3,3 V. ||| The C++ version of the Pico example: blink and read the ADC on a 3.3 V board.
+const int LED = 7, SENSOR = 1;
+void setup() { Serial.begin(115200); pinMode(LED, OUTPUT); }
+void loop() { digitalWrite(LED, !digitalRead(LED)); Serial.printf("%u mV\n", (unsigned)analogReadMilliVolts(SENSOR)); delay(300); }
+
+# nh_esp_mpy | c3 | 3 | Phần xử lý yêu cầu HTTP, thử với bốn yêu cầu giả thay cho Wi-Fi thật. ||| The HTTP request handler, tested with four fake requests instead of real Wi-Fi.
+const int LED = 7;
+int route(const char *request) {
+  if (strncmp(request, "GET ", 4)) return 405;
+  if (!strncmp(request + 4, "/on ", 4))  { digitalWrite(LED, HIGH); return 200; }
+  if (!strncmp(request + 4, "/off ", 5)) { digitalWrite(LED, LOW);  return 200; }
+  return 404;
+}
+const char *requests[] = {"GET /on HTTP/1.1", "GET /onion HTTP/1.1", "POST /off HTTP/1.1", "GET /off HTTP/1.1"};
+void setup() { Serial.begin(115200); pinMode(LED, OUTPUT); }
+void loop() { for (const char *r : requests) { Serial.printf("%s -> %d\n", r, route(r)); delay(500); } }
+
+# nh_autosar | cb | 4 | Ba tầng thu nhỏ: SWC chỉ gọi Rte_, RTE gọi trừu tượng, tầng dưới mới chạm chân. ||| Three layers in miniature: the SWC only calls Rte_, the RTE calls the abstraction, and only the bottom touches pins.
+int  Adc_Read() { return analogRead(A1); }                 // MCAL
+void Dio_Write(int v) { digitalWrite(9, v); }              // MCAL
+int  Rte_Read_Brightness() { return 100 - Adc_Read() * 100L / 1023; }      // RTE: raw -> percent
+void Rte_Write_Lamp(bool on) { Dio_Write(on); }
+void HeadLamp_10ms() {                                     // application component: no pin numbers here
+  int light = Rte_Read_Brightness(); bool on = light < 50;
+  Rte_Write_Lamp(on);
+  static int n; if (n++ % 40 == 0) Serial.printf("light %d%% lamp %d\n", light, on);
+}
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() { HeadLamp_10ms(); delay(10); }
+
+# nh_autosar_bsw | den3 | 2 | Driver chung, bảng cấu hình riêng: thêm một đèn là thêm một dòng bảng. ||| Generic driver, separate table: adding a lamp means adding one row.
+struct Channel { uint8_t pin, start; };
+const Channel config[] = {{6, 1}, {8, 0}, {10, 1}};        // generated by the tool
+const int COUNT = sizeof config / sizeof *config;
+void Dio_Init() { for (const Channel &c : config) { pinMode(c.pin, OUTPUT); digitalWrite(c.pin, c.start); } }
+void Dio_Flip(int id) { if (id < COUNT) digitalWrite(config[id].pin, !digitalRead(config[id].pin)); else Serial.printf("DET: bad channel %d\n", id); }
+void setup() { Serial.begin(115200); Dio_Init(); }
+void loop() { static int id = 0; Dio_Flip(id); id = (id + 1) % 4; delay(200); }
+
+# nh_autosar_com | cb | 3 | Điện áp cảm biến đóng gói thành tín hiệu 12 bit trong khung, rồi mở ra lại. ||| The sensor value is packed as a 12-bit signal in a frame and unpacked again.
+uint8_t pdu[2];
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  uint16_t speed = analogRead(A1); bool brake = speed > 512;
+  uint16_t word_ = (speed & 0xFFF) | brake << 12;
+  pdu[0] = word_; pdu[1] = word_ >> 8;                      // on the wire, low byte first
+  uint16_t rx = pdu[0] | pdu[1] << 8;
+  digitalWrite(9, rx >> 12 & 1);
+  Serial.printf("%02X %02X -> speed %.1f km/h brake %d\n", pdu[0], pdu[1], (rx & 0xFFF) * 0.1, rx >> 12 & 1);
+  delay(400);
+}
+
+# nh_an_toan | nut | 4 | Watchdog bằng mã: khi việc bị kẹt quá 200 ms thì "reset" và tắt đèn. ||| A software watchdog: when a job hangs past 200 ms it "resets" and switches the lamp off.
+unsigned long fed = 0; int resets = 0;
+void feed() { fed = millis(); }
+bool expired() { return millis() - fed > 200; }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); feed(); }
+void loop() {
+  digitalWrite(8, HIGH);
+  bool stuck = digitalRead(2) == LOW;                       // holding the button simulates a hang
+  if (!stuck) feed();
+  if (expired()) { digitalWrite(8, LOW); Serial.printf("WATCHDOG reset %d at %lu ms\n", ++resets, millis()); feed(); delay(50); }
+  delay(5);
+}
+
+# nh_iot_kien_truc | c3 | 4 | Thiết bị chỉ gửi khi số đo đổi đáng kể: ít tin hơn, pin lâu hơn. ||| The device reports only meaningful changes: fewer messages, longer battery life.
+const int LAMP = 7, SENSOR = 1;
+int last_sent = -1000, measured = 0, sent = 0;
+void setup() { Serial.begin(115200); pinMode(LAMP, OUTPUT); }
+void loop() {
+  int mv = analogReadMilliVolts(SENSOR); measured++;
+  digitalWrite(LAMP, mv > 1500);                             // local rule: works without the network
+  if (abs(mv - last_sent) >= 200) { last_sent = mv; sent++; Serial.printf("publish home/lab/level %d  (%d of %d)\n", mv, sent, measured); }
+  delay(50);
+}
+
+# nh_iot_mqtt | c3 | 4 | Nhận lệnh theo chủ đề và báo lại trạng thái. Tin trùng không gây hại vì lệnh là "on", không phải "đảo". ||| Act on a topic and report the state. Duplicates are harmless because the command is "on", not "toggle".
+const int LAMP = 7;
+void publish(const char *topic, const char *text) { Serial.printf("-> %s = %s\n", topic, text); }
+void on_message(const char *topic, const char *text) {
+  Serial.printf("<- %s = %s\n", topic, text);
+  if (strcmp(topic, "home/lab/lamp/set")) return;
+  digitalWrite(LAMP, !strcmp(text, "on"));
+  publish("home/lab/lamp/state", digitalRead(LAMP) ? "on" : "off");
+}
+void setup() { Serial.begin(115200); pinMode(LAMP, OUTPUT); publish("home/lab/status", "online"); }
+void loop() {
+  on_message("home/lab/lamp/set", "on"); delay(400);
+  on_message("home/lab/lamp/set", "on"); delay(400);         // QoS 1 may deliver twice
+  on_message("home/lab/lamp/set", "off"); delay(600);
+}
+
+# nh_iot_osi | c3 | 3 | Đóng gói số đo thành gói MQTT PUBLISH thật, in ra từng byte. ||| Wrap a reading in a real MQTT PUBLISH packet and print every byte.
+void setup() { Serial.begin(115200); }
+void loop() {
+  char json[24]; const char *topic = "t/1";
+  int n = snprintf(json, sizeof json, "{\"mv\":%u}", (unsigned)analogReadMilliVolts(1)), k = strlen(topic);
+  uint8_t p[64] = {0x30, (uint8_t)(2 + k + n), 0, (uint8_t)k};
+  memcpy(p + 4, topic, k); memcpy(p + 4 + k, json, n);
+  for (int i = 0; i < 4 + k + n; i++) Serial.printf("%02X ", p[i]);
+  Serial.printf(" %s\n", json); delay(700);
+}
+
+# nh_debug_cong_cu | led | 2 | Xem chân D8 trên đồ thị như xem bằng máy phân tích logic: đèn này nháy mã 3 lần. ||| Watch D8 on the graph as with a logic analyser: this lamp blinks code 3.
+void blink_code(int n) { for (int i = 0; i < n; i++) { digitalWrite(8, HIGH); delay(80); digitalWrite(8, LOW); delay(120); } delay(400); }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); Serial.println("error 3: sensor missing"); }
+void loop() { blink_code(3); }
+
+# nh_debug_ky_thuat | cb | 3 | assert dừng đúng chỗ sai và báo số dòng. Đổi 900 thành 1100 để hết lỗi. ||| assert stops at the fault with its line number. Change 900 to 1100 to remove the failure.
+#define ASSERT(c) do { if (!(c)) { Serial.printf("ASSERT %s, line %d\n", #c, __LINE__); for (;;) { digitalWrite(9, !digitalRead(9)); delay(60); } } } while (0)
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() { int x = analogRead(A1) + 300; Serial.println(x); ASSERT(x < 900); delay(200); }
+
+# nh_kiem_thu | led | 1 | Bài kiểm chạy ngay trên bo lúc khởi động; đạt hết thì đèn sáng liên tục, trượt thì nháy nhanh. ||| Tests run on the board at start-up: steady light when all pass, fast blinking otherwise.
+int to_percent(int raw) { return constrain(raw, 0, 1023) * 100L / 1023; }
+int failed = 0;
+#define CHECK(c) do { bool ok = (c); if (!ok) failed++; Serial.printf("%s %s\n", ok ? "ok  " : "FAIL", #c); } while (0)
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT);
+  CHECK(to_percent(0) == 0); CHECK(to_percent(1023) == 100); CHECK(to_percent(-5) == 0); CHECK(to_percent(5000) == 100); CHECK(to_percent(512) == 50);
+  digitalWrite(8, HIGH);
+}
+void loop() { if (failed) digitalWrite(8, !digitalRead(8)); delay(60); }
+
+# nh_cac_tang | cb | 4 | Ứng dụng chỉ gọi hal_. Thay thân hai hàm hal_ là chuyển sang chip khác. ||| The application only calls hal_. Replace the two hal_ bodies to move to another chip.
+int  hal_level()        { return analogRead(A1) / 4; }      // driver layer
+void hal_lamp(bool on)  { digitalWrite(9, on); }
+int  smooth(int x)      { static int s = -1; s = s < 0 ? x : (3 * s + x) / 4; return s; }   // middleware
+void application()      { int v = smooth(hal_level()); hal_lamp(v > 120); Serial.printf("level %d\n", v); }
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() { application(); delay(300); }
+
+# nh_so_thuc | cb | 4 | Cùng phép đổi ra mV bằng số thực và số nguyên; hai cột phải gần như trùng. ||| The same millivolt conversion in floating point and in integers; the columns nearly agree.
+void setup() { Serial.begin(115200); }
+void loop() {
+  int raw = analogRead(A1);
+  float f = raw * 5000.0f / 1024;
+  long q = (raw * 5000L + 512) / 1024;                      // integers, rounded
+  Serial.printf("raw %d: float %.1f mV, integer %ld mV\n", raw, f, q);
+  delay(500);
+}
+
+# nh_simd | den3 | 2 | Bốn bộ đếm 8 bit nằm trong một số 32 bit, cùng tăng bằng một phép cộng. Mỗi đèn xem một ô. ||| Four 8-bit counters in one 32-bit number, all stepped by one addition. Each lamp watches one lane.
+uint32_t add4(uint32_t a, uint32_t b) { return ((a & 0x7F7F7F7Fu) + (b & 0x7F7F7F7Fu)) ^ ((a ^ b) & 0x80808080u); }
+uint32_t lanes = 0;
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); }
+void loop() {
+  lanes = add4(lanes, 0x00102040u);                          // lanes step by 64, 32, 16
+  for (int i = 0; i < 3; i++) digitalWrite(6 + 2 * i, lanes >> (8 * i + 7) & 1);
+  Serial.printf("%08X\n", (unsigned)lanes); delay(120);
+}
+
+# nh_bash_co_ban | noi | 0.02 | Quyền tệp là ba nhóm ba bit, in ra như ls -l. Dây TX phát chín bit đó. ||| File permissions are three groups of three bits, printed like ls -l. The TX wire sends the nine bits.
+void show(int mode) {
+  char text[10]; for (int i = 0; i < 9; i++) { bool on = mode >> (8 - i) & 1; text[i] = on ? "rwx"[i % 3] : '-'; digitalWrite(8, on); delay(1); }
+  text[9] = 0; Serial.printf("%03o %s\n", (unsigned)mode, text);
+}
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); show(0750); show(0640); }
+void loop() { delay(1); }
+
+# nh_bash_du_lieu | led | 2 | Một dòng lệnh tách thành từ như Bash làm, rồi điều khiển đèn. ||| A command line split into words as Bash does, then used to drive the lamp.
+void run(const char *line) {
+  char copy[32]; strcpy(copy, line); char *word[4]; int n = 0;
+  for (char *p = strtok(copy, " "); p && n < 4; p = strtok(nullptr, " ")) word[n++] = p;
+  Serial.printf("%d words, command '%s'\n", n, word[0]);
+  if (n == 2 && !strcmp(word[0], "led")) digitalWrite(8, !strcmp(word[1], "on")); else Serial.println("  command not found");
+}
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); }
+void loop() { run("led on"); delay(300); run("led off"); delay(300); run("ledon"); delay(300); }
+
+# nh_bash_luong | led | 2 | Mã thoát kiểu Bash: 0 là thành công. Đèn nháy đúng số mã lỗi. ||| Bash-style exit codes: 0 means success. The lamp blinks the error code.
+int check(int t) { return t > 80 ? 2 : t > 60 ? 1 : 0; }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); }
+void loop() {
+  for (int t : {25, 70, 95}) {
+    int code = check(t); Serial.printf("check %d -> $? = %d\n", t, code);
+    for (int i = 0; i < code; i++) { digitalWrite(8, HIGH); delay(60); digitalWrite(8, LOW); delay(60); }
+    delay(300);
+  }
+}
+
+# nh_bash_tep | led | 2 | Lọc dòng ERROR như grep; mỗi dòng khớp nháy đèn một lần. ||| Filter ERROR lines like grep; each match blinks the lamp.
+const char *log_[] = {"[INFO] boot", "[ERROR] i2c timeout", "[INFO] temp=25.1", "[ERROR] crc"};
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); int count = 0;
+  for (const char *line : log_) if (strstr(line, "ERROR")) { count++; Serial.println(line); digitalWrite(8, HIGH); delay(150); digitalWrite(8, LOW); delay(150); }
+  Serial.printf("grep -c: %d\n", count);
+}
+void loop() { delay(10); }
+
+# nh_git_nhung | led | 2 | Firmware mang theo tên bản từ git describe; đèn nháy số bản phụ. ||| The firmware carries its version from git describe; the lamp blinks the minor number.
+#ifndef VERSION
+#define VERSION "v1.3-2-gabc1234-dirty"                      // -DVERSION=\"$(git describe --dirty)\"
+#endif
+int major_, minor_, ahead;
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT);
+  sscanf(VERSION, "v%d.%d-%d", &major_, &minor_, &ahead);
+  Serial.printf("release %d.%d plus %d commits%s\n", major_, minor_, ahead, strstr(VERSION, "dirty") ? ", uncommitted changes!" : "");
+}
+void loop() { for (int i = 0; i < minor_; i++) { digitalWrite(8, HIGH); delay(100); digitalWrite(8, LOW); delay(100); } delay(400); }
+
+# nh_python_on | cb | 3 | Phía C++ của ví dụ Python: bo gửi dòng "nhiệt độ,độ ẩm" mà decode() đọc. ||| The C++ side of the Python example: the board sends "temperature,humidity" lines for decode().
+void setup() { Serial.begin(115200); }
+void loop() {
+  float t = 20 + analogRead(A1) / 100.0;
+  int h = 60 - analogRead(A1) / 50;
+  Serial.printf("%.1f,%d\n", t, h); delay(400);
+}
+
+# nh_k_tong_quan | den3 | 2 | Bảng lời gọi hệ thống thu nhỏ: số hiệu, tham số, kiểm rồi mới chạm chân. ||| A tiny system call table: number, arguments, checks, then the pin.
+long sys_led(int pin, int on) { if (pin != 6 && pin != 8 && pin != 10) return -22; digitalWrite(pin, on); return 0; }   // -EINVAL
+long sys_time(int, int) { return millis(); }
+long (*const table[])(int, int) = {sys_led, sys_time};
+long call(unsigned nr, int a = 0, int b = 0) { return nr < 2 ? table[nr](a, b) : -38; }                                  // -ENOSYS
+void setup() { Serial.begin(115200); pinMode(6, OUTPUT); pinMode(8, OUTPUT); pinMode(10, OUTPUT); Serial.printf("bad pin %ld, bad number %ld\n", call(0, 3, 1), call(7)); }
+void loop() { for (int p = 6; p <= 10; p += 2) { call(0, p, 1); delay(150); call(0, p, 0); } Serial.printf("time %ld\n", call(1)); }
+
+# nh_k_tien_trinh | den3 | 3 | Ba tiến trình và trạng thái của chúng: đèn sáng là R, tắt là S (đang ngủ chờ). ||| Three processes and their states: lit is R, dark is S (sleeping).
+struct Task { char state; unsigned long wake; int work, nap; } t[] = {{'S', 0, 200, 300}, {'S', 0, 100, 500}, {'S', 0, 400, 200}};
+void setup() { Serial.begin(115200); for (int p = 6; p <= 10; p += 2) pinMode(p, OUTPUT); }
+void loop() {
+  bool changed = false;
+  for (int i = 0; i < 3; i++) if (millis() >= t[i].wake) { t[i].state = t[i].state == 'R' ? 'S' : 'R'; t[i].wake = millis() + (t[i].state == 'R' ? t[i].work : t[i].nap); digitalWrite(6 + 2 * i, t[i].state == 'R'); changed = true; }
+  if (changed) Serial.printf("%4lu ms  %c %c %c\n", millis(), t[0].state, t[1].state, t[2].state);
+  delay(1);
+}
+
+# nh_k_lap_lich | den3 | 3 | Bộ lập lịch theo vruntime: đèn nào sáng nhiều hơn là tác vụ nặng ký hơn. ||| A vruntime scheduler: the lamp lit more often belongs to the heavier task.
+struct Task { int weight; double vruntime; int ran; } t[] = {{1024, 0, 0}, {335, 0, 0}, {3121, 0, 0}};
+void setup() { Serial.begin(115200); for (int p = 6; p <= 10; p += 2) pinMode(p, OUTPUT); }
+void loop() {
+  int best = 0; for (int i = 1; i < 3; i++) if (t[i].vruntime < t[best].vruntime) best = i;
+  digitalWrite(6 + 2 * best, HIGH); delay(20); digitalWrite(6 + 2 * best, LOW);
+  t[best].vruntime += 20.0 * 1024 / t[best].weight; t[best].ran += 20;
+  static int n; if (++n % 40 == 0) Serial.printf("ran %d %d %d ms\n", t[0].ran, t[1].ran, t[2].ran);
+}
+
+# nh_k_dong_bo | nut | 3 | Phần đọc-rồi-xoá phải nằm trong đoạn tắt ngắt, như spin_lock_irqsave. ||| Read-then-clear must run with interrupts off, like spin_lock_irqsave.
+volatile int count = 0; unsigned long last = 0;
+void isr() { if (millis() - last > 20) count = count + 1; last = millis(); }
+int take() { noInterrupts(); int n = count; count = 0; interrupts(); return n; }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), isr, FALLING); }
+void loop() { delay(700); int n = take(); digitalWrite(8, n > 0); Serial.printf("%d since last time\n", n); }
+
+# nh_k_ngat | nut | 3 | Nửa trên chỉ ghi giờ; nửa dưới chạy sau trong vòng lặp. ||| The top half only records the time; the bottom half runs later in the loop.
+volatile unsigned long stamp = 0; volatile bool pending = false; unsigned long last = 0;
+void top_half() { unsigned long now = micros(); if (now - last > 20000) { stamp = now; pending = true; } last = now; }
+void bottom_half() { digitalWrite(8, !digitalRead(8)); Serial.printf("irq at %lu us, handled %lu us later\n", stamp, micros() - stamp); }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), top_half, FALLING); }
+void loop() { if (pending) { pending = false; bottom_half(); } delay(5); }
+
+# nh_k_bo_nho | den3 | 3 | Ba khung RAM là ba đèn; tiến trình chạm bốn trang nên có trang phải ra. ||| Three RAM frames are three lamps; the process touches four pages, so one must leave.
+int frame[3] = {-1, -1, -1}, hand = 0, faults = 0;
+int touch(int page) {
+  for (int i = 0; i < 3; i++) if (frame[i] == page) return i;
+  faults++; int f = hand; hand = (hand + 1) % 3; frame[f] = page; Serial.printf("fault: page %d -> frame %d\n", page, f); return f;
+}
+void setup() { Serial.begin(115200); for (int p = 6; p <= 10; p += 2) pinMode(p, OUTPUT); }
+void loop() { for (int page : {0, 1, 2, 0, 3, 1}) { int f = touch(page); digitalWrite(6 + 2 * f, HIGH); delay(180); digitalWrite(6 + 2 * f, LOW); } }
+
+# nh_k_dma | cb | 3 | "DMA" đổ mẫu vào RAM; CPU đọc bản cũ trong cache cho tới khi invalidate. ||| "DMA" writes samples to RAM; the CPU reads its stale cache until it invalidates.
+int ram = 0, cache = 0; bool valid = false;
+void dma_sample() { ram = analogRead(A1); }
+int cpu_read() { if (!valid) { cache = ram; valid = true; } return cache; }
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() {
+  dma_sample(); int stale = cpu_read();
+  valid = false; int fresh = cpu_read();                       // dma_sync_single_for_cpu
+  digitalWrite(9, stale != fresh);
+  Serial.printf("without sync %d, with sync %d\n", stale, fresh); delay(400);
+}
+
+# nh_k_thoi_gian | led | 2 | Bộ đếm 32 bit sắp tràn; phép trừ có dấu vẫn hẹn đúng 200 ms. ||| A 32-bit counter about to wrap; signed subtraction still times 200 ms correctly.
+uint32_t offset;
+uint32_t jiffies() { return millis() + offset; }
+bool time_after(uint32_t a, uint32_t b) { return (int32_t)(b - a) < 0; }
+uint32_t next_;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); offset = 0xFFFFFFFFu - 500; next_ = jiffies() + 200; }
+void loop() { if (time_after(jiffies(), next_)) { Serial.printf("jiffies %u\n", (unsigned)jiffies()); next_ += 200; digitalWrite(8, !digitalRead(8)); } delay(1); }
+
+# nh_k_khoi_dong | den3 | 3 | Ba tầng khởi động, mỗi tầng một đèn và một dòng log có mốc giờ. ||| Three boot stages, one lamp and one timed log line each.
+void stage(int pin, const char *name, int ms) { Serial.printf("[%5.2f] %s\n", millis() / 1000.0, name); digitalWrite(pin, HIGH); delay(ms); }
+void setup() {
+  Serial.begin(115200); for (int p = 6; p <= 10; p += 2) pinMode(p, OUTPUT);
+  stage(6, "ROM: load SPL into SRAM", 200); stage(8, "SPL: external RAM ready, load U-Boot", 400); stage(10, "U-Boot: load kernel", 700);
+  Serial.printf("[%5.2f] kernel: hello\n", millis() / 1000.0);
+}
+void loop() { digitalWrite(6, !digitalRead(6)); delay(100); }
+
+# nh_k_tep | cb | 3 | Hai "tệp" chung một hàm read(): một tệp lưu sẵn, một tệp sinh ra lúc đọc như /sys. ||| Two "files" behind one read(): one stored, one made on demand like /sys.
+struct File { int (*read)(char *, int); };
+int read_note(char *b, int n) { return snprintf(b, n, "lab 3"); }
+int read_adc(char *b, int n)  { return snprintf(b, n, "%d", analogRead(A1)); }
+const File note = {read_note}, in_voltage0_raw = {read_adc};
+void cat(const File &f) { char b[16]; f.read(b, sizeof b); Serial.println(b); }
+void setup() { Serial.begin(115200); cat(note); }
+void loop() { cat(in_voltage0_raw); delay(400); }
+
+# nh_k_go_loi | led | 2 | Vết chạy nằm trong bộ đệm vòng, chỉ in khi có lỗi: kiểu ftrace và ramoops. ||| The trace lives in a ring buffer and is printed only on failure: ftrace and ramoops style.
+struct Event { unsigned long t; const char *what; int arg; } ring_[6]; int n = 0;
+void trace(const char *what, int arg) { ring_[n++ % 6] = {micros(), what, arg}; }
+void oops() { Serial.println("Oops! last events:"); for (int i = max(0, n - 6); i < n; i++) Serial.printf("  %7lu %s(%d)\n", ring_[i % 6].t, ring_[i % 6].what, ring_[i % 6].arg); }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); }
+void loop() {
+  static int i = 0; trace("read", i); digitalWrite(8, i & 1); delay(40); trace("write", i * 2);
+  if (++i == 20) { oops(); digitalWrite(8, HIGH); for (;;) delay(100); }
+}
+
+# nh_ipc | cb | 3 | Bên ghi và bên đọc qua ba ô nhớ chung: bên đọc chậm luôn có bản mới nhất, không bao giờ bản dở. ||| Writer and reader over three shared slots: the slow reader always gets the newest complete frame.
+struct Frame { int seq, value; } slot[3]; volatile int latest = -1; int reading = -1;
+void produce() { static int seq = 0; int s = 0; while (s == latest || s == reading) s++; slot[s] = {++seq, analogRead(A1)}; latest = s; }
+void setup() { Serial.begin(115200); }
+void loop() { for (int i = 0; i < 5; i++) { produce(); delay(80); } reading = latest; Serial.printf("frame %d value %d\n", slot[reading].seq, slot[reading].value); reading = -1; }
+
+# nh_d_module | led | 2 | Nạp và gỡ "module": init xin chân, exit trả lại theo thứ tự ngược. ||| Load and unload a "module": init takes the pin, exit gives it back in reverse order.
+bool loaded = false; int rate = 5;                              // module_param(rate, int, 0644)
+int hello_init() { pinMode(8, OUTPUT); Serial.printf("Hello World! rate=%d\n", rate); return 0; }
+void hello_exit() { digitalWrite(8, LOW); pinMode(8, INPUT); Serial.println("Bye Bye world!"); }
+void setup() { Serial.begin(115200); }
+void loop() {
+  if (!loaded) { loaded = hello_init() == 0; for (int i = 0; i < rate; i++) { digitalWrite(8, HIGH); delay(60); digitalWrite(8, LOW); delay(60); } }
+  else { hello_exit(); loaded = false; delay(300); }
+}
+
+# nh_d_ky_tu | led | 2 | write() và ioctl() của một /dev/led thu nhỏ, trả mã lỗi âm như trong nhân. ||| write() and ioctl() of a miniature /dev/led, returning negative errors like the kernel.
+int dev_write(const char *b, int n) { if (n < 1 || (b[0] != '0' && b[0] != '1')) return -22; digitalWrite(8, b[0] == '1'); return n; }
+int dev_ioctl(char type, int nr, int arg) { if (type != 'k') return -25; if (nr != 1 || arg < 1 || arg > 10) return -22; for (int i = 0; i < arg; i++) { digitalWrite(8, HIGH); delay(50); digitalWrite(8, LOW); delay(50); } return 0; }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); }
+void loop() {
+  Serial.printf("write 1: %d\n", dev_write("1", 1)); delay(200); Serial.printf("write x: %d\n", dev_write("x", 1));
+  dev_write("0", 1); delay(200); Serial.printf("ioctl k: %d, wrong magic: %d\n", dev_ioctl('k', 1, 3), dev_ioctl('z', 1, 3));
+}
+
+# nh_d_platform | den3 | 2 | Ghép thiết bị với driver theo chuỗi compatible; chỉ thiết bị khớp mới được probe. ||| Match devices and drivers by their compatible string; only a match gets probed.
+struct Device { const char *compatible; int pin; bool bound; } dev[] = {{"lab,led", 6, false}, {"lab,motor", 8, false}, {"lab,led", 10, false}};
+struct Driver { const char *match; void (*probe)(Device &); };
+void led_probe(Device &d) { pinMode(d.pin, OUTPUT); d.bound = true; Serial.printf("probe pin %d\n", d.pin); }
+void driver_register(const Driver &r) { for (Device &d : dev) if (!d.bound && !strcmp(d.compatible, r.match)) r.probe(d); }
+void setup() { Serial.begin(115200); driver_register({"lab,led", led_probe}); for (Device &d : dev) if (!d.bound) Serial.printf("%s: no driver\n", d.compatible); }
+void loop() { for (Device &d : dev) if (d.bound) digitalWrite(d.pin, !digitalRead(d.pin)); delay(200); }
+
+# nh_d_dt | den3 | 2 | Bo được mô tả bằng dữ liệu. Đổi status hoặc pin trong bảng, không đụng vào mã. ||| The board is described as data. Change status or pin in the table, not the code.
+struct Node { const char *label; int pin; int period; const char *status; };
+const Node tree[] = {{"heartbeat", 6, 100, "okay"}, {"spare", 8, 200, "disabled"}, {"network", 10, 300, "okay"}};
+void setup() { Serial.begin(115200); for (const Node &n : tree) { bool ok = !strcmp(n.status, "okay"); if (ok) pinMode(n.pin, OUTPUT); Serial.printf("%s@%d %s\n", n.label, n.pin, ok ? "created" : "skipped"); } }
+void loop() { for (const Node &n : tree) if (!strcmp(n.status, "okay")) digitalWrite(n.pin, millis() / n.period % 2); delay(5); }
+
+# nh_d_bus | i2c | 0.02 | Đọc thanh ghi kiểu SMBus: ghi số thanh ghi, START lặp lại, rồi đọc. Chưa có chip nên thấy NACK. ||| An SMBus-style register read: write the number, repeated START, then read. No chip, so you see NACK.
+const int SDA_ = 11, SCL_ = 4;
+void line(int pin, bool up) { pinMode(pin, up ? INPUT : OUTPUT); if (!up) digitalWrite(pin, LOW); delayMicroseconds(10); }
+void start() { line(SDA_, 1); line(SCL_, 1); line(SDA_, 0); line(SCL_, 0); }
+void stop() { line(SDA_, 0); line(SCL_, 1); line(SDA_, 1); }
+bool out(byte b) { for (int i = 7; i >= 0; i--) { line(SDA_, bitRead(b, i)); line(SCL_, 1); line(SCL_, 0); } line(SDA_, 1); line(SCL_, 1); bool ack = !digitalRead(SDA_); line(SCL_, 0); return ack; }
+void setup() {
+  Serial.begin(115200); line(SDA_, 1); line(SCL_, 1);
+  start(); bool a = out(0x48 << 1); out(0x00); start(); out(0x48 << 1 | 1); stop();
+  Serial.printf("0x48: %s\n", a ? "ACK" : "-ENXIO, check power, wiring and pull-ups");
+}
+void loop() { delay(1); }
+
+# nh_d_usb_mang | noi | 0.05 | Vòng nhận của card mạng: "DMA" đổ gói, ngắt một lần rồi hỏi vòng như NAPI. ||| A network card's receive ring: "DMA" delivers packets, one interrupt, then polling like NAPI.
+struct Packet { int len; bool ready; } ring_[4]; int in = 0, out_ = 0, dropped = 0;
+void nic_receive(int len) { if (ring_[in % 4].ready) { dropped++; return; } ring_[in++ % 4] = {len, true}; digitalWrite(8, HIGH); }   // raises the interrupt line
+int poll_(int budget) { int n = 0; while (n < budget && ring_[out_ % 4].ready) { ring_[out_++ % 4].ready = false; n++; } if (!ring_[out_ % 4].ready) digitalWrite(8, LOW); return n; }
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); pinMode(4, INPUT); }
+void loop() { static int burst = 1; for (int i = 0; i < burst; i++) nic_receive(60); delay(2); if (digitalRead(4)) Serial.printf("burst %d: handled %d, dropped %d\n", burst, poll_(64), dropped); burst = burst % 6 + 1; delay(5); }
+
+# nh_m_video | noi | 0.02 | Xung HSync của một dòng 640 × 480 kéo chậm 16 lần: 96 điểm sync, 48 back porch, 640 hiện, 16 front porch. ||| The HSync of a 640 × 480 line slowed 16 times: 96 pixels of sync, 48 back porch, 640 visible, 16 front porch.
+const float US_PER_PIXEL = 16 / 25.175;
+void setup() { Serial.begin(115200); pinMode(8, OUTPUT); digitalWrite(8, HIGH); Serial.printf("real line: %.2f us, frame rate %.2f Hz\n", 800 / 25.175, 25.175e6 / 800 / 525); }
+void loop() { digitalWrite(8, LOW); delayMicroseconds(96 * US_PER_PIXEL); digitalWrite(8, HIGH); delayMicroseconds((48 + 640 + 16) * US_PER_PIXEL); }
+
+# nh_m_codec | noi | 0.05 | Nén độ dài loạt một dòng ảnh, phát ra dây rồi giải lại: không mất gì. ||| Run-length code one image row, send it on the wire and decode it: nothing is lost.
+const char *row = "........####....########........"; char back[40];
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); int n = strlen(row), k = 0, tokens = 0;
+  for (int i = 0; i < n;) { int j = i; while (j < n && row[j] == row[i]) j++; digitalWrite(8, row[i] == '#'); delayMicroseconds(200 * (j - i)); tokens++; for (int c = i; c < j; c++) back[k++] = row[i]; i = j; }
+  back[k] = 0; digitalWrite(8, LOW); Serial.printf("%d pixels -> %d runs, lossless: %d\n", n, tokens, !strcmp(row, back));
+}
+void loop() { delay(1); }
+
+# nh_m_drm | den3 | 2 | Ba đèn là một dòng "màn hình"; đổi bộ đệm đúng lúc VBlank nên không thấy khung nửa vời. ||| Three lamps are one "screen" line; buffers swap at VBlank, so no half-drawn frame shows.
+byte buffer_[2] = {0b001, 0b001}; int front = 0; bool flip = false;
+void scanout() { for (int i = 0; i < 3; i++) { digitalWrite(6 + 2 * i, buffer_[front] >> i & 1); delay(4); } }
+void vblank() { if (flip) { front ^= 1; flip = false; } delay(4); }
+void setup() { Serial.begin(115200); for (int p = 6; p <= 10; p += 2) pinMode(p, OUTPUT); }
+void loop() { static int n = 0; if (++n % 12 == 0 && !flip) { byte b = buffer_[front] << 1 & 7; buffer_[front ^ 1] = b ? b : 1; flip = true; Serial.printf("flip to %d%d%d\n", buffer_[front ^ 1] >> 2, buffer_[front ^ 1] >> 1 & 1, buffer_[front ^ 1] & 1); } scanout(); vblank(); }
+
+# nh_m_v4l2 | cb | 3 | QBUF và DQBUF với ba bộ đệm: ứng dụng xử lý lâu nên có khung bị bỏ. ||| QBUF and DQBUF with three buffers: slow processing makes the driver drop frames.
+struct Buf { int seq, value; }; Buf buf[3]; int empty_[8], eh = 0, et = 0, full_[8], fh = 0, ft = 0, seq = 0, dropped = 0;
+void frame() { seq++; if (et == eh) { dropped++; return; } int b = empty_[et++ % 8]; buf[b] = {seq, analogRead(A1)}; full_[fh++ % 8] = b; }
+void setup() { Serial.begin(115200); for (int b = 0; b < 3; b++) empty_[eh++ % 8] = b; }
+void loop() { if (ft == fh) { frame(); delay(33); return; } int b = full_[ft++ % 8]; Serial.printf("frame %d = %d, dropped %d\n", buf[b].seq, buf[b].value, dropped); for (int i = 0; i < 6; i++) { frame(); delay(33); } empty_[eh++ % 8] = b; }
+
+# nh_m_alsa | rc | 0.2 | "DAC" bằng PWM qua lọc RC, mẫu lấy từ bộ đệm hai period. ||| A PWM "DAC" through an RC filter, fed from a two-period buffer.
+const int PERIOD = 8; byte ring_[2 * PERIOD]; int hw = 0, filled = 0; float phase = 0;
+void fill() { for (int i = 0; i < PERIOD; i++) { ring_[filled++ % (2 * PERIOD)] = 128 + 100 * sin(phase); phase += 2 * PI / 32; } }
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); fill(); fill(); }
+void loop() { if (hw == filled) Serial.println("XRUN"); analogWrite(9, ring_[hw++ % (2 * PERIOD)]); if (hw % PERIOD == 0) { Serial.printf("period elapsed at %lu ms\n", millis()); fill(); } delay(3); }
+
+# nh_m_gstreamer | cb | 3 | Pipeline ba element: nguồn ADC, bộ lọc, hai đích sau tee. ||| A three-element pipeline: ADC source, a filter, and two sinks after a tee.
+struct Element { virtual ~Element() {} virtual void chain(int buffer) = 0; };
+struct LampSink : Element { void chain(int b) override { analogWrite(9, b / 4); } };
+struct LogSink : Element { void chain(int b) override { Serial.printf("pts %lu ms: %d\n", millis(), b); } };
+struct Tee : Element { Element *a, *b; Tee(Element *x, Element *y) : a(x), b(y) {} void chain(int v) override { a->chain(v); b->chain(v); } };
+struct Average : Element { Element *next; int last = 0; Average(Element *n) : next(n) {} void chain(int v) override { next->chain((v + last) / 2); last = v; } };
+LampSink lamp; LogSink log_; Tee tee(&lamp, &log_); Average filter(&tee);
+void setup() { Serial.begin(115200); pinMode(9, OUTPUT); }
+void loop() { filter.chain(analogRead(A1)); delay(300); }
+
+# nh_y_yocto | led | 2 | Một ảnh, hai bo: đổi MACHINE thành 2, mã ứng dụng giữ nguyên. ||| One image, two boards: change MACHINE to 2, the application stays the same.
+#define MACHINE 1
+#if MACHINE == 1
+  constexpr int LED = 8;  const char *board = "lab-uno";
+#else
+  constexpr int LED = 13; const char *board = "lab-uno-builtin";
+#endif
+void setup() { Serial.begin(115200); pinMode(LED, OUTPUT); Serial.printf("DISTRO=lab MACHINE=%s\n", board); }
+void loop() { digitalWrite(LED, !digitalRead(LED)); delay(200); }
+
+# nh_y_bsp | noi | 0.5 | Bài kiểm bo đầu tiên: phát mẫu ra D8, đọc lại ở D4. Xoá một dây rồi chạy lại để thấy FAIL. ||| A first board test: drive a pattern on D8 and read it on D4. Delete a wire and rerun to see FAIL.
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); pinMode(4, INPUT_PULLUP);
+  int bad = 0;
+  for (int i = 0; i < 16; i++) { bool v = 0xB38F >> i & 1; digitalWrite(8, v); delay(2); if (digitalRead(4) != v) bad++; }
+  Serial.printf("loopback: %s (%d of 16 wrong)\n", bad ? "FAIL" : "PASS", bad);
+}
+void loop() { delay(10); }
+
+# nh_y_giao_thuc | noi | 0.05 | Mã Manchester: mỗi bit luôn có một sườn ở giữa nên bên nhận tự lấy được nhịp (Ethernet 10 Mbit/s, NFC). ||| Manchester code: every bit has an edge in the middle, so the receiver recovers the clock (10 Mbit/s Ethernet, NFC).
+const int HALF = 200;
+void setup() {
+  Serial.begin(115200); pinMode(8, OUTPUT); pinMode(4, INPUT); byte sent = 0x5A, got = 0;
+  for (int i = 7; i >= 0; i--) { bool b = bitRead(sent, i); digitalWrite(8, !b); delayMicroseconds(HALF); digitalWrite(8, b); delayMicroseconds(HALF / 2); got = got << 1 | digitalRead(4); delayMicroseconds(HALF / 2); }
+  digitalWrite(8, LOW); Serial.printf("sent %02X got %02X\n", sent, got);
+}
+void loop() { delay(1); }
+
+# nh_y_quy_trinh | cb | 3 | PoC có câu hỏi và con số đạt: "cảm biến có thay đổi hơn 2 V không?" ||| A PoC with a question and a pass mark: "does the sensor swing more than 2 V?"
+int low_ = 1023, high_ = 0;
+void setup() {
+  Serial.begin(115200); pinMode(9, OUTPUT);
+  for (int i = 0; i < 100; i++) { int x = analogRead(A1); low_ = min(low_, x); high_ = max(high_, x); delay(20); }
+  float swing = (high_ - low_) * 5.0 / 1024; bool pass = swing > 2.0;
+  digitalWrite(9, pass); Serial.printf("swing %.2f V, goal > 2.00 V: %s\n", swing, pass ? "GO" : "NO GO");
+}
+void loop() { delay(10); }
+
+# nh_y_cau_do | den3 | 4 | Câu đố ba công tắc kiểu nhúng: tìm chân nào nối đèn nào bằng mã nhị phân, 2 lần bật là đủ. ||| The switches puzzle, embedded style: identify three lines with binary codes in two steps.
+void setup() {
+  Serial.begin(115200); for (int p = 6; p <= 10; p += 2) pinMode(p, OUTPUT);
+  for (int step = 0; step < 2; step++) { for (int i = 0; i < 3; i++) digitalWrite(6 + 2 * i, (i + 1) >> step & 1); Serial.printf("step %d: %d%d%d\n", step + 1, digitalRead(10), digitalRead(8), digitalRead(6)); delay(1500); }
+  for (int p = 6; p <= 10; p += 2) digitalWrite(p, LOW);
+  Serial.println("lamp seen on in steps 1, 2 or both -> line 1, 2 or 3");
+}
+void loop() { delay(10); }

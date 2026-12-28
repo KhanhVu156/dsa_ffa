@@ -1,0 +1,390 @@
+# ml_tre | Giảm độ trễ: đo trước, sửa đúng chỗ | Cutting latency: measure first, fix the right place | tflm_repo cmsis_nn mobilenet2 mlperf_tiny | w:15
+. Mạng nơ-ron trên chip chậm chủ yếu vì phép nhân cộng. Nhưng trước khi tối ưu hãy đo: nếu 80% thời gian là chờ camera thì mô hình nhanh gấp đôi cũng gần như không ai thấy. ||| Networks on a chip are slow mostly because of multiply-adds. But measure before optimizing: if 80% of the time is spent waiting for the camera, a model twice as fast is barely noticeable.
+## Ước lượng trên giấy ||| Estimate on paper
+. Độ trễ ≈ số MAC ÷ (MAC mỗi chu kỳ × tần số). Cortex-M4 với lệnh DSP nhân được 2 cặp 16 bit mỗi lệnh; bản tham chiếu viết thường thì mất nhiều chu kỳ cho một MAC. Số MAC mỗi chu kỳ thực tế phải đo trên bo của bạn. ||| Latency ≈ MACs ÷ (MACs per cycle × clock). A Cortex-M4 with DSP instructions multiplies two 16-bit pairs per instruction; the plain reference code needs many cycles per MAC. Measure the real MACs per cycle on your own board.
+```py chay
+def latency_ms(macs, mhz, macs_per_cycle): return macs / (macs_per_cycle * mhz * 1e6) * 1e3
+models = {"wake word": 0.4e6, "gesture": 0.1e6, "person 96x96": 7.5e6, "MobileNet 224": 300e6}
+cores = {"M0+ 48 MHz, reference": (48, 0.02), "M4 80 MHz, CMSIS-NN": (80, 0.7), "M55 160 MHz, Helium": (160, 4.0)}
+print(f"{'':16}" + "".join(f"{c:>24}" for c in cores))
+for m, macs in models.items():
+    print(f"{m:16}" + "".join(f"{latency_ms(macs, *c):21.1f} ms" for c in cores.values()))
+
+total = {"capture": 120, "preprocess": 40, "model": 90, "display": 50}
+print("\nspeeding up only the model:")
+for factor in (1, 2, 4, 1000):
+    t = sum(total.values()) - total["model"] * (1 - 1 / factor)
+    print(f"  {factor:4}x faster model -> {t:5.1f} ms per frame")
+```
+```ra
+                   M0+ 48 MHz, reference     M4 80 MHz, CMSIS-NN     M55 160 MHz, Helium
+wake word                       416.7 ms                  7.1 ms                  0.6 ms
+gesture                         104.2 ms                  1.8 ms                  0.2 ms
+person 96x96                   7812.5 ms                133.9 ms                 11.7 ms
+MobileNet 224                312500.0 ms               5357.1 ms                468.8 ms
+
+speeding up only the model:
+     1x faster model -> 300.0 ms per frame
+     2x faster model -> 255.0 ms per frame
+     4x faster model -> 232.5 ms per frame
+  1000x faster model -> 210.1 ms per frame
+```
+. Các con số MAC mỗi chu kỳ ở trên là giả định để thấy cỡ độ lớn, không phải số đo của hãng. ||| The MACs-per-cycle values above are assumptions to show orders of magnitude, not vendor measurements.
+## Năm chỗ để giảm, từ rẻ tới đắt ||| Five places to cut, cheap to expensive
+- **Thiết kế sản phẩm**: chạy mô hình nhỏ thường xuyên, mô hình lớn chỉ khi cần; cho người dùng thấy phản hồi ngay. ||| **Product design**: run a small model often and a large one only when needed; give the user instant feedback.
+- **Phần cứng**: tần số cao hơn, chip có lệnh véc-tơ, bộ tăng tốc. ||| **Hardware**: a faster clock, vector instructions, an accelerator.
+- **Mô hình**: ảnh đầu vào nhỏ hơn, ít kênh hơn, tích chập tách theo chiều sâu, bỏ lớp thừa. Giảm nửa cạnh ảnh là giảm 4 lần phép tính. ||| **The model**: smaller input, fewer channels, depthwise separable convolutions, dropping layers. Halving the image side cuts the work 4 times.
+- **Lượng tử hoá** sang INT8. ||| **Quantization** to INT8.
+- **Mã**: thư viện tối ưu sẵn trước (CMSIS-NN, ESP-NN), tự viết là việc cuối. ||| **Code**: ready-made optimized libraries first (CMSIS-NN, ESP-NN); writing your own comes last.
+## Đo bằng gì ||| How to measure
+- **Đèn nhấp nháy** hoặc chân GPIO với máy hiện sóng: bật khi bắt đầu, tắt khi xong; gần như không ảnh hưởng chương trình. ||| **A blinking LED** or a GPIO pin with an oscilloscope: on at the start, off at the end; hardly disturbs the program.
+- **Bộ đếm chu kỳ** (DWT CYCCNT trên Cortex-M3 trở lên), `MicroProfiler` cho từng phép toán. ||| **The cycle counter** (DWT CYCCNT on Cortex-M3 and up), `MicroProfiler` for each operator.
+- **Bỏ thử từng phần** rồi xem nhanh lên bao nhiêu. In nhật ký trong vòng lặp có thể chậm hơn chính đoạn cần đo. ||| **Remove a part** and see how much faster it gets. Logging inside the loop may be slower than the code you measure.
+## Sửa vòng lặp trong cùng ||| Fixing the innermost loop
+. Trong tích chập, phần lớn thời gian nằm ở dòng cộng dồn trong cùng. Đưa mọi phép tính chỉ số và kiểm tra biên ra ngoài, rồi mới nghĩ tới lệnh đặc biệt. ||| In a convolution most time goes to the innermost accumulation line. Move index arithmetic and bounds checks outside first; only then think of special instructions.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+enum { H = 24, W = 24, C = 8, K = 3 };
+static int8_t in[H][W][C], ker[K][K][C];
+static int32_t a[H][W][C], b[H][W][C];
+static long checks;
+
+static void reference(void) {                              /* clear, but tests bounds for every MAC */
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) for (int c = 0; c < C; c++) {
+        int32_t acc = 0;
+        for (int ky = 0; ky < K; ky++) for (int kx = 0; kx < K; kx++) {
+            int iy = y + ky - 1, ix = x + kx - 1;
+            checks++;
+            if (iy >= 0 && iy < H && ix >= 0 && ix < W) acc += in[iy][ix][c] * ker[ky][kx][c];
+        }
+        a[y][x][c] = acc;
+    }
+}
+static void optimized(void) {                              /* valid kernel range computed once per pixel */
+    for (int y = 0; y < H; y++) {
+        int ky0 = y ? 0 : 1, ky1 = y < H - 1 ? K : K - 1;
+        for (int x = 0; x < W; x++) {
+            int kx0 = x ? 0 : 1, kx1 = x < W - 1 ? K : K - 1;
+            int32_t acc[C] = {0};
+            for (int ky = ky0; ky < ky1; ky++) for (int kx = kx0; kx < kx1; kx++) {
+                const int8_t *p = in[y + ky - 1][x + kx - 1], *k = ker[ky][kx];
+                for (int c = 0; c < C; c++) acc[c] += p[c] * k[c];     /* contiguous: easy to vectorize */
+            }
+            for (int c = 0; c < C; c++) b[y][x][c] = acc[c];
+        }
+    }
+}
+
+int main(void) {
+    for (int i = 0; i < H * W * C; i++) (&in[0][0][0])[i] = (int8_t)(i * 37 % 251 - 125);
+    for (int i = 0; i < K * K * C; i++) (&ker[0][0][0])[i] = (int8_t)(i * 53 % 201 - 100);
+    reference(); optimized();
+    int same = 1;
+    for (int i = 0; i < H * W * C; i++) same &= (&a[0][0][0])[i] == (&b[0][0][0])[i];
+    printf("same result: %s, bounds tests removed from the inner loop: %ld\n", same ? "yes" : "no", checks);
+    return 0;
+}
+```
+```ra
+same result: yes, bounds tests removed from the inner loop: 41472
+```
+! Tối ưu mà không giữ bản tham chiếu. Mỗi bản nhanh phải có kiểm thử so từng số với bản chậm mà đúng. ||| Optimizing without keeping the reference. Every fast version needs a test comparing each number with the slow, correct one.
+? Mô hình chiếm 30% thời gian mỗi khung. Mô hình nhanh vô hạn thì cả khung nhanh tối đa mấy lần? ||| The model takes 30% of each frame. With an infinitely fast model, how much faster can the frame get?
++ Khoảng 1,43 lần ||| About 1.43 times
+~ 30 lần ||| 30 times
+~ Vô hạn ||| Infinitely
+= 1 / 0,7, theo định luật Amdahl. ||| 1 / 0.7, by Amdahl's law.
+> kt_amdahl nh_simd ml_phan_cung
+
+# ml_nang_luong | Năng lượng: chạy cả năm bằng một viên pin | Energy: a year on one battery | horowitz mlperf_tiny tflm_repo | w:16
+. **Công suất** (oát) là tốc độ tiêu, **năng lượng** (jun) là lượng đã tiêu: 1 J = 1 W × 1 s. Pin chứa năng lượng, nên thứ cần tối ưu là **jun mỗi lần suy luận** và công suất lúc ngủ. ||| **Power** (watts) is the rate, **energy** (joules) the amount: 1 J = 1 W × 1 s. A battery holds energy, so optimize **joules per inference** and the sleep power.
+| Bộ phận | Cỡ công suất ||| Part | Rough power
+| Màn hình điện thoại | 400 mW ||| Phone display | 400 mW
+| Sóng di động đang gửi | 800 mW ||| Cellular radio transmitting | 800 mW
+| Bluetooth Low Energy đang gửi | 10–40 mW ||| Bluetooth Low Energy transmitting | 10–40 mW
+| Vi điều khiển Cortex-M4 loại tiết kiệm, 48 MHz | 1–10 mW ||| Low-power Cortex-M4 at 48 MHz | 1–10 mW
+| Cảm biến ảnh đen trắng 320×320, 30 khung/giây | khoảng 1 mW ||| Monochrome 320×320 sensor, 30 fps | about 1 mW
+| Micro số | 0,3 mW ||| Digital microphone | 0.3 mW
+| Gia tốc kế | 0,02 mW ||| Accelerometer | 0.02 mW
+. Nguồn: pin cúc CR2032 khoảng 2.400 J, pin AA kiềm khoảng 13.000 J. Thu hoạch từ môi trường: ánh sáng trong nhà cỡ 10 µW mỗi cm², ngoài trời cỡ 10 mW mỗi cm². ||| Sources: a CR2032 coin cell holds about 2,400 J, an alkaline AA about 13,000 J. Harvesting: indoor light gives around 10 µW per cm², outdoor light around 10 mW per cm².
+```py chay
+def days(battery_j, active_mw, active_s, period_s, sleep_uw):
+    energy = active_mw * 1e-3 * active_s + sleep_uw * 1e-6 * (period_s - active_s)   # J per period
+    return battery_j / (energy / period_s) / 86400
+
+CR2032 = 0.225 * 3.0 * 3600                               # 225 mAh at 3 V
+print(f"battery {CR2032:.0f} J")
+print(f"always on, 10 mW              {days(CR2032, 10, 1, 1, 0):7.1f} days")
+for every in (1, 10, 60, 600):
+    print(f"200 ms at 10 mW every {every:3} s   {days(CR2032, 10, 0.2, every, 5):7.1f} days")
+
+# cascade: a cheap detector wakes a costly model only when needed
+always_big = 60.0
+cascade = 0.3 + 0.6 + 60.0 * 0.01                         # microphone + small model + big model 1% of the time
+print(f"\nbig model always on {always_big:.1f} mW, cascade {cascade:.1f} mW: {always_big / cascade:.0f}x longer life")
+
+pj = {"int8 add": .03, "int8 multiply": .2, "float32 add": .9, "float32 multiply": 3.7, "32-bit read, 8 KB SRAM": 5, "32-bit read, DRAM": 640}
+print("\nenergy per operation (45 nm, Horowitz 2014)")
+for k, v in pj.items(): print(f"  {k:24}{v:8.2f} pJ")
+```
+```ra
+battery 2430 J
+always on, 10 mW                  2.8 days
+200 ms at 10 mW every   1 s      14.0 days
+200 ms at 10 mW every  10 s     137.3 days
+200 ms at 10 mW every  60 s     734.0 days
+200 ms at 10 mW every 600 s    3375.7 days
+
+big model always on 60.0 mW, cascade 1.5 mW: 40x longer life
+
+energy per operation (45 nm, Horowitz 2014)
+  int8 add                    0.03 pJ
+  int8 multiply               0.20 pJ
+  float32 add                 0.90 pJ
+  float32 multiply            3.70 pJ
+  32-bit read, 8 KB SRAM      5.00 pJ
+  32-bit read, DRAM         640.00 pJ
+```
+. Bảng cuối cho thấy hai điều: số thực tốn hơn INT8 gần 20 lần cho một phép nhân, và **đọc bộ nhớ ngoài tốn hơn tính toán hàng trăm lần**. Vì vậy mô hình vừa trong bộ nhớ trên chip là cách tiết kiệm lớn nhất. ||| The last table shows two things: a floating-point multiply costs almost 20 times an INT8 one, and **reading external memory costs hundreds of times more than computing**. A model that fits in on-chip memory is the biggest saving.
+## Hai cách kéo dài tuổi pin ||| Two ways to extend battery life
+- **Ngủ xen kẽ** (duty cycling): tính thật nhanh rồi ngủ sâu; để ngoại vi và DMA thu dữ liệu trong lúc lõi ngủ. ||| **Duty cycling**: compute fast, then sleep deeply; let peripherals and DMA collect data while the core sleeps.
+- **Bậc thang** (cascade): phát hiện có âm thanh → nhận từ khoá → mới bật bộ xử lý lớn. Mỗi tầng loại bớt trường hợp, tầng sau đắt hơn nhưng ít khi chạy. Tầng đầu phải ít bỏ sót. ||| **Cascading**: sound present → wake word → only then the big processor. Each stage filters cases; later ones cost more but rarely run. The first stage must rarely miss.
+. Đo thật bằng đồng hồ đo dòng tích phân theo thời gian, trên bo sản phẩm. Bo phát triển có đèn nguồn, chip USB và ổn áp ăn dòng nhiều hơn cả vi điều khiển lúc ngủ. ||| Measure with a meter that integrates current over time, on the product board. Development boards have power LEDs, USB chips and regulators drawing more than the sleeping microcontroller.
+! So hai chip bằng mW. Chip 20 mW xong trong 10 ms tốn 0,2 mJ; chip 5 mW cần 100 ms tốn 0,5 mJ. ||| Comparing chips by mW. A 20 mW chip that finishes in 10 ms uses 0.2 mJ; a 5 mW chip needing 100 ms uses 0.5 mJ.
+? Tác vụ chạy 200 ms mỗi 10 phút, dòng ngủ quyết định tuổi pin. Nên tối ưu gì trước? ||| A task runs 200 ms every 10 minutes and sleep current dominates. What should you optimize first?
++ Dòng lúc ngủ ||| The sleep current
+~ Mô hình nhanh gấp đôi ||| A model twice as fast
+~ Đổi sang GPU ||| Switching to a GPU
+= Phần chạy chỉ chiếm 0,03% thời gian. ||| Active time is only 0.03%.
+> nh_nguon ml_tre
+
+# ml_kich_thuoc | Giảm kích thước mô hình và chương trình | Shrinking the model and the binary | litert_micro litert_lib tflm_repo gcc_opt | w:17
+. Flash chứa mã, hằng số và trọng số; RAM chứa vùng nhớ tenxơ, ngăn xếp và biến. Hết flash thì không nạp được; hết RAM thì thường chết lúc chạy. ||| Flash holds code, constants and weights; RAM holds the tensor arena, stack and variables. Out of flash means the program will not load; out of RAM usually means a crash at run time.
+## Đếm từng phần ||| Count each part
+- **Trọng số**: INT8 thì mỗi tham số 1 byte, tích chập thêm độ lệch và thang mỗi kênh. ||| **Weights**: 1 byte per parameter in INT8, plus bias and scale per channel for convolutions.
+- **Bộ chạy**: lõi khoảng 16 KB trên Cortex-M3, thêm mỗi phép toán vài KB. ||| **Runtime**: a core of about 16 KB on Cortex-M3, plus a few KB per operator.
+- **Vùng nhớ tenxơ**: xấp xỉ tổng lớn nhất của các tenxơ cùng sống. Với mạng tích chập đó thường là đầu vào cộng đầu ra của một lớp đầu. ||| **Arena**: roughly the largest sum of tensors alive at once. In convolutional networks that is usually the input plus output of an early layer.
+```py chay
+# Peak RAM and flash of a small convolutional network, int8
+layers = [("input", 96, 1, 0), ("conv 3x3 s2", 48, 8, 3 * 3 * 1 * 8 + 8 * 4),
+          ("depthwise s1", 48, 8, 3 * 3 * 8 + 8 * 4), ("pointwise", 48, 16, 8 * 16 + 16 * 4),
+          ("depthwise s2", 24, 16, 3 * 3 * 16 + 16 * 4), ("pointwise", 24, 32, 16 * 32 + 32 * 4),
+          ("avg pool", 1, 32, 0), ("dense", 1, 2, 32 * 2 + 2 * 4)]
+flash = peak = 0
+prev = 0
+for name, side, ch, weights in layers:
+    size = side * side * ch
+    live = prev + size
+    if live > peak: peak, where = live, name
+    flash += weights
+    print(f"{name:14} {side:3}x{side:<3}x{ch:<3} tensor {size:6} B  weights {weights:4} B  live {live:6} B")
+    prev = size
+print(f"weights {flash} B, arena at least {peak} B, reached at '{where}'")
+```
+```ra
+input           96x96 x1   tensor   9216 B  weights    0 B  live   9216 B
+conv 3x3 s2     48x48 x8   tensor  18432 B  weights  104 B  live  27648 B
+depthwise s1    48x48 x8   tensor  18432 B  weights  104 B  live  36864 B
+pointwise       48x48 x16  tensor  36864 B  weights  192 B  live  55296 B
+depthwise s2    24x24 x16  tensor   9216 B  weights  208 B  live  46080 B
+pointwise       24x24 x32  tensor  18432 B  weights  640 B  live  27648 B
+avg pool         1x1  x32  tensor     32 B  weights    0 B  live  18464 B
+dense            1x1  x2   tensor      2 B  weights   72 B  live     34 B
+weights 1320 B, arena at least 55296 B, reached at 'pointwise'
+```
+. Mạng này chỉ hơn 1 KB trọng số mà cần hơn 50 KB RAM. Với ảnh, **RAM thường chật trước flash**. ||| This network has just over 1 KB of weights yet needs over 50 KB of RAM. For images, **RAM usually runs out before flash**.
+## Cắt phần mã ||| Trimming the code
+- Chỉ đăng ký phép toán cần dùng bằng `MicroMutableOpResolver<N>`. ||| Register only the operators you need with `MicroMutableOpResolver<N>`.
+- Biên dịch bằng `-Os`, `-ffunction-sections -fdata-sections` rồi liên kết với `--gc-sections`; tắt ngoại lệ và RTTI của C++. ||| Compile with `-Os`, `-ffunction-sections -fdata-sections`, link with `--gc-sections`; disable C++ exceptions and RTTI.
+- Xem cái gì lớn: `size`, `nm --size-sort`, tệp `.map`, `objdump -d`. Một lời gọi `printf` số thực có thể kéo theo hơn 10 KB. ||| Find what is big: `size`, `nm --size-sort`, the `.map` file, `objdump -d`. One floating-point `printf` can pull in more than 10 KB.
+- Bỏ nhật ký trong bản bán ra; xem lại các mảng cố định trong thư viện. ||| Remove logging in production; review fixed-size arrays in libraries.
+| Bài toán | Cỡ mô hình | Độ chính xác tham khảo ||| Task | Model size | Rough accuracy
+| Từ khoá 2 từ | 18 KB, 0,4 triệu phép tính | khoảng 85% ||| 2-word wake word | 18 KB, 0.4 million operations | about 85%
+| Rung động ổ bi | dưới 10 KB | trên 95% ||| Bearing vibration | under 10 KB | above 95%
+| Có người hay không | 250 KB | khoảng 90% ||| Person present | 250 KB | about 90%
+. Số trong bảng lấy từ sách TinyML (2019), chỉ để ước lượng ban đầu; mô hình mới thường tốt hơn. ||| The table's figures come from the 2019 TinyML book, only for a first estimate; newer models are usually better.
+. Còn dưới 20 KB flash hay 4 KB RAM? Khi đó viết tay lớp dày trong C, sinh mã từ mô hình, hoặc dùng cây quyết định thay mạng nơ-ron. ||| Under 20 KB of flash or 4 KB of RAM? Hand-write the dense layers in C, generate code from the model, or use a decision tree instead of a network.
+! Đặt vùng nhớ tenxơ làm biến cục bộ trong hàm: tràn ngăn xếp ngay. Để nó `static` và căn 16 byte. ||| Declaring the arena as a local variable: instant stack overflow. Make it `static` and 16-byte aligned.
+? Mô hình ảnh vừa flash nhưng thiếu RAM. Cách nào giúp nhiều nhất? ||| An image model fits flash but not RAM. What helps most?
++ Giảm kích thước ảnh vào hoặc giảm nhanh ở các lớp đầu ||| Shrink the input or downsample early
+~ Bỏ bớt nơ-ron ở lớp cuối ||| Remove neurons from the last layer
+~ Đổi tên biến ngắn hơn ||| Use shorter variable names
+= Đỉnh RAM nằm ở các lớp đầu, nơi ảnh còn lớn. ||| The RAM peak is in the early layers, where the image is still large.
+> nh_arm_bo_nho ml_bo_chay ml_nen
+
+# ml_nen | Tỉa mạng, thưa hoá và phân rã hạng thấp | Pruning, sparsity and low-rank factorization | deepcomp d2l mcunet | c:4.1 c:4.1.1 c:4.2 c:4.2.1 c:4.2.2 c:4.3
+. Mạng lớn có nhiều trọng số gần 0. **Tỉa** (pruning) bỏ chúng; **độ thưa** là tỉ lệ số 0. ||| Large networks have many weights near 0. **Pruning** removes them; **sparsity** is the share of zeros.
+- **Ba bước**: huấn luyện đủ → bỏ trọng số nhỏ → huấn luyện lại phần còn lại. Lặp vài vòng, mỗi vòng bỏ thêm một ít. ||| **Three steps**: train fully → drop small weights → retrain the rest. Repeat for a few rounds, dropping a little more each time.
+- **Từng trọng số** (không cấu trúc): thưa nhất, nhưng phải lưu chỉ số và cần mã riêng mới nhanh. **Theo kênh, bộ lọc** (có cấu trúc): ít thưa hơn mà nhanh thật trên mọi chip, vì mảng nhỏ đi. ||| **Individual weights** (unstructured): the sparsest, but indexes must be stored and special code is needed for speed. **Whole channels or filters** (structured): less sparse but truly faster on any chip, because the arrays shrink.
+- **Chọn bỏ cái nào**: theo độ lớn; theo ảnh hưởng tới mất mát (khai triển Taylor bậc một, bậc hai); theo hệ số batch norm của kênh. ||| **What to drop**: by magnitude; by effect on the loss (first- or second-order Taylor expansion); by the channel's batch-norm factor.
+```py chay
+import random
+random.seed(4)
+true = [2.0, -1.5, 0, 0, 0.8, 0, 0, 0, 0, 0]
+def make(n):
+    d = []
+    for _ in range(n):
+        x = [random.gauss(0, 1) for _ in true]
+        d.append((x, sum(a * b for a, b in zip(true, x)) + random.gauss(0, 1.2)))
+    return d
+train, test = make(18), make(1000)                       # few training samples: overfitting is easy
+
+def fit(l1=0.0, l2=0.0, mask=None, steps=1500, rate=.03):
+    w = [0.0] * 10
+    for _ in range(steps):
+        g = [0.0] * 10
+        for x, y in train:
+            e = 2 * (sum(a * b for a, b in zip(w, x)) - y) / len(train)
+            for j in range(10): g[j] += e * x[j]
+        for j in range(10):
+            w[j] -= rate * (g[j] + 2 * l2 * w[j])
+            t = rate * l1                                 # soft threshold: exact zeros appear
+            w[j] = 0.0 if abs(w[j]) <= t else w[j] - t * (1 if w[j] > 0 else -1)
+            if mask and not mask[j]: w[j] = 0.0
+    return w
+mse = lambda w: sum((sum(a * b for a, b in zip(w, x)) - y) ** 2 for x, y in test) / len(test)
+def show(name, w): print(f"{name:24} zeros {sum(v == 0 for v in w)}/10  test error {mse(w):.3f}  {[round(v, 2) for v in w]}")
+
+plain = fit()
+show("no penalty", plain)
+show("L2 (small weights)", fit(l2=.1))
+show("L1 (sparse weights)", fit(l1=.4))
+keep = sorted(range(10), key=lambda j: -abs(plain[j]))[:3]
+show("prune to 3, then retrain", fit(mask=[j in keep for j in range(10)]))
+```
+```ra
+no penalty               zeros 0/10  test error 4.172  [2.85, -1.56, 0.61, -0.36, 0.68, -0.25, -0.71, 0.31, 0.41, -0.78]
+L2 (small weights)       zeros 0/10  test error 2.610  [2.17, -1.18, 0.54, -0.34, 0.62, -0.23, -0.54, 0.35, 0.41, -0.34]
+L1 (sparse weights)      zeros 3/10  test error 1.824  [2.33, -1.11, 0.17, -0.27, 0.57, 0.0, -0.19, 0.09, 0.0, 0.0]
+prune to 3, then retrain zeros 7/10  test error 3.015  [3.0, -1.28, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.0]
+```
+. **Điều chuẩn L2** kéo mọi trọng số nhỏ lại, hiếm khi về đúng 0. **L1** đẩy nhiều trọng số về đúng 0. **Theo nhóm** (group lasso) phạt cả nhóm nên bỏ được nguyên kênh. Điều chuẩn cũng giúp khi dữ liệu trên thiết bị ít. ||| **L2 regularization** shrinks every weight but rarely to exactly 0. **L1** pushes many to exactly 0. **Group lasso** penalizes groups, removing whole channels. Regularization also helps when on-device data is scarce.
+## Phân rã hạng thấp ||| Low-rank factorization
+. Ma trận m×n tốn m·n số. Nếu nó gần bằng tích của m×r và r×n với r nhỏ, chỉ cần r(m+n) số. Phân rã giá trị suy biến (SVD) cho cách xấp xỉ tốt nhất. Lớp dày 512×512 với r = 32: 262.144 còn 32.768 số, giảm 8 lần; rồi tinh chỉnh lại cho đúng. ||| An m×n matrix costs m·n numbers. If it is close to a product of m×r and r×n with small r, only r(m+n) are needed. The singular value decomposition (SVD) gives the best approximation. A 512×512 dense layer at r = 32: 262,144 down to 32,768 numbers, 8 times fewer; then fine-tune.
+! Khoe "tỉa 90%" mà tệp không nhỏ đi và chạy không nhanh hơn: số 0 vẫn được lưu và vẫn được nhân. Đo tệp và thời gian thật. ||| Boasting "90% pruned" while the file and speed stay the same: the zeros are still stored and still multiplied. Measure the real file and time.
+? Chip không có mã tính ma trận thưa. Nên tỉa kiểu nào? ||| Your chip has no sparse kernels. Which pruning helps?
++ Bỏ nguyên kênh hoặc bộ lọc ||| Removing whole channels or filters
+~ Bỏ từng trọng số nhỏ nhất ||| Removing the smallest individual weights
+~ Bỏ ngẫu nhiên ||| Removing at random
+= Mảng nhỏ lại thì hàm thường cũng nhanh hơn. ||| Smaller arrays make ordinary kernels faster.
+> ml_chung_cat ml_kich_thuoc
+
+# ml_chung_cat | Chưng cất, tinh chỉnh và tìm kiến trúc tự động | Distillation, fine-tuning and architecture search | distill hwnas mcunet torch_doc | c:4.1.2 c:4.1.3 c:4.1.4
+## Thầy dạy trò ||| Teacher and student
+. **Chưng cất tri thức**: mô hình lớn (thầy) không chỉ nói "đây là mèo" mà cho cả xác suất: mèo 90%, cáo 8%, xe 0,01%. Những con số nhỏ đó cho biết lớp nào giống lớp nào, và mô hình nhỏ (trò) học được nhiều hơn từ chúng. **Nhiệt độ** T làm mềm phân bố: softmax(z/T). ||| **Knowledge distillation**: the large model (teacher) says not just "cat" but probabilities: cat 90%, fox 8%, car 0.01%. Those small numbers reveal which classes resemble each other, and the small model (student) learns more from them. **Temperature** T softens the distribution: softmax(z/T).
+. Mất mát của trò = α·entropy chéo với nhãn thật + (1 − α)·T²·khoảng cách tới phân bố mềm của thầy. Nhân T² để gradient của phần mềm không teo lại khi T lớn. ||| Student loss = α·cross-entropy with true labels + (1 − α)·T²·distance to the teacher's soft distribution. The T² keeps the soft part's gradient from vanishing at large T.
+```py chay
+import math
+def softmax(z, T=1.0):
+    m = max(z); e = [math.exp((v - m) / T) for v in z]
+    return [v / sum(e) for v in e]
+names = ["cat", "fox", "dog", "car"]
+teacher, student = [9.0, 6.5, 5.0, -3.0], [2.0, 1.8, 0.2, 1.0]
+for T in (1, 3, 10): print(f"T={T:2}", {n: round(p, 3) for n, p in zip(names, softmax(teacher, T))})
+
+def losses(z, T=3.0, alpha=0.3, label=0):
+    hard = -math.log(softmax(z)[label])
+    p, q = softmax(teacher, T), softmax(z, T)
+    soft = T * T * sum(a * math.log(a / b) for a, b in zip(p, q))
+    return hard, soft, alpha * hard + (1 - alpha) * soft
+
+z = student[:]
+print("start hard %.3f soft %.3f total %.3f" % losses(z))
+for _ in range(300):                                       # descend on the student's logits
+    base = losses(z)[2]
+    g = [(losses([v + (1e-5 if i == j else 0) for i, v in enumerate(z)])[2] - base) / 1e-5 for j in range(4)]
+    z = [v - 0.3 * d for v, d in zip(z, g)]
+print("end   hard %.3f soft %.3f total %.3f" % losses(z))
+print("student now", {n: round(p, 3) for n, p in zip(names, softmax(z, 3))})
+```
+```ra
+T= 1 {'cat': 0.909, 'fox': 0.075, 'dog': 0.017, 'car': 0.0}
+T= 3 {'cat': 0.583, 'fox': 0.253, 'dog': 0.154, 'car': 0.011}
+T=10 {'cat': 0.364, 'fox': 0.283, 'dog': 0.244, 'car': 0.11}
+start hard 0.855 soft 2.495 total 2.003
+end   hard 0.081 soft 0.018 total 0.037
+student now {'cat': 0.591, 'fox': 0.242, 'dog': 0.149, 'car': 0.018}
+```
+## Học chuyển giao và tinh chỉnh ||| Transfer learning and fine-tuning
+- Các lớp đầu học nét chung (cạnh, vân); các lớp cuối học thứ riêng của bài toán. Lấy mô hình học sẵn, **đóng băng** lớp đầu, học lại lớp cuối bằng ít dữ liệu. ||| Early layers learn general features (edges, textures); late layers learn the task. Take a pretrained model, **freeze** early layers, retrain the last ones on little data.
+- Dữ liệu càng ít và càng giống bài toán gốc thì càng đóng băng nhiều. Mở thêm lớp thì giảm tốc độ học. ||| The less data and the closer to the original task, the more you freeze. When unfreezing more, lower the learning rate.
+- **Dùng chung đặc trưng**: một thân mạng, nhiều đầu ra cho nhiều việc; đỡ tốn bộ nhớ hơn nhiều mạng riêng. ||| **Feature sharing**: one backbone with several heads for several tasks; less memory than separate networks.
+- Đóng băng cũng cứu RAM khi học trên thiết bị: lớp đóng băng không cần giữ kết quả trung gian cho lượt ngược. ||| Freezing also saves RAM in on-device learning: frozen layers need no stored intermediates for the backward pass.
+## Để máy tìm kiến trúc ||| Letting the machine search
+. **Tìm kiến trúc mạng** (NAS) gồm ba phần: **không gian tìm** (theo lớp, theo khối lặp lại, hay phân tầng), **cách tìm** (học tăng cường, tiến hoá, hoặc gradient trên một siêu mạng) và **cách chấm**. **HW-NAS** đưa thêm độ trễ, RAM, năng lượng của đúng con chip vào điểm số; có loại còn tìm luôn cấu hình phần cứng (theo tham số hoặc theo mẫu thiết kế sẵn). ||| **Neural architecture search** (NAS) has three parts: a **search space** (per layer, repeated cells, or hierarchical), a **search strategy** (reinforcement learning, evolution, or gradients on a supernet) and an **evaluation**. **HW-NAS** adds the latency, RAM and energy of the actual chip to the score; some also search the hardware configuration (parameters or design templates).
+| Đích | Ràng buộc chính ||| Target | Main constraint
+| Máy chủ | Thông lượng ||| Server | Throughput
+| Điện thoại | Độ trễ, nhiều loại bộ xử lý trên một chip ||| Phone | Latency, several processor types on one chip
+| Vi điều khiển | Đỉnh RAM và flash (MCUNet) ||| Microcontroller | Peak RAM and flash (MCUNet)
+! Dùng số phép tính thay cho độ trễ thật. Hai mạng cùng số MAC có thể nhanh chậm gấp đôi nhau trên cùng con chip. ||| Using operation counts in place of real latency. Two networks with equal MACs can differ twofold in speed on the same chip.
+? Vì sao nhãn mềm của thầy dạy được nhiều hơn nhãn cứng? ||| Why do the teacher's soft labels teach more than hard labels?
++ Chúng cho biết các lớp giống nhau tới mức nào ||| They tell how similar the classes are
+~ Chúng luôn đúng 100% ||| They are always 100% right
+~ Chúng ngắn hơn ||| They are shorter
+= "Mèo 90%, cáo 8%" chứa nhiều thông tin hơn "mèo". ||| "Cat 90%, fox 8%" carries more information than "cat".
+> ml_nen ml_attention
+
+# ml_phan_cung | Phần cứng cho TinyML: bộ nhớ, lệnh và điều phối | Hardware for TinyML: memory, instructions and scheduling | cmsis_nn mcunet horowitz ondevice256 | c:5 c:5.1 c:5.2 c:5.3 c:5.5
+. Tốc độ thật không chỉ do bộ nhân. Dữ liệu phải tới nơi kịp lúc, và mỗi lần đi xa là tốn thời gian lẫn năng lượng. ||| Real speed is not only about multipliers. Data must arrive on time, and each long trip costs time and energy.
+## Trên một con chip ||| On one chip
+- **Quản lý bộ nhớ**: biết trước thứ tự các lớp nên có thể xếp chỗ cho mọi tenxơ lúc biên dịch, dùng lại vùng đã rảnh, tính tại chỗ (đầu ra đè lên đầu vào), hoặc chạy **từng mảnh ảnh** qua vài lớp đầu để hạ đỉnh RAM. ||| **Memory planning**: the layer order is known, so every tensor can be placed at compile time, reusing freed space, computing in place (output over input), or running **patch by patch** through the first layers to lower peak RAM.
+- **Phép tính nền**: nhân ma trận, tích chập, gộp. Tối ưu vài hàm này là tối ưu gần hết mạng. ||| **Primitives**: matrix multiply, convolution, pooling. Optimizing these few covers nearly the whole network.
+- **Lệnh mức thấp**: SIMD trên Cortex-M4 (`SMLAD`), Helium trên M55, lệnh riêng thêm vào lõi RISC-V. ||| **Low-level instructions**: SIMD on Cortex-M4 (`SMLAD`), Helium on M55, custom RISC-V instructions.
+- **Bộ tăng tốc** (NPU, DSP, FPGA, ASIC): một lưới bộ nhân làm hàng chục MAC mỗi chu kỳ. Phép nào nó không hỗ trợ sẽ quay về lõi chính, và chỗ chuyển qua lại có thể ăn hết phần được lợi. ||| **Accelerators** (NPU, DSP, FPGA, ASIC): a grid of multipliers doing dozens of MACs per cycle. Unsupported operators fall back to the core, and the hand-offs can eat the gain.
+- **Bộ nhớ đệm**: duyệt mảng theo thứ tự nằm trong bộ nhớ, chia khối vừa bộ nhớ đệm. ||| **Cache**: walk arrays in memory order, and block the loops to fit the cache.
+```py chay
+# Patch-based inference: trade a little recomputation for much less RAM
+def plan(side, ch_in, ch_out, patches):
+    if patches == 1:
+        return side * side * ch_in + (side // 2) ** 2 * ch_out, side * side
+    p = side // patches + 2                                  # each patch needs a 1-pixel border on every side
+    out = (side // 2) ** 2 * ch_out                          # the small result is still kept whole
+    return p * p * ch_in + out, (p * p) * patches * patches
+base = None
+for n in (1, 2, 4, 8):
+    ram, work = plan(128, 16, 16, n)
+    base = base or work
+    print(f"{n}x{n} patches: RAM {ram / 1024:6.1f} KB, pixels computed {work / base:.2f}x")
+```
+```ra
+1x1 patches: RAM  320.0 KB, pixels computed 1.00x
+2x2 patches: RAM  132.1 KB, pixels computed 1.06x
+4x4 patches: RAM   82.1 KB, pixels computed 1.13x
+8x8 patches: RAM   69.1 KB, pixels computed 1.27x
+```
+## Nhiều thiết bị với nhau ||| Many devices together
+- **Lịch cho CPU và GPU**: đặt việc gần dữ liệu, gộp nhiều việc nhỏ, tránh chép qua lại. ||| **Scheduling CPUs and GPUs**: place work near its data, batch small jobs, avoid copying back and forth.
+- **Kết nối**: băng thông giữa hai thẻ cùng bo cao hơn nhiều so với qua mạng, nên xếp việc phải biết **sơ đồ nối dây**. ||| **Interconnect**: bandwidth between cards on one board far exceeds the network, so scheduling must know the **topology**.
+- **Truyền không dây nhiều anten** (MIMO): nhiều thiết bị gửi cùng lúc; các sóng cộng nhau trong không khí, có thể dùng luôn phép cộng đó để gộp gradient (tính toán qua không trung). ||| **Multi-antenna radio** (MIMO): many devices send at once; waves add up in the air, and that sum can itself aggregate gradients (over-the-air computation).
+## Chia việc để đỡ tốn điện ||| Splitting work to save energy
+. Bài toán: có nhiều thiết bị, mỗi cái có tốc độ, công suất và bộ nhớ khác nhau; chia các lớp của mô hình cho chúng sao cho tổng năng lượng (tính toán cộng truyền) nhỏ nhất mà vẫn kịp hạn và vừa bộ nhớ. Bài nhỏ thì thử hết; bài lớn và thay đổi liên tục thì dùng học tăng cường để chọn cách chia. ||| The problem: devices differ in speed, power and memory; assign the model's layers so that total energy (computing plus sending) is lowest while meeting the deadline and memory limits. Small cases can be enumerated; large, changing ones use reinforcement learning to choose the split.
+```py chay
+from itertools import product
+work, out_kb, mem_kb = [4, 9, 9, 3], [64, 32, 8, 1], [30, 90, 120, 40]      # million MACs, output, weights
+dev = {"sensor": dict(speed=20, mw=8, mem=100), "gateway": dict(speed=200, mw=900, mem=400)}
+LINK_MS, LINK_MJ = 0.8, 0.12                                                   # per KB sent
+def cost(place):
+    ms = mj = 0; used = dict.fromkeys(dev, 0)
+    for i, d in enumerate(place):
+        t = work[i] / dev[d]["speed"] * 1000
+        ms += t; mj += t * dev[d]["mw"] / 1000; used[d] += mem_kb[i]
+        if i + 1 < len(place) and place[i + 1] != d: ms += out_kb[i] * LINK_MS; mj += out_kb[i] * LINK_MJ
+    return (ms, mj) if all(used[d] <= dev[d]["mem"] for d in dev) else None
+for deadline in (200, 400, 900):
+    ok = [(c[1], c[0], p) for p in product(dev, repeat=4) if p[0] == "sensor" and (c := cost(p)) and c[0] <= deadline]
+    print(f"deadline {deadline} ms:", f"{min(ok)[0]:.1f} mJ in {min(ok)[1]:.0f} ms, {' > '.join(min(ok)[2])}" if ok else "impossible")
+```
+```ra
+deadline 200 ms: impossible
+deadline 400 ms: 103.8 mJ in 356 ms, sensor > gateway > gateway > gateway
+deadline 900 ms: 92.4 mJ in 498 ms, sensor > gateway > gateway > sensor
+```
+! Mua chip theo số TOPS quảng cáo. TOPS là mức đỉnh lý thuyết; mô hình của bạn có thể chỉ dùng được vài phần trăm vì chờ bộ nhớ. ||| Choosing a chip by advertised TOPS. TOPS is a theoretical peak; your model may use only a few percent while waiting for memory.
+? Bộ tăng tốc hỗ trợ 95% phép tính nhưng cả mô hình chỉ nhanh 3 lần. Nguyên nhân hay gặp? ||| An accelerator supports 95% of the operations yet the model is only 3 times faster. The usual reason?
++ Phần còn lại và việc chép dữ liệu qua lại chiếm gần hết thời gian ||| The remaining part and data hand-offs dominate
+~ Trình biên dịch bị lỗi ||| The compiler is broken
+~ Vì INT8 chậm hơn số thực ||| Because INT8 is slower than floating point
+= Lại là định luật Amdahl, cộng chi phí chuyển dữ liệu. ||| Amdahl's law again, plus the transfer cost.
+> cache nh_simd ml_phan_tan

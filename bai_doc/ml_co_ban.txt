@@ -1,0 +1,443 @@
+# ml_la_gi | TinyML là gì, vì sao chạy AI ngay trên chip | What TinyML is and why AI runs on the chip itself | litert_micro mlperf_tiny edge_ai_found ondevice256 | w:1 w:2 c:1.1 c:1.2 c:1.3 c:1.4 c:1.5 c:1.6 c:2.1
+. **TinyML** là chạy mô hình học máy trên vi điều khiển: vài chục tới vài trăm KB RAM, vài trăm KB tới vài MB flash, công suất cỡ mili oát. Tai nghe nhận ra "Hey…", đồng hồ đếm bước chân, cảm biến rung báo ổ bi sắp hỏng đều là TinyML. ||| **TinyML** runs machine learning models on microcontrollers: tens to hundreds of KB of RAM, hundreds of KB to a few MB of flash, around a milliwatt of power. Earbuds hearing "Hey…", watches counting steps, vibration sensors warning of a failing bearing: all TinyML.
+## Gửi lên mây hay xử lý tại chỗ ||| Send to the cloud or process on the spot
+| Tiêu chí | Trên mây | Trên thiết bị ||| Criterion | In the cloud | On the device
+| Độ trễ | Phụ thuộc mạng, có khi hàng trăm ms | Ổn định, không cần mạng ||| Latency | Depends on the network, sometimes hundreds of ms | Steady, no network needed
+| Riêng tư | Dữ liệu thô rời khỏi người dùng | Âm thanh, hình ảnh không cần rời thiết bị ||| Privacy | Raw data leaves the user | Audio and images need not leave the device
+| Năng lượng | Sóng vô tuyến tốn điện nhất | Tính tại chỗ thường rẻ hơn gửi đi ||| Energy | The radio is the most power-hungry part | Computing locally is usually cheaper than sending
+| Mô hình | Lớn tuỳ ý | Phải vừa RAM và flash ||| Model | As large as you like | Must fit RAM and flash
+| Cá nhân hoá | Khó, dùng chung cho mọi người | Có thể tinh chỉnh theo từng người ||| Personalization | Hard, one model for everyone | Can be tuned to one person
+. Cần phân biệt hai việc. **Suy luận** (inference) là dùng mô hình đã học xong; **huấn luyện** (training) là học ra mô hình. Hầu hết sản phẩm TinyML chỉ suy luận trên chip. LiteRT for Microcontrollers không hỗ trợ huấn luyện trên thiết bị; việc đó đang là hướng nghiên cứu và đã có công trình huấn luyện được trong 256 KB RAM. ||| Keep two jobs apart. **Inference** uses a finished model; **training** produces one. Most TinyML products only run inference on the chip. LiteRT for Microcontrollers does not support on-device training; that is an active research topic, with published work training within 256 KB of RAM.
+## Bốn mục tiêu và bốn giới hạn ||| Four goals and four limits
+- Mục tiêu: tiết kiệm tài nguyên, giữ độ chính xác, hợp với từng người dùng, chạy trọn vẹn từ cảm biến tới hành động. ||| Goals: save resources, keep accuracy, suit each user, work end to end from sensor to action.
+- Giới hạn: phép tính chậm, bộ nhớ ít, băng thông vào ra hẹp, thiết bị nóng khi chạy hết sức lâu. ||| Limits: slow arithmetic, little memory, narrow I/O bandwidth, heat when running flat out for long.
+- Khi huấn luyện trên thiết bị còn thêm: dữ liệu của một người vừa ít vừa lệch nên dễ **học vẹt**, và phải giữ lại kết quả trung gian của mọi lớp nên tốn RAM hơn suy luận rất nhiều. ||| Training on the device adds more: one person's data is scarce and skewed, so the model easily **overfits**, and every layer's intermediate results must be kept, which costs far more RAM than inference.
+## Đo cái gì ||| What to measure
+. Một hệ thống TinyML tốt phải nhìn đủ năm số: độ chính xác, độ trễ mỗi lần suy luận, năng lượng mỗi lần suy luận, đỉnh RAM, dung lượng flash. Bộ đo chuẩn **MLPerf Tiny** bản 1.3 gồm nhận từ khoá, nhận ra có người, phân loại ảnh, phát hiện bất thường và nhận từ khoá trên luồng âm thanh liên tục. ||| A good TinyML system watches five numbers: accuracy, latency per inference, energy per inference, peak RAM, flash size. The standard benchmark **MLPerf Tiny** v1.3 covers keyword spotting, visual wake words, image classification, anomaly detection and streaming wake word.
+## Dùng ở đâu ||| Where it is used
+- Y tế: theo dõi nhịp tim, phát hiện ngã, sàng lọc ảnh ngay tại phòng khám. Đây là hỗ trợ, kết luận vẫn là của bác sĩ, và thiết bị phải qua kiểm định. ||| Medicine: heart monitoring, fall detection, image screening in the clinic. It assists; the diagnosis stays with the doctor, and the device needs certification.
+- Theo dõi chuyển động: đếm động tác tập, nhận cử chỉ, chỉnh tư thế chạy. ||| Motion tracking: counting exercises, gestures, running form.
+- Công nghiệp: nghe tiếng máy, đo rung để bảo trì trước khi hỏng. ||| Industry: listening to machines and measuring vibration to service them before they fail.
+- Chip chuyên dụng: bộ tăng tốc mạng nơ-ron (NPU) đặt cạnh lõi vi điều khiển, như Arm Ethos-U. ||| Dedicated chips: neural accelerators (NPUs) next to the microcontroller core, such as Arm Ethos-U.
+```py chay
+# Will it fit? A first check before writing any firmware.
+boards = {"Cortex-M0+ 64K/16K": (64, 16), "Cortex-M4 1M/256K": (1024, 256), "ESP32-S3 8M/512K": (8192, 512)}
+models = {"wake word": (18, 10), "person detector": (250, 136), "small image classifier": (900, 420)}
+runtime_flash, runtime_ram = 30, 4          # KB, rough figures for the interpreter and its operators
+app_flash, app_ram = 40, 12                 # KB, the rest of the firmware
+
+for board, (flash, ram) in boards.items():
+    for name, (weights, arena) in models.items():
+        need_f = weights + runtime_flash + app_flash
+        need_r = arena + runtime_ram + app_ram
+        verdict = "fits" if need_f <= flash and need_r <= ram else "too big"
+        print(f"{board:20} {name:23} flash {need_f:4}/{flash:<5} ram {need_r:3}/{ram:<4} {verdict}")
+```
+```ra
+Cortex-M0+ 64K/16K   wake word               flash   88/64    ram  26/16   too big
+Cortex-M0+ 64K/16K   person detector         flash  320/64    ram 152/16   too big
+Cortex-M0+ 64K/16K   small image classifier  flash  970/64    ram 436/16   too big
+Cortex-M4 1M/256K    wake word               flash   88/1024  ram  26/256  fits
+Cortex-M4 1M/256K    person detector         flash  320/1024  ram 152/256  fits
+Cortex-M4 1M/256K    small image classifier  flash  970/1024  ram 436/256  too big
+ESP32-S3 8M/512K     wake word               flash   88/8192  ram  26/512  fits
+ESP32-S3 8M/512K     person detector         flash  320/8192  ram 152/512  fits
+ESP32-S3 8M/512K     small image classifier  flash  970/8192  ram 436/512  fits
+```
+. Số KB của mô hình trong đoạn mã là ví dụ để tập tính; dự án thật thì đo tệp mô hình và vùng nhớ thật. ||| The model sizes in the code are examples for practice; in a real project, measure the actual model file and arena.
+! Nghĩ rằng AI trên chip thay được luật đơn giản. Nếu một ngưỡng nhiệt độ đã giải quyết được bài toán thì dùng ngưỡng: rẻ hơn, dễ giải thích hơn và không cần dữ liệu. ||| Thinking on-chip AI replaces simple rules. If a temperature threshold solves the problem, use the threshold: cheaper, easier to explain, no data needed.
+? Vì sao huấn luyện tốn RAM hơn suy luận nhiều? ||| Why does training need much more RAM than inference?
++ Phải giữ kết quả trung gian của mọi lớp để tính đạo hàm ||| Every layer's intermediate results must be kept to compute gradients
+~ Vì huấn luyện dùng nhiều ngôn ngữ lập trình hơn ||| Because training uses more programming languages
+~ Vì suy luận không cần trọng số ||| Because inference needs no weights
+= Suy luận tính xong lớp sau là có thể bỏ kết quả của lớp trước; lan truyền ngược thì cần lại chúng. ||| Inference can drop a layer's output once the next layer is done; backpropagation needs them again.
+> nh_la_gi ml_quy_trinh ml_hello
+
+# ml_quy_trinh | Quy trình học máy: từ mục tiêu tới sửa lỗi | The machine learning workflow: from goal to troubleshooting | sk_cv d2l litert_build | w:3
+. Bài toán ví dụ: báo trước khi một cái máy trong xưởng sắp hỏng, từ số sản phẩm, nhiệt độ và độ rung. Bảy bước dưới đây lặp lại cho mọi dự án. ||| Example: warn before a factory machine breaks, from its production rate, temperature and vibration. These seven steps repeat in every project.
+- **1. Chọn mục tiêu.** Đây là bài toán **phân loại** (bình thường hay bất thường) hay **hồi quy** (đoán một con số)? ||| **1. Decide on a goal.** Is it **classification** (normal or abnormal) or **regression** (predict a number)?
+- **2. Thu dữ liệu.** Chỉ lấy thứ có liên quan và sẽ đo được khi chạy thật; ghi cả lúc hỏng, đủ mọi mùa và mọi ca. Rồi **gán nhãn** từng đoạn. ||| **2. Collect data.** Keep only signals that matter and will exist at run time; include failures, every season, every shift. Then **label** each stretch.
+- **3. Thiết kế mô hình** theo loại dữ liệu và giới hạn của chip. ||| **3. Design the model** for the kind of data and the limits of the chip.
+- **4. Huấn luyện**, theo dõi sai số trên tập kiểm định. ||| **4. Train**, watching the validation error.
+- **5. Chuyển đổi** sang dạng gọn cho thiết bị. ||| **5. Convert** to a compact form for the device.
+- **6. Suy luận** trên thiết bị rồi làm mượt kết quả theo thời gian. ||| **6. Run inference** on the device and smooth the results over time.
+- **7. Đánh giá và sửa** bằng dữ liệu thật ngoài hiện trường. ||| **7. Evaluate and troubleshoot** with real field data.
+## Chuẩn bị đặc trưng ||| Preparing features
+. Dữ liệu đưa vào mạng là **tenxơ** (tensor): số đơn là 0 chiều, véc-tơ 1 chiều, ma trận 2 chiều, ảnh màu 3 chiều; **hình dạng** (shape) là kích thước từng chiều. Nhiệt độ đo 10 giây một lần còn độ rung đo mỗi giây thì gom theo **cửa sổ** (windowing) để mỗi mẫu có đủ mọi tín hiệu. Sau đó **chuẩn hoá** để các cột có cùng cỡ. ||| A network takes a **tensor**: a single number has 0 dimensions, a vector 1, a matrix 2, a color image 3; the **shape** lists the size of each. If temperature arrives every 10 s and vibration every second, **windowing** groups them so each sample has every signal. Then **normalize** so the columns have similar size.
+```py chay
+import random
+from statistics import mean, pstdev
+random.seed(7)
+
+# 60 s of raw signals at different rates: temperature every 10 s, vibration every second
+temperature = [(t, 34 + t / 60) for t in range(0, 60, 10)]
+vibration = [(t, 0.18 + random.uniform(-.02, .02) + (0.15 if t >= 40 else 0)) for t in range(60)]
+
+def window(series, start, size=10):
+    return mean(v for t, v in series if start <= t < start + size)
+
+rows = [[window(temperature, s), window(vibration, s)] for s in range(0, 60, 10)]
+labels = [int(s >= 40) for s in range(0, 60, 10)]
+
+train = rows[:4]                                       # statistics come from the training part only
+mu = [mean(c) for c in zip(*train)]
+sd = [pstdev(c) or 1.0 for c in zip(*train)]
+for r, y in zip(rows, labels):
+    print([round(v, 3) for v in r], "->", [round((v - m) / s, 1) for v, m, s in zip(r, mu, sd)], "label", y)
+```
+```ra
+[34.0, 0.173] -> [-1.3, -1.6] label 0
+[34.167, 0.177] -> [-0.4, 0.8] label 0
+[34.333, 0.177] -> [0.4, 0.8] label 0
+[34.5, 0.176] -> [1.3, -0.0] label 0
+[34.667, 0.332] -> [2.2, 81.2] label 1
+[34.833, 0.33] -> [3.1, 80.1] label 1
+```
+. Trung bình và độ lệch chuẩn tính trên tập huấn luyện rồi **ghi cứng vào firmware**. Firmware chuẩn hoá khác lúc huấn luyện là lỗi phổ biến nhất khi đưa mô hình lên chip. ||| Mean and standard deviation come from the training set and are **baked into the firmware**. Firmware that normalizes differently from training is the most common deployment bug.
+## Ba tập dữ liệu và hai kiểu sai ||| Three data sets and two kinds of failure
+| Tập | Dùng để | Tỉ lệ hay gặp ||| Set | Used for | Common share
+| Huấn luyện | Chỉnh trọng số | 60% ||| Training | Adjusting weights | 60%
+| Kiểm định | Chọn kiến trúc, biết lúc dừng | 20% ||| Validation | Choosing the architecture, knowing when to stop | 20%
+| Kiểm tra | Chấm đúng một lần ở cuối | 20% ||| Test | Scoring once at the very end | 20%
+. **Học chưa tới** (underfitting): sai nhiều trên cả hai tập, cần mô hình lớn hơn hoặc đặc trưng tốt hơn. **Học vẹt** (overfitting): tốt trên tập huấn luyện mà kém trên tập kiểm định, cần thêm dữ liệu, **tăng cường dữ liệu** (xoay, thêm nhiễu, kéo giãn), mô hình nhỏ hơn, dừng sớm, hoặc **điều chuẩn** (regularization: phạt trọng số lớn, tắt ngẫu nhiên nơ-ron lúc học, tức dropout). ||| **Underfitting**: large error on both sets; use a bigger model or better features. **Overfitting**: good on training, bad on validation; get more data, use **data augmentation** (rotate, add noise, stretch), a smaller model, early stopping, or **regularization** (penalize large weights, drop random neurons while training, i.e. dropout).
+! Chia ngẫu nhiên từng cửa sổ khi một người hoặc một máy có nhiều cửa sổ: dữ liệu gần giống nhau rơi vào cả hai tập, điểm số cao giả. Hãy **chia theo người hoặc theo máy**. ||| Splitting windows at random when one person or machine has many windows: near-copies land in both sets and the score is falsely high. **Split by person or by machine**.
+? Sai số huấn luyện giảm đều, sai số kiểm định giảm rồi tăng lại. Đó là gì? ||| Training error keeps falling, validation error falls then rises. What is it?
++ Học vẹt; nên dừng ở chỗ sai số kiểm định thấp nhất ||| Overfitting; stop where validation error is lowest
+~ Học chưa tới ||| Underfitting
+~ Lỗi phần cứng ||| A hardware fault
+= Mô hình bắt đầu nhớ dữ liệu huấn luyện thay vì học quy luật. ||| The model starts memorizing the training data instead of learning the pattern.
+> qua_khop ml_no_ron ml_go_loi
+
+# ml_no_ron | Mạng nơ-ron tự viết: lan truyền xuôi, ngược và SGD | A neural network from scratch: forward, backward and SGD | d2l litert_micro | w:4 c:2.2 c:3.1 c:3.1.1
+. Một **nơ-ron** nhân từng đầu vào với một **trọng số**, cộng lại, cộng thêm **độ lệch** (bias), rồi đưa qua **hàm kích hoạt**. Một **lớp kết nối đầy đủ** (fully connected, dense) là phép nhân ma trận: y = f(Wx + b). Không có hàm kích hoạt phi tuyến thì chồng bao nhiêu lớp cũng chỉ bằng một lớp. ||| A **neuron** multiplies each input by a **weight**, adds them, adds a **bias**, and applies an **activation function**. A **fully connected (dense) layer** is a matrix product: y = f(Wx + b). Without a nonlinear activation, any stack of layers equals a single layer.
+| Hàm | Công thức | Hay dùng ở ||| Function | Formula | Common use
+| ReLU | max(0, x) | Lớp ẩn; rẻ nhất trên vi điều khiển ||| ReLU | max(0, x) | Hidden layers; cheapest on a microcontroller
+| Sigmoid | 1/(1+e^{−x}) | Đầu ra có hoặc không ||| Sigmoid | 1/(1+e^{−x}) | Yes/no output
+| Tanh | (−1, 1) | Mạng hồi quy, mạng nhỏ ||| Tanh | (−1, 1) | Recurrent and small networks
+| Softmax | e^{z}/Σe^{z} | Đầu ra nhiều lớp, tổng bằng 1 ||| Softmax | e^{z}/Σe^{z} | Multi-class output, sums to 1
+## Học nghĩa là gì ||| What learning means
+. **Hàm mất mát** đo mức sai (bình phương sai số cho hồi quy, entropy chéo cho phân loại). **Lan truyền ngược** dùng quy tắc đạo hàm hàm hợp để biết mỗi trọng số làm mất mát tăng hay giảm. **Hạ gradient** dịch trọng số một bước nhỏ ngược chiều đạo hàm: w ← w − η·∂L/∂w, với η là **tốc độ học**. ||| The **loss function** measures the error (squared error for regression, cross-entropy for classification). **Backpropagation** uses the chain rule to find how each weight moves the loss. **Gradient descent** takes a small step against the gradient: w ← w − η·∂L/∂w, where η is the **learning rate**.
+- **Hạ gradient đầy đủ**: mỗi bước dùng toàn bộ dữ liệu; đúng hướng mà chậm. ||| **Full gradient descent**: every step uses all data; accurate but slow.
+- **Ngẫu nhiên (SGD)**: mỗi bước một mẫu; nhanh mà rung. ||| **Stochastic (SGD)**: one sample per step; fast but noisy.
+- **Theo lô nhỏ (mini-batch)**: 16 tới vài trăm mẫu mỗi bước; cân bằng và tận dụng phép tính song song. Đi hết dữ liệu một lượt là một **epoch**. ||| **Mini-batch**: 16 to a few hundred samples per step; a balance that also uses parallel hardware. One pass over the data is an **epoch**.
+```py chay
+# "Hello world" of TinyML: learn y = sin(x) with 1 input, 8 hidden tanh neurons, 1 output.
+import math, random
+random.seed(1)
+H, RATE, BATCH = 8, 0.05, 8
+w1 = [random.uniform(-1, 1) for _ in range(H)]; b1 = [random.uniform(-1, 1) for _ in range(H)]
+w2 = [random.uniform(-1, 1) for _ in range(H)]; b2 = 0.0
+
+def forward(x):
+    u = x / math.pi - 1                                   # scale 0..2*pi to -1..1
+    h = [math.tanh(w * u + b) for w, b in zip(w1, b1)]
+    return u, h, sum(w * a for w, a in zip(w2, h)) + b2
+
+data = [(x, math.sin(x) + random.gauss(0, .05)) for x in (random.uniform(0, 2 * math.pi) for _ in range(200))]
+train, check = data[:160], data[160:]
+loss = lambda d: sum((forward(x)[2] - y) ** 2 for x, y in d) / len(d)
+
+for epoch in range(301):
+    if epoch % 100 == 0:
+        print(f"epoch {epoch:3}  train {loss(train):.4f}  validation {loss(check):.4f}")
+    random.shuffle(train)
+    for i in range(0, len(train), BATCH):
+        batch = train[i:i + BATCH]
+        gw1, gb1, gw2, gb2 = [0.0] * H, [0.0] * H, [0.0] * H, 0.0
+        for x, y in batch:
+            u, h, out = forward(x)
+            e = 2 * (out - y) / len(batch)                # d loss / d out
+            gb2 += e
+            for j in range(H):
+                gw2[j] += e * h[j]
+                d = e * w2[j] * (1 - h[j] ** 2)           # chain rule through tanh
+                gw1[j] += d * u; gb1[j] += d
+        b2 -= RATE * gb2
+        for j in range(H):
+            w2[j] -= RATE * gw2[j]; w1[j] -= RATE * gw1[j]; b1[j] -= RATE * gb1[j]
+
+for x in (0.77, 1.57, 2.3, 3.14, 5.0):
+    print(f"x={x:4}  sin={math.sin(x):+.3f}  network={forward(x)[2]:+.3f}")
+```
+```ra
+epoch   0  train 2.4446  validation 2.0759
+epoch 100  train 0.0065  validation 0.0060
+epoch 200  train 0.0047  validation 0.0046
+epoch 300  train 0.0046  validation 0.0049
+x=0.77  sin=+0.696  network=+0.678
+x=1.57  sin=+1.000  network=+0.985
+x= 2.3  sin=+0.746  network=+0.796
+x=3.14  sin=+0.002  network=-0.003
+x= 5.0  sin=-0.959  network=-0.949
+```
+. Mạng này có 8 + 8 + 8 + 1 = 25 tham số. Dữ liệu có nhiễu độ lệch chuẩn 0,05, nên mất mát không thể xuống dưới khoảng 0,05² = 0,0025: đó là sàn do dữ liệu, không phải do mạng. ||| This network has 8 + 8 + 8 + 1 = 25 parameters. The data carries noise with standard deviation 0.05, so the loss cannot fall much below 0.05² = 0.0025: that floor comes from the data, not from the network.
+! Đặt tốc độ học quá lớn: mất mát nhảy loạn hoặc thành `nan`. Quá nhỏ thì học mãi không xong. Thử 0,1; 0,01; 0,001 rồi mới tinh chỉnh. ||| Too large a learning rate: the loss jumps around or becomes `nan`. Too small: it takes forever. Try 0.1, 0.01, 0.001 before fine-tuning.
+? Bỏ hết hàm kích hoạt trong mạng 5 lớp thì mạng làm được gì? ||| With every activation removed, what can a 5-layer network do?
++ Chỉ bằng một lớp tuyến tính ||| Only what one linear layer can do
+~ Mạnh hơn vì tính nhanh hơn ||| More, because it computes faster
+~ Vẫn học được hình sin ||| It can still learn a sine
+= Tích của nhiều ma trận vẫn là một ma trận. ||| A product of matrices is still one matrix.
+> luoi ml_cnn ml_lt_qat
+
+# ml_cnn | Mạng tích chập, LeNet-5 và PyTorch | Convolutional networks, LeNet-5 and PyTorch | d2l torch_cifar torch_doc mobilenet | c:3.1.2 c:3.3 c:3.3.1 c:3.3.2 c:3.3.3 c:3.3.4 c:3.3.5 c:3.3.6 c:3.3.7
+. Ảnh 32×32 màu có 3072 số. Nối đầy đủ sang 1000 nơ-ron đã là 3 triệu trọng số. **Tích chập** dùng lại một bộ lọc nhỏ, ví dụ 5×5, trượt khắp ảnh: ít trọng số, và nhận ra cùng một nét ở mọi vị trí. ||| A 32×32 color image has 3072 numbers. A dense layer to 1000 neurons already needs 3 million weights. A **convolution** reuses one small filter, say 5×5, slid across the image: few weights, and the same feature is found anywhere.
+- Kích thước đầu ra không đệm: (H − h + 1) × (W − w + 1). Có đệm p và bước s: ⌊(H + 2p − h)/s⌋ + 1. ||| Output size without padding: (H − h + 1) × (W − w + 1). With padding p and stride s: ⌊(H + 2p − h)/s⌋ + 1.
+- Số tham số: (h·w·kênh vào + 1) × kênh ra; số 1 là độ lệch. ||| Parameters: (h·w·input channels + 1) × output channels; the 1 is the bias.
+- **Gộp** (pooling) 2×2 lấy số lớn nhất hoặc trung bình của mỗi ô, giảm nửa mỗi chiều, không có tham số. ||| 2×2 **pooling** takes the maximum or average of each patch, halves each side, has no parameters.
+- Lớp cuối có số đầu ra bằng số lớp cần phân loại, và không có ReLU. ||| The last layer has as many outputs as classes, and no ReLU.
+```py chay
+# Trace LeNet-5 on a CIFAR-10 image: shapes, parameters and multiply-accumulates (MACs)
+def conv(shape, out, k, name, depthwise=False):
+    c, h, w = shape
+    oh, ow = h - k + 1, w - k + 1
+    per = k * k * (1 if depthwise else c)
+    params, macs = (per + 1) * out, per * out * oh * ow
+    print(f"{name:7} {str((out, oh, ow)):14} params {params:7,}  MACs {macs:9,}")
+    return (out, oh, ow), params, macs
+
+def dense(n, out, name):
+    print(f"{name:7} {str((out,)):14} params {(n + 1) * out:7,}  MACs {n * out:9,}")
+    return out, (n + 1) * out, n * out
+
+total = [0, 0]
+def add(r):
+    total[0] += r[1]; total[1] += r[2]
+    return r[0]
+
+s = add(conv((3, 32, 32), 6, 5, "conv1")); s = (s[0], s[1] // 2, s[2] // 2)
+s = add(conv(s, 16, 5, "conv2"));          s = (s[0], s[1] // 2, s[2] // 2)
+n = s[0] * s[1] * s[2]
+print("flatten", n)
+for out, name in ((120, "fc1"), (84, "fc2"), (10, "fc3")):
+    n = add(dense(n, out, name))
+print(f"total params {total[0]:,}, MACs {total[1]:,}, int8 size {total[0] / 1024:.0f} KB, float32 {total[0] * 4 / 1024:.0f} KB")
+
+print("\n3x3, 64 -> 128 channels on a 32x32 map (padding ignored)")
+std = 3 * 3 * 64 * 128 * 32 * 32
+sep = (3 * 3 * 64 + 64 * 128) * 32 * 32
+print(f"standard {std:,} MACs, depthwise separable {sep:,} MACs, {std / sep:.1f}x fewer")
+```
+```ra
+conv1   (6, 28, 28)    params     456  MACs   352,800
+conv2   (16, 10, 10)   params   2,416  MACs   240,000
+flatten 400
+fc1     (120,)         params  48,120  MACs    48,000
+fc2     (84,)          params  10,164  MACs    10,080
+fc3     (10,)          params     850  MACs       840
+total params 62,006, MACs 651,720, int8 size 61 KB, float32 242 KB
+
+3x3, 64 -> 128 channels on a 32x32 map (padding ignored)
+standard 75,497,472 MACs, depthwise separable 8,978,432 MACs, 8.4x fewer
+```
+. **Tích chập tách theo chiều sâu** (depthwise separable, của MobileNet) lọc từng kênh riêng rồi trộn kênh bằng bộ lọc 1×1. Nó giảm số phép tính 8 tới 9 lần với bộ lọc 3×3, và là viên gạch chính của các mạng cho thiết bị nhỏ. ||| **Depthwise separable convolution** (from MobileNet) filters each channel on its own, then mixes channels with a 1×1 filter. With 3×3 filters it cuts the arithmetic 8 to 9 times and is the main building block of small-device networks.
+## Huấn luyện bằng PyTorch ||| Training with PyTorch
+. Đoạn dưới cần cài PyTorch trên máy bạn (lệnh cài đúng cho hệ điều hành và GPU của bạn có ở trang chủ PyTorch). Tập CIFAR-10 có 50.000 ảnh huấn luyện và 10.000 ảnh kiểm tra, 10 lớp. ||| The code below needs PyTorch on your computer (the PyTorch home page gives the install command for your system and GPU). CIFAR-10 has 50,000 training and 10,000 test images in 10 classes.
+```py
+import torch, torchvision
+from torch import nn
+from torchvision import transforms
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+prep = transforms.Compose([transforms.ToTensor(), transforms.Normalize((.5, .5, .5), (.5, .5, .5))])
+train = torchvision.datasets.CIFAR10("data", train=True, download=True, transform=prep)
+test = torchvision.datasets.CIFAR10("data", train=False, download=True, transform=prep)
+loader = torch.utils.data.DataLoader(train, batch_size=64, shuffle=True)
+
+lenet = nn.Sequential(
+    nn.Conv2d(3, 6, 5), nn.ReLU(), nn.MaxPool2d(2),
+    nn.Conv2d(6, 16, 5), nn.ReLU(), nn.MaxPool2d(2),
+    nn.Flatten(), nn.Linear(16 * 5 * 5, 120), nn.ReLU(),
+    nn.Linear(120, 84), nn.ReLU(), nn.Linear(84, 10)).to(device)
+loss_fn = nn.CrossEntropyLoss()                       # applies softmax itself
+opt = torch.optim.SGD(lenet.parameters(), lr=0.01, momentum=0.9)
+
+for epoch in range(10):
+    for x, y in loader:
+        x, y = x.to(device), y.to(device)
+        opt.zero_grad()                               # gradients add up unless cleared
+        loss_fn(lenet(x), y).backward()
+        opt.step()
+
+lenet.eval()
+with torch.no_grad():
+    hits = sum((lenet(x.to(device)).argmax(1).cpu() == y).sum().item()
+               for x, y in torch.utils.data.DataLoader(test, batch_size=256))
+print(f"test accuracy {hits / len(test):.1%}")
+torch.save(lenet.state_dict(), "lenet.pt")
+```
+. **GPU** nhanh hơn CPU vì có hàng nghìn bộ nhân chạy song song; phải chuyển cả mô hình lẫn dữ liệu sang GPU bằng `.to(device)`. **Mô hình huấn luyện sẵn** trong `torchvision.models` đã học từ hàng triệu ảnh: thay lớp cuối rồi tinh chỉnh thường tốt hơn học từ đầu. ||| A **GPU** beats a CPU by running thousands of multipliers in parallel; both model and data must move there with `.to(device)`. **Pretrained models** in `torchvision.models` learned from millions of images: replacing the last layer and fine-tuning usually beats training from scratch.
+! Quên `model.eval()` lúc chấm điểm: dropout và chuẩn hoá theo lô vẫn chạy kiểu huấn luyện, kết quả sai lệch. ||| Forgetting `model.eval()` when scoring: dropout and batch normalization still behave as in training and distort the result.
+? Ảnh 28×28 qua bộ lọc 5×5 không đệm rồi gộp 2×2. Còn bao nhiêu? ||| A 28×28 image through an unpadded 5×5 filter, then 2×2 pooling. What size is left?
++ 12×12 ||| 12×12
+~ 14×14 ||| 14×14
+~ 24×24 ||| 24×24
+= 28 − 5 + 1 = 24, chia đôi còn 12. ||| 28 − 5 + 1 = 24, halved to 12.
+> ml_no_ron ml_nguoi ml_thi_giac
+
+# ml_attention | Cơ chế chú ý và transformer cho thiết bị nhỏ | Attention and transformers for small devices | attention vit levit lsra swin d2l | c:3.1.3 c:3.2 c:3.2.1 c:3.2.2 c:8.3
+. **Chú ý** (attention) cho mỗi phần tử nhìn mọi phần tử khác và lấy trung bình có trọng số. Từ đầu vào tính ra ba ma trận: **truy vấn** Q, **khoá** K, **giá trị** V; kết quả là softmax(QKᵀ/√d)·V. Chia cho √d để tích vô hướng không quá lớn làm softmax bão hoà. ||| **Attention** lets every element look at all others and take a weighted average. The input gives three matrices, **queries** Q, **keys** K and **values** V; the result is softmax(QKᵀ/√d)·V. Dividing by √d keeps dot products from saturating the softmax.
+```py chay
+import math
+def matmul(a, b): return [[sum(x * y for x, y in zip(r, c)) for c in zip(*b)] for r in a]
+def softmax(r):
+    m = max(r); e = [math.exp(v - m) for v in r]; s = sum(e)
+    return [v / s for v in e]
+
+words = ["the", "cat", "sat"]
+Q = [[1, 0], [0, 2], [1, 1]]; K = [[1, 0], [0, 2], [1, 1]]; V = [[1, 0], [0, 1], [.5, .5]]
+d = len(K[0])
+scores = matmul(Q, [list(c) for c in zip(*K)])
+weights = [softmax([v / math.sqrt(d) for v in r]) for r in scores]
+for w, r in zip(words, weights): print(f"{w:4}", [round(v, 2) for v in r], "sum", round(sum(r), 2))
+print("output", [[round(v, 2) for v in r] for r in matmul(weights, V)])
+
+print("\nN    attention N*N*d   convolution k*N*d*d (k=3)   d=64")
+for n in (16, 128, 1024): print(f"{n:4} {n * n * 64:12,} {3 * n * 64 * 64:18,}")
+```
+```ra
+the  [0.4, 0.2, 0.4] sum 1.0
+cat  [0.05, 0.77, 0.19] sum 1.0
+sat  [0.2, 0.4, 0.4] sum 1.0
+output [[0.6, 0.4], [0.14, 0.86], [0.4, 0.6]]
+
+N    attention N*N*d   convolution k*N*d*d (k=3)   d=64
+  16       16,384            196,608
+ 128    1,048,576          1,572,864
+1024   67,108,864         12,582,912
+```
+| Lớp | Phép tính mỗi lớp | Bước tuần tự | Đường đi dài nhất ||| Layer | Work per layer | Sequential steps | Longest path
+| Chú ý | O(N²·d) | O(1) | O(1) ||| Attention | O(N²·d) | O(1) | O(1)
+| Tích chập | O(k·N·d²) | O(1) | O(log_{k} N) khi giãn ||| Convolution | O(k·N·d²) | O(1) | O(log_{k} N) when dilated
+| Hồi quy (RNN) | O(N·d²) | O(N) | O(N) ||| Recurrent (RNN) | O(N·d²) | O(N) | O(N)
+. Vế N² là vấn đề của ảnh: ảnh 224×224 mà coi mỗi điểm là một phần tử thì N ≈ 50.000. **ViT** cắt ảnh thành ô 16×16, còn 196 phần tử. ViT cần rất nhiều dữ liệu mới vượt mạng tích chập; **DeiT** giảm nhu cầu đó bằng chưng cất từ một mô hình thầy; **Swin** chỉ tính chú ý trong từng cửa sổ và dịch cửa sổ giữa các lớp. Ý tưởng này lan sang phát hiện vật (DETR) và sinh ảnh (TransGAN). ||| N² is the trouble with images: treating each pixel of a 224×224 image as an element gives N ≈ 50,000. **ViT** cuts the image into 16×16 patches, leaving 196 elements. ViT needs huge data to beat convolutional networks; **DeiT** lowers that need by distilling from a teacher; **Swin** computes attention inside windows and shifts them between layers. The idea spread to detection (DETR) and image generation (TransGAN).
+## Làm transformer nhỏ lại ||| Making transformers small
+- **Làm phẳng nút cổ chai**: khối truyền thống phình chiều ở giữa (thường gấp 4) rồi thu lại; giảm hệ số phình này cắt phần tham số lớn nhất. ||| **Flatten the bottleneck**: a standard block widens in the middle (often 4×) then narrows; reducing that factor cuts the largest share of parameters.
+- **Chú ý gần xa** (LSRA): nửa số kênh dùng tích chập cho quan hệ gần, nửa còn lại dùng chú ý cho quan hệ xa. ||| **Long-short range attention** (LSRA): half the channels use convolution for local relations, the other half attention for distant ones.
+- **Lai nối tiếp** (LeViT): vài lớp tích chập 3×3 ở đầu thu nhỏ ảnh, rồi mới tới chú ý. ||| **Serial hybrid** (LeViT): a few 3×3 convolutions shrink the image first, then attention takes over.
+- **Lượng tử hoá**: kích hoạt của transformer trải rất rộng nên INT8 kiểu một thang cho cả tenxơ dễ mất chính xác. Cách chữa: vài phần nhạy cảm dùng 16 bit (độ chính xác hỗn hợp), hoặc mỗi nhóm chiều nhúng một thang riêng. ||| **Quantization**: transformer activations span a very wide range, so INT8 with one scale per tensor loses accuracy. Remedies: 16 bits for a few sensitive parts (mixed precision), or a separate scale per group of embedding dimensions.
+! Tưởng chú ý luôn tốt hơn tích chập. Với chip vài trăm KB RAM và dữ liệu ít, mạng tích chập nhỏ vẫn thường là lựa chọn đúng. ||| Believing attention always beats convolution. With a few hundred KB of RAM and little data, a small convolutional network is still usually right.
+? Chuỗi dài gấp đôi thì phần tính trọng số chú ý tốn gấp mấy? ||| Doubling the sequence length multiplies the attention-weight work by how much?
++ 4 lần ||| 4 times
+~ 2 lần ||| 2 times
+~ 8 lần ||| 8 times
+= Mỗi phần tử so với mọi phần tử nên là N². ||| Every element is compared with every other: N².
+> ml_cnn ml_lt_ptq ml_thi_giac
+
+# ml_bo_chay | Bộ chạy mô hình: thông dịch, vùng nhớ và FlatBuffers | The model runtime: interpreter, arena and FlatBuffers | litert_micro litert_lib tflm_repo flatbuffers cmsis_nn esp_nn | w:13 w:5
+. TensorFlow dùng để huấn luyện trên máy lớn. **LiteRT** (tên mới của TensorFlow Lite) chạy trên điện thoại. **LiteRT for Microcontrollers** là bản cho vi điều khiển: C++17, nền 32 bit, lõi khoảng 16 KB trên Cortex-M3, không cần hệ điều hành, không cấp phát động sau khi khởi động. Mã nguồn vẫn nằm ở kho `tflite-micro` và dùng không gian tên `tflite`. ||| TensorFlow trains on big machines. **LiteRT** (the new name of TensorFlow Lite) runs on phones. **LiteRT for Microcontrollers** is the microcontroller edition: C++17, 32-bit platforms, a core of about 16 KB on a Cortex-M3, no operating system needed, no dynamic allocation after start-up. The code still lives in the `tflite-micro` repository and uses the `tflite` namespace.
+## Bốn mảnh ghép ||| Four pieces
+- **Tệp mô hình** dạng FlatBuffers: đọc thẳng từ flash, không cần giải nén hay chép vào RAM. Bên trong có danh sách tenxơ, danh sách phép toán theo thứ tự chạy, và các khối byte chứa trọng số. ||| **The model file** in FlatBuffers format: read straight from flash, no unpacking, no copy to RAM. Inside are the tensor list, the operators in execution order, and byte blocks holding the weights.
+- **Bộ tra phép toán** (op resolver): chỉ đăng ký phép toán mô hình cần để tiết kiệm flash. ||| **The op resolver**: register only the operators the model needs, saving flash.
+- **Vùng nhớ tenxơ** (tensor arena): một mảng byte tĩnh chứa đầu vào, đầu ra và kết quả trung gian. ||| **The tensor arena**: one static byte array holding inputs, outputs and intermediates.
+- **Bộ thông dịch**: đi qua danh sách phép toán và gọi hàm tương ứng. ||| **The interpreter**: walks the operator list and calls the matching function.
+. Vì sao thông dịch mà không sinh mã C++ cho từng mô hình? Đổi mô hình chỉ là đổi một mảng byte, không phải dịch lại; nhiều mô hình dùng chung một bộ hàm; và chi phí thông dịch rất nhỏ so với phép nhân ma trận. Sinh mã thì nhỏ hơn và gộp hằng số được, hợp khi flash cực ít. ||| Why interpret instead of generating C++ per model? A new model is just a new byte array, no rebuild; several models share the same functions; and the interpreting cost is tiny next to the matrix multiplications. Generated code is smaller and can fold constants, which suits extremely small flash.
+```cpp
+// Current tflite-micro style (hello_world example): log with MicroPrintf, no ErrorReporter
+#include "tensorflow/lite/micro/micro_interpreter.h"
+#include "tensorflow/lite/micro/micro_log.h"
+#include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
+#include "tensorflow/lite/micro/system_setup.h"
+#include "model_data.h"
+
+alignas(16) static uint8_t arena[3000];
+
+TfLiteStatus run(float x, float* y) {
+  const tflite::Model* model = tflite::GetModel(g_model_data);
+  if (model->version() != TFLITE_SCHEMA_VERSION) { MicroPrintf("bad schema"); return kTfLiteError; }
+  static tflite::MicroMutableOpResolver<1> ops;       // room for 1 operator type
+  TF_LITE_ENSURE_STATUS(ops.AddFullyConnected());
+  static tflite::MicroInterpreter interpreter(model, ops, arena, sizeof arena);
+  TF_LITE_ENSURE_STATUS(interpreter.AllocateTensors());
+
+  TfLiteTensor* in = interpreter.input(0);
+  in->data.int8[0] = static_cast<int8_t>(lroundf(x / in->params.scale) + in->params.zero_point);
+  TF_LITE_ENSURE_STATUS(interpreter.Invoke());
+  const TfLiteTensor* out = interpreter.output(0);
+  *y = (out->data.int8[0] - out->params.zero_point) * out->params.scale;
+  return kTfLiteOk;
+}
+```
+. Đoạn trên để đọc: một lần khởi tạo rồi gọi nhiều lần; trong sản phẩm hãy tách phần khởi tạo ra `setup()`. Đoạn dưới là một bộ thông dịch thu nhỏ chạy được ngay, để thấy vùng nhớ hoạt động ra sao. ||| The code above is for reading: set up once, invoke many times; in a product, move the setup into `setup()`. Below is a miniature interpreter you can run to see how the arena works.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+/* A miniature model runtime: operators in a table, all tensors in one static arena. */
+typedef enum { OP_DENSE, OP_RELU } OpCode;
+typedef struct { OpCode code; int in, out; const float *weights, *bias; } Op;
+
+static const float W1[] = {1, -1,  2, 0.5f}, B1[] = {0, -1}, W2[] = {1, 1}, B2[] = {0.5f};
+static const int SIZES[] = {2, 2, 2, 1};                    /* elements in tensors t0..t3 */
+static const Op OPS[] = {{OP_DENSE, 0, 1, W1, B1}, {OP_RELU, 1, 2, 0, 0}, {OP_DENSE, 2, 3, W2, B2}};
+enum { TENSORS = 4, NOPS = 3 };
+
+static _Alignas(8) uint8_t arena[32];
+static float *tensor[TENSORS];
+
+/* Tensor i lives from the op that writes it to the last op that reads it, so space is reused. */
+static int allocate(void) {
+    int first[TENSORS] = {0}, last[TENSORS] = {0}, offset[TENSORS], peak = 0;
+    for (int o = 0; o < NOPS; o++) { first[OPS[o].out] = o; last[OPS[o].out] = o; last[OPS[o].in] = o; }
+    for (int t = 0; t < TENSORS; t++) {
+        int at = 0;
+        for (int moved = 1; moved;) {                       /* slide up past every overlapping live tensor */
+            moved = 0;
+            for (int u = 0; u < t; u++) {
+                int alive = first[t] <= last[u] && first[u] <= last[t];
+                int overlap = at < offset[u] + SIZES[u] * 4 && offset[u] < at + SIZES[t] * 4;
+                if (alive && overlap) { at = offset[u] + SIZES[u] * 4; moved = 1; }
+            }
+        }
+        offset[t] = at;
+        if (at + SIZES[t] * 4 > (int)sizeof arena) return -1;
+        if (at + SIZES[t] * 4 > peak) peak = at + SIZES[t] * 4;
+        tensor[t] = (float *)(arena + at);
+        printf("t%d: %d bytes at %d, alive for ops %d..%d\n", t, SIZES[t] * 4, at, first[t], last[t]);
+    }
+    return peak;
+}
+
+static void invoke(void) {
+    for (int o = 0; o < NOPS; o++) {
+        const Op *p = &OPS[o];
+        const float *x = tensor[p->in]; float *y = tensor[p->out];
+        for (int i = 0; i < SIZES[p->out]; i++) {
+            if (p->code == OP_RELU) { y[i] = x[i] > 0 ? x[i] : 0; continue; }
+            float s = p->bias[i];
+            for (int j = 0; j < SIZES[p->in]; j++) s += p->weights[i * SIZES[p->in] + j] * x[j];
+            y[i] = s;
+        }
+    }
+}
+
+int main(void) {
+    int peak = allocate(), sum = 0;
+    if (peak < 0) { puts("arena too small"); return 1; }
+    for (int t = 0; t < TENSORS; t++) sum += SIZES[t] * 4;
+    printf("arena %d bytes instead of %d\n", peak, sum);
+    memcpy(tensor[0], (float[]){3, 1}, 8);
+    invoke();
+    printf("output %.2f\n", (double)tensor[3][0]);
+    return 0;
+}
+```
+```ra
+t0: 8 bytes at 0, alive for ops 0..0
+t1: 8 bytes at 8, alive for ops 0..1
+t2: 8 bytes at 0, alive for ops 1..2
+t3: 4 bytes at 8, alive for ops 2..2
+arena 16 bytes instead of 28
+output 8.00
+```
+## Đưa sang chip mới ||| Porting to a new chip
+- Việc bắt buộc duy nhất là in được một dòng chữ ra nhật ký (`DebugLog`); sau đó chạy bộ kiểm thử có sẵn. ||| The only mandatory step is printing a line to a log (`DebugLog`); then run the existing tests.
+- Hàm tối ưu theo chip đặt trong thư mục con cùng tên tệp: **CMSIS-NN** cho Cortex-M, **ESP-NN** cho ESP32. Bản tham chiếu viết cho dễ đọc và để so kết quả. ||| Chip-specific kernels sit in subfolders with the same file name: **CMSIS-NN** for Cortex-M, **ESP-NN** for ESP32. The reference version is written for clarity and for comparing results.
+- Thêm một phép toán: tách phần tính thuần ra, viết bản micro không cấp phát động, chuyển kiểm thử sang khung micro, đăng ký vào bộ tra. ||| Adding an operator: separate the pure arithmetic, write a micro version without dynamic allocation, port its tests to the micro framework, register it in the resolver.
+! Chọn vùng nhớ bằng cách đoán. Dùng `RecordingMicroInterpreter` hoặc đọc `arena_used_bytes()` sau `AllocateTensors()` rồi mới chốt số, cộng thêm phần dư. ||| Guessing the arena size. Use `RecordingMicroInterpreter` or read `arena_used_bytes()` after `AllocateTensors()`, then settle the number with some margin.
+? Vì sao dùng FlatBuffers thay vì JSON cho mô hình trên chip? ||| Why FlatBuffers rather than JSON for a model on a chip?
++ Đọc thẳng từ flash, không phải phân tích hay chép ||| It is read in place from flash with no parsing or copying
+~ Dễ sửa bằng tay hơn ||| It is easier to edit by hand
+~ Vì JSON không chứa được số ||| Because JSON cannot hold numbers
+= Trọng số nằm yên trong flash, RAM chỉ dành cho kết quả trung gian. ||| Weights stay in flash; RAM is only for intermediates.
+> ml_hello ml_kich_thuoc nh_arm_bo_nho

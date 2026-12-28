@@ -1,0 +1,351 @@
+# cb_chia_nho | Chia nhỏ bài toán: từ đề bài tới mã | Breaking a problem down: from the task to code | py_intro py_flow | cb:chia_nho
+. Phần khó của lập trình không phải nhớ cú pháp, mà là biến một câu nói thành các bước rõ ràng. Có một quy trình dùng được cho mọi bài. ||| The hard part of programming is not syntax; it is turning a sentence into clear steps. One procedure works for every problem.
+- **Hiểu đề.** Nói lại bằng lời của bạn: vào là gì, ra là gì? ||| **Understand.** Say it in your own words: what goes in, what comes out?
+- **Làm tay một ví dụ nhỏ.** Ghi lại chính xác bạn đã làm gì. ||| **Do a small example by hand.** Write down exactly what you did.
+- **Viết các bước bằng lời** (mã giả). ||| **Write the steps in words** (pseudocode).
+- **Dịch từng bước thành mã**, chạy thử sau mỗi bước. ||| **Turn each step into code**, running it after every step.
+- **Thử các trường hợp lạ**: rỗng, một phần tử, số âm, rất lớn. ||| **Try odd cases**: empty, one element, negative, very large.
+## Ví dụ: kiểm tra chuỗi đối xứng ||| Example: is a word a palindrome?
+. Đề: một từ đọc xuôi hay ngược đều giống nhau thì gọi là đối xứng, ví dụ "level". Không phân biệt hoa thường, bỏ qua dấu cách. ||| Task: a word is a palindrome if it reads the same both ways, such as "level". Ignore case and spaces.
+. Làm tay với "level": so chữ đầu với chữ cuối (l, l), rồi tiến vào trong (e, e), gặp nhau ở giữa thì xong. Mã giả: ||| By hand with "level": compare first and last (l, l), move inwards (e, e), stop when they meet. Pseudocode:
+```
+clean the text: lower case, no spaces
+left = first position, right = last position
+while left is before right:
+    if the two letters differ: answer NO
+    move both one step inwards
+answer YES
+```
+```py chay
+def is_palindrome(text):
+    text = text.lower().replace(" ", "")
+    left, right = 0, len(text) - 1
+    while left < right:
+        if text[left] != text[right]:
+            return False
+        left += 1
+        right -= 1
+    return True
+
+for t in ("level", "Never odd or even", "python", "a", ""):
+    print(repr(t), is_palindrome(t))
+```
+```ra
+'level' True
+'Never odd or even' True
+'python' False
+'a' True
+'' True
+```
+. Có cách một dòng: `text == text[::-1]`. Biết cả hai là tốt; cách trên dùng được cho mọi ngôn ngữ và dạy bạn kỹ thuật **hai con trỏ**. ||| There is a one-line way: `text == text[::-1]`. Know both; the longer one works in any language and teaches the **two pointers** technique.
+## Bài to thì sao? ||| What about bigger tasks?
+. Chia thành phần đủ nhỏ để mỗi phần là một hàm có tên rõ ràng. "Quản lý điểm lớp" thành: đọc danh sách, thêm điểm, tính trung bình, in bảng, lưu tệp. Làm bản **nhỏ nhất chạy được** trước, rồi thêm dần. ||| Split it until each part is one clearly named function. "Manage class marks" becomes: read the list, add a mark, compute averages, print a table, save to a file. Build the **smallest version that works** first, then grow it.
+! Đừng viết 100 dòng rồi mới chạy lần đầu. Viết 5 dòng, chạy, đúng rồi mới viết tiếp. ||| Do not write 100 lines before the first run. Write 5, run, and continue only when they are right.
+> cb_go_loi pv_giai bt1
+? Bước nào nên làm **trước** khi gõ mã? ||| What should come **before** typing code?
++ Làm tay một ví dụ nhỏ ||| Work a small example by hand
+~ Tối ưu tốc độ ||| Optimize speed
+~ Chọn màu giao diện ||| Choose interface colours
+= Không làm tay được thì cũng không viết được mã. ||| If you cannot do it by hand, you cannot code it.
+? Hàm nhận danh sách số. Nên thử thêm trường hợp nào? ||| A function takes a list of numbers. Which extra case should you test?
++ Danh sách rỗng ||| An empty list
+~ Danh sách dài đúng 7 phần tử ||| A list of exactly 7 elements
+~ Danh sách có tên biến dài ||| A list with a long variable name
+= Rỗng, một phần tử, toàn số trùng, số âm là nơi hay hỏng. ||| Empty, single, all-equal and negative inputs are where things break.
+
+# cb_go_loi | Gỡ lỗi có phương pháp | Debugging with a method | py_pdb py_errors py_faq | cb:go_loi
+. Gỡ lỗi giống làm thí nghiệm: đoán một nguyên nhân, làm một phép thử để biết đoán đúng hay sai, rồi mới sửa. ||| Debugging is like an experiment: guess one cause, run one test that proves or disproves it, and only then fix.
+- **Tái hiện**: tìm đầu vào nhỏ nhất vẫn gây lỗi. ||| **Reproduce**: find the smallest input that still fails.
+- **Khoanh vùng**: giá trị đúng tới đâu, bắt đầu sai từ đâu? ||| **Locate**: up to where are the values right, and where do they go wrong?
+- **Giải thích** bằng một câu: "sai vì…". ||| **Explain** in one sentence: "it fails because…".
+- **Sửa một chỗ**, chạy lại cả ví dụ cũ. ||| **Change one thing**, then rerun the old examples as well.
+## Ví dụ ||| An example
+. Hàm sau phải tìm số lớn nhất, nhưng trả lời sai với danh sách toàn số âm. In giá trị bên trong để thấy: ||| This function should find the largest number but fails for all-negative lists. Print the values inside to see why:
+```py chay
+def largest(numbers):
+    best = 0
+    for n in numbers:
+        if n > best:
+            best = n
+        print(f"   n={n} best={best}")       # temporary: watch the values
+    return best
+
+print(largest([-5, -2, -9]))
+```
+```ra
+   n=-5 best=0
+   n=-2 best=0
+   n=-9 best=0
+0
+```
+. `best` bắt đầu bằng 0, lớn hơn mọi số trong danh sách, nên không bao giờ đổi. Sửa: bắt đầu bằng chính phần tử đầu tiên. ||| `best` starts at 0, larger than every element, so it never changes. Fix: start with the first element itself.
+```py chay
+def largest(numbers):
+    best = numbers[0]
+    for n in numbers:
+        if n > best:
+            best = n
+    return best
+
+assert largest([-5, -2, -9]) == -2           # keep the failing case as a test
+assert largest([3, 8, 1]) == 8
+assert largest([7]) == 7
+print("all tests passed")
+```
+```ra
+all tests passed
+```
+. `assert` im lặng khi đúng và dừng chương trình khi sai. Giữ lại trường hợp từng hỏng để lỗi đó không quay lại. ||| `assert` is silent when true and stops the program when false. Keep the case that once failed so the bug cannot return unnoticed.
+## Trình gỡ lỗi ||| The debugger
+. Thay vì rải `print`, bạn có thể đặt **điểm dừng**: chương trình dừng ngay đó, cho xem mọi biến và chạy từng dòng. Trong VS Code hay Thonny, bấm vào lề trái cạnh số dòng. Trong Python thuần, viết `breakpoint()`. ||| Instead of scattering `print`, set a **breakpoint**: the program pauses there, shows every variable and runs line by line. In VS Code or Thonny, click the margin beside the line number. In plain Python, write `breakpoint()`.
+| Lệnh pdb | Việc ||| pdb command | What it does
+| `n` | chạy dòng kế tiếp ||| `n` | run the next line
+| `s` | đi vào trong hàm được gọi ||| `s` | step into the called function
+| `p x` | in biến `x` ||| `p x` | print the variable `x`
+| `c` | chạy tiếp tới điểm dừng sau ||| `c` | continue to the next breakpoint
+| `q` | thoát ||| `q` | quit
+. Trang **Xem thuật toán** của web này cũng chạy mã của bạn từng bước và vẽ các biến. ||| The **Visualizer** page on this site also runs your code step by step and draws the variables.
+! Sửa năm chỗ cùng lúc rồi thấy hết lỗi thì bạn không biết chỗ nào là thật, và có thể vừa tạo thêm lỗi mới. ||| If you change five things at once and the error disappears, you do not know which one mattered, and you may have added new bugs.
+> cb_loi cb_phong_cach py_kiem_thu
+? Chương trình sai với danh sách 1000 số. Việc đầu tiên nên làm? ||| A program fails on a list of 1000 numbers. What first?
++ Rút xuống vài số mà vẫn sai ||| Shrink it to a few numbers that still fail
+~ Viết lại từ đầu ||| Rewrite from scratch
+~ Đọc cả 1000 số ||| Read all 1000 numbers
+= Đầu vào nhỏ thì theo dõi bằng tay được. ||| A small input can be traced by hand.
+
+# cb_module | Dùng mã có sẵn: thư viện, gói và môi trường ảo | Using existing code: libraries, packages and virtual environments | py_modules py_venv pypa py_lib | cb:module
+. Đừng viết lại thứ đã có người viết tốt. Python kèm theo một **thư viện chuẩn** rất lớn; chỉ cần `import`. ||| Do not rewrite what others have written well. Python ships with a large **standard library**; just `import` it.
+```py chay
+import math
+import random
+from datetime import date
+
+print(math.sqrt(2), math.pi)
+random.seed(1)                       # same seed, same sequence: handy for tests
+dice = [random.randint(1, 6) for _ in range(1000)]
+print(all(1 <= d <= 6 for d in dice))
+print((date(2027, 1, 1) - date(2026, 12, 25)).days, "days")
+```
+```ra
+1.4142135623730951 3.141592653589793
+True
+7 days
+```
+| Từ | Nghĩa ||| Word | Meaning
+| **module** | một tệp `.py` có thể `import` ||| **module** | one `.py` file you can `import`
+| **package** | một thư mục gồm nhiều module, hoặc thứ bạn cài bằng `pip` ||| **package** | a folder of modules, or the thing you install with `pip`
+| **thư viện** | mã viết sẵn để chương trình khác dùng ||| **library** | code written for other programs to use
+## Chia chương trình của bạn thành nhiều tệp ||| Splitting your own program into files
+```bash
+printf 'def area(w, h):\n    return w * h\n\nif __name__ == "__main__":\n    print("testing:", area(2, 3))\n' > shapes.py
+printf 'import shapes\nprint(shapes.area(4, 5))\n' > app.py
+python3 app.py
+python3 shapes.py
+```
+```ra
+20
+testing: 6
+```
+. Chạy `app.py` thì dòng "testing" không hiện ra: đó là tác dụng của `if __name__ == "__main__":`. ||| Running `app.py` does not show "testing": that is what `if __name__ == "__main__":` is for.
+## Cài gói ngoài ||| Installing outside packages
+. Gói của cộng đồng nằm ở PyPI. Mỗi dự án nên có một **môi trường ảo** riêng, để gói của dự án này không đụng dự án kia và không đụng Python của hệ điều hành. ||| Community packages live on PyPI. Give each project its own **virtual environment**, so its packages do not clash with another project or with the operating system's Python.
+```sh
+python3 -m venv .venv                 # create it once; on Windows: py -m venv .venv
+source .venv/bin/activate             # turn it on; on Windows: .venv\Scripts\activate
+python -m pip install requests        # install into this environment only
+python -m pip freeze > requirements.txt   # write down the exact versions
+```
+! Xem kỹ tên gói trước khi cài. Kẻ xấu đăng gói có tên gần giống gói nổi tiếng (sai một chữ), và cài gói là chạy mã của người khác trên máy bạn. ||| Check the package name before installing. Attackers publish names one letter away from famous ones, and installing a package runs someone else's code on your computer.
+! Đừng đặt tên tệp của bạn là `random.py` hay `math.py`: `import random` có thể nạp nhầm tệp của bạn. ||| Do not call your own file `random.py` or `math.py`: `import random` may load yours by mistake.
+> cb_phong_cach py_tep hm_goi
+? Vì sao cần môi trường ảo? ||| Why use a virtual environment?
++ Mỗi dự án có bộ gói và phiên bản riêng ||| Each project gets its own packages and versions
+~ Chương trình chạy nhanh hơn ||| Programs run faster
+~ Để che mã nguồn ||| To hide the source code
+= Dự án A cần bản 1, dự án B cần bản 2: hai môi trường thì không xung đột. ||| Project A needs version 1, project B version 2: with two environments they do not clash.
+
+# cb_phong_cach | Viết mã người khác đọc được | Writing code other people can read | pep8 py_flow py_unittest git_book | cb:phong_cach
+. Mã được đọc nhiều hơn được viết. Người đọc thường nhất là chính bạn, ba tháng sau. ||| Code is read more often than it is written. The most frequent reader is you, three months later.
+```py chay
+# hard to read
+def f(a,b):
+    c=0
+    for i in a:
+        if i>=b:c+=1
+    return c
+
+# the same thing, readable
+def count_passed(marks, pass_mark):
+    passed = 0
+    for mark in marks:
+        if mark >= pass_mark:
+            passed += 1
+    return passed
+
+marks = [4, 7, 9, 5]
+print(f(marks, 5), count_passed(marks, 5))
+```
+```ra
+3 3
+```
+- **Tên nói lên ý nghĩa.** Hàm là động từ (`count_passed`), biến là danh từ (`marks`). ||| **Meaningful names.** Functions are verbs (`count_passed`), variables are nouns (`marks`).
+- **Mỗi hàm một việc**, vừa một màn hình. ||| **One job per function**, short enough for one screen.
+- **Không để số lạ**: `PASS_MARK = 5` thay vì số 5 nằm rải rác. ||| **No mystery numbers**: `PASS_MARK = 5` instead of a 5 here and there.
+- **Đồng nhất.** PEP 8 là quy ước chung của Python; công cụ như Ruff hoặc Black tự định dạng giúp bạn. ||| **Consistency.** PEP 8 is Python's shared style; tools such as Ruff or Black format for you.
+- **Xoá mã chết**, đừng giữ lại dưới dạng chú thích; Git nhớ hộ bạn. ||| **Delete dead code** rather than commenting it out; Git remembers it.
+## Bài thử là tài liệu biết chạy ||| Tests are documentation that runs
+```py chay
+def count_passed(marks, pass_mark=5):
+    """Return how many marks reach pass_mark."""
+    return sum(1 for m in marks if m >= pass_mark)
+
+def test_count_passed():
+    assert count_passed([4, 5, 6]) == 2      # the edge value counts
+    assert count_passed([]) == 0             # empty
+    assert count_passed([7, 8], 8) == 1      # another pass mark
+
+test_count_passed()
+print("ok")
+```
+```ra
+ok
+```
+. Khi dự án lớn hơn, dùng `unittest` có sẵn hoặc `pytest` để chạy mọi bài thử bằng một lệnh. ||| For larger projects use the built-in `unittest`, or `pytest`, to run every test with one command.
+## Lưu lịch sử bằng Git ||| Keep history with Git
+. Git chụp lại dự án mỗi lần bạn `commit`, nên bạn luôn quay lại được bản còn chạy. Hãy tập từ dự án đầu tiên, kể cả khi làm một mình. ||| Git takes a snapshot of the project at each `commit`, so you can always return to a version that worked. Start with your first project, even alone.
+! Không bao giờ đưa mật khẩu hay khoá API vào mã rồi `commit`. Xoá ở lần sau vẫn còn trong lịch sử. ||| Never put passwords or API keys in code you commit. Deleting them later leaves them in the history.
+> cb_hoc_tiep git_ba_vung py_kiem_thu pv_kiem_thu
+? Chú thích nào có ích? ||| Which comment is useful?
++ `# the sensor needs 2 s after power-on` ||| `# the sensor needs 2 s after power-on`
+~ `# add 1 to i` ||| `# add 1 to i`
+~ `# this is a loop` ||| `# this is a loop`
+= Nó nói điều mà mã không tự nói được. ||| It says something the code cannot say itself.
+
+# cb_hoc_tiep | Tra tài liệu, hỏi người, hỏi AI | Reading docs, asking people, asking AI | py_lib py_faq py_doc | cb:tra_cuu cb:hoi cb:ai
+. Không ai nhớ hết. Kỹ năng thật là **tìm nhanh và kiểm chứng**. ||| Nobody remembers everything. The real skill is to **find it fast and verify it**.
+## Tài liệu chính thức trước ||| Official documentation first
+- Python: docs.python.org. C và C++: cppreference. Web: MDN. Đúng phiên bản bạn đang dùng thì tốt nhất. ||| Python: docs.python.org. C and C++: cppreference. The web: MDN. Pick the version you use.
+- Đọc theo thứ tự: chữ ký hàm, một câu mô tả, ví dụ. Phần còn lại đọc khi cần. ||| Read in this order: the signature, the one-sentence description, the example. The rest when needed.
+- Ngay trong Python: `help(str.split)`, `dir(str)`. ||| Inside Python: `help(str.split)`, `dir(str)`.
+```py chay
+import inspect
+print(inspect.signature(sorted))
+print(sorted.__doc__.splitlines()[0])
+print([name for name in dir(str) if name.startswith("is")][:5])
+```
+```ra
+(iterable, /, *, key=None, reverse=False)
+Return a new list containing all items from the iterable in ascending order.
+['isalnum', 'isalpha', 'isascii', 'isdecimal', 'isdigit']
+```
+. Trong chữ ký, `/` nghĩa là các tham số đứng trước nó chỉ truyền theo vị trí; `*` nghĩa là các tham số đứng sau phải ghi tên. ||| In a signature, `/` means the parameters before it are positional only; `*` means those after it must be named.
+. Blog và video cũ có thể dạy cách đã lỗi thời. Nhìn ngày đăng và phiên bản. ||| Old blogs and videos may teach outdated ways. Check the date and the version.
+## Hỏi người khác cho dễ được giúp ||| Asking so that people can help
+- Bạn muốn gì, mã **ngắn nhất** gây lỗi, thông báo lỗi **nguyên văn**, bạn đã thử gì. ||| What you want, the **shortest** code that fails, the **exact** error text, what you tried.
+- Dán chữ, đừng chụp màn hình. ||| Paste text, not a screenshot.
+- Rất hay xảy ra: viết xong câu hỏi cho rõ thì bạn tự tìm ra lỗi. ||| Very often, writing the question clearly makes you find the bug yourself.
+## Dùng trợ lý AI khi đang học ||| Using AI assistants while learning
+. Trợ lý AI giải thích lỗi và cho ví dụ rất nhanh, nhưng có thể trả lời sai một cách tự tin, bịa ra hàm hay gói không tồn tại, hoặc dùng cách cũ. ||| AI assistants explain errors and give examples quickly, but they can be confidently wrong, invent functions or packages that do not exist, or use outdated ways.
+| Nên | Không nên ||| Do | Do not
+| tự làm 20 phút trước rồi mới hỏi | dán đề rồi chép đáp án ||| try for 20 minutes, then ask | paste the task and copy the answer
+| nhờ gợi ý bước kế tiếp, nhờ giải thích từng dòng | dùng mã bạn không giải thích được ||| ask for a hint or a line-by-line explanation | use code you cannot explain
+| chạy thử và đối chiếu tài liệu chính thức | tin ngay một tên gói lạ rồi cài ||| run it and check the official docs | install an unknown package name on trust
+| tự viết lại từ trang trắng sau khi hiểu | đưa mật khẩu, dữ liệu riêng vào câu hỏi ||| rewrite it from a blank page afterwards | put passwords or private data in the question
+! Đọc hiểu một lời giải khác với tự viết được. Hãy đóng lời giải lại và viết từ đầu; không viết được thì chưa học xong. ||| Understanding a solution is not the same as producing one. Close it and write from scratch; if you cannot, you have not learned it yet.
+> cb_du_an pv_hoc
+? AI đưa một hàm bạn chưa từng thấy. Nên làm gì trước? ||| An AI gives you a function you have never seen. What first?
++ Tìm nó trong tài liệu chính thức và chạy thử ||| Look it up in the official docs and test it
+~ Dùng luôn ||| Just use it
+~ Hỏi lại AI "có chắc không?" là đủ ||| Asking the AI "are you sure?" is enough
+= Câu trả lời thứ hai của cùng một nguồn không phải bằng chứng. ||| A second answer from the same source is not evidence.
+
+# cb_du_an | Dự án đầu tiên: sổ chi tiêu | Your first project: an expense log | py_ds py_io py_flow | cb:du_an
+. Giờ ghép mọi thứ lại: biến, rẽ nhánh, vòng lặp, hàm, từ điển, ngoại lệ, bài thử. Chương trình nhận từng dòng lệnh như một cuốn sổ. ||| Now put it all together: variables, branches, loops, functions, dictionaries, exceptions, tests. The program takes one command per line, like a notebook.
+| Lệnh | Việc ||| Command | What it does
+| `add food 35000` | ghi một khoản ||| `add food 35000` | record an expense
+| `total` | tổng mọi khoản ||| `total` | sum of everything
+| `report` | tổng theo nhóm, lớn trước ||| `report` | totals by category, largest first
+```py chay
+def parse(line):
+    """'add food 35000' -> ('add', ['food', '35000'])"""
+    parts = line.split()
+    return (parts[0], parts[1:]) if parts else ("", [])
+
+
+def run(line, book):
+    """Carry out one command on book (a list of (category, amount)) and return the reply."""
+    command, args = parse(line)
+    if command == "add":
+        try:
+            category, amount = args[0], int(args[1])
+        except (IndexError, ValueError):
+            return "use: add <category> <amount>"
+        if amount <= 0:
+            return "the amount must be positive"
+        book.append((category, amount))
+        return f"saved {category} {amount:,}"
+    if command == "total":
+        return f"{sum(amount for _, amount in book):,}"
+    if command == "report":
+        by_category = {}
+        for category, amount in book:
+            by_category[category] = by_category.get(category, 0) + amount
+        rows = sorted(by_category.items(), key=lambda row: -row[1])
+        return "\n".join(f"{c:<8}{a:>10,}" for c, a in rows) or "nothing yet"
+    return f"unknown command: {command}"
+
+
+def test():
+    book = []
+    assert run("report", book) == "nothing yet"
+    assert run("add food", book).startswith("use:")
+    assert run("add food -5", book) == "the amount must be positive"
+    assert run("add food 10", book) == "saved food 10" and run("total", book) == "10"
+
+
+test()
+book = []
+script = ["add food 35000", "add bus 7000", "add food 20000", "add food lots", "total", "report", "dance"]
+for line in script:               # with a keyboard: while True: line = input("> ")
+    print(">", line)
+    print(run(line, book))
+```
+```ra
+> add food 35000
+saved food 35,000
+> add bus 7000
+saved bus 7,000
+> add food 20000
+saved food 20,000
+> add food lots
+use: add <category> <amount>
+> total
+62,000
+> report
+food        55,000
+bus          7,000
+> dance
+unknown command: dance
+```
+## Nhìn lại cách viết ||| Look at how it is built
+- `run` không đọc bàn phím và không in: nhận dòng chữ, trả về dòng chữ. Nhờ vậy `test` kiểm tra được nó. ||| `run` neither reads the keyboard nor prints: it takes text and returns text. That is why `test` can check it.
+- Dữ liệu nằm trong một danh sách truyền vào, không phải biến toàn cục. ||| The data is in a list passed in, not a global variable.
+- Dữ liệu sai được trả lời lịch sự thay vì làm sập chương trình. ||| Bad input gets a polite answer instead of a crash.
+## Bài tập nâng dần ||| Take it further
+- Thêm lệnh `undo` xoá khoản vừa ghi. ||| Add an `undo` command that removes the latest expense.
+- Lưu ra tệp khi thoát, đọc lại khi mở (xem bài JSON). ||| Save to a file on exit and load it at start (see the JSON lesson).
+- Thêm ngày cho mỗi khoản và báo cáo theo tháng. ||| Add a date to each expense and a monthly report.
+- Viết lại bằng C: bạn sẽ hiểu vì sao danh sách và từ điển của Python đáng quý. ||| Rewrite it in C: you will learn to appreciate Python's lists and dictionaries.
+## Học tiếp hướng nào? ||| Where next?
+| Bạn thích | Đi tiếp | Vì ||| You like | Go to | Because
+| giải đố, thi cử, phỏng vấn | Thuật toán và cấu trúc dữ liệu | luyện tư duy ||| puzzles, exams, interviews | Algorithms and data structures | trains your thinking
+| hiểu máy chạy thế nào | Ngôn ngữ C, Kiến trúc máy tính | nhìn thấy bộ nhớ ||| how machines work | The C language, Computer architecture | you see the memory
+| đèn, cảm biến, robot | Mạch điện, Lập trình nhúng | mã chạm tới đồ thật ||| lights, sensors, robots | Circuits, Embedded programming | code touches real things
+| dữ liệu, trí tuệ nhân tạo | SQL, TinyML | đi từ dữ liệu tới mô hình ||| data, artificial intelligence | SQL, TinyML | from data to models
+| bảo vệ hệ thống | An ninh mạng | cần biết hệ thống trước khi giữ nó ||| protecting systems | Cybersecurity | know a system before guarding it
+> py_bieu_thuc c_printf nh_la_gi md_ohm
+? Vì sao `run` trả về chuỗi thay vì tự `print`? ||| Why does `run` return text instead of printing?
++ Để kiểm tra được và dùng lại được, ví dụ cho web ||| So it can be tested and reused, for example on a web page
+~ Vì `print` chậm ||| Because `print` is slow
+~ Vì Python bắt buộc ||| Because Python requires it
+= Tách phần tính toán khỏi phần nhập xuất là thói quen đáng giá nhất của người mới. ||| Separating the logic from input and output is the most valuable habit for a beginner.

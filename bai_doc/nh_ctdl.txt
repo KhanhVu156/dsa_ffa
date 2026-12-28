@@ -1,0 +1,288 @@
+# nh_ring | Hàng đợi vòng giữa ngắt và vòng lặp chính | A ring buffer between an interrupt and the main loop | c_ref freertos_stream | b189 b194 b372 emb:data_structures
+. Byte UART tới trong ngắt, còn vòng lặp chính xử lý chậm hơn. **Hàng đợi** (vào trước ra trước) đứng giữa để không mất dữ liệu. Dùng mảng thường thì mỗi lần lấy phải dồn mảng; **hàng đợi vòng** chỉ cho chỉ số quay về đầu. ||| UART bytes arrive in an interrupt while the main loop works more slowly. A **queue** (first in, first out) sits between them so nothing is lost. A plain array would need shifting on every read; a **ring buffer** just wraps the index.
+```c chay
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#define SIZE 8u                                     /* must be a power of two */
+_Static_assert((SIZE & (SIZE - 1u)) == 0, "SIZE must be a power of two");
+
+typedef struct { volatile uint32_t head, tail, lost; uint8_t data[SIZE]; } Ring;
+
+/* only the interrupt writes head, only the main loop writes tail: no lock on a single core */
+static bool ring_push(Ring *r, uint8_t b) {
+    if (r->head - r->tail == SIZE) { r->lost++; return false; }
+    r->data[r->head & (SIZE - 1u)] = b;
+    r->head++;                                      /* publish after the data is stored */
+    return true;
+}
+static bool ring_pop(Ring *r, uint8_t *b) {
+    if (r->head == r->tail) return false;
+    *b = r->data[r->tail & (SIZE - 1u)];
+    r->tail++;
+    return true;
+}
+
+int main(void) {
+    Ring r = {0};
+    for (const char *p = "HELLO UART"; *p; p++) ring_push(&r, (uint8_t)*p);
+    uint8_t b = 0;
+    while (ring_pop(&r, &b)) putchar(b);
+    printf(" lost=%u\n", (unsigned)r.lost);
+    for (int i = 0; i < 100; i++) { ring_push(&r, (uint8_t)i); ring_pop(&r, &b); }
+    printf("last=%u head=%u\n", (unsigned)b, (unsigned)r.head);
+    return 0;
+}
+```
+```ra
+HELLO UA lost=2
+last=99 head=108
+```
+. Cho `head` và `tail` chạy mãi rồi mới che bit: rỗng khi bằng nhau, đầy khi hiệu bằng SIZE, và dùng được cả SIZE ô. Phép che `& (SIZE - 1)` thay phép chia dư nên nhanh trên chip không có lệnh chia. ||| Let `head` and `tail` run freely and mask only when indexing: empty when equal, full when the difference is SIZE, and all SIZE slots are usable. Masking replaces the modulo, which matters on chips without a divide instruction.
+. Chọn kích thước: tốc độ byte tới × thời gian lâu nhất vòng lặp chính bị bận. 115200 baud là 11,5 byte mỗi mili giây; bận 20 ms thì cần hơn 230 ô, chọn 256. ||| Size it as arrival rate × the longest time the main loop is busy. 115200 baud is 11.5 bytes per ms; 20 ms busy needs over 230 slots, so pick 256.
+! Cho hai ngắt cùng ghi một hàng đợi: `head` bị hỏng. Mô hình không khoá này chỉ đúng khi có **một bên ghi, một bên đọc**. ||| Letting two interrupts write one ring: `head` gets corrupted. This lock-free scheme is only right with **one writer and one reader**.
+? `head = 10`, `tail = 3`, SIZE = 8. Còn chỗ trống không? ||| `head = 10`, `tail = 3`, SIZE = 8. Is there room?
++ Còn đúng một ô ||| Exactly one slot
+~ Đã đầy ||| It is full
+~ Còn 7 ô ||| 7 slots
+= Đang giữ 10 − 3 = 7 phần tử. ||| It holds 10 − 3 = 7 items.
+> hang_doi_vong
+
+# nh_uu_tien | Hàng đợi ưu tiên, ngăn xếp và danh sách liên kết | Priority queues, stacks and linked lists | c_ref freertos_list | b263 b270 b272 b275 b372 emb:data_structures
+| Cấu trúc | Trong firmware dùng để ||| Structure | Used in firmware for
+| Hàng đợi ưu tiên | Danh sách tác vụ sẵn sàng của RTOS, sự kiện báo động đi trước ||| Priority queue | The RTOS ready list, alarms first
+| Danh sách liên kết | Danh sách timer mềm, khối nhớ trống ||| Linked list | Software timers, free memory blocks
+| Ngăn xếp | Lời gọi hàm, quay lại màn hình trước trong menu ||| Stack | Function calls, going back in a menu
+| Ngăn xếp đơn điệu | Cực đại trong cửa sổ trượt, "phần tử lớn hơn kế tiếp" ||| Monotonic stack | Sliding-window maximum, "next greater element"
+```c chay
+#include <stdio.h>
+#include <stdint.h>
+
+/* RTOS trick: one bit per priority, so the highest ready task is found in constant time */
+static uint32_t ready;
+static void make_ready(int priority) { ready |= 1u << priority; }
+static int take_highest(void) {
+    if (!ready) return -1;
+    int p = 31 - __builtin_clz(ready);              /* the CLZ instruction on Cortex-M3+ */
+    ready &= ~(1u << p);
+    return p;
+}
+
+/* Software timers: sorted list with the time stored as a difference from the previous node */
+typedef struct Timer { struct Timer *next; const char *name; int delta; } Timer;
+static Timer *timers;
+static void timer_start(Timer *t, const char *name, int ticks) {
+    Timer **p = &timers;                            /* pointer to the link: no special case for the head */
+    while (*p && (*p)->delta <= ticks) { ticks -= (*p)->delta; p = &(*p)->next; }
+    *t = (Timer){*p, name, ticks};
+    if (t->next) t->next->delta -= ticks;
+    *p = t;
+}
+static void tick(int now) {
+    if (timers) timers->delta--;
+    while (timers && timers->delta == 0) { printf("t=%d %s\n", now, timers->name); timers = timers->next; }
+}
+
+/* Monotonic stack: which buildings see the sunset? */
+static void sunset(const int *h, int n) {
+    int stack[16], top = 0;
+    for (int i = 0; i < n; i++) { while (top && h[stack[top - 1]] <= h[i]) top--; stack[top++] = i; }
+    for (int i = 0; i < top; i++) printf("%d ", h[stack[i]]);
+    putchar('\n');
+}
+
+int main(void) {
+    make_ready(2); make_ready(7); make_ready(5);
+    int a = take_highest(), b = take_highest(), c = take_highest(), d = take_highest();
+    printf("%d %d %d %d\n", a, b, c, d);
+    Timer led, wdt, lcd;
+    timer_start(&led, "led", 3); timer_start(&wdt, "watchdog", 5); timer_start(&lcd, "lcd", 3);
+    for (int t = 1; t <= 6; t++) tick(t);
+    int h[] = {3, 18, 7, 16, 9, 12};
+    sunset(h, 6);
+    return 0;
+}
+```
+```ra
+7 5 2 -1
+t=3 led
+t=3 lcd
+t=5 watchdog
+18 16 12 
+```
+. Danh sách timer lưu **chênh lệch** với phần tử trước, nên mỗi nhịp đồng hồ chỉ phải trừ phần tử đầu, dù có bao nhiêu timer. Các nút là biến tĩnh, không cần `malloc`. ||| The timer list stores the **difference** from the previous entry, so each tick only decrements the first, however many timers there are. The nodes are static variables; no `malloc`.
+- Mảng thắng danh sách liên kết khi số phần tử nhỏ: bộ nhớ liền, không tốn con trỏ. ||| Arrays beat linked lists for small counts: contiguous memory, no pointers.
+- Hai phần tử cùng ưu tiên phải ra theo thứ tự vào, nếu không có tác vụ bị bỏ đói. ||| Items of equal priority must leave in arrival order, or some task starves.
+- Danh sách có vòng không: hai con trỏ, một nhanh gấp đôi; gặp nhau là có vòng. ||| Is a list circular? Two pointers, one twice as fast; if they meet, there is a cycle.
+- Xoá một nút khi chỉ có con trỏ tới chính nó: chép nút sau vào rồi bỏ nút sau; không làm được với nút cuối. ||| Delete a node given only a pointer to it: copy the next node in and unlink the next; impossible for the last node.
+! Cho rằng tìm kiếm trong cây nhị phân luôn O(log n). Cây lệch thành danh sách là O(n); chỉ cây cân bằng mới bảo đảm. ||| Claiming binary-tree search is always O(log n). A degenerate tree is O(n); only balanced trees guarantee it.
+? Vì sao RTOS dùng một từ 32 bit để tìm tác vụ ưu tiên cao nhất? ||| Why does an RTOS use a 32-bit word to find the highest ready priority?
++ Lệnh CLZ tìm bit cao nhất trong thời gian cố định ||| The CLZ instruction finds the top set bit in constant time
+~ Để tiết kiệm Flash ||| To save Flash
+~ Vì chỉ có 32 tác vụ ||| Because there are only 32 tasks
+= Thời gian cố định quan trọng hơn thời gian trung bình trong hệ thời gian thực. ||| Fixed time matters more than average time in real-time systems.
+> dslk hang_doi_vong hdh_lap_lich nhi_phan bam sap_xep_tron
+
+# nh_loc | Lọc tín hiệu và các hàm toán nhỏ | Signal filtering and small maths helpers | arm_dsp ti_filter | b193 b372
+. Số đo thật luôn rung. Ba bộ lọc rẻ dưới đây giải quyết phần lớn trường hợp, chọn theo **kiểu nhiễu**. ||| Real readings always jitter. These three cheap filters handle most cases; choose by the **kind of noise**.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+/* moving average with a running sum: constant work per sample */
+#define N 4
+static int32_t average(int32_t x) {
+    static int32_t buf[N], sum; static int at;
+    sum += x - buf[at]; buf[at] = x; at = (at + 1) % N;
+    return sum / N;
+}
+/* exponential smoothing: one variable, y += (x - y) / 8, kept with 3 extra bits so it does not stall */
+static int32_t smooth(int32_t x) { static int32_t acc; acc += x - (acc >> 3); return acc >> 3; }
+/* median of three: removes a single spike completely */
+static int32_t median3(int32_t a, int32_t b, int32_t c) {
+    if (a > b) { int32_t t = a; a = b; b = t; }
+    return c < a ? a : c > b ? b : c;
+}
+
+int main(void) {
+    const int32_t x[] = {100, 102, 99, 101, 900, 100, 98, 101, 100};
+    puts(" raw  avg  exp  med");
+    for (int i = 0; i < 9; i++) {
+        int32_t m = i < 2 ? x[i] : median3(x[i - 2], x[i - 1], x[i]);
+        printf("%4d %4d %4d %4d\n", (int)x[i], (int)average(x[i]), (int)smooth(x[i]), (int)m);
+    }
+    return 0;
+}
+```
+```ra
+ raw  avg  exp  med
+ 100   25   12  100
+ 102   50   23  102
+  99   75   33  100
+ 101  100   41  101
+ 900  300  149  101
+ 100  300  143  101
+  98  299  137  100
+ 101  299  132  100
+ 100   99  128  100
+```
+| Bộ lọc | Tốt với | Kém ở ||| Filter | Good against | Weak at
+| Trung bình trượt | Nhiễu ngẫu nhiên đều | Gai nhọn làm lệch N mẫu ||| Moving average | Even random noise | One spike shifts N samples
+| Làm mượt mũ | Nhiễu ngẫu nhiên, RAM rất ít | Trễ, đuôi dài sau gai ||| Exponential | Random noise, tiny RAM | Lag, long tail after a spike
+| Trung vị | Gai nhọn đơn lẻ | Nhiễu đều ||| Median | Single spikes | Even noise
+. Hai bộ đầu cần vài mẫu mới lên đúng giá trị lúc mới chạy; nạp mẫu đầu tiên vào cả bộ đệm nếu không muốn đoạn chạy đà đó. ||| The first two need a few samples to reach the right value at start-up; preload the buffer with the first sample to avoid that ramp.
+! Lọc bằng phần mềm khi tín hiệu đã bị lấy mẫu quá chậm. Tần số cao hơn nửa tốc độ lấy mẫu đã **gập** thành tần số thấp giả; phải lọc bằng mạch RC trước ADC. ||| Filtering in software after sampling too slowly. Frequencies above half the sample rate have already **aliased** into false low ones; use an RC filter before the ADC.
+? Số đo thỉnh thoảng có một giá trị vọt lên gấp 10. Dùng bộ lọc nào? ||| Occasionally one reading jumps tenfold. Which filter?
++ Trung vị ||| Median
+~ Trung bình trượt ||| Moving average
+~ Làm mượt mũ ||| Exponential smoothing
+= Trung vị bỏ hẳn một mẫu lạc thay vì chia nó ra cho các mẫu quanh. ||| The median drops one outlier instead of spreading it over its neighbours.
+> cua_so fft
+
+# nh_so_thuc | Dấu phẩy động và dấu phẩy tĩnh trên vi điều khiển | Floating and fixed point on microcontrollers | goldberg c_ref | b267
+. Số `float` (IEEE 754 binary32) có 1 bit dấu, 8 bit mũ cộng thêm 127, và 23 bit phần lẻ với một bit 1 ngầm ở trước: giá trị = (−1)^{s} × 1,f × 2^{e−127}. `double` dùng 1, 11 và 52 bit. ||| A `float` (IEEE 754 binary32) has 1 sign bit, 8 exponent bits with 127 added, and 23 fraction bits behind a hidden 1: value = (−1)^{s} × 1.f × 2^{e−127}. `double` uses 1, 11 and 52.
+```c chay
+#include <float.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static void show(float f) {
+    uint32_t u; memcpy(&u, &f, 4);
+    printf("%-6g = %08X  sign %u  exp %u-127  frac %06X\n", f, (unsigned)u, (unsigned)(u >> 31), (unsigned)(u >> 23 & 255), (unsigned)(u & 0x7FFFFF));
+}
+int main(void) {
+    show(4.5f); show(-0.1f);
+    float sum = 0; for (int i = 0; i < 1000; i++) sum += 0.1f;
+    printf("1000 x 0.1 = %.6f\n", sum);                      // accumulated rounding
+    printf("(1e8 + 1) - 1e8 = %g\n", (1e8f + 1.0f) - 1e8f);  // the 1 is below the last bit
+    printf("0.1 + 0.2 == 0.3: %d, close: %d\n", 0.1 + 0.2 == 0.3, fabs(0.1 + 0.2 - 0.3) < 1e-9);
+    volatile float big = FLT_MAX; printf("FLT_MAX * 2 = %f\n", big * 2);
+    int32_t q = (int32_t)lround(0.7 * 32768);                // Q15: value * 2^15
+    int32_t x = (int32_t)lround(0.5 * 32768);
+    printf("Q15 0.7 * 0.5 = %.5f\n", ((q * x) >> 15) / 32768.0);
+    return 0;
+}
+```
+```ra
+4.5    = 40900000  sign 0  exp 129-127  frac 100000
+-0.1   = BDCCCCCD  sign 1  exp 123-127  frac 4CCCCD
+1000 x 0.1 = 99.999046
+(1e8 + 1) - 1e8 = 0
+0.1 + 0.2 == 0.3: 0, close: 1
+FLT_MAX * 2 = inf
+Q15 0.7 * 0.5 = 0.35001
+```
+| Sai số | Từ đâu | Tránh ||| Error | From | Avoid
+| Làm tròn | 0,1 không viết được hết ở cơ số 2 | Đừng so bằng `==`, so khoảng cách ||| Rounding | 0.1 has no finite binary form | Compare distances, not `==`
+| Tích luỹ | Cộng hàng nghìn lần | Đếm bằng số nguyên rồi nhân một lần ||| Accumulation | Thousands of additions | Count in integers, multiply once
+| Mất chữ số | Trừ hai số gần bằng nhau, hoặc cộng số rất lớn với số rất nhỏ | Đổi công thức, đổi thứ tự cộng ||| Cancellation | Subtracting near-equal numbers, or adding huge and tiny | Rearrange the formula or the order
+| Tràn mũ | Vượt khoảng 3,4 × 10^{38} thành `inf` | Kiểm bằng `isfinite` ||| Exponent overflow | Beyond about 3.4 × 10^{38} becomes `inf` | Check with `isfinite`
+| Chip | Có gì ||| Chip | What it has
+| Cortex-M0/M0+/M3 | Không có FPU: mỗi phép `float` là một lời gọi thư viện, hàng chục tới hàng trăm chu kỳ ||| Cortex-M0/M0+/M3 | No FPU: each `float` operation is a library call, tens to hundreds of cycles
+| Cortex-M4F, M33 (tuỳ chọn) | FPU đơn: cộng hoặc nhân `float` khoảng 1 chu kỳ, chia 14; `double` vẫn bằng phần mềm ||| Cortex-M4F, M33 (optional) | Single-precision FPU: add or multiply about 1 cycle, divide 14; `double` stays in software
+| Cortex-M7 | FPU đơn hoặc đôi tuỳ bản ||| Cortex-M7 | Single or double FPU, depending on the version
+. **Dấu phẩy tĩnh** Q15: số nguyên 16 bit ngầm chia cho 2^{15}, biểu diễn −1 tới gần 1. Nhân hai số Q15 được Q30, dịch phải 15 để về Q15. Nhanh trên mọi chip và cho kết quả giống hệt nhau ở mọi nơi. ||| **Fixed point** Q15: a 16-bit integer silently divided by 2^{15}, covering −1 to just under 1. Two Q15 numbers multiply to Q30; shift right 15 to return. It is fast on any chip and gives identical results everywhere.
+! Viết `x * 0.1` với `x` là `float` trên Cortex-M4: hằng `0.1` là `double`, cả phép tính chạy bằng phần mềm. Viết `0.1f`, bật cảnh báo `-Wdouble-promotion`. ||| Writing `x * 0.1` with a `float` on a Cortex-M4: the constant is a `double`, so the whole operation runs in software. Write `0.1f` and enable `-Wdouble-promotion`.
+? Đếm giây bằng `float t; t += 0.001f;` mỗi mili giây. Sau vài giờ thì sao? ||| Counting seconds with `float t; t += 0.001f;` every millisecond. After some hours?
++ Đồng hồ sai rồi đứng hẳn vì bước nhảy nhỏ hơn bit cuối ||| It drifts and finally stops: the step falls below the last bit
+~ Vẫn đúng ||| It stays correct
+~ Quay về 0 ||| It wraps to 0
+= Khi t lớn, khoảng cách giữa hai số `float` kề nhau vượt quá hai lần 0,001. Đếm bằng `uint32_t` mili giây. ||| Once t is large, neighbouring floats are more than twice 0.001 apart. Count milliseconds in a `uint32_t`.
+> kt_float kt_bu_hai nh_c_union
+
+# nh_simd | SIMD và thư viện CMSIS-DSP | SIMD and the CMSIS-DSP library | arm_dsp arm_m4 | b296 b297
+. Cộng hai mảng bằng vòng lặp thường: mỗi vòng nạp, cộng, cất **một** phần tử. **SIMD** (một lệnh, nhiều dữ liệu) nhét vài phần tử nhỏ vào một thanh ghi và cộng cả nhóm bằng một lệnh. ||| Adding two arrays in a plain loop loads, adds and stores **one** element per turn. **SIMD** (single instruction, multiple data) packs several small elements in one register and adds them all with one instruction.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+// what the Cortex-M4 instruction UADD8 does in one cycle, written out in plain C
+static uint32_t uadd8(uint32_t a, uint32_t b) {
+    uint32_t low = (a & 0x7F7F7F7F) + (b & 0x7F7F7F7F);   // keep carries out of the next lane
+    return low ^ ((a ^ b) & 0x80808080);
+}
+// SMLAD: two 16-bit products added to an accumulator, the heart of a filter
+static int32_t smlad(uint32_t x, uint32_t y, int32_t acc) {
+    return acc + (int16_t)x * (int16_t)y + (int16_t)(x >> 16) * (int16_t)(y >> 16);
+}
+int main(void) {
+    uint8_t a[8] = {1, 2, 3, 4, 250, 6, 7, 8}, b[8] = {5, 6, 7, 8, 10, 1, 1, 1}, r[8];
+    for (int i = 0; i < 8; i += 4) {                      // 2 turns instead of 8
+        uint32_t x, y; memcpy(&x, a + i, 4); memcpy(&y, b + i, 4);
+        x = uadd8(x, y); memcpy(r + i, &x, 4);
+    }
+    for (int i = 0; i < 8; i++) printf("%u ", r[i]);
+    int16_t s[4] = {100, -200, 300, 400}, h[4] = {1, 2, 3, 4}; int32_t acc = 0;
+    for (int i = 0; i < 4; i += 2) { uint32_t x, y; memcpy(&x, s + i, 4); memcpy(&y, h + i, 4); acc = smlad(x, y, acc); }
+    printf("\ndot product %d\n", (int)acc);
+    return 0;
+}
+```
+```ra
+6 8 10 12 4 7 8 9 
+dot product 2200
+```
+. Ô thứ năm: 250 + 10 = 260 quay về 4 mà không làm hỏng ô bên cạnh. Lệnh `UQADD8` thì chặn ở 255 (bão hoà), hợp với điểm ảnh và âm thanh. ||| In lane five 250 + 10 = 260 wraps to 4 without disturbing its neighbour. `UQADD8` clamps at 255 instead (saturation), better for pixels and audio.
+| Lõi | SIMD ||| Core | SIMD
+| Cortex-M0, M3 | Không có ||| Cortex-M0, M3 | None
+| Cortex-M4, M7, M33 | Lệnh DSP: 4 × 8 bit hoặc 2 × 16 bit trong thanh ghi 32 bit ||| Cortex-M4, M7, M33 | DSP instructions: 4 × 8 or 2 × 16 bits in a 32-bit register
+| Cortex-M55, M85 | Helium (MVE): thanh ghi 128 bit ||| Cortex-M55, M85 | Helium (MVE): 128-bit registers
+| Cortex-A | NEON: 128 bit ||| Cortex-A | NEON: 128 bits
+## CMSIS-DSP ||| CMSIS-DSP
+. Thư viện mã nguồn mở của Arm, tự chọn lệnh nhanh nhất cho từng lõi, có bản `f32`, `q31`, `q15`, `q7`: ||| Arm's open library picks the fastest instructions for each core, in `f32`, `q31`, `q15` and `q7` versions:
+- `arm_rfft_fast_f32`: FFT cho tín hiệu thực. ||| `arm_rfft_fast_f32`: FFT of a real signal.
+- `arm_fir_f32`, `arm_biquad_cascade_df1_f32`: lọc FIR, IIR. ||| `arm_fir_f32`, `arm_biquad_cascade_df1_f32`: FIR and IIR filters.
+- `arm_mat_mult_f32`: nhân ma trận. `arm_sqrt_f32`, `arm_sin_f32`: hàm toán. ||| `arm_mat_mult_f32`: matrix product. `arm_sqrt_f32`, `arm_sin_f32`: maths.
+. Đưa vào STM32CubeIDE: tải bản phát hành từ GitHub, thêm `Source` và `Include` vào dự án, loại các tệp `...F16.c` nếu chip không có số 16 bit, bật FPU bằng `-mfpu=fpv4-sp-d16 -mfloat-abi=hard`. Với CMake: `add_subdirectory(CMSIS-DSP/Source)`. ||| In STM32CubeIDE: download a release from GitHub, add `Source` and `Include`, exclude the `...F16.c` files when the chip lacks 16-bit floats, and enable the FPU with `-mfpu=fpv4-sp-d16 -mfloat-abi=hard`. With CMake: `add_subdirectory(CMSIS-DSP/Source)`.
+! Ép con trỏ `(uint32_t *)&a[1]` để nạp bốn byte. Địa chỉ lẻ làm Cortex-M0 HardFault, và vi phạm quy tắc aliasing của C. Dùng `memcpy`, trình biên dịch đổi nó thành một lệnh nạp. ||| Casting `(uint32_t *)&a[1]` to load four bytes. An odd address HardFaults a Cortex-M0 and breaks C's aliasing rules. Use `memcpy`; the compiler turns it into one load.
+? Thanh ghi 32 bit xử lý mẫu âm thanh 16 bit bằng SIMD, tối đa nhanh gấp mấy ở phần tính? ||| With 16-bit audio in a 32-bit register, how much faster can the arithmetic get at most?
++ 2 lần ||| 2 times
+~ 4 lần ||| 4 times
+~ 32 lần ||| 32 times
+= Hai mẫu nằm vừa một thanh ghi. Nạp, cất và phần dư làm mức thật thấp hơn. ||| Two samples fit one register. Loads, stores and leftovers lower the real gain.
+> fft nh_loc

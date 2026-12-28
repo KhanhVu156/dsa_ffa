@@ -4,7 +4,7 @@
     {% set url_som = url_for('api_trace', khoa=khoa_mau) %}
     {% include "_dau_html.html" %}
     <title>{{ ten_trang }}</title>
-    <meta name="description" content="{{ t("Học lập trình, thuật toán, an ninh mạng và vi mạch miễn phí. Mỗi bài có một mô phỏng chạy được, ví dụ và bài tập tự chấm.") }}" />
+    <meta name="description" content="{{ t("Học lập trình từ con số 0, thuật toán, an ninh mạng, mạch điện, lập trình nhúng và TinyML miễn phí, có mã chạy ngay và mô phỏng trên trang.") }}" />
   </head>
   <body>
     {% set trang = 'trang_chu' %}
@@ -19,8 +19,8 @@
             {{ mon.values()|map(attribute=2)|sum(start=[])|map(attribute=1)|map('length')|sum }} {{ t("bài học miễn phí cho sinh viên. Mã chạy từng dòng, cuộc tấn công chạy trên dữ liệu giả lập, còn mạch điện thì đổi được linh kiện và nhìn dòng điện chạy.") }}
           </p>
           <div class="mt-8 flex flex-wrap gap-3">
-            <a id="hoc-tiep" href="{{ url_for('thuat_toan_khac') }}" data-chu="{{ t('Học tiếp bài gần nhất') }}" class="btn-control btn-primary px-6 py-3">{{ t("Dùng thử miễn phí") if co_tai_khoan and not nguoi_dung else t("Bắt đầu từ bài 1") }}</a>
-            <a href="#mon" class="btn-control px-6 py-3 dark:bg-slate-950 dark:text-white dark:hover:bg-slate-800">{{ t("Chọn môn") }}</a>
+            <a id="hoc-tiep" href="{{ muc_hoc('cb_may_tinh')[2] }}" data-chu="{{ t('Học tiếp bài gần nhất') }}" class="btn-control btn-primary px-6 py-3">{{ t("Dùng thử miễn phí") if co_tai_khoan and not nguoi_dung else t("Bắt đầu từ bài 1") }}</a>
+            <a href="{{ url_for('ban_do') }}" class="btn-control px-6 py-3 dark:bg-slate-950 dark:text-white dark:hover:bg-slate-800">{{ t("Bản đồ kiến thức") }}</a>
           </div>
           {% if co_tai_khoan and not nguoi_dung %}
           <p class="mt-4 text-sm text-slate-800 dark:text-slate-200">{{ t("Học thử mọi bài, không cần tài khoản. Đăng ký để giữ tiến trình trên mọi thiết bị.") }}</p>
@@ -76,7 +76,8 @@
       {{ day('cong-cu', t("Mở công cụ là dùng được ngay"), t("Mọi thứ chạy trong trình duyệt của bạn, không cần cài gì và không cần tài khoản."), [
         (url_for('trinh_bien_dich'), t("Trình biên dịch"), t("Viết và chạy Python, C, C++ và SQL.")),
         (url_for('xem_thuat_toan'), t("Xem thuật toán chạy"), t("Dán mã Python của bạn, xem từng dòng chạy và dữ liệu đổi thành hình.")),
-        (url_for('dung_mach'), t("Dựng mạch điện"), t("Đặt linh kiện hoặc bo Arduino, STM32, ESP32, nối dây, viết mã rồi xem mạch chạy."))]) }}
+        (url_for('dung_mach'), t("Dựng mạch điện"), t("Đặt linh kiện hoặc bo Arduino, STM32, ESP32, nối dây, viết mã rồi xem mạch chạy.")),
+        (url_for('mo_hinh_may_tinh'), t("Bên trong máy tính"), t("Xem CPU, RAM, cache, ổ đĩa và bo mạch chủ làm việc từng bước."))]) }}
       {{ day('luyen-tap', t("Tự làm rồi biết đúng sai ngay"), '', [
         (url_for('danh_sach_bai_tap'), t("Bài tập lập trình"), so_bai_tap ~ ' ' ~ t("bài tập có bộ test ngẫu nhiên, chấm ngay trên trang.")),
         (url_for('trang_mon', ma='electrical-engineering') ~ '#luyen-tap', t("Bài tập mạch điện"), so_bai_mach ~ ' ' ~ t("bài tính mạch, mỗi lần mở là một bộ số mới.")),

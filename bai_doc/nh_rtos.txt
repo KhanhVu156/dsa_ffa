@@ -1,0 +1,366 @@
+# nh_rtos_la_gi | RTOS là gì và khi nào cần | What an RTOS is and when you need one | freertos_doc zephyr_doc | b068 b069 b070 b071 b352 b145 emb:embedded emb:ipc
+. Chương trình nhúng nhỏ là một **vòng lặp lớn**: đọc cảm biến, vẽ màn hình, xử lý nút, lặp lại. Khi một việc chậm, mọi việc khác chờ theo. **Hệ điều hành thời gian thực** chia chương trình thành các **tác vụ** chạy như thể song song, và bảo đảm việc gấp được chạy trong thời hạn biết trước. ||| A small embedded program is one **super loop**: read sensors, draw the display, handle buttons, repeat. When one job is slow, all wait. A **real-time operating system** splits the program into **tasks** that appear to run in parallel and guarantees that urgent work runs within a known time.
+. "Thời gian thực" nghĩa là **đúng hạn**, không phải nhanh. *Cứng*: trễ là hỏng (túi khí). *Mềm*: trễ thì kém chất lượng (phát nhạc). ||| "Real-time" means **on time**, not fast. *Hard*: late is a failure (airbag). *Soft*: late means worse quality (audio).
+| Cách tổ chức | Hợp khi ||| Structure | Fits when
+| Vòng lặp lớn, có kiểm giờ | Vài việc ngắn ||| Super loop with time checks | A few short jobs
+| Vòng lặp + ngắt | Có việc gấp nhưng rất ngắn ||| Loop + interrupts | Urgent but very short work
+| Máy trạng thái, hàng đợi sự kiện | Nhiều việc nhưng việc nào cũng chia nhỏ được, RAM ít ||| State machines, event queue | Many jobs that can be sliced; little RAM
+| RTOS | Nhiều việc dài ngắn khác nhau, có mạng, USB, hệ tệp ||| RTOS | Jobs of very different lengths, networking, USB, file systems
+| Hệ | Ghi chú ||| System | Notes
+| FreeRTOS | Phổ biến nhất, giấy phép MIT, nhân vài tệp C ||| FreeRTOS | Most widespread, MIT licence, a kernel of a few C files
+| Zephyr | Linux Foundation; có driver, mạng, Bluetooth, Kconfig và devicetree ||| Zephyr | Linux Foundation; drivers, networking, Bluetooth, Kconfig and devicetree
+| ThreadX | Nay là Eclipse ThreadX, mã mở ||| ThreadX | Now Eclipse ThreadX, open source
+| Keil RTX5 | Đi với CMSIS-RTOS2 ||| Keil RTX5 | Comes with CMSIS-RTOS2
+| VxWorks, QNX | Thương mại, cho hàng không, ô tô ||| VxWorks, QNX | Commercial, for aerospace and automotive
+| OSEK / AUTOSAR OS | Chuẩn của ngành ô tô, mọi thứ cấu hình sẵn lúc biên dịch ||| OSEK / AUTOSAR OS | Automotive standard, everything configured at build time
+## Trạng thái và cách chọn tác vụ ||| Task states and scheduling
+. Một tác vụ ở một trong bốn trạng thái: **đang chạy**, **sẵn sàng**, **bị chặn** (chờ thời gian hoặc sự kiện), **treo**. Bộ lập lịch luôn chọn tác vụ sẵn sàng có ưu tiên cao nhất; các tác vụ cùng ưu tiên chia lượt theo nhịp (round-robin). ||| A task is **running**, **ready**, **blocked** (waiting for time or an event) or **suspended**. The scheduler always picks the highest-priority ready task; equal priorities take turns each tick (round-robin).
+```py chay
+def simulate(tasks, ticks):
+    """tasks: name -> (priority, period, run time). Preemptive, highest number wins."""
+    left = dict.fromkeys(tasks, 0)
+    row, late = "", []
+    for t in range(ticks):
+        for name, (priority, period, cost) in tasks.items():
+            if t % period == 0:
+                if left[name]:
+                    late.append((name, t))
+                left[name] = cost
+        ready = [n for n in tasks if left[n]]
+        run = max(ready, key=lambda n: tasks[n][0], default=None)
+        if run:
+            left[run] -= 1
+        row += run[0] if run else "."
+    return row, late
+
+good = {"Motor": (3, 5, 1), "Sensor": (2, 10, 3), "Display": (1, 20, 6)}
+print(*simulate(good, 40))
+wrong = {**good, "Display": (4, 20, 6)}
+print(*simulate(wrong, 40))
+print("CPU load:", sum(c / p for _, p, c in good.values()))
+```
+```ra
+MSSSDMDDDDMSSSDM....MSSSDMDDDDMSSSDM.... []
+DDDDDDMSSSMSSS.M....DDDDDDMSSSMSSS.M.... [('Motor', 5), ('Motor', 25)]
+CPU load: 0.8
+```
+. Việc có chu kỳ ngắn nhất nên có ưu tiên cao nhất (rate-monotonic). Cho màn hình ưu tiên cao nhất thì động cơ trễ hạn, dù CPU còn rảnh 20 %. ||| Give the shortest period the highest priority (rate-monotonic). With the display on top, the motor misses its deadline even though the CPU is 20 % idle.
+! Hai tác vụ không bao giờ chờ gì (`while(1)` không có hàm chặn): tác vụ ưu tiên thấp hơn không bao giờ được chạy. ||| A task that never blocks (`while(1)` with no blocking call) starves every lower-priority task.
+? Vì sao gọi `vTaskDelay` thay vì vòng lặp đếm? ||| Why call `vTaskDelay` instead of a counting loop?
++ Tác vụ vào trạng thái bị chặn, nhường CPU cho việc khác ||| The task blocks and gives the CPU to others
+~ Vì nó chính xác tới micro giây ||| It is accurate to a microsecond
+~ Vì nó dừng cả hệ thống ||| It stops the whole system
+= Độ phân giải của nó chỉ là một nhịp, thường 1 ms. Muốn chu kỳ đều, dùng `xTaskDelayUntil`. ||| Its resolution is one tick, usually 1 ms. For a steady period use `xTaskDelayUntil`.
+> hdh_lap_lich
+
+# nh_rtos_ngu_canh | Chuyển ngữ cảnh: SysTick, PendSV, SVC | Context switching: SysTick, PendSV, SVC | freertos_doc arm_m4 | b071 b073 emb:kernel_process
+. Mỗi tác vụ có ngăn xếp riêng và một **khối điều khiển** (TCB) giữ con trỏ ngăn xếp, ưu tiên, trạng thái. Đổi tác vụ là: cất thanh ghi lên ngăn xếp cũ, đổi con trỏ, lấy thanh ghi từ ngăn xếp mới. ||| Each task has its own stack and a **task control block** (TCB) with its stack pointer, priority and state. Switching means: save registers on the old stack, swap the pointer, restore registers from the new stack.
+| Ngoại lệ | Vai trò ||| Exception | Role
+| SVC | Khởi động tác vụ đầu tiên, gọi hệ thống ||| SVC | Starts the first task, system calls
+| SysTick | Mỗi nhịp: tăng đồng hồ, đánh thức tác vụ hết giờ chờ, xin đổi tác vụ ||| SysTick | Every tick: advance time, wake expired waits, request a switch
+| PendSV | Việc đổi thật sự; đặt ở ưu tiên **thấp nhất** để không bao giờ cắt ngang ngắt khác ||| PendSV | The actual switch; at the **lowest** priority so it never interrupts another handler
+```c
+/* Cortex-M4 without FPU. Hardware has already pushed R0-R3, R12, LR, PC, xPSR on the task stack (PSP). */
+__attribute__((naked)) void PendSV_Handler(void) {
+    __asm volatile(
+        "mrs   r0, psp            \n"
+        "stmdb r0!, {r4-r11}      \n"   /* software saves the other eight */
+        "ldr   r1, =current_tcb   \n"
+        "ldr   r2, [r1]           \n"
+        "str   r0, [r2]           \n"   /* first field of the TCB = saved stack pointer */
+        "push  {r1, lr}           \n"
+        "bl    choose_next_task   \n"
+        "pop   {r1, lr}           \n"
+        "ldr   r2, [r1]           \n"
+        "ldr   r0, [r2]           \n"
+        "ldmia r0!, {r4-r11}      \n"
+        "msr   psp, r0            \n"
+        "bx    lr                 \n");  /* hardware pops the rest and the new task continues */
+}
+```
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* Preparing a new task: build the stack so that it looks as if the task had been interrupted */
+static void task_a(void *arg) { (void)arg; }
+
+static uint32_t *make_stack(uint32_t *top, uint32_t entry, uint32_t arg) {
+    *--top = 0x01000000u;                         /* xPSR with the Thumb bit */
+    *--top = entry;                               /* PC */
+    *--top = 0xFFFFFFFFu;                         /* LR: a task must never return */
+    for (int r = 0; r < 4; r++) *--top = 0;       /* R12, R3, R2, R1 */
+    *--top = arg;                                 /* R0 = the argument */
+    for (int r = 0; r < 8; r++) *--top = 0;       /* R11..R4 */
+    return top;
+}
+
+int main(void) {
+    (void)task_a;
+    static uint32_t stack[128];
+    for (int i = 0; i < 128; i++) stack[i] = 0xA5A5A5A5u;            /* paint it to measure usage later */
+    uint32_t *sp = make_stack(stack + 128, 0x08000101u, 42);
+    printf("frame uses %d words; R0=%u PC=%08X\n", (int)(stack + 128 - sp), (unsigned)sp[8], (unsigned)sp[14]);
+    int untouched = 0;
+    while (stack[untouched] == 0xA5A5A5A5u) untouched++;
+    printf("never used: %d of 128 words\n", untouched);
+    return 0;
+}
+```
+```ra
+frame uses 16 words; R0=42 PC=08000101
+never used: 112 of 128 words
+```
+. Sơn ngăn xếp bằng `0xA5` rồi đếm phần còn nguyên chính là cách `uxTaskGetStackHighWaterMark` hoạt động. ||| Painting the stack with `0xA5` and counting what is intact is exactly how `uxTaskGetStackHighWaterMark` works.
+- Dùng FPU thì phải cất thêm S16–S31: ngăn xếp cần nhiều hơn. ||| With the FPU, S16–S31 must be saved too, so stacks need more room.
+- Tác vụ đổi khi: có tác vụ ưu tiên cao hơn sẵn sàng, tác vụ tự chặn, hết lượt, hoặc tự nhường (`taskYIELD`). ||| Switches happen when a higher-priority task becomes ready, a task blocks, its turn ends, or it yields (`taskYIELD`).
+! Để hàm tác vụ chạy tới dấu `}`: không có chỗ nào để quay về. Kết thúc bằng `vTaskDelete(NULL)`. ||| Letting a task function reach its closing `}`: there is nowhere to return. End with `vTaskDelete(NULL)`.
+? Vì sao PendSV có ưu tiên thấp nhất? ||| Why does PendSV have the lowest priority?
++ Để chỉ đổi tác vụ khi không còn ngắt nào đang chạy ||| So tasks switch only when no other handler is active
+~ Vì nó ít quan trọng ||| Because it matters least
+~ Để tiết kiệm điện ||| To save power
+= Đổi tác vụ giữa một ngắt sẽ làm ngắt đó bị treo lửng. ||| Switching inside another handler would leave that handler suspended.
+> nh_arm_thanh_ghi nh_arm_ngat hdh_lap_lich
+
+# nh_rtos_dong_bo | Semaphore, mutex, vùng găng, sự kiện | Semaphores, mutexes, critical sections, events | freertos_doc | b112 b113 b114 b115 b326 b331 b266 emb:ipc
+. `counter++` là ba lệnh: đọc, cộng, ghi. Bị cắt ngang ở giữa thì một lần tăng biến mất. Đó là **tranh chấp** (race condition). ||| `counter++` is three instructions: load, add, store. Interrupted in the middle, one increment vanishes. That is a **race condition**.
+```py chay
+import itertools
+
+def results(steps_a, steps_b):
+    """try every interleaving of two tasks that each do load, add, store"""
+    seen = {}
+    n = len(steps_a) + len(steps_b)
+    for places in itertools.combinations(range(n), len(steps_a)):
+        shared, reg = 0, {"A": 0, "B": 0}
+        queue = {"A": iter(steps_a), "B": iter(steps_b)}
+        for i in range(n):
+            who = "A" if i in places else "B"
+            step = next(queue[who])
+            if step == "load":
+                reg[who] = shared
+            elif step == "add":
+                reg[who] += 1
+            else:
+                shared = reg[who]
+        seen[shared] = seen.get(shared, 0) + 1
+    return seen
+
+plain = ["load", "add", "store"]
+print("two increments end as:", results(plain, plain))
+```
+```ra
+two increments end as: {2: 2, 1: 18}
+```
+. Trong 20 cách xen kẽ chỉ có 2 cách ra đúng. Lỗi loại này hiếm khi hiện lúc thử, nên phải chặn bằng thiết kế. ||| Only 2 of the 20 interleavings are right. Such bugs rarely show in testing, so design them out.
+| Công cụ | Dùng cho | Nhớ ||| Tool | For | Note
+| Vùng găng: tắt ngắt | Vài lệnh, chia sẻ với ngắt | Chỉ vài micro giây ||| Critical section: interrupts off | A few instructions, shared with an interrupt | A few microseconds only
+| Lệnh nguyên tử `LDREX`/`STREX`, `atomic_fetch_add` | Một biến | Không cần khoá; M0 không có ||| Atomic `LDREX`/`STREX`, `atomic_fetch_add` | One variable | No lock; not on M0
+| Mutex | Tài nguyên dùng chung: I2C, UART | Ai khoá người đó mở; có kế thừa ưu tiên; **không** dùng trong ngắt ||| Mutex | A shared resource: I2C, UART | Whoever locks unlocks; priority inheritance; **never** in an interrupt
+| Semaphore nhị phân | Báo "có việc" từ ngắt sang tác vụ | Bên cho và bên nhận khác nhau ||| Binary semaphore | Signal "work ready" from interrupt to task | Giver and taker differ
+| Semaphore đếm | Đếm sự kiện, hoặc N chỗ trống | ||| Counting semaphore | Count events, or N free slots |
+| Nhóm sự kiện | Chờ nhiều điều kiện cùng lúc: Wi-Fi **và** có giờ | Mỗi điều kiện một bit ||| Event group | Wait for several conditions: Wi-Fi **and** time synced | One bit per condition
+| Thông báo tác vụ | Thay semaphore, nhanh và nhẹ hơn | Chỉ một người nhận ||| Task notification | Replaces a semaphore, faster and lighter | One receiver only
+```c
+void UART_IRQHandler(void) {
+    BaseType_t woken = pdFALSE;
+    ring_push(&rx, UART->DR);
+    xSemaphoreGiveFromISR(rx_ready, &woken);
+    portYIELD_FROM_ISR(woken);                      /* switch right after the interrupt, not at the next tick */
+}
+void uart_task(void *arg) {
+    for (;;) {
+        xSemaphoreTake(rx_ready, portMAX_DELAY);    /* blocked: uses no CPU while waiting */
+        handle_bytes();
+    }
+}
+```
+## Hàm gọi lại được (reentrant) ||| Reentrant functions
+. Hàm an toàn khi bị cắt ngang rồi gọi lại nếu: không dùng biến `static` hay toàn cục, hoặc dùng một cách nguyên tử; không gọi hàm không reentrant; không dùng phần cứng một cách dở dang. `strtok`, `rand`, và `malloc` kiểu đơn luồng không đạt; `strtok_r` đạt. Đệ quy cần reentrant, nhưng trong hệ nhúng còn dễ tràn ngăn xếp nên thường bị cấm. ||| A function may safely be interrupted and called again if it uses no `static` or global data (or only atomically), calls only reentrant functions, and does not leave hardware half-configured. `strtok`, `rand` and single-threaded `malloc` fail; `strtok_r` passes. Recursion needs reentrancy, but it also risks the stack, so embedded rules usually forbid it.
+! Khoá mutex A rồi B ở tác vụ này, B rồi A ở tác vụ kia: **khoá chết**. Mọi nơi phải khoá theo cùng thứ tự, và dùng thời gian chờ hữu hạn. ||| Locking A then B in one task and B then A in another: **deadlock**. Always lock in the same order and use finite timeouts.
+? Ngắt cần báo cho tác vụ biết có dữ liệu. Dùng gì? ||| An interrupt must tell a task that data arrived. Which tool?
++ Semaphore nhị phân hoặc thông báo tác vụ ||| A binary semaphore or task notification
+~ Mutex ||| A mutex
+~ Vòng lặp chờ trong ngắt ||| A waiting loop in the interrupt
+= Ngắt không phải tác vụ nên không sở hữu mutex được. ||| An interrupt is not a task, so it cannot own a mutex.
+> hdh_semaphore hdh_be_tac nh_ring
+
+# nh_rtos_dao_uu_tien | Đảo ngược ưu tiên | Priority inversion | freertos_doc mars_pathfinder | b327 b331 b115 emb:kernel_process
+. Tác vụ Thấp đang giữ mutex. Tác vụ Cao cần mutex đó nên phải chờ. Tác vụ Vừa, không liên quan gì, chen ngang Thấp; thế là Cao phải chờ cả Vừa. Tàu Mars Pathfinder năm 1997 liên tục tự khởi động lại vì đúng lỗi này. ||| Low holds a mutex. High needs it and waits. Medium, unrelated, preempts Low; now High waits for Medium too. Mars Pathfinder kept resetting itself in 1997 because of exactly this.
+```py chay
+def run(inheritance):
+    # name: [priority, start time, steps]; L = needs the lock, x = ordinary work
+    tasks = {"Low": [1, 0, list("LLLL")], "Medium": [2, 2, list("xxxxxx")], "High": [3, 1, list("LL")]}
+    owner, row, done = None, "", {}
+    for t in range(14):
+        ready = [n for n, (p, start, steps) in tasks.items() if start <= t and steps]
+        waiting = [n for n in ready if tasks[n][2][0] == "L" and owner not in (None, n)]
+        def level(n):
+            p = tasks[n][0]
+            if inheritance and n == owner and waiting:
+                p = max([p] + [tasks[w][0] for w in waiting])
+            return p
+        run_now = max((n for n in ready if n not in waiting), key=level, default=None)
+        if run_now is None:
+            row += "."
+            continue
+        steps = tasks[run_now][2]
+        if steps[0] == "L":
+            owner = run_now
+        steps.pop(0)
+        if owner == run_now and not steps:
+            owner = None
+        if not steps:
+            done[run_now] = t + 1
+        row += run_now[0]
+    return row, f"High finishes at {done['High']}"
+
+print("plain lock:          ", *run(False))
+print("priority inheritance:", *run(True))
+```
+```ra
+plain lock:           LLMMMMMMLLHH.. High finishes at 12
+priority inheritance: LLLLHHMMMMMM.. High finishes at 6
+```
+- **Kế thừa ưu tiên**: ai giữ khoá được nâng tạm lên mức của người đang chờ. Mutex của FreeRTOS làm việc này; semaphore nhị phân thì **không**. ||| **Priority inheritance**: the lock holder is raised temporarily to the waiter's level. FreeRTOS mutexes do this; binary semaphores do **not**.
+- **Trần ưu tiên**: khoá có sẵn mức bằng tác vụ cao nhất dùng nó; ai giữ là lên mức đó ngay. AUTOSAR OS dùng cách này, và nó chặn luôn khoá chết. ||| **Priority ceiling**: the lock carries the level of its highest user, and holding it raises you at once. AUTOSAR OS uses this, which also prevents deadlock.
+- Tốt nhất: giữ khoá thật ngắn, hoặc giao tài nguyên cho một tác vụ duy nhất và nói chuyện với nó qua hàng đợi. ||| Best of all: hold locks briefly, or give the resource to one task and talk to it through a queue.
+? Vì sao không dùng semaphore nhị phân để bảo vệ bus I2C? ||| Why not protect the I2C bus with a binary semaphore?
++ Nó không biết ai đang giữ nên không kế thừa ưu tiên được ||| It does not know its owner, so it cannot inherit priority
+~ Nó tốn nhiều RAM hơn ||| It uses more RAM
+~ Nó chỉ đếm được tới 1 ||| It only counts to 1
+= Bảo vệ tài nguyên thì dùng mutex; báo hiệu thì dùng semaphore. ||| Mutex to protect, semaphore to signal.
+> nh_rtos_dong_bo
+
+# nh_rtos_hang_doi | Hàng đợi, bộ nhớ và hàm móc của FreeRTOS | FreeRTOS queues, memory and hooks | freertos_doc freertos_stream | b072 b074 b325 b351 b352 emb:ipc
+. Truyền dữ liệu bằng biến toàn cục thì phải tự lo tranh chấp và dễ mất bản tin. **Hàng đợi** của RTOS chép dữ liệu vào, tự khoá, và cho bên nhận ngủ tới khi có tin. ||| Passing data through globals leaves races and lost messages to you. An RTOS **queue** copies the data in, locks by itself, and lets the receiver sleep until a message arrives.
+```c
+typedef struct { uint8_t id; int16_t value; TickType_t when; } Reading;
+QueueHandle_t readings;
+
+void sensor_task(void *arg) {
+    TickType_t last = xTaskGetTickCount();
+    for (;;) {
+        Reading r = {1, read_temperature(), xTaskGetTickCount()};
+        if (xQueueSend(readings, &r, 0) != pdPASS) lost++;       /* full: count it, do not hide it */
+        xTaskDelayUntil(&last, pdMS_TO_TICKS(100));              /* exactly every 100 ms, no drift */
+    }
+}
+void logger_task(void *arg) {
+    Reading r;
+    for (;;) if (xQueueReceive(readings, &r, portMAX_DELAY) == pdPASS) store(&r);
+}
+int main(void) {
+    hardware_init();
+    readings = xQueueCreate(16, sizeof(Reading));
+    xTaskCreate(sensor_task, "sensor", 256, NULL, 3, NULL);      /* 256 WORDS = 1 KB */
+    xTaskCreate(logger_task, "logger", 512, NULL, 1, NULL);
+    vTaskStartScheduler();                                       /* returns only if memory ran out */
+}
+```
+. Dữ liệu lớn thì gửi con trỏ, và quy ước rõ ai trả bộ nhớ. CMSIS-RTOS bản cũ gọi loại đó là *mail queue*: hàng đợi kèm sẵn kho khối nhớ. ||| For large data send a pointer and agree who frees it. The old CMSIS-RTOS called that a *mail queue*: a queue bundled with a memory pool.
+## Năm kiểu heap ||| Five heaps
+| Tệp | Tính chất ||| File | Behaviour
+| heap_1 | Chỉ cấp, không trả; an toàn nhất ||| heap_1 | Allocates, never frees; the safest
+| heap_2 | Trả được nhưng không gộp khối; đã cũ ||| heap_2 | Frees but never merges; legacy
+| heap_3 | Bọc `malloc` của thư viện C ||| heap_3 | Wraps the C library `malloc`
+| heap_4 | Trả và gộp khối kề nhau; hay dùng nhất ||| heap_4 | Frees and merges neighbours; the usual choice
+| heap_5 | Như heap_4 trên nhiều vùng RAM ||| heap_5 | heap_4 across several RAM regions
+```c chay
+#include <stdio.h>
+#include <string.h>
+
+/* First-fit heap on a strip of 32 cells, with and without merging free neighbours */
+static char cell[33];
+static struct { int start, size, used; } block[16]; static int blocks;
+static void init(void) { blocks = 1; block[0].start = 0; block[0].size = 32; block[0].used = 0; memset(cell, '.', 32); }
+static int take(int size, char mark) {
+    for (int i = 0; i < blocks; i++)
+        if (!block[i].used && block[i].size >= size) {
+            if (block[i].size > size) {
+                memmove(&block[i + 2], &block[i + 1], (size_t)(blocks - i - 1) * sizeof block[0]); blocks++;
+                block[i + 1].start = block[i].start + size; block[i + 1].size = block[i].size - size; block[i + 1].used = 0;
+            }
+            block[i].size = size; block[i].used = 1;
+            memset(cell + block[i].start, mark, (size_t)size);
+            return block[i].start;
+        }
+    return -1;
+}
+static void give(int start, int merge) {
+    int i = 0; while (block[i].start != start) i++;
+    block[i].used = 0; memset(cell + start, '.', (size_t)block[i].size);
+    if (!merge) return;
+    for (i = 0; i + 1 < blocks; )
+        if (!block[i].used && !block[i + 1].used) {
+            block[i].size += block[i + 1].size;
+            memmove(&block[i + 1], &block[i + 2], (size_t)(blocks - i - 2) * sizeof block[0]); blocks--;
+        } else i++;
+}
+
+int main(void) {
+    for (int merge = 0; merge < 2; merge++) {
+        init();
+        int a = take(8, 'A'), b = take(8, 'B'); take(8, 'C');
+        give(a, merge); give(b, merge);
+        printf("%s  %s", merge ? "heap_4" : "heap_2", cell);
+        printf("  ask 12 -> %d\n", take(12, 'D'));
+    }
+    return 0;
+}
+```
+```ra
+heap_2  ................CCCCCCCC........  ask 12 -> -1
+heap_4  ................CCCCCCCC........  ask 12 -> 0
+```
+. Có 16 ô trống liền nhau, nhưng không gộp thì hệ vẫn tưởng là hai mảnh 8. Sản phẩm chạy lâu nên cấp tĩnh (`xTaskCreateStatic`) hoặc chỉ cấp lúc khởi động. ||| Sixteen cells are free in a row, but without merging the heap still sees two pieces of 8. Long-running products should allocate statically (`xTaskCreateStatic`) or only at start-up.
+## Hàm móc (hook) ||| Hook functions
+| Hàm | Khi nào | Dùng ||| Function | When | Use
+| `vApplicationIdleHook` | Không tác vụ nào cần CPU | Cho CPU ngủ `__WFI()`; cấm chặn ||| `vApplicationIdleHook` | No task needs the CPU | Sleep with `__WFI()`; must not block
+| `vApplicationTickHook` | Mỗi nhịp, trong ngắt | Việc cực ngắn ||| `vApplicationTickHook` | Every tick, in an interrupt | Very short work
+| `vApplicationStackOverflowHook` | Ngăn xếp tràn | Ghi tên tác vụ rồi dừng ||| `vApplicationStackOverflowHook` | A stack overflowed | Log the task name and stop
+| `vApplicationMallocFailedHook` | Hết heap | Ghi lại, khởi động lại ||| `vApplicationMallocFailedHook` | Heap exhausted | Log and reset
+## Đưa FreeRTOS lên một chip ||| Porting FreeRTOS to a chip
+- Thêm `tasks.c`, `queue.c`, `list.c` (và `timers.c`, `event_groups.c` nếu dùng), một tệp `heap_x.c`, `portable/GCC/ARM_CM4F/port.c`. ||| Add `tasks.c`, `queue.c`, `list.c` (plus `timers.c`, `event_groups.c` if used), one `heap_x.c`, and `portable/GCC/ARM_CM4F/port.c`.
+- Viết `FreeRTOSConfig.h`: `configCPU_CLOCK_HZ`, `configTICK_RATE_HZ`, `configMAX_PRIORITIES`, `configTOTAL_HEAP_SIZE`, `configMAX_SYSCALL_INTERRUPT_PRIORITY`, `configCHECK_FOR_STACK_OVERFLOW 2`, `configASSERT`. ||| Write `FreeRTOSConfig.h`: `configCPU_CLOCK_HZ`, `configTICK_RATE_HZ`, `configMAX_PRIORITIES`, `configTOTAL_HEAP_SIZE`, `configMAX_SYSCALL_INTERRUPT_PRIORITY`, `configCHECK_FOR_STACK_OVERFLOW 2`, `configASSERT`.
+- Nối `SVC_Handler`, `PendSV_Handler`, `SysTick_Handler` sang hàm của port; HAL thì chuyển sang timer khác làm nhịp. ||| Map `SVC_Handler`, `PendSV_Handler`, `SysTick_Handler` to the port; give HAL a different timer for its time base.
+! Kích thước ngăn xếp của `xTaskCreate` trên bản gốc tính bằng **từ** 4 byte; ESP-IDF lại tính bằng **byte**. ||| `xTaskCreate` stack size is in 4-byte **words** in standard FreeRTOS but in **bytes** on ESP-IDF.
+! Không bật `configASSERT`: gọi hàm FreeRTOS từ ngắt sai ưu tiên sẽ hỏng ngẫu nhiên thay vì dừng đúng chỗ. ||| Leaving `configASSERT` off: calling FreeRTOS from an interrupt with the wrong priority corrupts things randomly instead of stopping at the spot.
+? Vì sao `xTaskDelayUntil` tốt hơn `vTaskDelay` cho việc lấy mẫu đều? ||| Why is `xTaskDelayUntil` better than `vTaskDelay` for regular sampling?
++ Nó tính từ mốc cũ nên thời gian xử lý không cộng dồn thành trôi ||| It counts from the previous wake-up, so processing time does not add drift
+~ Nó tốn ít RAM hơn ||| It uses less RAM
+~ Nó chạy trong ngắt ||| It runs in an interrupt
+= `vTaskDelay(100)` chờ 100 ms **sau khi** làm xong việc. ||| `vTaskDelay(100)` waits 100 ms **after** the work is done.
+> nh_uu_tien nh_ring
+
+# nh_da_loi | Vi điều khiển nhiều lõi | Multicore microcontrollers | rp2040 esp32_smp | b137 b138 emb:embedded
+. Nhiều lõi để làm **hai loại việc khác nhau** hơn là để nhanh gấp đôi. Chia N việc cho N lõi chỉ nhanh gần N lần khi các việc không phải chờ nhau. ||| Several cores are for doing **two kinds of work** more than for doubling speed. N jobs on N cores approach N times faster only when they do not wait for each other.
+| Kiểu | Ví dụ ||| Kind | Example
+| Hai lõi giống nhau (SMP) | RP2040, ESP32: một lõi lo mạng, một lõi lo ứng dụng ||| Two equal cores (SMP) | RP2040, ESP32: one for networking, one for the application
+| Nặng + thời gian thực (AMP) | STM32MP1: Cortex-A7 chạy Linux, Cortex-M4 điều khiển động cơ ||| Rich + real-time (AMP) | STM32MP1: a Cortex-A7 runs Linux, a Cortex-M4 drives motors
+| Ứng dụng + bảo mật | Lõi riêng giữ khoá mã hoá; hoặc TrustZone chia một lõi thành hai thế giới ||| Application + secure | A separate core holds the keys; or TrustZone splits one core into two worlds
+| Khoá bước (lockstep) | Hai lõi chạy cùng lệnh, so kết quả để phát hiện lỗi: ô tô ||| Lockstep | Two cores run the same code and compare results to detect faults: cars
+. RP2040 có hai lõi M0+, 264 KB RAM chung, hai FIFO 8 ô để nhắn nhau, và 32 khoá quay phần cứng vì M0+ không có `LDREX`. ||| The RP2040 has two M0+ cores, 264 KB shared RAM, two 8-entry FIFOs to message each other, and 32 hardware spinlocks because M0+ lacks `LDREX`.
+```c
+#include "pico/stdlib.h"
+#include "pico/multicore.h"
+void core1_main(void) {
+    for (;;) { uint32_t n = multicore_fifo_pop_blocking(); multicore_fifo_push_blocking(n * n); }
+}
+int main(void) {
+    stdio_init_all();
+    multicore_launch_core1(core1_main);
+    for (uint32_t i = 0;; i++) {
+        multicore_fifo_push_blocking(i);
+        printf("%lu\n", (unsigned long)multicore_fifo_pop_blocking());
+        sleep_ms(500);
+    }
+}
+```
+! Tắt ngắt không chặn được lõi kia. Dữ liệu chung giữa hai lõi cần khoá quay, FIFO hoặc biến nguyên tử, kèm lệnh rào `DMB`. ||| Disabling interrupts does not stop the other core. Data shared between cores needs a spinlock, FIFO or atomics, with a `DMB` barrier.
+? Một nửa chương trình buộc phải chạy tuần tự. Hai lõi nhanh nhất gấp bao nhiêu? ||| Half the program must run sequentially. What is the best speed-up with two cores?
++ 1,33 lần ||| 1.33 times
+~ 2 lần ||| 2 times
+~ 1,5 lần ||| 1.5 times
+= 1 / (0,5 + 0,5/2): luật Amdahl. ||| 1 / (0.5 + 0.5/2): Amdahl's law.
+> kt_amdahl nh_arm_mpu

@@ -31,6 +31,20 @@
         </ul>
       </section>
       {% endfor %}
+      <section id="bai-doc" class="mt-10 scroll-mt-44 sm:scroll-mt-28">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Nền tảng, phỏng vấn, lập trình nhúng và TinyML") }}</h2>
+        <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Các tài liệu dưới đây cho biết cần dạy những gì. Lời giảng được viết lại, chỗ sai hoặc đã cũ được sửa theo tài liệu chính thức. Nguồn để kiểm chứng nằm cuối từng bài.") }}</p>
+        <ul class="mt-3 border-t border-slate-200 dark:border-slate-800">
+          {% for ten, tac_gia, url in dan_bai %}<li class="border-b border-slate-200 py-3 dark:border-slate-800"><p class="font-medium text-slate-900 dark:text-white">{% if url %}<a class="underline decoration-slate-400 underline-offset-4" href="{{ url }}" rel="noopener">{{ ten }}</a>{% else %}{{ ten }}{% endif %}</p><p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{{ t(tac_gia) }}</p></li>
+          {% endfor %}
+        </ul>
+        {% for ten, cac_nguon in nguon_doc %}
+        <details class="mt-3 text-sm">
+          <summary class="cursor-pointer text-brand-700 dark:text-brand-300">{{ t(ten) }}: {{ cac_nguon|length }} {{ t("nguồn kiểm chứng") }}</summary>
+          <ul class="mt-2 grid gap-x-8 sm:grid-cols-2">{% for ten_nguon, url in cac_nguon %}<li><a class="block py-1 text-slate-700 hover:underline dark:text-slate-300" href="{{ url }}" rel="noopener">{{ ten_nguon }}</a></li>{% endfor %}</ul>
+        </details>
+        {% endfor %}
+      </section>
       <section class="mt-10">
         <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Bài tập lập trình") }}</h2>
         <p class="mt-3 border-t border-slate-200 pt-4 text-slate-700 dark:border-slate-800 dark:text-slate-300"><a class="font-medium text-slate-900 hover:underline dark:text-white" href="{{ url_for('danh_sach_bai_tap') }}">300 bài code thiếu nhi</a> · Dương Thiên Tứ</p>

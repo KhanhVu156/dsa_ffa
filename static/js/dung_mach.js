@@ -204,7 +204,9 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
   const duong = (a, b) => (a[0] === b[0] || a[1] === b[1] ? [a, b] : [a, [b[0], a[1]], b]);
   const trong = ([x, y]) => x >= 0 && y >= 0 && x <= RONG && y <= CAO;
 
+  // maChay.mau = {mach, nn, giay, ma}: mở đúng mạch và mã này (nhúng trong bài học), không đọc và không ghi bản nháp của người học
   function dung(goc, maChay) {
+    const mauBai = maChay.mau;
     let ds = [], cu = [], moi = [], chon = -1, congCu = "chon", doc_ = false, keo = null, dau = null, may = null, veLai = () => {};
     const $ = (s) => goc.querySelector(s), nut = (chuHien, ham, lop = "btn-control min-h-9 px-4 py-1.5") => { const b = Object.assign(document.createElement("button"), { type: "button", className: lop, textContent: chuHien }); b.addEventListener("click", ham); return b; };
     goc.innerHTML = `<div class="dm-thanh" role="toolbar" aria-label="${T("Linh kiện", "Components")}"></div><div class="dm-khung"></div>`;
@@ -235,7 +237,7 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     const vanBan = () => ds.map(chu).join("\n");
     const nhoLai = () => { cu.push(vanBan()); if (cu.length > 100) cu.shift(); moi = []; };
     function xong() {
-      try { localStorage.setItem(KHOA, vanBan()); } catch {}
+      if (!mauBai) try { localStorage.setItem(KHOA, vanBan()); } catch {}
       if (document.activeElement !== oChu) oChu.value = vanBan();
       nutLui.disabled = !cu.length; nutToi.disabled = !moi.length;
       oChan.hidden = !bo();
@@ -529,7 +531,7 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     mau.addEventListener("change", () => { if (mau.value === "") return; nhoLai(); thay(VI_DU[mau.value][1]); vet = null; xong(); if (VI_DU[mau.value][2]) oMa.mo(VI_DU[mau.value][2]); });
     const nutLui = nut(T("Hoàn tác", "Undo"), () => lui(cu, moi)), nutToi = nut(T("Làm lại", "Redo"), () => lui(moi, cu));
     const nutChep = nut(T("Chép liên kết", "Copy link"), async () => {
-      const url = `${location.origin}${location.pathname}#m=${encodeURIComponent(vanBan())}${oMa.phanLink()}`;
+      const url = `${location.origin}${mauBai ? "/dung-mach" + location.search : location.pathname}#m=${encodeURIComponent(vanBan())}${oMa.phanLink()}`;
       try { await navigator.clipboard.writeText(url); nutChep.textContent = T("Đã chép", "Copied"); } catch { prompt(T("Chép liên kết này:", "Copy this link:"), url); }
       setTimeout(() => { nutChep.textContent = T("Chép liên kết", "Copy link"); }, 2000);
     });
@@ -541,10 +543,10 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
 
     // ---------- Khởi động ----------
     const nap = (vb) => { try { thay(vb); return ds.length > 0; } catch { return false; } };
-    addEventListener("hashchange", () => location.reload());      // dán liên kết của mạch khác vào đúng thẻ đang mở
+    if (!mauBai) addEventListener("hashchange", () => location.reload());      // dán liên kết của mạch khác vào đúng thẻ đang mở
     const tuLink = () => { try { return location.hash.startsWith("#m=") ? decodeURIComponent(location.hash.slice(3).split("&")[0]).slice(0, 8000) : ""; } catch { return ""; } };
-    let luu = ""; try { luu = localStorage.getItem(KHOA) ?? ""; } catch {}
-    const lk = tuLink();
+    let luu = mauBai?.mach ?? ""; if (!mauBai) try { luu = localStorage.getItem(KHOA) ?? ""; } catch {}
+    const lk = mauBai ? "" : tuLink();
     const maLink = lk && location.hash.split("&").slice(1);
     if (lk) history.replaceState(null, "", location.pathname + location.search);        // tải lại trang thì mở bản đang sửa, không quay về bản trong liên kết
     if (!nap(lk) && !nap(luu)) nap(VI_DU[0][1]);
@@ -555,7 +557,7 @@ Timer(0).init(period=1000, mode=Timer.PERIODIC, callback=lambda t: print("1 s"))
     khung.append(oChan, oDo, ct);
     datCongCu("chon");
     xong();
-    oMa.dau();
+    if (mauBai) oMa.mo(mauBai); else oMa.dau();
     return { vanBan, thay: (vb) => { nhoLai(); thay(vb); xong(); }, chon: (i) => { chon = i; may.tinhLai(); bangSua(); } };
   }
   return { dung, doc, chu, VI_DU, MAY };

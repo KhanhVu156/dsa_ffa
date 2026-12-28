@@ -1,0 +1,464 @@
+# ml_hello | Dự án 1: mô hình hình sin làm sáng đèn | Project 1: a sine model that fades a light | tflm_repo litert_build litert_lib | w:4 w:5 w:6
+. Dự án đầu tiên cố tình vô ích về mặt toán (chip có sẵn hàm `sin`), nhưng đi hết đường: tạo dữ liệu, huấn luyện, chuyển đổi, nhúng vào C, chạy, và biến kết quả thành độ sáng đèn. ||| The first project is deliberately pointless mathematically (the chip already has `sin`), but it walks the whole path: make data, train, convert, embed in C, run, and turn the result into brightness.
+## Từ Python sang mảng byte ||| From Python to a byte array
+```py
+import numpy as np, tensorflow as tf
+x = np.random.uniform(0, 2 * np.pi, 1000).astype("float32").reshape(-1, 1)
+y = np.sin(x) + 0.1 * np.random.randn(*x.shape).astype("float32")
+model = tf.keras.Sequential([tf.keras.Input((1,)), tf.keras.layers.Dense(16, "relu"),
+                             tf.keras.layers.Dense(16, "relu"), tf.keras.layers.Dense(1)])
+model.compile("adam", "mse", metrics=["mae"])
+model.fit(x[:600], y[:600], epochs=500, batch_size=64, validation_data=(x[600:800], y[600:800]))
+print(model.evaluate(x[800:], y[800:]))
+
+converter = tf.lite.TFLiteConverter.from_keras_model(model)
+converter.optimizations = [tf.lite.Optimize.DEFAULT]
+converter.representative_dataset = lambda: ([v.reshape(1, 1)] for v in x[:200])
+converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
+converter.inference_input_type = converter.inference_output_type = tf.int8
+open("sine.tflite", "wb").write(converter.convert())
+```
+. `representative_dataset` đưa vài trăm mẫu thật để bộ chuyển đổi biết khoảng giá trị của từng lớp. Sau đó `xxd -i sine.tflite > model_data.cc` biến tệp thành mảng C; thêm `const` và căn 16 byte để mảng nằm trong flash. ||| `representative_dataset` supplies a few hundred real samples so the converter knows each layer's value range. Then `xxd -i sine.tflite > model_data.cc` turns the file into a C array; add `const` and 16-byte alignment so it stays in flash.
+## Chạy bằng số nguyên trong C ||| Running on integers in C
+```c chay
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+
+/* y = sin(x) approximated by 16 ReLU neurons, then executed with int8 weights and activations. */
+enum { H = 16 };
+#define PI_F 3.14159265f
+static float w[H], b[H], v[H], b2;                 /* float model, built instead of trained */
+static int8_t qv[H]; static int32_t qb2;
+static float sh, sv;
+
+static void build(void) {                          /* piecewise-linear fit through H+1 points */
+    float step = 2 * PI_F / H, last = 0;
+    for (int i = 0; i < H; i++) {
+        float slope = (sinf((i + 1) * step) - sinf(i * step)) / step;
+        w[i] = 1; b[i] = -i * step; v[i] = slope - last; last = slope;
+    }
+    b2 = 0;
+}
+static float predict_float(float x) {
+    float y = b2;
+    for (int i = 0; i < H; i++) { float h = w[i] * x + b[i]; if (h > 0) y += v[i] * h; }
+    return y;
+}
+static void quantize(void) {
+    float m = 0;
+    for (int i = 0; i < H; i++) m = fmaxf(m, fabsf(v[i]));
+    sv = m / 127; sh = 2 * PI_F / 255;             /* hidden values are 0..2*pi: unsigned 8 bit */
+    for (int i = 0; i < H; i++) qv[i] = (int8_t)lroundf(v[i] / sv);
+    qb2 = (int32_t)lroundf(b2 / (sv * sh));
+}
+static float predict_int8(float x) {
+    int32_t acc = qb2;                             /* 32-bit accumulator: no overflow */
+    for (int i = 0; i < H; i++) {
+        float h = w[i] * x + b[i];
+        uint8_t qh = h <= 0 ? 0 : (uint8_t)lroundf(h / sh);
+        acc += qv[i] * qh;
+    }
+    return acc * sv * sh;
+}
+
+int main(void) {
+    build(); quantize();
+    float worst_f = 0, worst_q = 0;
+    for (int i = 0; i <= 200; i++) {
+        float x = 2 * PI_F * i / 200;
+        worst_f = fmaxf(worst_f, fabsf(predict_float(x) - sinf(x)));
+        worst_q = fmaxf(worst_q, fabsf(predict_int8(x) - sinf(x)));
+    }
+    printf("worst error: float %.3f, int8 %.3f\n", (double)worst_f, (double)worst_q);
+    for (int i = 0; i < 12; i++) {                 /* the output handler: -1..1 becomes PWM 0..255 */
+        float y = predict_int8(2 * PI_F * i / 12);
+        int pwm = (int)(127.5f * (y + 1)); if (pwm < 0) pwm = 0; if (pwm > 255) pwm = 255;
+        printf("%3d %.*s\n", pwm, pwm / 8, "################################");
+    }
+    return 0;
+}
+```
+```ra
+worst error: float 0.019, int8 0.057
+127 ###############
+189 #######################
+237 #############################
+255 ###############################
+236 #############################
+187 #######################
+125 ###############
+ 63 #######
+ 18 ##
+  0 
+ 14 #
+ 63 #######
+```
+. Mỗi trọng số tròn sai chút ít, 16 cái cộng lại thành sai số nhìn thấy được. Muốn khá hơn thì cho mỗi lớp thang riêng, hiệu chỉnh độ lệch, hoặc huấn luyện có tính tới lượng tử; đó là nội dung chương lượng tử hoá. ||| Each weight is rounded a little; sixteen of them add up to a visible error. To do better, tune scales per layer, correct the bias, or train with quantization in mind; that is the quantization chapter.
+## Chia tệp để chạy được nhiều bo ||| Splitting files to run on many boards
+- `main_functions`: `setup()` nạp mô hình, `loop()` tạo x, gọi suy luận, chuyển kết quả đi. ||| `main_functions`: `setup()` loads the model; `loop()` makes x, invokes, passes the result on.
+- `output_handler`: phần duy nhất phụ thuộc bo. Arduino dùng `analogWrite`, SparkFun Edge bật 4 đèn theo dấu và độ lớn, STM32F746G vẽ chấm lên màn hình LCD. ||| `output_handler`: the only board-specific part. Arduino uses `analogWrite`, SparkFun Edge lights 4 LEDs by sign and size, STM32F746G draws a dot on its LCD.
+- **Kiểm thử trên máy tính trước**: nạp mô hình, đưa vài x biết trước, so với sin trong khoảng sai cho phép, rồi mới nạp lên chip. ||| **Test on the computer first**: load the model, feed known x values, compare with sine within a tolerance; only then flash the chip.
+! Chân đèn không có PWM thì `analogWrite` chỉ cho sáng hoặc tắt; và vòng lặp nhanh quá thì mắt không thấy đèn đổi. Chỉnh số lần suy luận mỗi chu kỳ. ||| On a pin without PWM, `analogWrite` gives only on or off; and if the loop is too fast the eye sees no change. Adjust the number of inferences per cycle.
+? Bỏ `const` ở mảng mô hình thì điều gì xảy ra trên vi điều khiển? ||| What happens on a microcontroller if the model array is not `const`?
++ Mảng bị chép vào RAM lúc khởi động, có thể hết RAM ||| It is copied to RAM at start-up and may exhaust it
+~ Mô hình chạy sai kết quả ||| The model gives wrong results
+~ Không biên dịch được ||| It does not compile
+= Dữ liệu ghi được phải nằm trong RAM. ||| Writable data must live in RAM.
+> ml_no_ron ml_bo_chay ml_lt_co_ban
+
+# ml_tu_khoa | Dự án 2: nghe từ khoá đánh thức | Project 2: hearing a wake word | speech_cmd tflm_repo mlperf_tiny13 litert_micro | w:7 w:8 w:A w:B
+. Micro thu 16.000 mẫu mỗi giây, còn mô hình chỉ khoảng 18 KB. Bí quyết: không đưa sóng âm thô vào, mà đưa **phổ theo thời gian** (spectrogram): ảnh nhỏ 49 lát × 40 dải tần cho mỗi giây. ||| The microphone gives 16,000 samples a second while the model is only about 18 KB. The trick: feed not the raw wave but a **spectrogram**, a small image of 49 slices × 40 frequency bands per second.
+## Dây chuyền năm khối ||| A five-block pipeline
+- **Nguồn âm thanh**: ngắt của micro ghi mẫu vào bộ đệm vòng, kèm mốc thời gian mẫu mới nhất. ||| **Audio provider**: the microphone interrupt writes samples to a ring buffer and records the newest timestamp.
+- **Nguồn đặc trưng**: mỗi 20 ms lấy cửa sổ 30 ms, nhân cửa sổ Hann, biến đổi Fourier, gom thành 40 dải, giảm nhiễu nền, lấy log; giữ lại các lát cũ và chỉ tính lát mới. ||| **Feature provider**: every 20 ms take a 30 ms window, apply a Hann window, a Fourier transform, group into 40 bands, reduce background noise, take the log; keep old slices and compute only new ones.
+- **Mô hình**: một lớp tích chập rồi một lớp đầy đủ, ra bốn điểm: im lặng, từ lạ, "yes", "no". ||| **The model**: one convolution and one dense layer give four scores: silence, unknown, "yes", "no".
+- **Bộ nhận lệnh**: lấy trung bình điểm theo thời gian rồi mới kết luận. ||| **Command recognizer**: averages scores over time before deciding.
+- **Bộ phản hồi**: bật đèn hoặc hiện chữ. ||| **Command responder**: lights an LED or shows text.
+## Vì sao phải lấy trung bình ||| Why average
+. Mô hình chạy nhiều lần mỗi giây. Từ "noted" bắt đầu bằng "no", nên một lần điểm cao chưa chắc đúng. Bộ nhận lệnh cần ba tham số: độ dài cửa sổ trung bình, ngưỡng, và thời gian lặng sau khi đã báo. ||| The model runs several times a second. "Noted" starts with "no", so one high score proves little. The recognizer has three parameters: averaging window, threshold, and a quiet period after a detection.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+enum { LABELS = 4, MAX = 8, WINDOW_MS = 600, THRESHOLD = 160, QUIET_MS = 1000, MIN_RESULTS = 3 };
+static const char *NAME[LABELS] = {"silence", "unknown", "yes", "no"};
+typedef struct { int32_t t; uint8_t s[LABELS]; } Result;
+static Result q[MAX]; static int head, count;
+static int32_t last_time = -100000; static int last_label;
+
+/* returns the label just detected, or -1 */
+static int process(int32_t now, const uint8_t s[LABELS]) {
+    while (count && q[head].t < now - WINDOW_MS) { head = (head + 1) % MAX; count--; }
+    if (count == MAX) { head = (head + 1) % MAX; count--; }
+    Result *r = &q[(head + count++) % MAX];
+    r->t = now;
+    for (int i = 0; i < LABELS; i++) r->s[i] = s[i];
+    if (count < MIN_RESULTS) return -1;                       /* not enough evidence yet */
+
+    int best = 0, best_avg = -1;
+    for (int i = 0; i < LABELS; i++) {
+        int sum = 0;
+        for (int k = 0; k < count; k++) sum += q[(head + k) % MAX].s[i];
+        if (sum / count > best_avg) { best_avg = sum / count; best = i; }
+    }
+    if (best < 2 || best_avg < THRESHOLD) return -1;
+    if (best == last_label && now - last_time < QUIET_MS) return -1;
+    last_label = best; last_time = now;
+    return best;
+}
+
+int main(void) {
+    static const uint8_t stream[][LABELS] = {
+        {240, 10, 3, 2}, {230, 20, 3, 2}, {60, 20, 5, 170}, {200, 40, 10, 5},      /* a single "no" spike */
+        {50, 30, 170, 5}, {5, 10, 235, 5}, {3, 7, 240, 5}, {4, 11, 236, 4}, {5, 10, 238, 2}, {90, 20, 140, 5}};
+    for (int i = 0; i < (int)(sizeof stream / sizeof *stream); i++) {
+        int32_t t = i * 200;
+        int hit = process(t, stream[i]);
+        printf("%4d ms  no=%3d yes=%3d  %s\n", (int)t, stream[i][3], stream[i][2], hit < 0 ? "" : NAME[hit]);
+    }
+    return 0;
+}
+```
+```ra
+   0 ms  no=  2 yes=  3  
+ 200 ms  no=  2 yes=  3  
+ 400 ms  no=170 yes=  5  
+ 600 ms  no=  5 yes= 10  
+ 800 ms  no=  5 yes=170  
+1000 ms  no=  5 yes=235  
+1200 ms  no=  5 yes=240  yes
+1400 ms  no=  4 yes=236  
+1600 ms  no=  2 yes=238  
+1800 ms  no=  5 yes=140  
+```
+## Huấn luyện từ của riêng bạn ||| Training your own words
+- Bộ **Speech Commands** có hơn 100.000 câu dài một giây, 35 từ, nhiều người nói. Cần cả nhóm "từ lạ" và "im lặng có tiếng ồn", nếu không mô hình sẽ báo bừa. ||| **Speech Commands** holds over 100,000 one-second clips of 35 words by many speakers. You also need "unknown" and "noisy silence" classes, or the model fires at everything.
+- Tự thu: nhiều người, nhiều phòng, đúng micro sẽ dùng; đổi về 16 kHz một kênh; cắt sao cho từ nằm giữa đoạn một giây; nghe lại để bỏ đoạn hỏng. Xin phép người nói. ||| Recording your own: many speakers and rooms, the actual microphone; convert to 16 kHz mono; trim so the word sits inside one second; listen and remove bad clips. Get the speakers' consent.
+- **Tăng cường**: dịch từ sớm muộn vài chục ms, trộn tiếng ồn nền, đổi âm lượng. ||| **Augmentation**: shift the word by tens of ms, mix in background noise, change the volume.
+- Theo dõi bằng TensorBoard: mất mát và độ chính xác của tập kiểm định, và **ma trận nhầm lẫn** để biết từ nào hay bị nhầm. ||| Watch TensorBoard: validation loss and accuracy, and the **confusion matrix** showing which words get confused.
+. Độ chính xác trên từng đoạn không nói hết. Sản phẩm thật đo hai số: **báo nhầm mỗi giờ** và **tỉ lệ bỏ sót**. MLPerf Tiny 1.3 đo đúng kiểu này: 20 phút âm thanh ồn có 50 lần từ khoá, cho phép bỏ sót tối đa 7. ||| Per-clip accuracy is not the whole story. Products track two numbers: **false alarms per hour** and **miss rate**. MLPerf Tiny 1.3 measures exactly this: 20 minutes of noisy audio with 50 wake words, at most 7 misses allowed.
+! Đổi danh sách từ mà quên đổi bảng nhãn và số lớp trong firmware: mô hình nghe đúng nhưng đèn sáng sai. ||| Changing the word list but not the label table and class count in the firmware: the model hears correctly but the wrong light turns on.
+? Vì sao không đưa thẳng 16.000 mẫu vào mạng nhỏ? ||| Why not feed 16,000 raw samples to a small network?
++ Phổ gọn hơn nhiều và làm lộ rõ đặc điểm của âm ||| The spectrogram is far more compact and exposes the sound's features
+~ Vì micro không lưu được 16.000 mẫu ||| Because the microphone cannot store 16,000 samples
+~ Vì mạng nơ-ron chỉ nhận ảnh ||| Because neural networks only accept images
+= 49 × 40 = 1960 số thay cho 16.000, và tần số đã được tách sẵn. ||| 49 × 40 = 1960 numbers instead of 16,000, with frequencies already separated.
+> fft nh_ring ml_cnn
+
+# ml_nguoi | Dự án 3: camera nhận ra có người | Project 3: a camera that notices people | vww mobilenet mobilenet2 tflm_repo | w:9 w:10
+. Mô hình khoảng 250 KB nhìn ảnh xám 96×96 và trả lời có người hay không, để bật màn hình hoặc đánh thức hệ thống lớn hơn. Nó không nhận ra đó là ai, và ảnh không cần rời khỏi chip. ||| A model of about 250 KB looks at a 96×96 grayscale image and answers whether a person is present, to switch on a display or wake a bigger system. It does not know who it is, and the image never has to leave the chip.
+## Từ cảm biến ảnh tới tenxơ ||| From image sensor to tensor
+- Camera chuẩn VGA màu cho 640 × 480 × 3 ≈ 900 KB mỗi khung: không vừa RAM. Vì vậy chọn cảm biến nhỏ (HM01B0 đen trắng 320×320), hoặc camera nén JPEG rồi giải nén từng khối. ||| A color VGA camera yields 640 × 480 × 3 ≈ 900 KB a frame: too big for RAM. So pick a small sensor (monochrome HM01B0, 320×320) or a camera that outputs JPEG and decode it block by block.
+- Cắt giữa, thu về 96×96, đổi sang xám: Y ≈ 0,299R + 0,587G + 0,114B, rồi trừ 128 để thành INT8. ||| Crop the center, scale to 96×96, convert to gray: Y ≈ 0.299R + 0.587G + 0.114B, then subtract 128 for INT8.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* RGB565 camera frame -> centered crop -> box-averaged grayscale int8 tensor, one output row at a time */
+enum { CW = 16, CH = 12, OUT = 4 };
+static uint16_t rgb565(int r, int g, int b) { return (uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | b >> 3); }
+static int gray(uint16_t p) {
+    int r = (p >> 11) * 255 / 31, g = (p >> 5 & 63) * 255 / 63, b = (p & 31) * 255 / 31;
+    return (77 * r + 150 * g + 29 * b) >> 8;                 /* 0.299, 0.587, 0.114 in 1/256 */
+}
+
+int main(void) {
+    static uint16_t frame[CH][CW];
+    static int8_t tensor[OUT][OUT];
+    for (int y = 0; y < CH; y++) for (int x = 0; x < CW; x++)
+        frame[y][x] = x >= 7 && x < 11 && y > 2 ? rgb565(250, 200, 160) : rgb565(20, 40, 60);
+    int side = CH, left = (CW - side) / 2, k = side / OUT;
+    for (int oy = 0; oy < OUT; oy++) for (int ox = 0; ox < OUT; ox++) {
+        int sum = 0;
+        for (int y = 0; y < k; y++) for (int x = 0; x < k; x++) sum += gray(frame[oy * k + y][left + ox * k + x]);
+        tensor[oy][ox] = (int8_t)(sum / (k * k) - 128);
+    }
+    for (int y = 0; y < OUT; y++) { for (int x = 0; x < OUT; x++) printf("%5d", tensor[y][x]); puts(""); }
+    printf("VGA color frame: %d KB, 96x96 gray tensor: %d KB\n", 640 * 480 * 3 / 1024, 96 * 96 / 1024);
+    return 0;
+}
+```
+```ra
+  -94  -94  -94  -94
+  -94  -35   85  -94
+  -94  -35   85  -94
+  -94  -35   85  -94
+VGA color frame: 900 KB, 96x96 gray tensor: 9 KB
+```
+## Kiến trúc và huấn luyện ||| Architecture and training
+- **MobileNet** với hệ số độ rộng 0,25: mỗi lớp chỉ còn một phần tư số kênh. Tham số và phép tính giảm gần theo bình phương, tức cỡ 16 lần. ||| **MobileNet** with a width multiplier of 0.25: each layer keeps a quarter of its channels. Parameters and arithmetic fall roughly with the square, about 16 times.
+- **Visual Wake Words**: lấy từ tập COCO; ảnh được gán "có người" khi hộp bao người chiếm ít nhất 0,5% diện tích. Muốn nhận mèo hay xe thì đổi lớp trong cùng tập này. ||| **Visual Wake Words**: derived from COCO; an image counts as "person" when a person box covers at least 0.5% of it. To detect cats or cars, choose another class from the same data.
+- Huấn luyện cần GPU và nhiều giờ. Lưu **điểm dừng** (checkpoint) đều đặn để tiếp tục khi máy bị ngắt; xem mất mát và độ chính xác trên TensorBoard. ||| Training needs a GPU and many hours. Save **checkpoints** regularly so you can resume; watch loss and accuracy in TensorBoard.
+- Chấm điểm trên ảnh đen trắng nếu cảm biến đen trắng: dữ liệu học phải giống dữ liệu lúc chạy. ||| Evaluate on grayscale images if the sensor is monochrome: training data must resemble run-time data.
+- **Đóng băng** đồ thị (gộp trọng số vào đồ thị), lượng tử hoá INT8 bằng vài trăm ảnh mẫu, chuyển thành mảng C. ||| **Freeze** the graph (merge weights into it), quantize to INT8 with a few hundred sample images, convert to a C array.
+. Mốc tham khảo của MLPerf Tiny: MobileNetV1 0,25 trên tập này phải đạt ít nhất 80% độ chính xác. ||| MLPerf Tiny reference: MobileNetV1 0.25 on this data must reach at least 80% accuracy.
+## Đọc kết quả ||| Reading the result
+. Hai điểm "có người" và "không có người" gần nhau nghĩa là mô hình không chắc. Đừng bật tắt theo từng khung: lấy trung bình vài khung và dùng hai ngưỡng (trễ) để tránh nhấp nháy. ||| Close "person" and "no person" scores mean the model is unsure. Do not toggle on every frame: average a few frames and use two thresholds (hysteresis) to avoid flicker.
+! Thử camera trong phòng làm việc rồi tin là xong. Hãy thử thiếu sáng, ngược sáng, người ngồi, người mặc áo khoác dày, nhiều màu da và nhiều độ tuổi; mô hình kém ở nhóm nào thì phải nói rõ. ||| Testing in one office and calling it done. Try low light, backlight, seated people, heavy coats, many skin tones and ages; state clearly where the model is weak.
+? Hệ số độ rộng 0,25 làm số phép tính của các lớp tích chập 1×1 giảm khoảng bao nhiêu? ||| A width multiplier of 0.25 reduces the work of 1×1 convolutions by about how much?
++ 16 lần ||| 16 times
+~ 4 lần ||| 4 times
+~ 2 lần ||| 2 times
+= Kênh vào và kênh ra đều còn 1/4, nên 1/4 × 1/4. ||| Both input and output channels shrink to 1/4, hence 1/4 × 1/4.
+> ml_cnn ml_nang_luong nh_m_v4l2
+
+# ml_dua_phep | Dự án 4: đũa phép nhận cử chỉ | Project 4: a magic wand that reads gestures | tflm_repo litert_micro sk_cv | w:11 w:12
+. Gia tốc kế ba trục 25 lần mỗi giây; mô hình nhìn 128 mẫu gần nhất, tức khoảng 5 giây, và đoán "wing", "ring", "slope" hay không phải cử chỉ nào. Con người khó đọc các đường gia tốc này bằng mắt, còn mạng tích chập thì làm được. ||| A three-axis accelerometer samples 25 times a second; the model looks at the latest 128 samples, about 5 seconds, and guesses "wing", "ring", "slope" or none. People struggle to read these acceleration curves by eye; a convolutional network does not.
+## Dữ liệu vào ||| Input data
+- Tenxơ (1, 128, 3, 1): 128 thời điểm, 3 trục, đơn vị mili-g. Chip quay khác hướng thì phải đổi trục và dấu cho khớp với bo đã thu dữ liệu huấn luyện. ||| Tensor (1, 128, 3, 1): 128 time steps, 3 axes, in milli-g. If the chip sits in another orientation, remap axes and signs to match the board that recorded the training data.
+- Cảm biến có hàng đợi FIFO riêng; đọc hết mỗi vòng để không mất mẫu. Cảm biến chạy 119 Hz thì giữ một trên năm mẫu để còn khoảng 25 Hz. ||| The sensor has its own FIFO; drain it each loop so nothing is lost. If it runs at 119 Hz, keep one sample in five to get about 25 Hz.
+- Chưa đủ mẫu đầu tiên thì chưa suy luận. ||| Do not run inference until the first window is full.
+## Chỉ báo khi chắc chắn ||| Report only when sure
+```cpp chay
+#include <array>
+#include <cstdio>
+
+// A gesture counts only after enough consecutive confident inferences, then stays quiet for a while.
+class GesturePredictor {
+public:
+    static constexpr int kNone = 3;
+    int update(const std::array<float, 4>& p) {
+        int seen = kNone;
+        for (int i = 0; i < 3; i++) if (p[i] > 0.8f) seen = i;
+        if (quiet_ > 0) { quiet_--; return kNone; }
+        run_ = seen == last_ ? run_ + 1 : 1;
+        last_ = seen;
+        if (seen == kNone || run_ < kNeeded[seen]) return kNone;
+        run_ = 0; last_ = kNone; quiet_ = 5;
+        return seen;
+    }
+private:
+    static constexpr std::array<int, 3> kNeeded{4, 3, 2};    // longer gestures need more agreement
+    int last_ = kNone, run_ = 0, quiet_ = 0;
+};
+
+int main() {
+    const char* names[] = {"WING", "RING", "SLOPE", "-"};
+    GesturePredictor g;
+    auto feed = [&](std::array<float, 4> p, int times) {
+        for (int i = 0; i < times; i++) std::printf("%s ", names[g.update(p)]);
+        std::puts("");
+    };
+    feed({.9f, .05f, .02f, .03f}, 3);      // too short: a random shake
+    feed({.1f, .1f, .1f, .7f}, 2);
+    feed({.9f, .05f, .02f, .03f}, 8);      // a real wing gesture, reported once
+    feed({.0f, .0f, .95f, .05f}, 4);
+}
+```
+```ra
+- - - 
+- - 
+- - - WING - - - - 
+- - SLOPE - 
+```
+## Huấn luyện ||| Training
+- Mô hình chỉ khoảng 20 KB: vài lớp tích chập, gộp cực đại, dropout, rồi hai lớp đầy đủ. ||| The model is only about 20 KB: a few convolutions, max pooling, dropout, two dense layers.
+- **Chia dữ liệu theo người**: người trong tập kiểm tra không xuất hiện trong tập huấn luyện, nếu không mô hình chỉ thuộc tay của vài người. ||| **Split by person**: people in the test set never appear in training, or the model merely learns a few hands.
+- **Tăng cường** cho chuỗi thời gian: dịch trước sau, thêm nhiễu, đổi biên độ, kéo giãn hoặc nén thời gian. ||| **Augmentation** for time series: shift, add noise, scale the amplitude, stretch or squeeze time.
+- Lớp "không phải cử chỉ" gồm cử động linh tinh và chuỗi sinh ngẫu nhiên. ||| The "none" class holds random movements and synthetic sequences.
+- Thu dữ liệu riêng: in ba trục ra cổng nối tiếp, ghi vào tệp, đặt tên theo cử chỉ và người làm. ||| Recording your own: print the three axes over serial, save to files named by gesture and person.
+! Lấy xác suất 0,99 làm bằng chứng. Mạng vẫn có thể rất tự tin với cử động nó chưa từng thấy; vì vậy cần lớp "không phải cử chỉ" và đếm số lần liên tiếp. ||| Taking 0.99 as proof. A network can be very confident about motion it has never seen; that is why you need a "none" class and consecutive counts.
+? Vì sao không chia ngẫu nhiên từng mẫu giữa huấn luyện và kiểm tra? ||| Why not split individual samples at random between training and test?
++ Cùng một người có mặt ở cả hai tập làm điểm cao giả ||| The same person in both sets inflates the score
+~ Vì chia ngẫu nhiên chậm ||| Because random splitting is slow
+~ Vì mỗi người chỉ có một mẫu ||| Because each person has only one sample
+= Cái cần biết là mô hình có dùng được cho người lạ không. ||| What matters is whether it works for strangers.
+> nh_imu ml_quy_trinh
+
+# ml_thiet_ke | Tự thiết kế một sản phẩm TinyML | Designing your own TinyML product | mlperf_tiny edge_ai_found speech_cmd vww | w:14
+. Rủi ro lớn nhất là hết thời gian trước khi có thứ chạy được. Vì vậy trả lời các câu hỏi rẻ tiền trước, rồi mới chọn chip và huấn luyện. ||| The biggest risk is running out of time before anything works. Answer the cheap questions first, then choose a chip and train.
+- **Có thật sự cần vi điều khiển không?** Bản thử đầu có thể chạy trên điện thoại hay Raspberry Pi, nhanh hơn nhiều lần cho việc thử ý tưởng. ||| **Do you truly need a microcontroller?** A first prototype can run on a phone or Raspberry Pi, far quicker for testing ideas.
+- **Bài toán có làm được không?** Mạng nơ-ron giỏi nhận mẫu trong dữ liệu giống lúc học; kém khi phải suy luận nhiều bước hoặc cần ngữ cảnh dài. ||| **Is the problem solvable?** Networks are good at patterns that resemble their training data; poor at many-step reasoning or long context.
+- **Ai đã làm rồi?** Đọc bài báo và mã mở của bài toán gần nhất, xem họ dùng bao nhiêu dữ liệu và mô hình lớn cỡ nào. ||| **Who has done it?** Read papers and open code for the nearest problem; note how much data they used and how big the model was.
+- **Thử mô hình lớn trước.** Nếu mô hình lớn trên máy tính còn không đạt thì mô hình nhỏ cũng không đạt: thiếu dữ liệu hoặc đề bài sai. ||| **Try a big model first.** If a big model on a computer fails, a small one will too: the data or the question is wrong.
+## Nhìn vào dữ liệu ||| Look at the data
+. Mở xem, nghe thử vài trăm mẫu bằng mắt và tai. Bạn sẽ thấy nhãn sai, cảm biến bão hoà, mẫu trùng, một lớp quá ít. Sửa dữ liệu thường tăng độ chính xác nhiều hơn đổi kiến trúc. ||| Look at and listen to a few hundred samples yourself. You will find wrong labels, clipped sensors, duplicates, a class that is too rare. Fixing data often helps more than changing the architecture.
+```py chay
+from collections import Counter
+# (sample id, label, readings from a 10-bit ADC)
+data = [("a1", "ok", [510, 520, 515, 505]), ("a2", "ok", [500, 512, 509, 511]),
+        ("b1", "fault", [1023, 1023, 1023, 0]), ("b2", "fault", [700, 300, 760, 280]),
+        ("a3", "ok", [510, 520, 515, 505]), ("a4", "OK ", [498, 505, 503, 507]), ("a5", "ok", [0, 0, 0, 0])]
+
+print("labels:", dict(Counter(l for _, l, _ in data)))
+seen = {}
+for name, label, r in data:
+    notes = []
+    if label != label.strip().lower(): notes.append("label spelled differently")
+    if sum(v in (0, 1023) for v in r) >= len(r) / 2: notes.append("sensor saturated or unplugged")
+    if tuple(r) in seen: notes.append(f"duplicate of {seen[tuple(r)]}")
+    seen.setdefault(tuple(r), name)
+    if notes: print(name, "|", "; ".join(notes))
+```
+```ra
+labels: {'ok': 4, 'fault': 2, 'OK ': 1}
+b1 | sensor saturated or unplugged
+a3 | duplicate of a1
+a4 | label spelled differently
+a5 | sensor saturated or unplugged
+```
+## Đóng vai phù thuỷ xứ Oz ||| Wizard of Oz
+. Cho một người ngồi sau màn hình bấm nút thay cho mô hình, để người dùng trải nghiệm sản phẩm trước khi có AI. Bạn sẽ biết họ có cần nó không, sai bao nhiêu thì khó chịu, chậm bao nhiêu thì bỏ. Nhớ nói với người tham gia sau buổi thử, và xin phép ghi dữ liệu. ||| Have a hidden person press buttons in place of the model, so users try the product before any AI exists. You learn whether they want it, how many mistakes annoy them, how much delay loses them. Debrief participants afterwards and ask permission to record.
+## Chạy trên máy tính trước ||| Run on the desktop first
+. Viết phần xử lý thành thư viện C++ thuần, chạy được cả trên máy tính với tệp ghi sẵn. Mỗi lần sửa thử lại trong vài giây, và có thể chạy lại đúng tình huống ngoài hiện trường. ||| Write the processing as a plain C++ library that also runs on a computer with recorded files. Each change is tested in seconds, and field situations can be replayed exactly.
+! Đặt chỉ tiêu kiểu "chính xác 99%" trước khi biết mức nền. Luôn so với cách đơn giản nhất: đoán lớp hay gặp nhất, hoặc một ngưỡng. ||| Setting a "99% accuracy" target before knowing the baseline. Always compare with the simplest method: guess the most common class, or a threshold.
+? 95% mẫu là "bình thường". Mô hình luôn trả lời "bình thường" đạt độ chính xác bao nhiêu? ||| 95% of samples are "normal". What accuracy does a model that always says "normal" get?
++ 95%, và hoàn toàn vô dụng ||| 95%, and it is useless
+~ 5% ||| 5%
+~ 50% ||| 50%
+= Dữ liệu lệch lớp thì phải xem tỉ lệ bắt đúng và báo nhầm của lớp hiếm. ||| With imbalanced classes, look at recall and false alarms on the rare class.
+> ml_quy_trinh ml_trien_khai
+
+# ml_go_loi | Gỡ lỗi và chuyển mô hình lên chip | Debugging and porting models to the chip | litert_build tflm_repo litert_lib | w:18 w:19
+. Trên máy tính đúng 92%, trên bo chỉ còn 60%. Gần như lúc nào cũng do **tiền xử lý khác nhau**, sau đó mới tới số học và bộ nhớ. ||| 92% on the computer, 60% on the board. It is nearly always **different preprocessing**; arithmetic and memory come after.
+## Đi theo thứ tự ||| Follow the order
+- **1. Chụp lại đầu vào thật** của mô hình trên chip (đúng mảng byte đưa vào tenxơ), chuyển về máy tính và vẽ ra xem. ||| **1. Capture the real input** on the chip (the exact bytes in the tensor), bring it to the computer and plot it.
+- **2. Đưa cùng đầu vào** cho mô hình trên máy tính. Khớp thì lỗi nằm ở cảm biến hoặc tiền xử lý; không khớp thì lỗi nằm ở bộ chạy. ||| **2. Give the same input** to the desktop model. If results match, the fault is in the sensor or preprocessing; if not, in the runtime.
+- **3. So từng lớp** với bản tham chiếu, đổi dần từng hàm tối ưu về bản tham chiếu để khoanh vùng. ||| **3. Compare layer by layer** with the reference version, swapping optimized kernels back one at a time.
+- **4. Chấm cả tập kiểm tra trên chip** qua cổng nối tiếp, không chỉ thử vài mẫu. ||| **4. Score the whole test set on the chip** over serial, not just a few samples.
+```c chay
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+/* Three classic preprocessing mistakes, found by comparing tensors, not by staring at accuracy */
+static int8_t quant(float v, float scale, int zero) {
+    long q = lroundf(v / scale) + zero;
+    return (int8_t)(q < -128 ? -128 : q > 127 ? 127 : q);
+}
+static void report(const char *name, const int8_t *a, const int8_t *b, int n) {
+    int worst = 0, at = 0, sum = 0;
+    for (int i = 0; i < n; i++) { int d = abs(a[i] - b[i]); sum += d; if (d > worst) { worst = d; at = i; } }
+    printf("%-26s max diff %3d at %d, mean %.1f  %s\n", name, worst, at, (double)sum / n, worst <= 1 ? "OK" : "MISMATCH");
+}
+
+int main(void) {
+    enum { N = 6 };
+    const uint8_t rgb_r[N] = {0, 50, 100, 150, 200, 255}, rgb_b[N] = {255, 200, 150, 100, 50, 0};
+    int8_t ref[N], swapped[N], range[N], truncated[N];
+    const float scale = 2.0f / 255; const int zero = 0;      /* trained on -1..1 */
+    for (int i = 0; i < N; i++) {
+        float r = rgb_r[i] / 127.5f - 1;
+        ref[i] = quant(r, scale, zero);
+        swapped[i] = quant(rgb_b[i] / 127.5f - 1, scale, zero);
+        range[i] = quant(rgb_r[i] / 255.0f, scale, zero);    /* scaled to 0..1 by mistake */
+        truncated[i] = (int8_t)(r / scale);                  /* cut instead of rounded */
+    }
+    report("same code", ref, ref, N);
+    report("red and blue swapped", ref, swapped, N);
+    report("0..1 instead of -1..1", ref, range, N);
+    report("truncated, not rounded", ref, truncated, N);
+    return 0;
+}
+```
+```ra
+same code                  max diff   0 at 0, mean 0.0  OK
+red and blue swapped       max diff 254 at 0, mean 151.7  MISMATCH
+0..1 instead of -1..1      max diff 127 at 0, mean 64.3  MISMATCH
+truncated, not rounded     max diff   1 at 1, mean 0.5  OK
+```
+## Lệch số có đáng lo không ||| Do numeric differences matter
+. Hàm tối ưu và bản tham chiếu có thể lệch 1 đơn vị INT8; đó là bình thường. Hãy đo bằng chỉ số của bài toán: **top-1** (lớp điểm cao nhất có đúng không), **top-5** (đáp án đúng có nằm trong 5 lớp đầu không), hoặc số báo nhầm mỗi giờ. Chỉ sửa khi chỉ số đó tụt. ||| Optimized and reference kernels may differ by 1 INT8 unit; that is normal. Judge by the task's metric: **top-1** (is the highest class right), **top-5** (is the right answer among the first five), or false alarms per hour. Fix only when that metric drops.
+## Treo hoặc sập không lời báo ||| Silent hangs and crashes
+- **Chạy trên máy tính** với công cụ dò bộ nhớ (AddressSanitizer) trước: đa số lỗi lộ ra ngay. ||| **Run on the desktop** with a memory checker (AddressSanitizer) first: most bugs show up at once.
+- **Rải mốc**: in tên tệp và số dòng ở nhiều chỗ, mốc cuối cùng in được cho biết chỗ chết. ||| **Trace points**: print file and line in many places; the last one printed shows where it died.
+- **Cắt dần**: bỏ nửa chương trình, còn lỗi không? Lặp lại như tìm kiếm nhị phân. ||| **Cut away**: remove half the program; does it still fail? Repeat like a binary search.
+- **Bộ nhớ bị ghi đè**: vùng nhớ tenxơ quá nhỏ, tràn ngăn xếp do mảng cục bộ lớn, con trỏ hết hạn. Đặt số canh ở hai đầu mảng để phát hiện. ||| **Corrupted memory**: arena too small, stack overflow from big local arrays, dangling pointers. Put guard values at both ends of arrays to detect it.
+## Chuyển mô hình có sẵn ||| Porting an existing model
+- Liệt kê phép toán mô hình dùng, so với danh sách trong `micro_mutable_op_resolver.h`. ||| List the operators the model uses and compare with `micro_mutable_op_resolver.h`.
+- Tách phần đọc tệp, giải mã, trộn dữ liệu, chọn kết quả ra khỏi đồ thị, viết bằng mã ứng dụng. ||| Move file reading, decoding, shuffling and result selection out of the graph into application code.
+- Thiếu phép toán thì thay bằng phép có sẵn; không được mới viết **phép toán riêng** và đăng ký vào bộ tra. ||| If an operator is missing, replace it with supported ones; only then write a **custom operator** and register it.
+! Sửa mô hình khi chưa so đầu vào. Huấn luyện lại cả tuần không chữa được lỗi đảo kênh đỏ và xanh. ||| Changing the model before comparing inputs. A week of retraining cannot cure swapped red and blue channels.
+? Cùng một mảng đầu vào, chip và máy tính ra kết quả giống nhau, nhưng ngoài thực tế vẫn sai. Nghi chỗ nào trước? ||| With identical input arrays chip and computer agree, yet field results are wrong. What do you suspect first?
++ Cảm biến và tiền xử lý ||| The sensor and preprocessing
+~ Bộ nhân ma trận ||| The matrix multiplier
+~ Trình biên dịch ||| The compiler
+= Mô hình đã chạy đúng; dữ liệu đưa vào khác dữ liệu lúc học. ||| The model runs correctly; its input differs from the training data.
+> nh_debug_cong_cu ml_bo_chay ml_lt_so_nguyen
+
+# ml_trien_khai | Riêng tư, bảo mật và đưa sản phẩm ra đời | Privacy, security and shipping the product | nist_iot edge_ai_found tflm_repo mlperf_tiny13 | w:20 w:21
+. Thiết bị có micro và camera nằm trong nhà người khác. Xử lý tại chỗ là lợi thế lớn về riêng tư, nhưng chỉ khi bạn thiết kế đúng và nói rõ. ||| A device with a microphone and camera sits in someone else's home. On-device processing is a big privacy advantage, but only if you design it properly and say so.
+## Tài liệu thiết kế quyền riêng tư ||| A privacy design document
+- **Thu gì, bằng cách nào, vì sao**: thiết bị báo thức bằng giọng nói không cần giữ âm thanh. ||| **What is collected, how and why**: a voice-activated alarm does not need to keep audio.
+- **Dùng vào việc gì**: dữ liệu người dùng không tự nhiên trở thành dữ liệu huấn luyện. ||| **How it is used**: user data does not automatically become training data.
+- **Chia sẻ và lưu ở đâu, bao lâu, ai xoá**. ||| **Where it is shared and stored, for how long, who deletes it**.
+- **Đồng ý**: người dùng có thật sự hiểu không, kể cả khách tới nhà? Hộp thoại dài không ai đọc chưa phải là đồng ý. ||| **Consent**: do users truly understand, including visitors? A long dialog nobody reads is not consent.
+. Cách mạnh nhất là làm cho việc lạm dụng **không thể xảy ra bằng phần cứng**: chỉ gửi ra một bit "có người", đèn báo nối cứng với nguồn camera, công tắc ngắt micro thật. ||| The strongest approach makes misuse **impossible in hardware**: only a "person present" bit leaves the module, an indicator light wired to the camera supply, a real microphone switch.
+## Bảo mật và bảo vệ mô hình ||| Security and protecting the model
+- Khởi động an toàn, cập nhật có ký, khoá cổng gỡ lỗi ở bản bán ra, không dùng mật khẩu chung. ||| Secure boot, signed updates, debug port locked in production, no shared passwords.
+- Tệp mô hình trong flash có thể bị đọc ra. Mã hoá chỉ làm khó hơn; hãy coi mô hình là thứ có thể lộ, dựa vào giấy phép và cập nhật đều. Có thể cài dấu nhận dạng vào mô hình để chứng minh nguồn gốc. ||| A model in flash can be read out. Encryption only raises the bar; assume it may leak, and rely on licensing and steady updates. A watermark can be trained in to prove origin.
+- Mô hình cũng có thể bị đánh lừa bằng đầu vào cố ý; đừng để một mình nó mở khoá cửa. ||| Models can be fooled by crafted input; never let one alone unlock a door.
+## Từ bo phát triển tới sản phẩm ||| From development board to product
+- Chọn chip còn được bán nhiều năm; thiết kế mạch riêng; đo lại độ chính xác với micro, camera và vỏ hộp thật. ||| Choose a chip that will be sold for years; design your own board; re-measure accuracy with the real microphone, camera and enclosure.
+- Cập nhật từ xa phải có hai ngăn và quay lui được. Mô hình mới chấm bằng cùng tập kiểm tra trước khi gửi. ||| Over-the-air updates need two slots and rollback. Score each new model on the same test set before sending it.
+- Triển khai dần: 1% thiết bị trước, xem chỉ số, rồi mở rộng. ||| Roll out gradually: 1% of devices first, watch the numbers, then widen.
+```py chay
+# Staged rollout: promote a model only if a small group shows no harm
+def upper(p, n):                       # 95% upper bound for a rate (normal approximation)
+    return p + 1.96 * (p * (1 - p) / n) ** .5
+
+old_miss = 0.080
+for share, devices, hours, misses, wakes in ((1, 100, 72, 31, 420), (10, 1000, 72, 352, 4300), (100, 10000, 72, 3390, 43000)):
+    p = misses / wakes
+    ok = p <= old_miss * 1.05 and upper(p, wakes) <= old_miss * 1.4
+    print(f"{share:3}% ({devices} devices, {hours} h): miss rate {p:.3f}, up to {upper(p, wakes):.3f} ->", "continue" if ok else "roll back")
+    if not ok: break
+```
+```ra
+  1% (100 devices, 72 h): miss rate 0.074, up to 0.099 -> continue
+ 10% (1000 devices, 72 h): miss rate 0.082, up to 0.090 -> continue
+100% (10000 devices, 72 h): miss rate 0.079, up to 0.081 -> continue
+```
+## Học tiếp ở đâu ||| Where to go next
+- **EDGE AI FOUNDATION** (tên mới của tinyML Foundation từ cuối 2024): hội thảo, bài giảng mở. ||| **EDGE AI FOUNDATION** (the tinyML Foundation's name since late 2024): events and open talks.
+- Kho `tflite-micro` với nhóm **SIG Micro**; nhận góp mã có kiểm thử đi kèm. ||| The `tflite-micro` repository and its **SIG Micro** group; contributions need tests.
+- Các bộ khác: ExecuTorch của PyTorch, CMSIS-NN của Arm, ESP-DL của Espressif, Edge Impulse. ||| Other options: PyTorch's ExecuTorch, Arm's CMSIS-NN, Espressif's ESP-DL, Edge Impulse.
+! Bật cập nhật từ xa rồi coi như thử nghiệm trước khi bán không còn quan trọng. Cập nhật hỏng có thể biến cả lô hàng thành cục gạch. ||| Enabling OTA and treating pre-release testing as optional. A bad update can brick a whole batch.
+? Cách nào bảo vệ riêng tư chắc nhất cho cảm biến "có người"? ||| Which design protects privacy best for a "person present" sensor?
++ Mô-đun chỉ có dây ra một tín hiệu có hoặc không ||| The module only exposes a yes/no signal wire
+~ Ghi trong điều khoản rằng không lưu ảnh ||| The terms say images are not stored
+~ Mã hoá ảnh rồi gửi lên mây ||| Encrypt images and send them to the cloud
+= Thứ không thể rời khỏi mô-đun thì không thể rò rỉ. ||| What cannot leave the module cannot leak.
+> nh_iot_kien_truc nh_boot_vi_sao

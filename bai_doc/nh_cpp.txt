@@ -1,0 +1,153 @@
+# nh_cpp_khac_c | C++ thêm gì so với C | What C++ adds to C | cpp_ref cpp_core | b235 b236 b237 b239 b240 b241 b242 b243 b244 b245 b246 b247 b248 b249 b250 b251 b252 b253 b254 b255 b257 b260 b261 b262 b265 b238 b258 emb:c_cpp_easy emb:cpp_easy
+. Biến, vòng lặp, rẽ nhánh và toán tử trong C++ giống C. Phần dưới chỉ nói những thứ **mới**, đủ để đọc và viết C++ hiện đại cỡ nhỏ. ||| Variables, loops, branches and operators work as in C. This lesson covers only what is **new**, enough to read and write small modern C++.
+```cpp chay
+#include <array>
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+int absolute(int x) { return x < 0 ? -x : x; }              // overloads: same name, different parameters
+double absolute(double x) { return x < 0 ? -x : x; }
+
+void line(char c = '*', int count = 5) { std::cout << std::string(count, c) << '\n'; }  // defaults, from the right
+
+void by_reference(int &x) { x *= 2; }                        // no & at the call, never null
+void by_pointer(int *x) { if (x) *x *= 2; }                  // the caller sees &value
+
+template <typename T, std::size_t N>
+T total(const std::array<T, N> &values) {                    // const reference: no copy, cannot modify
+    T sum{};
+    for (const T &v : values) sum += v;                      // range-based for
+    return sum;
+}
+
+int main() {
+    std::cout << absolute(-5) << ' ' << absolute(-5.5) << '\n';
+    line(); line('#', 3);
+    int n = 5;
+    by_reference(n); by_pointer(&n);
+    std::cout << n << '\n';
+    std::array<std::uint16_t, 4> adc{100, 200, 300, 400};
+    std::cout << total(adc) << " from " << adc.size() << " samples\n";
+    std::string name = "sensor-";
+    name += std::to_string(7);
+    std::cout << name << ' ' << name.size() << ' ' << static_cast<int>(3.99) << '\n';
+}
+```
+```ra
+5 5.5
+*****
+###
+20
+1000 from 4 samples
+sensor-7 8 3
+```
+| Con trỏ | Tham chiếu ||| Pointer | Reference
+| Có thể là `nullptr`, phải kiểm tra | Phải gắn vào một biến ngay lúc khai báo ||| May be `nullptr`, must be checked | Must bind to a variable at declaration
+| Trỏ sang chỗ khác được | Không đổi đích được ||| Can be re-pointed | Cannot be rebound
+| Dùng `*p`, `p->x` | Dùng như biến thường ||| Use `*p`, `p->x` | Use like a normal variable
+- Tham số mặc định chỉ viết ở **khai báo**, và mọi tham số bên phải nó cũng phải có mặc định. ||| Write default arguments only in the **declaration**; every parameter to the right needs one too.
+- Nạp chồng phân biệt bằng tham số, không bằng kiểu trả về. ||| Overloads differ by parameters, not by return type.
+- `static_cast<int>(x)` thay cho `(int)x`: dễ tìm và bị từ chối khi vô lý. ||| `static_cast<int>(x)` instead of `(int)x`: easy to search for, and rejected when meaningless.
+- `std::cin >> s` dừng ở dấu cách; muốn cả dòng thì `std::getline(std::cin, s)`. ||| `std::cin >> s` stops at a space; use `std::getline(std::cin, s)` for a whole line.
+! Trả tham chiếu tới biến cục bộ: biến đã chết khi hàm thoát. ||| Returning a reference to a local: it is dead when the function returns.
+! `using namespace std;` trong tệp `.h`: mọi tệp nạp nó đều dính tên. ||| `using namespace std;` in a header: every file that includes it inherits the names.
+? Muốn hàm đọc một struct lớn mà không chép và không sửa, khai báo tham số thế nào? ||| How do you pass a large struct to be read without copying or modifying?
++ `const Big &x`
+~ `Big x`
+~ `Big &x`
+= Tham chiếu tránh chép, `const` cấm sửa. ||| The reference avoids the copy, `const` forbids changes.
+> cpp_khoi_tao cpp_stl
+
+# nh_cpp_lop | Lớp, RAII và C++ trên vi điều khiển | Classes, RAII and C++ on microcontrollers | cpp_ref cpp_core embedded_cpp | b247 b258 emb:cpp_easy emb:cpp_medium emb:cpp_advanced emb:c_cpp_easy
+. Lớp gom dữ liệu với hàm thao tác trên nó và giấu phần không cho sờ vào. **Hàm tạo** chạy khi đối tượng ra đời, **hàm huỷ** chạy khi ra khỏi phạm vi. **RAII** dùng cặp đó để không bao giờ quên trả tài nguyên: chiếm trong hàm tạo, trả trong hàm huỷ. ||| A class bundles data with the functions that work on it and hides what must not be touched. The **constructor** runs when an object is born, the **destructor** when it leaves scope. **RAII** uses that pair so a resource is never forgotten: acquire in the constructor, release in the destructor.
+```cpp chay
+#include <cstdint>
+#include <iostream>
+
+static int depth = 0;
+class IrqLock {                                   // interrupts are restored on every exit path
+public:
+    IrqLock()  { ++depth; std::cout << "irq off\n"; }
+    ~IrqLock() { --depth; std::cout << "irq on\n"; }
+    IrqLock(const IrqLock &) = delete;
+    IrqLock &operator=(const IrqLock &) = delete;
+};
+
+template <int Pin>                                // the pin is a compile-time constant: no RAM used
+struct Output {
+    static_assert(Pin >= 0 && Pin < 16, "pin must be 0..15");
+    static constexpr std::uint32_t mask = 1u << Pin;
+    static void high(std::uint32_t &odr) { odr |= mask; }
+    static void low(std::uint32_t &odr)  { odr &= ~mask; }
+};
+
+struct Sensor { virtual ~Sensor() = default; virtual int read() = 0; };   // an interface
+struct Fake : Sensor { int read() override { return 25; } };
+
+bool update(int value) {
+    IrqLock lock;
+    if (value < 0) return false;                  // the destructor still runs here
+    return true;
+}
+
+int main() {
+    std::cout << update(-1) << ' ' << depth << '\n';
+    std::uint32_t odr = 0;
+    using Led = Output<5>;
+    Led::high(odr);
+    std::cout << std::hex << odr << std::dec << ' ' << sizeof(Led) << '\n';
+    Fake fake;
+    Sensor &s = fake;
+    std::cout << s.read() << '\n';
+}
+```
+```ra
+irq off
+irq on
+0 0
+20 1
+25
+```
+| Tính năng | Giá phải trả | Dùng trong firmware ||| Feature | Cost | In firmware
+| Lớp, `constexpr`, mẫu, tham chiếu, `enum class` | Gần như không | Nên dùng ||| Classes, `constexpr`, templates, references, `enum class` | Practically none | Yes
+| Hàm ảo | Một con trỏ mỗi đối tượng, một bảng mỗi lớp, một lần nhảy gián tiếp | Được, khi cần thay driver ||| Virtual functions | One pointer per object, one table per class, an indirect jump | Fine when drivers are swapped
+| Ngoại lệ, RTTI | Thêm nhiều KB và thời gian khó đoán | Thường tắt: `-fno-exceptions -fno-rtti` ||| Exceptions, RTTI | Several KB and unpredictable time | Usually off: `-fno-exceptions -fno-rtti`
+| `new`, `std::vector`, `std::string` | Heap | Tránh sau khởi động; dùng `std::array` hoặc thư viện ETL ||| `new`, `std::vector`, `std::string` | Heap | Avoid after start-up; use `std::array` or the ETL library
+! Lớp cơ sở có hàm ảo mà hàm huỷ không ảo: xoá qua con trỏ lớp cơ sở là không xác định. ||| A base class with virtual functions but a non-virtual destructor: deleting through a base pointer is undefined.
+! Thứ tự khởi tạo đối tượng toàn cục ở hai tệp khác nhau là không xác định. Đừng để hàm tạo của cái này dùng cái kia. ||| The order in which globals in different files are constructed is unspecified. Do not let one constructor use another file's object.
+? Vì sao dùng `IrqLock` thay cho gọi tắt rồi bật ngắt bằng tay? ||| Why use `IrqLock` instead of disabling and enabling by hand?
++ Mọi lối thoát của hàm, kể cả `return` sớm, đều bật ngắt lại ||| Every exit, including an early `return`, re-enables interrupts
+~ Nó chạy nhanh hơn ||| It is faster
+~ Nó không cần tắt ngắt ||| It does not disable interrupts
+= Hàm huỷ được gọi tự động khi ra khỏi phạm vi. ||| The destructor is called automatically at the end of scope.
+> cpp_raii cpp_vtable cpp_unique cpp_shared cpp_move
+
+# nh_cpp_hoi | Hỏi và đáp C++ khi phỏng vấn nhúng | C++ questions in embedded interviews | cpp_ref cpp_core emb_repo | emb:cpp_easy emb:cpp_medium emb:cpp_advanced emb:c_cpp_easy
+| Câu hỏi | Trả lời ngắn ||| Question | Short answer
+| Bốn ý chính của hướng đối tượng? | Đóng gói (gom và giấu), trừu tượng (chỉ đưa ra điều cần), kế thừa (dùng lại qua quan hệ "là một"), đa hình (cùng lời gọi, hành vi khác) ||| The four OOP ideas? | Encapsulation (bundle and hide), abstraction (expose only what matters), inheritance (reuse through "is-a"), polymorphism (same call, different behaviour)
+| `new` khác `malloc`? | `new` gọi hàm tạo, trả đúng kiểu, hỏng thì ném `std::bad_alloc`; `malloc` chỉ cho byte và trả NULL ||| `new` vs `malloc`? | `new` runs the constructor, returns the right type and throws `std::bad_alloc`; `malloc` gives raw bytes or NULL
+| Trộn `new` với `free`? | Không được. `new[]` cũng phải đi với `delete[]` ||| Mixing `new` and `free`? | Never. And `new[]` pairs with `delete[]`
+| `struct` khác `class`? | Chỉ khác mặc định: `public` so với `private` ||| `struct` vs `class`? | Only the default access: `public` vs `private`
+| `private`, `protected`, `public`? | Chỉ lớp đó; thêm lớp con; mọi nơi ||| `private`, `protected`, `public`? | This class; plus subclasses; everyone
+| Các loại hàm tạo? | Mặc định, có tham số, sao chép, di chuyển ||| Kinds of constructors? | Default, parameterised, copy, move
+| Thứ tự hàm tạo khi kế thừa? | Lớp cơ sở trước, lớp con sau; hàm huỷ ngược lại ||| Construction order with inheritance? | Base first, then derived; destructors in reverse
+| Liên kết tĩnh và động? | Chọn hàm lúc biên dịch, hoặc lúc chạy qua hàm ảo ||| Static vs dynamic binding? | Chosen at compile time, or at run time through a virtual function
+| Hàm ảo chạy thế nào? | Đối tượng chứa con trỏ tới bảng vtable của lớp; lời gọi tra bảng rồi nhảy ||| How do virtual calls work? | The object holds a pointer to its class's vtable; the call looks up the table and jumps
+| Lớp trừu tượng? | Có ít nhất một hàm thuần ảo `= 0`; không tạo đối tượng được vì còn thiếu thân hàm ||| Abstract class? | At least one pure virtual `= 0`; no objects because a body is missing
+| Kế thừa kim cương? | Lớp D có hai bản A; `virtual` khi kế thừa làm cho chỉ còn **một bản dùng chung** ||| The diamond problem? | D gets two copies of A; virtual inheritance leaves **one shared copy**
+| `mutable`? | Cho sửa một trường trong hàm `const`, ví dụ bộ nhớ đệm ||| `mutable`? | Lets a `const` function modify a field, such as a cache
+| `friend`? | Cho hàm hoặc lớp ngoài xem phần riêng; dùng ít ||| `friend`? | Lets an outside function see private parts; use sparingly
+| `unique_ptr`, `shared_ptr`, `weak_ptr`? | Một chủ; đếm số chủ; quan sát mà không giữ, để phá vòng tham chiếu ||| `unique_ptr`, `shared_ptr`, `weak_ptr`? | One owner; counted owners; observe without owning, to break cycles
+| `vector`, `deque`, `list`? | Mảng liền; các khúc, thêm hai đầu nhanh; danh sách liên kết, chèn giữa nhanh nhưng duyệt chậm ||| `vector`, `deque`, `list`? | Contiguous; chunks with fast ends; linked, fast middle insert but slow traversal
+| `map` và `unordered_map`? | Cây, có thứ tự, O(log n); bảng băm, O(1) trung bình ||| `map` vs `unordered_map`? | Tree, ordered, O(log n); hash table, O(1) average
+| Mẫu Singleton? | Hàm trả về biến `static` cục bộ; an toàn đa luồng từ C++11, nhưng khó kiểm thử ||| Singleton? | A function returning a local `static`; thread-safe since C++11, but hard to test
+| Dùng tệp `.h` của C trong C++? | Bọc `extern "C" { … }` khi `__cplusplus` được định nghĩa ||| Using a C header in C++? | Wrap in `extern "C" { … }` when `__cplusplus` is defined
+| Nhược điểm của macro? | Không kiểu, không phạm vi, tính tham số nhiều lần; thay bằng `constexpr` và mẫu ||| Drawbacks of macros? | No types, no scope, repeated evaluation; use `constexpr` and templates
+! Trả lời "kế thừa ảo bảo trình biên dịch gọi một trong hai hàm bất kỳ". Không có gì ngẫu nhiên: chỉ còn một đối tượng A duy nhất. ||| Answering "virtual inheritance tells the compiler to call either function". Nothing is arbitrary: only one A subobject exists.
+? Hai đối tượng giữ `shared_ptr` tới nhau. Chuyện gì xảy ra? ||| Two objects hold a `shared_ptr` to each other. What happens?
++ Không ai được giải phóng, vì số đếm không về 0 ||| Neither is freed, because the counts never reach 0
+~ Chương trình báo lỗi biên dịch ||| A compile error
+~ Cả hai bị xoá hai lần ||| Both are deleted twice
+= Đổi một chiều thành `weak_ptr`. ||| Make one direction a `weak_ptr`.
+> py_ke_thua cpp_stl

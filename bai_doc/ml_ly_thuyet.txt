@@ -1,0 +1,505 @@
+# ml_phan_tan | Huấn luyện phân tán: chia dữ liệu, chia mô hình, đồng bộ | Distributed training: splitting data, models and synchronizing | ssp gpipe allreduce d2l | c:2.3 c:2.4 c:2.5 c:2.6 c:5.4 c:7.1 c:7.4 c:7.7
+. Một máy học quá lâu thì dùng nhiều máy. Hai câu hỏi: **chia cái gì** và **chờ nhau thế nào**. ||| When one machine takes too long, use several. Two questions: **what to split** and **how to wait for each other**.
+## Chia cái gì ||| What to split
+- **Chia dữ liệu**: mỗi máy giữ đủ mô hình, học một phần dữ liệu, rồi gộp gradient. Phổ biến nhất. ||| **Data parallelism**: every machine holds the whole model, learns on part of the data, then gradients are combined. The most common.
+- **Chia mô hình**: mỗi máy giữ vài lớp (cắt ngang) hoặc một phần mỗi lớp (cắt dọc). Dùng khi mô hình không vừa một máy; các máy phải chờ kết quả của nhau. ||| **Model parallelism**: each machine holds some layers (horizontal cut) or part of each layer (vertical cut). Used when the model does not fit one machine; machines wait for each other's results.
+- **Dây chuyền** (pipeline): cắt lô thành lô con để các máy cùng bận. **Kết hợp** nhiều kiểu khi rất lớn. Nếu lượt sau bắt đầu trước khi trọng số được cập nhật thì gradient bị **cũ**, phải bù hoặc giới hạn độ cũ. ||| **Pipelining**: cut a batch into micro-batches so all machines stay busy. Very large jobs **combine** these. If a new pass starts before weights are updated, gradients are **stale** and must be compensated or bounded.
+## Ai gộp gradient ||| Who combines the gradients
+| Cách | Đặc điểm ||| Scheme | Property
+| Máy chủ tham số | Dễ làm; máy chủ dễ thành nút cổ chai ||| Parameter server | Simple; the server can become the bottleneck
+| All-reduce vòng | Mỗi máy gửi khoảng 2 lần cỡ mô hình, không phụ thuộc số máy ||| Ring all-reduce | Each machine sends about 2 model sizes, regardless of count
+| Truyền miệng (gossip) | Chỉ trao đổi với vài máy cạnh; hội tụ chậm hơn, không có điểm chết chung ||| Gossip | Exchange with a few neighbors; converges slower, no single point of failure
+| Đồ thị luồng dữ liệu | Khai báo phép toán và phụ thuộc, hệ thống tự đặt lên thiết bị ||| Dataflow graph | Declare operations and dependencies; the system places them on devices
+## Chờ nhau thế nào ||| How to wait
+- **BSP**: hết mỗi vòng cả nhóm chờ máy chậm nhất. Đúng nhất, dễ lãng phí. ||| **BSP**: after each round everyone waits for the slowest. Most exact, often wasteful.
+- **ASP**: không chờ ai. Nhanh, nhưng gradient cũ làm hội tụ kém hoặc hỏng. ||| **ASP**: wait for no one. Fast, but stale gradients hurt or break convergence.
+- **SSP**: máy nhanh được đi trước tối đa s vòng. ||| **SSP**: a fast machine may lead by at most s rounds.
+```py chay
+import heapq
+def simulate(speed, bound, horizon=120.0):
+    """speed: seconds per round; bound: how many rounds the fastest may lead (0 = BSP, None = ASP)"""
+    n = len(speed); done = [0] * n; idle = [0.0] * n; waiting = {}
+    events = [(s, w) for w, s in enumerate(speed)]; heapq.heapify(events)
+    worst = 0
+    while events and events[0][0] <= horizon:
+        t, w = heapq.heappop(events)
+        done[w] += 1; worst = max(worst, max(done) - min(done)); waiting[w] = t
+        for v in sorted(waiting):
+            if bound is None or done[v] + 1 - min(done) <= max(bound, 1):
+                t0 = waiting.pop(v); idle[v] += t - t0
+                heapq.heappush(events, (t + speed[v], v))
+    return done, sum(idle), worst
+
+speed = [1.0, 1.1, 1.2, 3.0]                              # one slow device
+for name, b in (("BSP", 0), ("SSP s=3", 3), ("ASP", None)):
+    d, idle, lead = simulate(speed, b)
+    print(f"{name:8} rounds per device {d}, total {sum(d):3}, idle {idle:5.0f} s, largest lead {lead}")
+print("grouped: fast trio alone ", simulate(speed[:3], 0)[0], " slow device alone", simulate(speed[3:], 0)[0])
+```
+```ra
+BSP      rounds per device [40, 40, 40, 40], total 160, idle   228 s, largest lead 1
+SSP s=3  rounds per device [42, 42, 42, 40], total 166, idle   221 s, largest lead 3
+ASP      rounds per device [120, 109, 99, 40], total 368, idle     0 s, largest lead 81
+grouped: fast trio alone  [100, 100, 99]  slow device alone [40]
+```
+. Khi một máy **lúc nào cũng** chậm, SSP chỉ hơn BSP ở đoạn đầu, rồi vẫn bị nó kéo lại; SSP có lợi khi các máy chậm thất thường. Chậm cố định thì phải chia ít việc hơn cho máy đó, hoặc gom nhóm. ||| When one machine is **always** slow, SSP beats BSP only at the start and is then held back too; SSP helps when machines are slow at random times. For a permanently slow machine, give it less work or group machines.
+. **Theo cộng đồng** (CASP): gom các máy có tốc độ và mạng giống nhau thành nhóm; trong nhóm chờ nhau kiểu BSP, giữa các nhóm dùng SSP. Mỗi nhóm có một máy đại diện gộp gradient nên máy chủ nhận ít gói hơn. Cách chia nhóm có thể học: đo khoảng cách giữa các máy theo nhiều đặc điểm có trọng số rồi phân cụm (k-means), trọng số do học khoảng cách hoặc học tăng cường (A3C) tìm ra. ||| **Community-aware** (CASP): group machines with similar speed and network; within a group wait BSP-style, between groups use SSP. One leader per group merges gradients, so the server receives fewer packets. Grouping can be learned: measure weighted distances between machines and cluster (k-means), with weights found by metric learning or reinforcement learning (A3C).
+! Thêm máy mà giữ nguyên tốc độ học và cỡ lô mỗi máy: lô tổng to lên nên hành vi học đổi. Cần chỉnh lại tốc độ học và có đoạn khởi động. ||| Adding machines while keeping the learning rate and per-machine batch: the total batch grows and learning behaves differently. Retune the rate and add a warm-up.
+? Cụm có một máy chậm gấp 3. BSP chạy nhanh bằng máy nào? ||| One machine in the cluster is 3 times slower. BSP runs at whose speed?
++ Máy chậm nhất ||| The slowest
+~ Máy nhanh nhất ||| The fastest
+~ Trung bình các máy ||| The average
+= Mọi vòng đều chờ đủ mặt. ||| Every round waits for everyone.
+> ml_lien_ket hdh_be_tac
+
+# ml_lien_ket | Học liên kết: học chung mà không gom dữ liệu | Federated learning: learning together without pooling data | fedavg fedprox noniid secagg | c:7.2 c:7.3 c:7.5 c:7.6
+. **Học liên kết**: mô hình đi tới dữ liệu, dữ liệu ở yên. Mỗi vòng: máy chủ gửi mô hình chung → vài thiết bị học trên dữ liệu của mình → gửi lại phần thay đổi → máy chủ lấy trung bình có trọng số theo số mẫu (**FedAvg**). ||| **Federated learning**: the model travels to the data; the data stays put. Each round: the server sends the shared model → some devices train on their own data → they return the change → the server averages, weighted by sample count (**FedAvg**).
+| | Phân tán thường | Học liên kết ||| | Ordinary distributed | Federated
+| Dữ liệu | Chia đều, trộn kỹ | Lệch theo từng người, không được gom ||| Data | Split evenly, well shuffled | Skewed per person, never pooled
+| Thiết bị | Máy chủ ổn định | Hàng nghìn máy, hay mất kết nối ||| Devices | Stable servers | Thousands, often offline
+| Nghẽn ở | Tính toán | Đường truyền lên ||| Bottleneck | Computation | Upload link
+```py chay
+import math, random
+random.seed(11)
+CLASSES, CLIENTS = 3, 5
+centers = [(0, 2), (2, -1), (-2, -1)]
+def sample(c): return [centers[c][0] + random.gauss(0, 1.3), centers[c][1] + random.gauss(0, 1.3), 1.0], c
+test = [sample(i % 3) for i in range(300)]
+
+def dirichlet(alpha, k):                                  # small alpha = very uneven shares
+    g = [random.gammavariate(alpha, 1) + 1e-12 for _ in range(k)]
+    return [v / sum(g) for v in g]
+def split(alpha):
+    clients = [[] for _ in range(CLIENTS)]
+    for c in range(CLASSES):
+        share = dirichlet(alpha, CLIENTS)
+        for _ in range(100): clients[random.choices(range(CLIENTS), share)[0]].append(sample(c))
+    return [d for d in clients if d]
+
+def scores(w, x): return [sum(a * b for a, b in zip(r, x)) for r in w]
+def train(w, data, epochs, rate=.1, mu=0.0, anchor=None):
+    w = [r[:] for r in w]
+    for _ in range(epochs):
+        for x, y in random.sample(data, len(data)):
+            z = scores(w, x); m = max(z); e = [math.exp(v - m) for v in z]; t = sum(e)
+            for c in range(CLASSES):
+                d = e[c] / t - (c == y)
+                for j in range(3):
+                    w[c][j] -= rate * (d * x[j] + (mu * (w[c][j] - anchor[c][j]) if anchor else 0))
+    return w
+def accuracy(w): return sum(max(range(CLASSES), key=lambda c: scores(w, x)[c]) == y for x, y in test) / len(test)
+
+for alpha in (100, 0.1):
+    clients = split(alpha)
+    counts = [[sum(y == c for _, y in d) for c in range(CLASSES)] for d in clients]
+    print(f"alpha={alpha}: class counts per client {counts}")
+    for mu in (0.0, 0.3):
+        w = [[0.0] * 3 for _ in range(CLASSES)]; log = []; alone = 0
+        for r in range(4):
+            local = [train(w, d, 20, mu=mu, anchor=w) for d in clients]
+            n = sum(map(len, clients)); alone = alone or sum(map(accuracy, local)) / len(local)
+            w = [[sum(len(d) * l[c][j] for d, l in zip(clients, local)) / n for j in range(3)] for c in range(CLASSES)]
+            log.append(accuracy(w))
+        print(f"  {'FedProx' if mu else 'FedAvg '} accuracy by round {[round(a, 2) for a in log]}, clients on their own {alone:.2f}")
+```
+```ra
+alpha=100: class counts per client [[20, 25, 25], [17, 16, 29], [21, 18, 15], [26, 14, 16], [16, 27, 15]]
+  FedAvg  accuracy by round [0.87, 0.88, 0.87, 0.87], clients on their own 0.85
+  FedProx accuracy by round [0.85, 0.86, 0.87, 0.86], clients on their own 0.82
+alpha=0.1: class counts per client [[4, 0, 3], [0, 86, 0], [0, 0, 97], [12, 0, 0], [84, 14, 0]]
+  FedAvg  accuracy by round [0.84, 0.84, 0.85, 0.85], clients on their own 0.51
+  FedProx accuracy by round [0.87, 0.88, 0.87, 0.86], clients on their own 0.56
+```
+## Dữ liệu lệch ||| Skewed data
+. Dữ liệu mỗi người khác nhau (**không độc lập cùng phân bố**, non-IID): người chụp toàn mèo, người chụp toàn xe. Mô hình riêng của mỗi máy trôi về một phía nên trung bình bị kém. Tham số α của phân bố **Dirichlet** dùng để tạo dữ liệu lệch khi thử: α nhỏ là lệch nhiều. ||| Each person's data differs (**not independent and identically distributed**, non-IID): one photographs only cats, another only cars. Local models drift apart, so their average suffers. The **Dirichlet** parameter α creates skewed data for experiments: small α means strong skew.
+- **Chia sẻ một ít dữ liệu chung** cân bằng cho mọi máy: hiệu quả, nhưng không phải lúc nào cũng có dữ liệu công khai phù hợp. Có hướng dùng mô hình sinh để tạo. ||| **Share a small balanced data set** with all: effective, but suitable public data may not exist. Some generate it with a generative model.
+- **Gộp khéo hơn**: bỏ cập nhật ít liên quan, cân trọng số theo độ khác với mô hình trung bình, dùng trung vị để chống máy gửi số xấu. ||| **Aggregate more carefully**: drop irrelevant updates, weight by distance from the average model, use the median to resist bad clients.
+- **Giữ máy không trôi xa**: thêm phạt khoảng cách tới mô hình chung (FedProx). ||| **Keep clients close**: add a penalty on the distance to the shared model (FedProx).
+- **Công bằng**: tăng trọng số cho máy đang có mất mát cao, để nhóm nhỏ không bị bỏ rơi. ||| **Fairness**: weight clients with high loss more, so small groups are not left behind.
+## Mỗi người một mô hình ||| One model per person
+- Học chung rồi **tinh chỉnh tại chỗ**; giữ thân chung, đầu riêng; trộn mô hình chung với mô hình riêng; phạt lệch xa. ||| Train together, then **fine-tune locally**; share the body, keep a private head; mix global and local models; regularize toward the global one.
+- **Học cách học** (MAML): tìm điểm xuất phát mà chỉ vài bước là hợp với người mới. ||| **Meta-learning** (MAML): find a starting point that adapts to a new person in a few steps.
+- **Nhiều mô hình chung**: phân cụm người dùng, mỗi cụm một mô hình; hoặc chưng cất để các máy dùng kiến trúc khác nhau vẫn học chung. ||| **Several shared models**: cluster users, one model per cluster; or distillation so devices with different architectures can still learn together.
+! Nghĩ rằng không gửi dữ liệu thô là đủ riêng tư. Gradient có thể làm lộ mẫu huấn luyện; cần gộp an toàn (máy chủ chỉ thấy tổng) và nhiễu vi phân. ||| Believing that not sending raw data is enough. Gradients can reveal training samples; add secure aggregation (the server sees only the sum) and differential privacy.
+? FedAvg có trọng số n_{k}/n. Máy có 900 mẫu và máy có 100 mẫu góp theo tỉ lệ nào? ||| FedAvg weights by n_{k}/n. How do clients with 900 and 100 samples contribute?
++ 0,9 và 0,1 ||| 0.9 and 0.1
+~ 0,5 và 0,5 ||| 0.5 and 0.5
+~ 0,1 và 0,9 ||| 0.1 and 0.9
+= Tỉ lệ theo số mẫu, nên máy ít dữ liệu dễ bị lấn át. ||| Proportional to samples, so small clients are easily drowned out.
+> ml_phan_tan ml_rieng_tu
+
+# ml_serverless | Điện toán không máy chủ cho học máy | Serverless computing for machine learning | serverless | c:6
+. **Không máy chủ** (serverless) không có nghĩa là không có máy; chỉ là bạn không phải thuê và quản lý chúng. Bạn viết hàm, nhà cung cấp tự chạy khi có sự kiện, tự tăng giảm số bản, và tính tiền theo thời gian chạy. Gồm **FaaS** (hàm) và **BaaS** (cơ sở dữ liệu, đăng nhập, lưu trữ có sẵn). ||| **Serverless** does not mean no servers; you just do not rent or manage them. You write functions; the provider runs them on events, scales the number of copies, and bills by run time. It combines **FaaS** (functions) and **BaaS** (ready-made databases, login, storage).
+## Bốn tầng ||| Four layers
+- **Ảo hoá**: cách ly mỗi hàm trong hộp cát (thùng chứa hoặc máy ảo siêu nhẹ). ||| **Virtualization**: isolate each function in a sandbox (container or lightweight VM).
+- **Đóng gói**: chuẩn bị sẵn hộp để giảm **khởi động nguội**; giữ một nhóm hộp ấm cho từng hàm, dự đoán lúc cần để hâm trước, hoặc dùng khuôn chung cho nhiều hàm. ||| **Encapsulation**: prepare sandboxes to cut **cold starts**; keep a warm pool per function, predict when to warm, or use a shared template for many functions.
+- **Điều phối**: cấp đúng tài nguyên, chọn máy chạy (theo hàm băm hoặc theo nhiều mục tiêu), rải ra cho đều tải hoặc dồn lại cho gần dữ liệu. ||| **Orchestration**: give the right resources, pick the machine (by hash or several objectives), spread for balance or pack to stay near data.
+- **Phối hợp dịch vụ**: nối với cơ sở dữ liệu, hàng đợi, kho tệp qua API. ||| **Coordination**: connect to databases, queues and file stores through APIs.
+```py chay
+# Serverless or a rented machine? Break-even for an inference service (example prices)
+GB_S, REQ, VM_MONTH = 0.0000166667, 0.20 / 1e6, 60.0
+def serverless(requests, ms, mb): return requests * (ms / 1000 * mb / 1024 * GB_S + REQ)
+for per_day in (1_000, 20_000, 200_000, 2_000_000):
+    c = serverless(per_day * 30, 150, 1024)
+    print(f"{per_day:9,} requests/day: serverless ${c:8.2f}, one machine ${VM_MONTH:.2f} ->", "serverless" if c < VM_MONTH else "machine (if it can keep up)")
+
+# Cold starts: a container stays warm for KEEP seconds after its last use
+import random
+random.seed(6); KEEP = 300
+for gap in (30, 300, 1800):
+    cold = sum(random.expovariate(1 / gap) > KEEP for _ in range(5000)) / 5000
+    print(f"one request every {gap:4} s on average: {cold:4.0%} cold, mean latency {cold * 2500 + 150:5.0f} ms")
+```
+```ra
+    1,000 requests/day: serverless $    0.08, one machine $60.00 -> serverless
+   20,000 requests/day: serverless $    1.62, one machine $60.00 -> serverless
+  200,000 requests/day: serverless $   16.20, one machine $60.00 -> serverless
+2,000,000 requests/day: serverless $  162.00, one machine $60.00 -> machine (if it can keep up)
+one request every   30 s on average:   0% cold, mean latency   150 ms
+one request every  300 s on average:  36% cold, mean latency  1048 ms
+one request every 1800 s on average:  85% cold, mean latency  2268 ms
+```
+. Giá trong mã là ví dụ để thấy cách tính; giá thật thay đổi theo hãng, vùng và thời điểm. ||| Prices in the code are examples of the calculation; real prices depend on provider, region and time.
+## Được và mất ||| Gains and costs
+- Được: trả theo mức dùng, tự co giãn, ít việc quản trị, đặt gần người dùng. ||| Gains: pay per use, automatic scaling, less administration, placement near users.
+- Mất: khởi động nguội; giới hạn thời gian chạy và bộ nhớ; hàm không giữ trạng thái và khó nói chuyện trực tiếp với nhau; khó đoán tổng tiền; công cụ gỡ lỗi kém hơn. ||| Costs: cold starts; run-time and memory limits; functions keep no state and can hardly talk to each other directly; bills are hard to predict; weaker debugging tools.
+- An toàn: xác thực từng lời gọi, quyền tối thiểu cho mỗi hàm, đặt trần chi phí vì kẻ xấu có thể gọi liên tục để làm bạn tốn tiền, mã hoá dữ liệu riêng tư. ||| Security: authenticate each call, least privilege per function, cap spending because an abuser can call endlessly to run up your bill, encrypt private data.
+- Lập lịch cần để ý: năng lượng (cho hộp rảnh ngủ), tranh chấp tài nguyên, chuỗi hàm phụ thuộc nhau, dữ liệu nằm đâu, gói thư viện có sẵn ở máy nào. ||| Scheduling considers energy (hibernate idle sandboxes), resource contention, chains of dependent functions, where data lives, and which machine already has the packages.
+## Học máy trên đó ||| Machine learning on top
+. **Suy luận** ít và thất thường rất hợp. **Huấn luyện** thì khó: mỗi hàm giữ một phần dữ liệu, tính gradient, ghi ra kho trung gian để hàm khác gộp; việc chép qua kho lấn át phép tính. Gộp theo cây hay theo mảnh giảm bớt được. Nối với **TinyML**: thiết bị suy luận tại chỗ, chỉ gọi hàm khi có sự kiện đáng kể. ||| Light, irregular **inference** fits well. **Training** is hard: each function holds part of the data, computes a gradient and writes it to intermediate storage for others to merge; the copying dwarfs the computing. Tree or sharded aggregation helps. With **TinyML**: the device infers locally and calls a function only for notable events.
+! Dùng hàm không máy chủ cho tải đều và cao suốt ngày: thường đắt hơn máy thuê. ||| Using serverless for a steady, heavy load all day: usually more expensive than a rented machine.
+? Dịch vụ được gọi 30 phút một lần, mỗi lần đầu mất 2 giây. Vì sao? ||| A service is called every 30 minutes and each call takes 2 seconds at first. Why?
++ Khởi động nguội vì hộp cũ đã bị dọn ||| A cold start, because the old sandbox was removed
+~ Mạng nơ-ron quên trọng số ||| The network forgot its weights
+~ Cơ sở dữ liệu bị khoá ||| The database is locked
+= Hộp chỉ được giữ ấm một lúc sau lần dùng cuối. ||| A sandbox stays warm only for a while after its last use.
+> dk_lop nh_iot_mqtt
+
+# ml_thi_giac | Thị giác máy tính: phân loại, phát hiện, phân vùng, phục hồi | Computer vision: classification, detection, segmentation, restoration | resnet yolo faster_rcnn unet mask_rcnn panoptic vit | c:8 c:8.1 c:8.2 c:8.4 c:8.5
+## Phân loại ảnh qua các thời ||| Image classification through the years
+| Năm | Mạng | Ý chính ||| Year | Network | Main idea
+| trước 2012 | SIFT, HOG + SVM, kNN | Đặc trưng do người thiết kế ||| before 2012 | SIFT, HOG + SVM, kNN | Hand-designed features
+| 1998 | LeNet-5 | Tích chập, gộp, chia sẻ trọng số ||| 1998 | LeNet-5 | Convolution, pooling, weight sharing
+| 2012 | AlexNet | Sâu hơn, ReLU, dropout, chạy trên GPU ||| 2012 | AlexNet | Deeper, ReLU, dropout, GPUs
+| 2014 | VGG, GoogLeNet | Nhiều bộ lọc 3×3; khối song song nhiều cỡ ||| 2014 | VGG, GoogLeNet | Many 3×3 filters; parallel multi-size blocks
+| 2015 | ResNet | Đường tắt: học phần dư F(x) = H(x) − x, sâu trăm lớp ||| 2015 | ResNet | Skip connections: learn the residual F(x) = H(x) − x, a hundred layers
+| 2016–2017 | ResNeXt, SENet | Tích chập theo nhóm; cho mỗi kênh một mức quan trọng ||| 2016–2017 | ResNeXt, SENet | Grouped convolution; an importance per channel
+| 2020 | ViT | Chú ý thay tích chập ||| 2020 | ViT | Attention instead of convolution
+. **Học không cần mẫu** (zero-shot): chưa từng thấy gấu trúc nhưng được mô tả "gấu lông đen trắng" thì vẫn nhận ra, nhờ so ảnh với mô tả trong cùng một không gian đặc trưng. ||| **Zero-shot learning**: never having seen a panda but told "a black-and-white bear", the model can still recognize one by comparing image and description in a shared feature space.
+## Phát hiện vật ||| Object detection
+. Vừa nói là gì vừa khoanh ở đâu. **Hai bước**: đề xuất vùng rồi phân loại từng vùng (R-CNN → Fast R-CNN → Faster R-CNN), chính xác hơn. **Một bước**: đoán thẳng hộp trên lưới (YOLO, SSD, RetinaNet), nhanh hơn và hợp thiết bị nhỏ. Trước đó có Viola–Jones, HOG, DPM. ||| Say what and where. **Two-stage**: propose regions, then classify each (R-CNN → Fast R-CNN → Faster R-CNN), more accurate. **One-stage**: predict boxes directly on a grid (YOLO, SSD, RetinaNet), faster and better suited to small devices. Earlier methods: Viola–Jones, HOG, DPM.
+```py chay
+def iou(a, b):                                            # boxes are (x1, y1, x2, y2)
+    w = min(a[2], b[2]) - max(a[0], b[0]); h = min(a[3], b[3]) - max(a[1], b[1])
+    inter = max(0, w) * max(0, h)
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return inter / (area(a) + area(b) - inter)
+
+def nms(dets, limit=0.5):                                 # keep the best box, drop its near-duplicates
+    kept = []
+    for d in sorted(dets, key=lambda d: -d[1]):
+        if all(d[0] != k[0] or iou(d[2], k[2]) < limit for k in kept): kept.append(d)
+    return kept
+
+dets = [("cat", .92, (10, 10, 60, 60)), ("cat", .85, (12, 8, 62, 58)), ("cat", .60, (70, 20, 110, 70)),
+        ("dog", .55, (11, 11, 59, 61)), ("cat", .30, (68, 25, 112, 72))]
+truth = [("cat", (12, 10, 60, 62)), ("cat", (72, 18, 110, 68)), ("cat", (150, 10, 190, 50))]
+kept = nms([d for d in dets if d[1] >= .5])
+hits = sum(any(d[0] == t[0] and iou(d[2], t[1]) >= .5 for d in kept) for t in truth)
+for d in kept: print(d[0], d[1], "best IoU with truth", round(max(iou(d[2], t[1]) for t in truth), 2))
+print(f"precision {hits}/{len(kept)}, recall {hits}/{len(truth)}")
+```
+```ra
+cat 0.92 best IoU with truth 0.92
+cat 0.6 best IoU with truth 0.88
+dog 0.55 best IoU with truth 0.92
+precision 2/3, recall 2/3
+```
+. **IoU** là diện tích giao chia diện tích hợp. **Loại hộp trùng** (NMS) giữ hộp điểm cao nhất. **mAP** lấy trung bình độ chính xác trên nhiều mức bắt trúng và nhiều lớp. ||| **IoU** is intersection area over union area. **Non-maximum suppression** (NMS) keeps the highest-scoring box. **mAP** averages precision over recall levels and classes.
+## Phân vùng ||| Segmentation
+- **Theo nghĩa** (semantic): mỗi điểm ảnh một lớp; hai con mèo dính nhau thành một vùng. FCN thay lớp dày bằng tích chập; SegNet, U-Net có nhánh thu nhỏ rồi phóng to, U-Net nối tắt giữ chi tiết và rất hợp ảnh y tế. ||| **Semantic**: one class per pixel; two touching cats merge. FCN replaces dense layers with convolutions; SegNet and U-Net shrink then enlarge, and U-Net's skip links keep detail, ideal for medical images.
+- **Theo cá thể** (instance): tách từng con. Mask R-CNN thêm nhánh vẽ mặt nạ vào Faster R-CNN; YOLACT, PolarMask làm một bước. ||| **Instance**: separate each object. Mask R-CNN adds a mask branch to Faster R-CNN; YOLACT and PolarMask do it in one stage.
+- **Toàn cảnh** (panoptic): mỗi điểm có cả lớp lẫn số cá thể, kể cả nền như trời, đường. ||| **Panoptic**: every pixel gets a class and an instance number, including background such as sky and road.
+## Phục hồi và tăng độ phân giải ||| Restoration and super-resolution
+. Lấy ảnh đẹp, cố ý làm hỏng (thêm nhiễu, mưa, mờ sương, thu nhỏ, bỏ màu) để có cặp hỏng và gốc, rồi cho mạng học biến hỏng thành gốc: tìm Θ để ‖Net(ảnh hỏng; Θ) − ảnh gốc‖ nhỏ nhất. ||| Take clean images, damage them on purpose (noise, rain, haze, shrinking, removing color) to get pairs, and train a network to undo it: find Θ minimizing ‖Net(damaged; Θ) − original‖.
+- Mạng tăng phân giải điển hình: lấy đặc trưng nông → nhiều khối phần dư → phóng to ở cuối (tính ở ảnh nhỏ cho rẻ) → dựng ảnh; chuẩn L1 cho ảnh nét hơn L2. ||| A typical super-resolution network: shallow features → many residual blocks → upscale at the end (cheap, small-image computation) → reconstruct; the L1 loss gives sharper images than L2.
+- **Chú ý cục bộ** nhấn vùng nhiều chi tiết trong từng bản đồ đặc trưng; **chú ý toàn cục** cân lại từng kênh. Khối phần dư có chú ý (LARD) ghép ý này với đường tắt. ||| **Local attention** stresses detailed regions within each feature map; **global attention** reweights whole channels. Residual blocks with attention (LARD) combine this with skip links.
+```py chay
+import math
+# PSNR: the usual score for restored images (8-bit). Higher is better.
+row = [round(127 + 100 * math.sin(i / 3)) for i in range(32)]
+small = row[::4]
+nearest = [small[i // 4] for i in range(32)]
+linear = [small[i // 4] + (small[min(i // 4 + 1, 7)] - small[i // 4]) * (i % 4) / 4 for i in range(32)]
+def psnr(a, b): return 10 * math.log10(255 ** 2 / (sum((x - y) ** 2 for x, y in zip(a, b)) / len(a)))
+print(f"4x upscaling, nearest: {psnr(row, nearest):.1f} dB, linear: {psnr(row, linear):.1f} dB")
+```
+```ra
+4x upscaling, nearest: 15.2 dB, linear: 21.1 dB
+```
+! Dùng ảnh tăng phân giải bằng AI làm bằng chứng: mạng **bịa** chi tiết hợp lý, không khôi phục thứ đã mất. ||| Using AI-upscaled images as evidence: the network **invents** plausible detail; it does not recover what was lost.
+? Hai hộp 10×10 chồng nhau đúng nửa. IoU bằng bao nhiêu? ||| Two 10×10 boxes overlap by exactly half. What is their IoU?
++ 1/3 ||| 1/3
+~ 1/2 ||| 1/2
+~ 1/4 ||| 1/4
+= Giao 50, hợp 150. ||| Intersection 50, union 150.
+> ml_cnn ml_attention ml_video
+
+# ml_video | Hiểu video: hành động, theo dõi, dòng quang học, tư thế | Understanding video: actions, tracking, optical flow, pose | two_stream i3d slowfast opencv_flow mediapipe_pose | c:9
+. Video thêm trục thời gian. Khó ở chỗ dữ liệu lớn, cần cả chuyển động ngắn lẫn mạch dài, nhãn khó làm, góc quay thay đổi. ||| Video adds time. The difficulties: huge data, both short motions and long context matter, labels are hard, viewpoints change.
+## Nhận hành động ||| Action recognition
+- **Hai luồng**: một mạng xem khung hình (cái gì), một mạng xem dòng quang học (chuyển động ra sao), rồi gộp. ||| **Two-stream**: one network sees frames (what), another sees optical flow (how it moves), then merge.
+- **Tích chập 3D** (C3D, I3D): bộ lọc trượt cả theo thời gian; I3D "thổi phồng" bộ lọc 2D đã học sẵn thành 3D. Tách không gian với thời gian cho rẻ. ||| **3D convolution** (C3D, I3D): filters also slide through time; I3D inflates pretrained 2D filters into 3D. Splitting space from time makes it cheaper.
+- **SlowFast**: nhánh chậm ít khung giữ chi tiết, nhánh nhanh nhiều khung mà ít kênh bắt chuyển động. ||| **SlowFast**: a slow path with few frames keeps detail, a fast path with many frames but few channels catches motion.
+## Dòng quang học ||| Optical flow
+. Mỗi điểm ảnh dịch đi bao nhiêu giữa hai khung. Giả thiết độ sáng không đổi cho I_{x}u + I_{y}v + I_{t} = 0: một phương trình hai ẩn, đó là **bài toán khẩu độ**. ||| How far each pixel moves between two frames. Assuming constant brightness gives I_{x}u + I_{y}v + I_{t} = 0: one equation, two unknowns, the **aperture problem**.
+- **Toàn cục** (Horn–Schunck): thêm điều kiện dòng trơn tru. **Cục bộ** (Lucas–Kanade): cho cả ô nhỏ chung một dịch chuyển rồi giải bình phương tối thiểu. ||| **Global** (Horn–Schunck): add a smoothness term. **Local** (Lucas–Kanade): one motion per small patch, solved by least squares.
+- **Khớp vùng** bằng tổng sai tuyệt đối (SAD), tổng bình phương (SSD) hay tương quan. Ngoài ra có cách theo năng lượng và theo pha dùng bộ lọc Gabor, và mạng học sâu. ||| **Region matching** by sum of absolute differences (SAD), squared differences (SSD) or correlation. There are also energy and phase methods with Gabor filters, and deep networks.
+```c chay
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+/* The same shift found two ways: block matching (whole pixels) and Lucas-Kanade (sub-pixel) */
+enum { N = 24 };
+static double scene(double x, double y) { return 120 + 50 * sin(x * .45) + 40 * cos(y * .38) + 15 * sin((x + y) * .3); }
+static double A[N][N], B[N][N];
+
+int main(void) {
+    const double dx = 0.7, dy = -0.2;
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { A[y][x] = scene(x, y); B[y][x] = scene(x - dx, y - dy); }
+
+    double best = 1e18; int bx = 0, by = 0;
+    for (int v = -3; v <= 3; v++) for (int u = -3; u <= 3; u++) {
+        double sad = 0;
+        for (int y = 8; y < 16; y++) for (int x = 8; x < 16; x++) sad += fabs(A[y][x] - B[y + v][x + u]);
+        if (sad < best) { best = sad; bx = u; by = v; }
+    }
+    printf("true motion     (%+.2f, %+.2f)\nblock matching  (%+d, %+d)\n", dx, dy, bx, by);
+
+    double u = 0, v = 0;
+    for (int pass = 0; pass < 3; pass++) {                 /* solve the 2x2 normal equations, refine */
+        double xx = 0, xy = 0, yy = 0, xt = 0, yt = 0;
+        for (int y = 6; y < 18; y++) for (int x = 6; x < 18; x++) {
+            double gx = (A[y][x + 1] - A[y][x - 1]) / 2, gy = (A[y + 1][x] - A[y - 1][x]) / 2;
+            double t = scene(x + u - dx, y + v - dy) - A[y][x];   /* frame B sampled at the current guess */
+            xx += gx * gx; xy += gx * gy; yy += gy * gy; xt += gx * t; yt += gy * t;
+        }
+        double det = xx * yy - xy * xy;
+        if (fabs(det) < 1e-9) { puts("no texture: motion cannot be determined"); return 0; }
+        u -= (yy * xt - xy * yt) / det; v -= (xx * yt - xy * xt) / det;
+    }
+    printf("Lucas-Kanade    (%+.2f, %+.2f)\n", u, v);
+    return 0;
+}
+```
+```ra
+true motion     (+0.70, -0.20)
+block matching  (+1, +0)
+Lucas-Kanade    (+0.70, -0.20)
+```
+## Theo dõi ||| Tracking
+. Cách phổ biến là **phát hiện rồi nối**: tìm vật ở mỗi khung, đoán vị trí kế tiếp (bộ lọc Kalman), tính độ giống (IoU, hình dáng), ghép cặp (thuật toán Hungary), rồi cấp hoặc xoá số hiệu. **Trực tuyến** chỉ dùng quá khứ; **theo lô** xem cả tương lai nên chính xác hơn mà không chạy thời gian thực. ||| The usual way is **tracking by detection**: find objects in each frame, predict the next position (Kalman filter), score similarity (IoU, appearance), match (Hungarian algorithm), then create or delete identities. **Online** uses only the past; **batch** also sees the future, more accurate but not real-time.
+## Tư thế người ||| Human pose
+- **2D**: đoán thẳng toạ độ khớp (nhẹ), hoặc đoán **bản đồ nhiệt** cho mỗi khớp rồi lấy đỉnh (chính xác hơn). ||| **2D**: regress joint coordinates directly (light), or predict a **heatmap** per joint and take the peak (more accurate).
+- **Nhiều người**: từ trên xuống (tìm người rồi tìm khớp; chậm khi đông) hoặc từ dưới lên (tìm mọi khớp rồi ghép thành người; thời gian gần như không đổi). ||| **Several people**: top-down (find people, then joints; slow in crowds) or bottom-up (find all joints, then group; nearly constant time).
+- **3D**: từ một ảnh thì mơ hồ về độ sâu; thêm mốc thời gian, nhiều camera hoặc luật chiều dài xương. Bản chạy trên điện thoại dùng thân mạng nhỏ kiểu MobileNet với đường tắt, huấn luyện trên máy có GPU rồi xuất mô hình; có thể thử ngay bằng MediaPipe. ||| **3D**: a single image is ambiguous in depth; add time, several cameras or bone-length rules. Phone versions use small MobileNet-like backbones with skip links, trained on GPUs then exported; you can try MediaPipe right away.
+```py chay
+import math
+# Angle at the knee from three key points, then a repetition counter with two thresholds
+def angle(a, b, c):
+    v = (a[0] - b[0], a[1] - b[1]); w = (c[0] - b[0], c[1] - b[1])
+    return math.degrees(math.acos((v[0] * w[0] + v[1] * w[1]) / (math.hypot(*v) * math.hypot(*w))))
+reps, down = 0, False
+for bend in (0, 20, 60, 95, 70, 90, 30, 5, 50, 100, 10, 40, 12):       # degrees of knee bend per frame
+    hip, knee = (0, -1), (0, 0)
+    ankle = (math.sin(math.radians(bend)), math.cos(math.radians(bend)))
+    k = angle(hip, knee, ankle)
+    if not down and k < 100: down = True
+    elif down and k > 160: down, reps = False, reps + 1
+    print(f"{k:5.0f} deg  {'down' if down else 'up  '}  reps {reps}")
+```
+```ra
+  180 deg  up    reps 0
+  160 deg  up    reps 0
+  120 deg  up    reps 0
+   85 deg  down  reps 0
+  110 deg  down  reps 0
+   90 deg  down  reps 0
+  150 deg  down  reps 0
+  175 deg  up    reps 1
+  130 deg  up    reps 1
+   80 deg  down  reps 1
+  170 deg  up    reps 2
+  140 deg  up    reps 2
+  168 deg  up    reps 2
+```
+! Dùng dòng quang học trên vùng trơn (tường trắng): không có vân thì không xác định được chuyển động, kết quả là số bịa. ||| Using optical flow on flat regions (a white wall): without texture motion is undetermined and the result is made up.
+? Vì sao Lucas–Kanade cần cả ô nhỏ chứ không chỉ một điểm? ||| Why does Lucas–Kanade need a patch, not one pixel?
++ Một điểm chỉ cho một phương trình với hai ẩn ||| One pixel gives one equation with two unknowns
+~ Để ảnh đẹp hơn ||| To make the image nicer
+~ Vì camera có nhiều điểm ||| Because cameras have many pixels
+= Nhiều điểm cùng dịch chuyển cho đủ phương trình. ||| Many pixels sharing one motion give enough equations.
+> ml_dua_phep nh_m_video ml_thi_giac
+
+# ml_rieng_tu | Bảo vệ dữ liệu: mã hoá đồng cấu, riêng tư vi phân, tính toán nhiều bên | Protecting data: homomorphic encryption, differential privacy, multi-party computation | paillier dpsgd dp_nist shamir secagg | c:10 c:10.1
+. Mô hình học từ dữ liệu người thật, và có thể làm lộ nó: đoán một người có trong tập huấn luyện không, dựng lại mẫu từ gradient. Ba nhóm kỹ thuật dưới đây bảo vệ ở ba chỗ khác nhau. ||| Models learn from real people and can leak them: inferring whether someone was in the training set, rebuilding samples from gradients. Three families of techniques protect at three different points.
+## Mã hoá đồng cấu: tính trên số đã khoá ||| Homomorphic encryption: computing on locked numbers
+. Với **Paillier**, nhân hai bản mã bằng bản mã của tổng hai số. Máy chủ gộp cập nhật của mọi người mà không đọc được cái nào. Loại **một phần** chỉ cộng (Paillier), loại **hạn chế** cộng nhiều và nhân một lần (BGN), loại **đầy đủ** làm mọi phép nhưng chậm hơn hàng nghìn lần trở lên. ||| With **Paillier**, multiplying two ciphertexts gives the ciphertext of the sum. The server combines everyone's updates without reading any. **Partial** schemes only add (Paillier), **somewhat** homomorphic ones add freely and multiply once (BGN), **fully** homomorphic ones do everything but thousands of times slower or worse.
+```py chay
+# Toy Paillier with tiny primes: shows the property, offers no security (real keys use 1536-bit primes or more)
+import math, random
+random.seed(8)
+p, q = 1009, 1013
+n, lam = p * q, math.lcm(p - 1, q - 1)
+n2, g = n * n, n + 1
+mu = pow(lam, -1, n)                                      # valid because g = n + 1
+def enc(m):
+    while True:
+        r = random.randrange(1, n)
+        if math.gcd(r, n) == 1: return pow(g, m % n, n2) * pow(r, n, n2) % n2
+def dec(c):
+    m = (pow(c, lam, n2) - 1) // n * mu % n
+    return m - n if m > n // 2 else m                     # upper half stands for negative numbers
+
+SCALE = 1000
+updates = [0.125, -0.310, 0.042, 0.207]                   # one gradient value from each client
+total = 1
+for u in updates: total = total * enc(round(u * SCALE)) % n2     # the server multiplies ciphertexts
+print("one ciphertext:", enc(125), "and again:", enc(125))
+print("decrypted sum", dec(total) / SCALE, " real sum", round(sum(updates), 3))
+print("3 * 0.125 =", dec(pow(enc(125), 3, n2)) / SCALE)
+```
+```ra
+one ciphertext: 161619802085 and again: 567502553380
+decrypted sum 0.064  real sum 0.064
+3 * 0.125 = 0.375
+```
+## Riêng tư vi phân: thêm nhiễu có tính toán ||| Differential privacy: calibrated noise
+. Kết quả gần như không đổi dù có hay không có dữ liệu của bạn. **ε** nhỏ là riêng tư mạnh. Nhiễu Laplace có độ rộng = độ nhạy/ε, với **độ nhạy** là mức một người có thể làm đổi kết quả. Hỏi nhiều lần thì ε cộng dồn. ||| The result hardly changes whether or not your data is included. Small **ε** means strong privacy. Laplace noise has width = sensitivity/ε, where **sensitivity** is how much one person can change the result. Repeated queries add up their ε.
+```py chay
+import math, random
+random.seed(9)
+def laplace(b): return random.choice((-1, 1)) * random.expovariate(1 / b)
+sick = 130                                                # true count among 1000 people; one person changes it by 1
+for eps in (0.05, 0.5, 5):
+    answers = [sick + laplace(1 / eps) for _ in range(2000)]
+    print(f"epsilon {eps:4}: one answer {answers[0]:6.1f}, typical error {sum(abs(a - sick) for a in answers) / 2000:5.1f}, "
+          f"max likelihood ratio {math.exp(eps):6.2f}")
+
+# DP-SGD: clip each person's gradient, then add noise to the sum
+grads = [[0.3, -0.2], [0.1, 0.2], [9.0, 12.0], [0.2, -0.1]]
+C, SIGMA = 1.0, 0.8
+clipped = [[v * min(1, C / math.hypot(*g)) for v in g] for g in grads]
+noisy = [(sum(c) + random.gauss(0, SIGMA * C)) / len(grads) for c in zip(*clipped)]
+print("plain mean  ", [round(sum(c) / 4, 2) for c in zip(*grads)], "- one person dominates")
+print("clipped mean", [round(sum(c) / 4, 2) for c in zip(*clipped)])
+print("DP-SGD step ", [round(v, 2) for v in noisy])
+```
+```ra
+epsilon 0.05: one answer  149.0, typical error  20.2, max likelihood ratio   1.05
+epsilon  0.5: one answer  130.6, typical error   2.0, max likelihood ratio   1.65
+epsilon    5: one answer  130.0, typical error   0.2, max likelihood ratio 148.41
+plain mean   [2.4, 2.98] - one person dominates
+clipped mean [0.3, 0.18]
+DP-SGD step  [0.13, 0.09]
+```
+. **DP-SGD**: cắt gradient của từng mẫu về độ dài tối đa C rồi cộng nhiễu Gauss. Mô hình kém chính xác hơn một ít, nhất là khi dữ liệu nhỏ. ||| **DP-SGD**: clip each sample's gradient to length at most C, then add Gaussian noise. The model loses some accuracy, especially on small data.
+## Nhiều bên cùng tính ||| Several parties computing together
+- **Chia sẻ bí mật** (Shamir): giấu số bí mật ở điểm 0 của một đa thức bậc k−1; k mảnh bất kỳ dựng lại được, ít hơn thì không biết gì. ||| **Secret sharing** (Shamir): hide the secret as a degree k−1 polynomial's value at 0; any k shares rebuild it, fewer reveal nothing.
+- **Chuyển giao mù** (oblivious transfer): bên nhận lấy một trong hai thông điệp mà bên gửi không biết đã lấy cái nào. ||| **Oblivious transfer**: the receiver takes one of two messages and the sender never learns which.
+- **Mạch xáo trộn** (garbled circuit): mã hoá bảng chân trị của từng cổng để hai bên tính chung một hàm. ||| **Garbled circuits**: encrypt each gate's truth table so two parties evaluate a function together.
+```py chay
+import random
+random.seed(10)
+P = 2 ** 61 - 1                                           # a prime; all arithmetic is modulo P
+def share(secret, k, n):
+    poly = [secret] + [random.randrange(P) for _ in range(k - 1)]
+    return [(x, sum(a * pow(x, i, P) for i, a in enumerate(poly)) % P) for x in range(1, n + 1)]
+def rebuild(points):
+    total = 0
+    for i, (xi, yi) in enumerate(points):
+        num = den = 1
+        for j, (xj, _) in enumerate(points):
+            if i != j: num = num * -xj % P; den = den * (xi - xj) % P
+        total = (total + yi * num * pow(den, -1, P)) % P
+    return total
+a, b = share(41, 3, 5), share(17, 3, 5)
+print("3 of 5 shares:", rebuild(a[1:4]), " 2 shares give a wrong value:", rebuild(a[:2]) != 41)
+print("sum without revealing inputs:", rebuild([(x, (u + v) % P) for (x, u), (_, v) in zip(a, b)][:3]))
+```
+```ra
+3 of 5 shares: 41  2 shares give a wrong value: True
+sum without revealing inputs: 58
+```
+## Nhẹ hơn cho thiết bị nhỏ ||| Lighter options for small devices
+. Cây quyết định và SVM có thể đổi thành **bộ luật dạng khoảng** (nếu đặc trưng 1 nằm giữa a và b, đặc trưng 2 nằm giữa c và d thì "dương"). Khi đó việc suy luận trở thành **tìm kiếm trên dữ liệu đã mã hoá**, chỉ dùng mã hoá đối xứng và hàm băm nên thiết bị yếu làm được; kèm thẻ kiểm chứng để biết máy chủ có trả lời đúng. Mã hoá giữ thứ tự và bộ lọc Bloom cũng được dùng, nhưng lộ thêm thông tin nên phải cân nhắc. ||| Decision trees and SVMs can become **range rules** (if feature 1 is between a and b and feature 2 between c and d, then "positive"). Inference then becomes **searching encrypted data**, using only symmetric encryption and hashes that weak devices can afford, with verification tags to check the server's answer. Order-preserving encryption and Bloom filters are also used, but they leak more, so weigh them carefully.
+! Tự viết mật mã cho sản phẩm từ ví dụ này. Đoạn mã trên chỉ để hiểu; sản phẩm phải dùng thư viện đã được kiểm định. ||| Writing your own cryptography for a product from this example. The code is for understanding only; products must use reviewed libraries.
+? Hỏi cơ sở dữ liệu 10 lần, mỗi lần ε = 0,1. Tổng ngân sách riêng tư theo phép cộng đơn giản? ||| Ten queries at ε = 0.1 each. What is the total privacy budget under basic composition?
++ 1,0 ||| 1.0
+~ 0,1 ||| 0.1
+~ 0,01 ||| 0.01
+= Các ε cộng lại khi hỏi trên cùng dữ liệu. ||| The ε values add when querying the same data.
+> hk_bam ml_lien_ket ml_an_toan
+
+# ml_an_toan | Mô hình đáng tin: đầu vào đối kháng, cửa hậu, chuỗi khối và vùng tin cậy | Trustworthy models: adversarial input, backdoors, blockchain and enclaves | nist_aml badnets sgx trustzone_m swarm | c:10.2 c:10.3 c:10.4
+. Mô hình có thể bị hại ở ba lúc: dữ liệu học, tệp mô hình, và lúc dùng. Bài này nêu nguyên lý và cách **phòng thủ**; ví dụ chạy trên số liệu bịa trong bộ nhớ. ||| A model can be harmed at three points: training data, the model file, and use. This lesson gives the principles and the **defenses**; examples run on made-up numbers in memory.
+## Đầu vào đối kháng ||| Adversarial input
+. Mỗi đặc trưng đổi một chút theo hướng xấu nhất, cộng lại đủ để đổi kết luận, dù mắt người không thấy khác. Càng nhiều chiều càng dễ. ||| Changing each feature slightly in the worst direction adds up to flip the decision, though people see no difference. More dimensions make it easier.
+```py chay
+import random
+random.seed(12)
+def margin(w, x): return sum(a * b for a, b in zip(w, x))
+for dims in (10, 100, 1000):
+    w = [random.choice((-1, 1)) / dims ** .5 for _ in range(dims)]
+    x = [0.3 * v * dims ** .5 / dims ** .5 + random.gauss(0, .1) for v in w]
+    x = [a + (2 - margin(w, x)) * v for a, v in zip(x, w)]             # clearly positive: margin 2
+    need = margin(w, x) / sum(abs(v) for v in w)                       # smallest equal change per feature
+    noise = [random.choice((-need, need)) for _ in w]
+    print(f"{dims:5} features: a worst-case change of {need:.3f} each flips the answer; random noise of that size moves the margin by {abs(margin(w, noise)):.2f}")
+```
+```ra
+   10 features: a worst-case change of 0.632 each flips the answer; random noise of that size moves the margin by 0.40
+  100 features: a worst-case change of 0.200 each flips the answer; random noise of that size moves the margin by 0.08
+ 1000 features: a worst-case change of 0.063 each flips the answer; random noise of that size moves the margin by 0.05
+```
+- **Phòng**: huấn luyện kèm mẫu đối kháng, chuẩn hoá và giới hạn đầu vào, ghép nhiều cảm biến, cho phép mô hình trả lời "không chắc". Không để một mô hình quyết định một mình việc nguy hiểm. ||| **Defend**: train with adversarial samples, normalize and bound inputs, combine several sensors, let the model answer "unsure". Never let one model alone decide something dangerous.
+## Cửa hậu trong mô hình ||| Backdoors in models
+. Nếu người khác chen dữ liệu bẩn vào tập học, mô hình vẫn đúng với ảnh thường nhưng trả lời sai theo ý họ khi thấy một dấu hiệu riêng. Rủi ro đến từ dữ liệu tải về, mô hình làm sẵn, dịch vụ học thuê, và người tham gia xấu trong học liên kết. ||| If someone slips poisoned data into training, the model stays right on normal images but answers their way when a certain mark appears. The risk comes from downloaded data, pretrained models, outsourced training, and malicious participants in federated learning.
+- **Trước khi học**: chỉ lấy dữ liệu và mô hình từ nguồn có chữ ký, kiểm mã băm, tìm mẫu lạc loài trong từng lớp. ||| **Before training**: only signed sources, check hashes, look for outliers within each class.
+- **Sau khi học**: xem đặc trưng của mỗi lớp có tách thành hai cụm không, tỉa nơ-ron không hoạt động với dữ liệu sạch rồi tinh chỉnh, thử tìm dấu hiệu nhỏ bất thường làm mọi ảnh về một lớp. ||| **After training**: check whether a class's features split into two clusters, prune neurons idle on clean data and fine-tune, search for an unusually small mark that sends every image to one class.
+- **Trong học liên kết**: giới hạn độ dài cập nhật, dùng trung vị hoặc trung bình cắt đuôi. ||| **In federated learning**: clip update length, use the median or trimmed mean.
+```py chay
+import random
+from statistics import median, mean
+random.seed(13)
+honest = [[random.gauss(0.10, .02), random.gauss(-0.05, .02)] for _ in range(8)]
+bad = [[4.0, 4.0], [3.5, 4.2]]                            # two participants send huge updates
+def clip(u, limit=.2):
+    n = sum(v * v for v in u) ** .5
+    return [v * min(1, limit / n) for v in u]
+def trimmed(c, k=2): return mean(sorted(c)[k:-k])
+updates = honest + bad
+show = lambda name, f, us: print(f"{name:14}", [round(f(c), 3) for c in zip(*us)])
+show("honest only", mean, honest); show("plain mean", mean, updates)
+show("clip + mean", mean, [clip(u) for u in updates]); show("median", median, updates); show("trimmed mean", trimmed, updates)
+```
+```ra
+honest only    [0.099, -0.05]
+plain mean     [0.829, 0.78]
+clip + mean    [0.106, -0.01]
+median         [0.102, -0.038]
+trimmed mean   [0.103, -0.04]
+```
+## Chuỗi khối và học theo bầy ||| Blockchain and swarm learning
+. **Chuỗi khối** là sổ chỉ ghi thêm: mỗi khối chứa mã băm của khối trước nên sửa quá khứ là lộ ngay; các bên thống nhất bằng giao thức đồng thuận. **Học theo bầy** bỏ máy chủ trung tâm: mỗi vòng một thành viên được chọn để gộp, việc chọn và ghi nhận làm trên chuỗi khối. ||| A **blockchain** is an append-only ledger: each block holds the previous block's hash, so altering the past shows at once; parties agree through a consensus protocol. **Swarm learning** drops the central server: each round an elected member merges the updates, with election and records kept on the chain.
+. Với TinyML, đồng thuận quá nặng và số thiết bị quá đông; hướng làm là chia mảnh (sharding) và để cổng mạng thay mặt thiết bị. Chuỗi khối chứng minh dữ liệu không bị sửa sau khi ghi, **không** chứng minh dữ liệu ban đầu đúng. ||| For TinyML, consensus is too heavy and devices too many; approaches use sharding and gateways acting for devices. A blockchain proves data was not altered after recording; it does **not** prove the data was right to begin with.
+## Vùng thực thi tin cậy ||| Trusted execution environments
+. **TEE** là vùng cách ly trong bộ xử lý: hệ điều hành cũng không đọc được. Intel SGX trên máy chủ, Arm TrustZone trên điện thoại và cả Cortex-M33. **Chứng thực từ xa** cho bên ngoài biết đúng mã đang chạy trong đó. Học liên kết có thể đặt phần gộp trong vùng này. Giới hạn: bộ nhớ nhỏ, chậm hơn, và từng bị tấn công kênh kề. ||| A **TEE** is an isolated area in the processor that even the operating system cannot read: Intel SGX on servers, Arm TrustZone on phones and on Cortex-M33. **Remote attestation** tells outsiders exactly which code runs inside. Federated learning can place the aggregation there. Limits: small memory, slower, and past side-channel attacks.
+! Tải mô hình lạ dạng pickle rồi mở: tệp pickle có thể chạy mã tuỳ ý. Dùng định dạng chỉ chứa dữ liệu như safetensors hoặc tệp LiteRT. ||| Downloading an unknown pickle model and opening it: pickle files can run arbitrary code. Use data-only formats such as safetensors or a LiteRT file.
+? Vì sao trung vị chống được vài người tham gia xấu? ||| Why does the median resist a few bad participants?
++ Vài giá trị cực lớn không kéo được phần tử ở giữa ||| A few extreme values cannot drag the middle element
+~ Vì trung vị luôn bằng 0 ||| Because the median is always 0
+~ Vì nó mã hoá dữ liệu ||| Because it encrypts data
+= Trung bình cộng thì một giá trị khổng lồ đủ làm hỏng. ||| With a mean, one huge value is enough to ruin it.
+> ml_rieng_tu ml_lien_ket nh_iot_kien_truc

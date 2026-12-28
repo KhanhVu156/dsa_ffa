@@ -1,0 +1,1588 @@
+# pv_solid | SOLID: năm nguyên tắc để mã dễ sửa | SOLID: five principles for code that is easy to change | ciu refguru cpp_core | ciu:solid
+. SOLID trả lời một câu: "đổi yêu cầu thì phải sửa bao nhiêu chỗ?". Mỗi nguyên tắc chống một kiểu lan truyền thay đổi. ||| SOLID is about one question: "when a requirement changes, how many places must change?" Each principle stops one way in which changes spread.
+| Chữ | Nguyên tắc | Dấu hiệu vi phạm ||| Letter | Principle | Sign that it is broken
+| S | Đơn trách nhiệm: một lớp chỉ có một lý do để thay đổi | lớp vừa tính lương vừa in PDF vừa ghi cơ sở dữ liệu ||| S | Single responsibility: one reason to change | a class computes pay, prints PDFs and writes to the database
+| O | Mở để mở rộng, đóng để sửa đổi | thêm loại mới phải sửa một chuỗi `if` ở nhiều nơi ||| O | Open for extension, closed for modification | each new kind means editing `if` chains in many places
+| L | Thay thế Liskov: lớp con dùng được ở mọi chỗ của lớp cha | lớp con ném lỗi "không hỗ trợ" ||| L | Liskov substitution: a subclass works wherever its base does | a subclass raises "not supported"
+| I | Tách giao diện: không bắt ai phụ thuộc hàm họ không dùng | lớp giả lập phải viết 12 hàm rỗng ||| I | Interface segregation: nobody depends on methods they do not use | a fake must define 12 empty methods
+| D | Đảo ngược phụ thuộc: phần nghiệp vụ phụ thuộc giao diện, không phụ thuộc chi tiết | muốn thử phép tính phải có máy chủ thật ||| D | Dependency inversion: business code depends on an interface, not on details | testing a calculation needs a live server
+```py chay
+from math import pi
+from typing import Protocol
+class Shape(Protocol):                                   # O: a new shape needs no change in total_area
+    def area(self) -> float: ...
+class Circle:
+    def __init__(self, r): self.r = r
+    def area(self): return pi * self.r ** 2
+class Box:
+    def __init__(self, w, h): self.w, self.h = w, h
+    def area(self): return self.w * self.h
+def total_area(shapes: list[Shape]): return sum(s.area() for s in shapes)
+
+class Store(Protocol):                                   # I: just the one method the report needs
+    def save(self, name: str, text: str) -> None: ...
+class Memory:
+    def __init__(self): self.files = {}
+    def save(self, name, text): self.files[name] = text
+class Report:                                            # S: builds the text; D: receives its store
+    def __init__(self, store: Store): self.store = store
+    def run(self, shapes): self.store.save("report", f"{total_area(shapes):.1f} m2")
+m = Memory(); Report(m).run([Circle(1), Box(2, 3)]); print(m.files)
+```
+```ra
+{'report': '9.1 m2'}
+```
+## Liskov: hình vuông không phải hình chữ nhật ||| Liskov: a square is not a rectangle
+```py chay
+class Rectangle:
+    def __init__(self, w, h): self.w, self.h = w, h
+    def set_width(self, w): self.w = w
+    def area(self): return self.w * self.h
+class Square(Rectangle):                                 # true in geometry, wrong as a mutable subclass
+    def __init__(self, a): super().__init__(a, a)
+    def set_width(self, w): self.w = self.h = w
+def widen(r): h = r.h; r.set_width(10); return r.area() == 10 * h
+print(widen(Rectangle(2, 5)), widen(Square(5)))
+```
+```ra
+True False
+```
+. Mã dùng `Rectangle` tin rằng đổi chiều rộng không đụng chiều cao. `Square` phá niềm tin đó. "Là một" trong mã nghĩa là **giữ đúng mọi lời hứa**, không phải giống tên ngoài đời. ||| Code using `Rectangle` trusts that changing the width leaves the height alone. `Square` breaks that trust. "Is a" in code means **keeps every promise**, not "sounds like it in real life".
+! Đừng tạo giao diện cho mọi lớp "để phòng khi". Một giao diện chỉ có một bản cài đặt thường là phần thừa; hãy thêm khi có bản thứ hai (kể cả bản giả dùng khi kiểm thử). ||| Do not create an interface for every class "just in case". An interface with a single implementation is often clutter; add it when a second one appears (a test fake counts).
+> py_lop py_ke_thua pv_mau_tao pv_kiem_thu
+? Lớp `Penguin` kế thừa `Bird` và `fly()` ném lỗi. Vi phạm nguyên tắc nào trước hết? ||| `Penguin` extends `Bird` and its `fly()` raises an error. Which principle breaks first?
++ L (thay thế Liskov) ||| L (Liskov substitution)
+~ S (đơn trách nhiệm) ||| S (single responsibility)
+~ D (đảo ngược phụ thuộc) ||| D (dependency inversion)
+= Mã gọi `fly()` trên mọi `Bird` sẽ hỏng khi gặp `Penguin`. ||| Code calling `fly()` on any `Bird` breaks on a `Penguin`.
+? Đảo ngược phụ thuộc có lợi gì ngay lập tức? ||| What is the immediate benefit of dependency inversion?
++ Thử được phần nghiệp vụ mà không cần cơ sở dữ liệu thật ||| Business logic can be tested without a real database
+~ Mã chạy nhanh hơn ||| The code runs faster
+~ Ít tệp hơn ||| There are fewer files
+= Thay kho thật bằng kho trong bộ nhớ như `Memory` ở trên. ||| Swap the real store for an in-memory one like `Memory` above.
+
+# pv_mau_tao | Mẫu thiết kế: tạo và ghép đối tượng | Design patterns: creating and combining objects | ciu refguru umldi | ciu:patterns ciu:uml
+. Mẫu thiết kế là tên gọi chung cho các lời giải hay lặp lại. Giá trị lớn nhất là **từ vựng**: nói "chỗ này là adapter" thì cả nhóm hiểu ngay. ||| A design pattern is a shared name for a recurring solution. Its greatest value is **vocabulary**: say "this is an adapter" and the whole team understands.
+| Mẫu | Giải quyết | Ví dụ quen ||| Pattern | Solves | Familiar example
+| Factory | nơi dùng không cần biết lớp cụ thể | mở ảnh theo đuôi tệp ||| Factory | callers need not know the concrete class | open an image by file extension
+| Abstract factory | tạo cả **bộ** đối tượng hợp nhau | bộ nút và cửa sổ theo giao diện tối hoặc sáng ||| Abstract factory | creates a matching **family** of objects | buttons and windows for a dark or light theme
+| Singleton | chỉ một đối tượng trong chương trình | cấu hình; trong Python, một mô-đun là đủ ||| Singleton | exactly one object in the program | configuration; in Python a module is enough
+| Prototype | tạo bằng cách sao chép mẫu | nhân bản quái vật trong trò chơi ||| Prototype | create by copying a sample | cloning monsters in a game
+| Adapter | nối hai giao diện không khớp | bọc thư viện cũ ||| Adapter | connects mismatched interfaces | wrapping an old library
+| Facade | một cửa đơn giản cho hệ con phức tạp | `requests.get` che cả kết nối, TLS, chuyển hướng ||| Facade | a simple door to a complex subsystem | `requests.get` hides sockets, TLS, redirects
+| Decorator | thêm hành vi bằng cách bọc | nén, ghi nhật ký quanh một luồng dữ liệu ||| Decorator | adds behaviour by wrapping | compression or logging around a stream
+| Proxy | đứng thay để kiểm soát truy cập | tải chậm, đệm, kiểm tra quyền ||| Proxy | stands in to control access | lazy loading, caching, permission checks
+| Composite | xử lý một phần tử và cả nhóm như nhau | tệp và thư mục ||| Composite | treats one item and a group alike | files and folders
+| Flyweight | dùng chung phần không đổi để tiết kiệm bộ nhớ | hình dạng của từng chữ cái trong trình soạn thảo ||| Flyweight | shares the unchanging part to save memory | letter shapes in a text editor
+```py chay
+import copy
+class Dir:                                               # composite: same size() for a file and a folder
+    def __init__(self, name, *items): self.name, self.items = name, items
+    def size(self): return sum(i.size() for i in self.items)
+class File:
+    def __init__(self, name, n): self.name, self.n = name, n
+    def size(self): return self.n
+print("composite", Dir("src", File("a.c", 10), Dir("lib", File("b.c", 5))).size())
+
+class OldThermometer:
+    def read_fahrenheit(self): return 98.6
+class Celsius:                                           # adapter
+    def __init__(self, old): self.old = old
+    def read(self): return round((self.old.read_fahrenheit() - 32) * 5 / 9, 1)
+print("adapter", Celsius(OldThermometer()).read())
+
+class Big:
+    def __init__(self): print("  loading..."); self.data = "pixels"
+class Lazy:                                              # proxy: loads on first use only
+    def __init__(self, make): self._make, self._real = make, None
+    def __getattr__(self, name):
+        if self._real is None: self._real = self._make()
+        return getattr(self._real, name)
+p = Lazy(Big); print("proxy created"); print("proxy", p.data, p.data)
+
+class Upper:                                             # decorator around anything with write()
+    def __init__(self, inner): self.inner = inner
+    def write(self, s): self.inner.write(s.upper())
+class Lines(list):
+    def write(self, s): self.append(s)
+out = Lines(); Upper(out).write("hello"); print("decorator", out)
+
+_shapes = {}
+def glyph(ch): return _shapes.setdefault(ch, ("outline of", ch))      # flyweight
+page = [glyph(c) for c in "banana"]; print("flyweight", len(page), "letters,", len(_shapes), "shapes")
+
+READERS = {"json": lambda s: "parsed json", "csv": lambda s: s.split(",")}
+def reader_for(name): return READERS[name.rsplit(".", 1)[1]]          # factory: a dict is often enough
+print("factory", reader_for("x.csv")("1,2"))
+dark = {"button": "black", "window": "grey"}; monster = {"hp": 10, "bag": ["key"]}
+clone = copy.deepcopy(monster); clone["bag"].append("gem"); print("prototype", monster, "| family", dark)
+```
+```ra
+composite 15
+adapter 37.0
+proxy created
+  loading...
+proxy pixels pixels
+decorator ['HELLO']
+flyweight 6 letters, 3 shapes
+factory ['1', '2']
+prototype {'hp': 10, 'bag': ['key']} | family {'button': 'black', 'window': 'grey'}
+```
+## Đọc nhanh sơ đồ lớp UML ||| Reading UML class diagrams quickly
+| Ký hiệu | Nghĩa ||| Symbol | Meaning
+| mũi tên tam giác rỗng, nét liền | kế thừa ||| hollow triangle, solid line | inheritance
+| mũi tên tam giác rỗng, nét đứt | cài đặt giao diện ||| hollow triangle, dashed line | implements an interface
+| thoi đặc | chứa và sở hữu: xoá cái ngoài là mất cái trong ||| filled diamond | composition: the part dies with the whole
+| thoi rỗng | gom lại nhưng không sở hữu ||| hollow diamond | aggregation: shared parts
+| mũi tên thường, nét đứt | chỉ dùng tạm (phụ thuộc) ||| open arrow, dashed line | uses it briefly (dependency)
+| `1`, `0..*` | số lượng ở mỗi đầu ||| `1`, `0..*` | how many at each end
+! Singleton làm mã khó thử vì mọi hàm lén dùng chung một trạng thái. Thường nên tạo một đối tượng ở `main` rồi truyền vào. ||| Singletons make code hard to test because every function secretly shares state. Usually it is better to create one object in `main` and pass it in.
+> py_decorator py_ke_thua pv_mau_hanh_vi pv_solid
+? Thư viện thanh toán mới có tên hàm khác thư viện cũ. Ít sửa mã nhất thì dùng? ||| A new payment library has different method names. Which pattern changes the least code?
++ Adapter
+~ Flyweight
+~ Prototype
+= Bọc thư viện mới trong giao diện cũ, nơi gọi không đổi. ||| Wrap the new library in the old interface; callers stay the same.
+? Decorator khác proxy ở đâu, dù cả hai đều bọc? ||| Both wrap; how does a decorator differ from a proxy?
++ Decorator thêm hành vi, proxy kiểm soát việc truy cập ||| A decorator adds behaviour, a proxy controls access
+~ Proxy chỉ có trong Java ||| Proxies exist only in Java
+~ Decorator phải kế thừa ||| Decorators must inherit
+= Mã giống nhau, ý định khác nhau. ||| The code looks alike; the intent differs.
+
+# pv_mau_hanh_vi | Mẫu thiết kế: hành vi | Design patterns: behaviour | ciu refguru | ciu:patterns_behaviour
+| Mẫu | Ý chính | Ví dụ quen ||| Pattern | Core idea | Familiar example
+| Strategy | đổi thuật toán khi chạy | tham số `key=` của `sorted` ||| Strategy | swap the algorithm at run time | the `key=` argument of `sorted`
+| Observer | có thay đổi thì báo cho mọi người đăng ký | sự kiện nút bấm ||| Observer | notify all subscribers of a change | button events
+| Command | gói một hành động thành đối tượng | hoàn tác, hàng đợi việc ||| Command | an action as an object | undo, job queues
+| Memento | chụp lại trạng thái để quay về | điểm lưu trong trò chơi ||| Memento | snapshot of state to return to | save points in games
+| State | hành vi đổi theo trạng thái | trình phát nhạc, kết nối TCP ||| State | behaviour depends on the state | music player, TCP connection
+| Iterator | đi qua từng phần tử mà không lộ cấu trúc | `for x in …` ||| Iterator | walk items without exposing the structure | `for x in …`
+| Visitor | thêm phép tính mới cho một họ lớp mà không sửa lớp | duyệt cây cú pháp ||| Visitor | new operations on a class family without editing it | walking a syntax tree
+| Delegate | nhờ một đối tượng khác làm hộ | hộp thoại giao việc cho người tạo ||| Delegate | hand the work to another object | a dialog asks its owner
+```py chay
+from functools import singledispatch
+class Editor:                                            # command + memento + observer
+    def __init__(self): self.text, self.done, self.watchers = "", [], []
+    def run(self, command):
+        self.done.append(self.text); self.text = command(self.text)
+        for w in self.watchers: w(self.text)
+    def undo(self): self.text = self.done.pop()
+seen, e = [], Editor(); e.watchers.append(seen.append)
+e.run(lambda t: t + "hello"); e.run(str.upper); e.undo()
+print("text", e.text, "| observers saw", seen)
+
+class Player:                                            # state: a table instead of nested ifs
+    NEXT = {("stopped", "play"): "playing", ("playing", "pause"): "paused", ("paused", "play"): "playing",
+            ("playing", "stop"): "stopped", ("paused", "stop"): "stopped"}
+    state = "stopped"
+    def press(self, button): self.state = self.NEXT.get((self.state, button), self.state); return self.state
+p = Player(); print("state", [p.press(b) for b in ("pause", "play", "pause", "stop")])
+
+words = ["pear", "fig", "apple"]                         # strategy
+print("strategy", sorted(words), sorted(words, key=len))
+
+class Num:
+    def __init__(self, v): self.v = v
+class Add:
+    def __init__(self, a, b): self.a, self.b = a, b
+@singledispatch
+def evaluate(n): raise TypeError(n)                      # visitor: a new operation, classes untouched
+@evaluate.register
+def _(n: Num): return n.v
+@evaluate.register
+def _(n: Add): return evaluate(n.a) + evaluate(n.b)
+@singledispatch
+def show(n): raise TypeError(n)
+@show.register
+def _(n: Num): return str(n.v)
+@show.register
+def _(n: Add): return f"({show(n.a)} + {show(n.b)})"
+tree = Add(Num(1), Add(Num(2), Num(3))); print("visitor", show(tree), "=", evaluate(tree))
+
+class Tree:                                              # iterator + delegate
+    def __init__(self, *kids): self.kids = kids
+    def __iter__(self):
+        for k in self.kids: yield from k if isinstance(k, Tree) else [k]
+    def __getattr__(self, name): return getattr(self.kids, name)      # delegates to the tuple
+t = Tree(1, Tree(2, 3), 4); print("iterator", list(t), "| delegate", t.count(1))
+```
+```ra
+text hello | observers saw ['hello', 'HELLO']
+state ['stopped', 'playing', 'paused', 'stopped']
+strategy ['apple', 'fig', 'pear'] ['fig', 'pear', 'apple']
+visitor (1 + (2 + 3)) = 6
+iterator [1, 2, 3, 4] | delegate 1
+```
+. Trong ngôn ngữ có hàm là giá trị, nhiều mẫu chỉ còn một dòng: strategy là truyền hàm, command là một hàm trong danh sách, factory là một từ điển. Dùng tên mẫu khi nói chuyện, đừng dựng cả bộ lớp khi một hàm là đủ. ||| In languages where functions are values, many patterns shrink to a line: a strategy is a function argument, a command is a function in a list, a factory is a dictionary. Use the names in conversation; do not build a class hierarchy when a function will do.
+! Observer hay gây rò rỉ bộ nhớ: đối tượng đã bỏ vẫn nằm trong danh sách nhận tin nên không được dọn. Nhớ huỷ đăng ký. ||| Observers often leak memory: a discarded object stays in the subscriber list and is never freed. Remember to unsubscribe.
+> hoan_tac py_generator pv_mau_tao nh_c_fsm
+? Muốn làm chức năng hoàn tác nhiều bước cho một trình vẽ. Mẫu nào hợp? ||| You need multi-step undo in a drawing program. Which patterns fit?
++ Command, kết hợp memento ||| Command, with memento
+~ Singleton
+~ Flyweight
+= Mỗi thao tác là một đối tượng biết làm và biết hoàn tác, hoặc lưu lại trạng thái trước đó. ||| Each action is an object that can do and undo itself, or stores the previous state.
+? Khi nào visitor tiện hơn thêm phương thức vào từng lớp? ||| When is a visitor better than adding a method to every class?
++ Các lớp ít đổi nhưng phép tính mới thêm liên tục ||| The classes rarely change but new operations keep coming
+~ Lớp mới thêm liên tục ||| New classes keep coming
+~ Chỉ có một lớp ||| There is just one class
+= Thêm lớp mới thì mọi visitor đều phải sửa, nên trường hợp đó lại bất lợi. ||| Adding a class forces every visitor to change, so that case is the bad one.
+
+# pv_luong | Tiến trình, luồng và lập trình song song | Processes, threads and parallel programming | ciu py_freethread cpp_ref ostep | ciu:processes ciu:threads ciu:monitor ciu:livelock ciu:context_switch ciu:gil ciu:cow ciu:parallel ciu:csp ciu:async
+| | Tiến trình | Luồng ||| | Process | Thread
+| Bộ nhớ | riêng: mã, dữ liệu tĩnh, ngăn xếp, heap | chung mã, dữ liệu tĩnh, heap; riêng ngăn xếp và thanh ghi ||| Memory | own code, static data, stack, heap | shares code, static data, heap; own stack and registers
+| Tệp đang mở | bảng riêng | dùng chung ||| Open files | own table | shared
+| Tạo và chuyển | đắt hơn | rẻ hơn ||| Creating, switching | more expensive | cheaper
+| Một cái hỏng | cái khác vẫn sống | cả tiến trình chết theo ||| One crashes | others survive | the whole process dies
+| Trao đổi | ống dẫn, socket, bộ nhớ chung | đọc ghi thẳng, nhưng phải khoá ||| Communication | pipes, sockets, shared memory | read and write directly, but with locks
+. `fork` không chép ngay cả bộ nhớ. Hai tiến trình dùng chung các trang ở chế độ chỉ đọc; ai ghi vào **trang nào** thì chỉ trang đó mới được chép (copy-on-write). ||| `fork` does not copy all memory at once. Both processes share the pages read-only; when one writes, only **that page** is copied (copy-on-write).
+## Chuyển ngữ cảnh ||| Context switching
+. Ngắt đồng hồ, chờ đọc ghi, hoặc luồng tự nhường: nhân lưu thanh ghi và con trỏ lệnh, chọn luồng khác, nạp lại. Bản thân việc này cỡ một vài micro giây; tốn kém hơn là cache và TLB đã nguội. ||| A timer interrupt, waiting for I/O or a voluntary yield makes the kernel save registers and the program counter, choose another thread and load its state. That itself takes a microsecond or a few; the bigger cost is the cold cache and TLB afterwards.
+## Công cụ đồng bộ ||| Synchronization tools
+| Công cụ | Dùng khi ||| Tool | Use it for
+| Mutex | chỉ một luồng được vào đoạn mã ||| Mutex | one thread at a time in a section
+| Semaphore | tối đa N luồng, hoặc báo "có hàng" ||| Semaphore | up to N threads, or signalling "item ready"
+| Biến điều kiện | ngủ cho tới khi điều kiện đúng ||| Condition variable | sleep until a condition holds
+| Monitor | một đối tượng gói sẵn khoá và biến điều kiện; mọi phương thức tự khoá ||| Monitor | an object bundling the lock and conditions; every method locks
+| Khoá đọc ghi | đọc nhiều, ghi ít ||| Reader–writer lock | many readers, few writers
+| Biến nguyên tử | bộ đếm, cờ; không cần khoá ||| Atomics | counters and flags without a lock
+. Đoạn dưới mô phỏng các luồng bằng bộ sinh để thấy từng bước xen kẽ. Mỗi `yield` là một chỗ có thể bị chuyển. ||| The code below simulates threads with generators so that each interleaving step is visible. Every `yield` is a possible switch point.
+```py chay
+import random
+def run(threads, pick, limit=200):                       # a tiny scheduler
+    alive, steps = list(threads), 0
+    while alive and steps < limit:
+        t = pick(alive); steps += 1
+        try: next(t)
+        except StopIteration: alive.remove(t)
+    return "finished" if not alive else f"stuck after {limit} steps"
+rnd = random.Random(1).choice
+
+count = 0
+def racy(n):
+    global count
+    for _ in range(n): old = count; yield; count = old + 1        # read, switch, write: lost updates
+run([racy(100), racy(100)], rnd, 10**6); print("race:", count, "instead of 200")
+
+def acquire(lock, me):
+    while lock[0] not in (None, me): yield
+    lock[0] = me
+def careful(n, lock, me):
+    global count
+    for _ in range(n):
+        yield from acquire(lock, me); old = count; yield; count = old + 1; lock[0] = None; yield
+count, lock = 0, [None]; run([careful(100, lock, i) for i in range(2)], rnd, 10**6); print("lock:", count)
+
+def two_locks(first, second, me):
+    yield from acquire(first, me); yield; yield from acquire(second, me); yield
+    second[0] = first[0] = None
+turn = lambda alive, k=[0]: (k.__setitem__(0, k[0] + 1), alive[k[0] % len(alive)])[1]
+a, b = [None], [None]; print("deadlock:", run([two_locks(a, b, 1), two_locks(b, a, 2)], turn))
+a, b = [None], [None]; print("same order:", run([two_locks(a, b, 1), two_locks(a, b, 2)], turn))
+
+def polite(mine, other, me, wait):                                # livelock: both step back forever
+    while True:
+        mine[0] = me; yield
+        busy = other[0] is not None; yield
+        mine[0] = None
+        if not busy: return
+        for _ in range(wait()): yield
+a, b = [None], [None]; print("livelock:", run([polite(a, b, 1, lambda: 1), polite(b, a, 2, lambda: 1)], turn))
+r = random.Random(4); a, b = [None], [None]
+print("random wait:", run([polite(a, b, 1, lambda: r.randint(1, 5)), polite(b, a, 2, lambda: r.randint(1, 5))], turn))
+```
+```ra
+race: 100 instead of 200
+lock: 200
+deadlock: stuck after 200 steps
+same order: finished
+livelock: stuck after 200 steps
+random wait: finished
+```
+. **Khoá chết**: các luồng đứng yên chờ nhau. **Khoá sống**: chúng vẫn chạy nhưng cứ nhường nhau mãi, không ai tiến được. Cách chữa đầu: luôn lấy khoá theo một thứ tự. Cách chữa sau: chờ một khoảng ngẫu nhiên, như Ethernet và Wi-Fi vẫn làm. ||| **Deadlock**: threads stand still waiting for each other. **Livelock**: they keep moving but yield to each other forever. The cure for the first: always take locks in one order. For the second: wait a random time, as Ethernet and Wi-Fi do.
+## Python và GIL ||| Python and the GIL
+. CPython có một khoá toàn cục: mỗi lúc chỉ một luồng chạy mã Python. Vì vậy luồng giúp việc **chờ** (mạng, đĩa), còn việc **tính** thì dùng nhiều tiến trình hoặc thư viện nhả khoá như NumPy. Từ Python 3.14, bản dựng không GIL được hỗ trợ chính thức, nhưng chưa phải bản mặc định. ||| CPython has a global lock: only one thread runs Python code at a time. So threads help with **waiting** (network, disk), while **computing** needs several processes or libraries that release the lock, such as NumPy. Since Python 3.14 the build without the GIL is officially supported, but it is not the default.
+```py
+import asyncio
+async def fetch(name, seconds):
+    await asyncio.sleep(seconds); return name            # waiting lets the others run
+async def main():
+    loop = asyncio.get_running_loop(); start = loop.time()
+    print(await asyncio.gather(fetch("a", 0.2), fetch("b", 0.1), fetch("c", 0.2)))
+    print("about", round(loop.time() - start, 1), "s, not 0.5 s")
+asyncio.run(main())
+```
+```ra
+['a', 'b', 'c']
+about 0.2 s, not 0.5 s
+```
+. Một hướng khác là **CSP** (Hoare, 1978): các tiến trình không chung bộ nhớ, chỉ gửi tin qua kênh. Ngôn ngữ Go dựng `goroutine` và `channel` trên ý này: "đừng trao đổi bằng cách chung bộ nhớ; hãy chung bộ nhớ bằng cách trao đổi". ||| Another approach is **CSP** (Hoare, 1978): processes share no memory and only send messages over channels. Go builds `goroutine` and `channel` on this idea: "do not communicate by sharing memory; share memory by communicating".
+## Chia việc để chạy song song ||| Splitting work to run in parallel
+- **Theo dữ liệu**: mỗi nhân một phần mảng rồi gộp (map, reduce). Phép gộp phải kết hợp được: (a+b)+c = a+(b+c). ||| **By data**: each core takes a slice, then combine (map, reduce). The combining operation must be associative: (a+b)+c = a+(b+c).
+- **Theo công đoạn**: đọc → xử lý → ghi, mỗi khâu một luồng, nối bằng hàng đợi. ||| **By stage**: read → process → write, one thread per stage, joined by queues.
+- **Giới hạn**: phần tuần tự chặn tốc độ tối đa (định luật Amdahl). 5% tuần tự thì không bao giờ nhanh quá 20 lần. ||| **The limit**: the serial part caps the speedup (Amdahl's law). With 5% serial code you never exceed 20 times.
+> da_luong hdh_semaphore hdh_be_tac hdh_fork kt_amdahl py_asyncio
+? Hai luồng cùng tiến trình KHÔNG dùng chung thứ gì? ||| What do two threads of one process NOT share?
++ Ngăn xếp và thanh ghi ||| The stack and registers
+~ Heap
+~ Tệp đang mở ||| Open files
+= Mỗi luồng cần chuỗi lời gọi và vị trí lệnh của riêng nó. ||| Each thread needs its own call chain and instruction position.
+? Chương trình Python nén 1000 ảnh bằng mã Python thuần. Nên dùng gì để nhanh hơn? ||| A pure-Python program compresses 1000 images. What makes it faster?
++ Nhiều tiến trình ||| Several processes
+~ Nhiều luồng ||| Several threads
+~ `asyncio`
+= Đây là việc tính toán, GIL chỉ cho một luồng chạy mỗi lúc. ||| It is computation; the GIL lets just one thread run at a time.
+
+# pv_kiem_thu | Kiểm thử: đơn vị, giả lập, tích hợp, TDD | Testing: units, mocks, integration, TDD | ciu py_unittest py_mock | ciu:testing ciu:mock ciu:integration ciu:di ciu:tdd
+| Tầng | Thử cái gì | Số lượng, tốc độ ||| Level | What it checks | How many, how fast
+| Đơn vị | một hàm hay một lớp, không mạng, không đĩa | nhiều, mỗi cái vài mili giây ||| Unit | one function or class, no network or disk | many, milliseconds each
+| Tích hợp | vài phần ghép với nhau: mã với cơ sở dữ liệu thật | ít hơn, chậm hơn ||| Integration | parts together: code with a real database | fewer, slower
+| Đầu cuối | cả hệ thống như người dùng thật | rất ít, chậm và dễ chập chờn ||| End to end | the whole system as a user sees it | very few, slow, prone to flakiness
+. Một bài thử đơn vị có ba phần: **chuẩn bị, làm, kiểm tra**. Tên bài thử nói rõ điều đang được hứa. ||| A unit test has three parts: **arrange, act, assert**. Its name states what is being promised.
+```py chay
+import io, unittest
+from unittest.mock import Mock
+class Checkout:
+    def __init__(self, bank, clock): self.bank, self.clock = bank, clock      # dependency injection
+    def pay(self, card, amount):
+        if amount <= 0: raise ValueError("amount must be positive")
+        if self.clock() >= 23: return "closed"
+        return "paid" if self.bank.charge(card, amount) else "refused"
+class CheckoutTest(unittest.TestCase):
+    def setUp(self):
+        self.bank = Mock(); self.bank.charge.return_value = True               # no real money involved
+        self.shop = Checkout(self.bank, clock=lambda: 12)
+    def test_charges_the_card_once(self):
+        self.assertEqual(self.shop.pay("4111", 50), "paid")
+        self.bank.charge.assert_called_once_with("4111", 50)
+    def test_reports_refusal(self):
+        self.bank.charge.return_value = False
+        self.assertEqual(self.shop.pay("4111", 50), "refused")
+    def test_never_charges_when_closed(self):
+        self.assertEqual(Checkout(self.bank, clock=lambda: 23).pay("4111", 50), "closed")
+        self.bank.charge.assert_not_called()
+    def test_rejects_bad_amounts(self):
+        for bad in (0, -1):
+            with self.subTest(amount=bad), self.assertRaises(ValueError): self.shop.pay("4111", bad)
+log = io.StringIO()
+r = unittest.TextTestRunner(log).run(unittest.defaultTestLoader.loadTestsFromTestCase(CheckoutTest))
+print(r.testsRun, "tests,", len(r.failures) + len(r.errors), "failed")
+```
+```ra
+4 tests, 0 failed
+```
+. **Tiêm phụ thuộc** là đưa ngân hàng và đồng hồ từ ngoài vào thay vì tạo bên trong. Nhờ vậy thử được "23 giờ" vào giữa trưa. ||| **Dependency injection** passes the bank and the clock in from outside instead of creating them inside. That is how you test "11 pm" at noon.
+| Bản thay thế | Làm gì ||| Test double | What it does
+| Stub | trả về giá trị định sẵn ||| Stub | returns a fixed value
+| Mock | ghi lại lời gọi để kiểm tra ||| Mock | records calls so you can check them
+| Fake | bản thật nhưng đơn giản, ví dụ kho trong bộ nhớ ||| Fake | a real but simple version, such as an in-memory store
+## TDD: đỏ, xanh, dọn ||| TDD: red, green, refactor
+. Viết một bài thử hỏng, viết mã ít nhất để nó đậu, rồi dọn mã khi mọi bài đều xanh. Lợi ích chính không phải số bài thử mà là thiết kế: mã khó thử thường là mã dính chùm. ||| Write one failing test, write the least code that passes, then clean up while everything is green. The main gain is not the number of tests but the design: code that is hard to test is usually tangled.
+## Nghĩ ra trường hợp để thử ||| Thinking of cases
+- Rỗng, một phần tử, hai phần tử, rất nhiều. ||| Empty, one element, two elements, very many.
+- Giá trị ở ranh giới: 0, −1, đúng giới hạn, quá giới hạn 1. ||| Boundary values: 0, −1, exactly the limit, one past the limit.
+- Trùng nhau, đã sắp, sắp ngược, toàn giống nhau, sai kiểu. ||| Duplicates, sorted, reversed, all equal, wrong type.
+- Với dữ liệu ngẫu nhiên: so với bản chậm nhưng chắc chắn đúng. ||| With random data: compare to a slow version that is surely right.
+```py chay
+import random
+def fast(a):                                             # maximum subarray sum
+    best = cur = a[0]
+    for x in a[1:]: cur = max(x, cur + x); best = max(best, cur)
+    return best
+def slow(a): return max(sum(a[i:j]) for i in range(len(a)) for j in range(i + 1, len(a) + 1))
+random.seed(0)
+for _ in range(500):
+    a = [random.randint(-5, 5) for _ in range(random.randint(1, 8))]
+    assert fast(a) == slow(a), a                         # prints the input that breaks it
+print("500 random cases agree")
+```
+```ra
+500 random cases agree
+```
+! Giả lập mọi thứ thì bài thử chỉ kiểm tra chính các bản giả. Chỉ giả lập ở ranh giới: mạng, thời gian, tiền, thứ ngẫu nhiên. ||| Mock everything and the test only checks the mocks. Mock at the borders: network, time, money, randomness.
+! Độ phủ 100% chỉ nói mọi dòng đã **chạy**, không nói kết quả đã được **kiểm tra**. ||| 100% coverage only says every line **ran**, not that the result was **checked**.
+> py_kiem_thu nh_kiem_thu pv_solid
+? Hàm gửi email thật khi chạy thử. Sửa thế nào là tốt nhất? ||| A function sends real email during tests. What is the best fix?
++ Truyền đối tượng gửi thư vào, khi thử thì truyền bản giả ||| Pass the mail sender in, and pass a fake one in tests
+~ Tắt mạng khi thử ||| Turn off the network during tests
+~ Không thử hàm đó ||| Do not test that function
+= Đó là tiêm phụ thuộc. ||| That is dependency injection.
+? Bài thử tích hợp bắt được lỗi gì mà bài thử đơn vị với mock bỏ sót? ||| What does an integration test catch that a mocked unit test misses?
++ Câu SQL sai cú pháp với cơ sở dữ liệu thật ||| An SQL query that the real database rejects
+~ Lỗi cộng trừ trong một hàm ||| An arithmetic slip in one function
+~ Tên biến khó hiểu ||| A confusing variable name
+= Mock trả lời đúng như bạn dặn, kể cả khi bạn hiểu sai cơ sở dữ liệu. ||| A mock answers as you told it to, even when you misunderstand the database.
+
+# pv_http | HTTP, HTTP/2, HTTP/3, TLS và socket | HTTP, HTTP/2, HTTP/3, TLS and sockets | ciu rfc9110 rfc9113 rfc9114 rfc8446 rfc9293 | ciu:osi ciu:tcp_udp ciu:http ciu:http2 ciu:tls ciu:sockets ciu:cidr
+. Gõ một địa chỉ web rồi nhấn Enter: đây là câu hỏi phỏng vấn kinh điển vì nó đi qua mọi tầng. ||| Type a web address and press Enter: a classic interview question because it crosses every layer.
+- **DNS**: đổi tên miền thành địa chỉ IP. ||| **DNS**: name to IP address.
+- **TCP**: bắt tay ba bước, một vòng đi về. ||| **TCP**: a three-way handshake, one round trip.
+- **TLS 1.3**: thống nhất khoá và kiểm tra chứng chỉ, thêm một vòng. ||| **TLS 1.3**: agree on keys and check the certificate, one more round trip.
+- **HTTP**: gửi yêu cầu, nhận trả lời; trình duyệt đọc HTML, tải tiếp CSS, JavaScript, ảnh rồi vẽ. ||| **HTTP**: request and response; the browser reads the HTML, fetches CSS, JavaScript and images, then paints.
+| Tầng | OSI | TCP/IP | Ví dụ ||| Layers | OSI | TCP/IP | Example
+| 7, 6, 5 | ứng dụng, trình bày, phiên | ứng dụng | HTTP, DNS, TLS ||| 7, 6, 5 | application, presentation, session | application | HTTP, DNS, TLS
+| 4 | giao vận | giao vận | TCP, UDP ||| 4 | transport | transport | TCP, UDP
+| 3 | mạng | internet | IP, ICMP ||| 3 | network | internet | IP, ICMP
+| 2, 1 | liên kết, vật lý | liên kết | Ethernet, Wi-Fi ||| 2, 1 | data link, physical | link | Ethernet, Wi-Fi
+| | TCP | UDP
+| Kết nối | có, bắt tay trước | không ||| Connection | yes, handshake first | none
+| Bảo đảm | đủ, đúng thứ tự, không trùng | không bảo đảm gì ||| Guarantees | complete, ordered, no duplicates | none
+| Điều tiết | theo người nhận và theo mạng | ứng dụng tự lo ||| Pacing | flow and congestion control | up to the application
+| Dùng cho | web, thư, tệp | gọi thoại, trò chơi, DNS, nền của QUIC ||| Used for | web, mail, files | calls, games, DNS, the base of QUIC
+## HTTP là văn bản có khuôn ||| HTTP is structured text
+```py chay
+def parse(raw):
+    head, _, body = raw.partition(b"\r\n\r\n")
+    first, *lines = head.decode("ascii").split("\r\n")
+    method, path, version = first.split(" ")
+    headers = {k.lower(): v.strip() for k, _, v in (l.partition(":") for l in lines)}
+    n = int(headers.get("content-length", 0))
+    if len(body) < n: raise ValueError("body not complete yet: keep reading the socket")
+    return method, path, version, headers, body[:n]
+raw = b"POST /login HTTP/1.1\r\nHost: example.com\r\nContent-Length: 7\r\n\r\nuser=an"
+print(parse(raw))
+try: parse(raw[:-3])
+except ValueError as e: print("error:", e)
+```
+```ra
+('POST', '/login', 'HTTP/1.1', {'host': 'example.com', 'content-length': '7'}, b'user=an')
+error: body not complete yet: keep reading the socket
+```
+! TCP là một **dòng byte**, không phải dãy tin nhắn. Một lần `recv` có thể nhận nửa yêu cầu hoặc hai yêu cầu dính nhau. Phải tự biết ranh giới, ví dụ bằng `Content-Length`. ||| TCP is a **byte stream**, not a series of messages. One `recv` may return half a request or two glued together. You need your own boundaries, such as `Content-Length`.
+| Mã | Nghĩa ||| Code | Meaning
+| 200, 201, 204 | thành công, đã tạo, không có nội dung ||| 200, 201, 204 | OK, created, no content
+| 301, 304 | chuyển hẳn địa chỉ, chưa đổi nên dùng bản đệm ||| 301, 304 | moved for good, not modified so use the cached copy
+| 400, 401, 403, 404, 429 | yêu cầu sai, chưa đăng nhập, không có quyền, không thấy, quá nhiều yêu cầu ||| 400, 401, 403, 404, 429 | bad request, not logged in, forbidden, not found, too many requests
+| 500, 502, 503 | máy chủ lỗi, cổng trung gian nhận trả lời hỏng, quá tải ||| 500, 502, 503 | server error, bad gateway, overloaded
+. `GET`, `PUT`, `DELETE` là **luỹ đẳng**: làm lại lần nữa vẫn cùng kết quả, nên mất mạng có thể thử lại. `POST` thì không, nên cần khoá chống lặp. ||| `GET`, `PUT` and `DELETE` are **idempotent**: repeating them gives the same result, so a client may retry. `POST` is not, so it needs an idempotency key.
+## Từ HTTP/1.1 tới HTTP/3 ||| From HTTP/1.1 to HTTP/3
+| Bản | Khác gì | Còn vướng ||| Version | What changed | Remaining problem
+| 1.1 | giữ kết nối để dùng lại | mỗi kết nối trả lời lần lượt, nên trình duyệt mở nhiều kết nối ||| 1.1 | reuses the connection | answers come one after another, so browsers open several connections
+| 2 | nhiều luồng trên một kết nối TCP, nén tiêu đề (HPACK) | mất một gói TCP thì mọi luồng cùng chờ ||| 2 | many streams on one TCP connection, header compression (HPACK) | one lost TCP packet stalls every stream
+| 3 | chạy trên QUIC (UDP), TLS 1.3 nằm sẵn bên trong | mỗi luồng tự chờ gói của mình; tốn CPU hơn, vài mạng chặn UDP ||| 3 | runs on QUIC (UDP) with TLS 1.3 built in | streams wait only for their own packets; more CPU, some networks block UDP
+## TLS bảo vệ điều gì? ||| What does TLS protect?
+. **Bí mật** (mã hoá đối xứng), **toàn vẹn** (nhãn xác thực), **danh tính** (chứng chỉ do tổ chức tin cậy ký). TLS 1.3 trao đổi khoá bằng Diffie–Hellman tạm thời, nên lộ khoá riêng về sau cũng không giải mã được dữ liệu cũ. ||| **Secrecy** (symmetric encryption), **integrity** (authentication tags), **identity** (certificates signed by a trusted authority). TLS 1.3 exchanges keys with ephemeral Diffie–Hellman, so leaking the private key later does not reveal old traffic.
+## Socket: điểm nối của chương trình với mạng ||| Sockets: where programs meet the network
+```py
+import socket, threading
+server = socket.create_server(("127.0.0.1", 0))          # port 0: let the system choose
+def serve():
+    conn, addr = server.accept()                         # blocks until a client arrives
+    with conn:
+        while data := conn.recv(1024): conn.sendall(data.upper())     # empty bytes = client closed
+threading.Thread(target=serve, daemon=True).start()
+with socket.create_connection(server.getsockname()) as c:
+    c.sendall(b"hello"); print(c.recv(1024))             # b'HELLO'
+```
+. Máy chủ: `socket → bind → listen → accept → recv/send → close`. Máy khách: `socket → connect → send/recv → close`. Đoạn này cần chạy trên máy của bạn: trang web không được mở socket. ||| Server: `socket → bind → listen → accept → recv/send → close`. Client: `socket → connect → send/recv → close`. Run this one on your own machine: web pages may not open sockets.
+> hk_tcp hk_dns hk_mang_con hk_goi_ip hk_phien nh_iot_osi
+? Vì sao HTTP/3 bỏ TCP? ||| Why did HTTP/3 leave TCP?
++ Một gói mất không làm các luồng khác phải chờ, và bắt tay gộp với TLS ||| A lost packet does not stall other streams, and the handshake is merged with TLS
+~ UDP bảo đảm đủ dữ liệu hơn ||| UDP guarantees delivery better
+~ TCP không mã hoá được ||| TCP cannot be encrypted
+= QUIC tự làm phần tin cậy, theo từng luồng. ||| QUIC provides reliability itself, per stream.
+? Máy khách gửi `POST /pay` rồi mất mạng trước khi có trả lời. Gửi lại có an toàn không? ||| A client sends `POST /pay` and loses the network before the reply. Is resending safe?
++ Chỉ khi có khoá chống lặp để máy chủ nhận ra ||| Only with an idempotency key the server recognizes
+~ Có, TCP bảo đảm ||| Yes, TCP guarantees it
+~ Có, POST luôn luỹ đẳng ||| Yes, POST is always idempotent
+= Yêu cầu đầu có thể đã được xử lý; chỉ câu trả lời bị mất. ||| The first request may have been processed; only the reply was lost.
+
+# pv_bien_dich | Trình biên dịch hoạt động ra sao | How a compiler works | ciu crafting llvm_doc | ciu:compilers ciu:optimization
+. Trình biên dịch là một dây chuyền: **chữ → từ → cây → mã trung gian → mã máy**. Trình thông dịch dừng ở giữa và chạy luôn. ||| A compiler is an assembly line: **characters → tokens → tree → intermediate code → machine code**. An interpreter stops midway and runs the result.
+| Khâu | Làm gì | Lỗi bắt được ||| Stage | Job | Errors it catches
+| Phân tích từ vựng | cắt chữ thành từ: tên, số, dấu | ký tự lạ ||| Lexer | characters to tokens: names, numbers, symbols | strange characters
+| Phân tích cú pháp | dựng cây theo ngữ pháp | thiếu ngoặc, thiếu `;` ||| Parser | builds a tree from the grammar | missing bracket or `;`
+| Phân tích ngữ nghĩa | tên có khai báo chưa, kiểu có khớp không | cộng số với chuỗi ||| Semantic analysis | are names declared, do types match | adding a number to a string
+| Tối ưu | viết lại cho nhanh mà giữ nguyên ý nghĩa | ||| Optimizer | faster code with the same meaning |
+| Sinh mã | chọn lệnh, chia thanh ghi | ||| Code generator | picks instructions, assigns registers |
+```py chay
+import re, operator
+TOKEN = re.compile(r"\s*(?:(\d+)|([a-z]\w*)|(.))")
+def lex(src): return [("num", int(n)) if n else ("name", v) if v else ("op", o) for n, v, o in TOKEN.findall(src)] + [("end", None)]
+class Parser:                                            # expr = term {+|- term};  term = factor {*|/ factor}
+    def __init__(self, src): self.t, self.i = lex(src), 0
+    def take(self): self.i += 1; return self.t[self.i - 1]
+    def binary(self, ops, sub):
+        left = sub()
+        while self.t[self.i][0] == "op" and self.t[self.i][1] in ops: left = (self.take()[1], left, sub())
+        return left
+    def expr(self): return self.binary("+-", self.term)
+    def term(self): return self.binary("*/", self.factor)
+    def factor(self):
+        kind, v = self.take()
+        if kind in ("num", "name"): return (kind, v)
+        if v == "(":
+            e = self.expr()
+            if self.take()[1] != ")": raise SyntaxError("missing )")
+            return e
+        raise SyntaxError(f"unexpected {v!r}")
+    def program(self):
+        e = self.expr()
+        if self.t[self.i][0] != "end": raise SyntaxError(f"unexpected {self.t[self.i][1]!r}")
+        return e
+OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.floordiv}
+def optimize(n):                                         # constant folding, x*1, x*0, x+0
+    if n[0] in ("num", "name"): return n
+    op, a, b = n[0], optimize(n[1]), optimize(n[2])
+    if a[0] == b[0] == "num" and not (op == "/" and b[1] == 0): return ("num", OPS[op](a[1], b[1]))
+    if op == "*" and ("num", 0) in (a, b): return ("num", 0)
+    if op in "*/" and b == ("num", 1) or op in "+-" and b == ("num", 0): return a
+    return (op, a, b)
+def emit(n): return [("PUSH", n[1])] if n[0] == "num" else [("LOAD", n[1])] if n[0] == "name" else emit(n[1]) + emit(n[2]) + [(n[0],)]
+def run(code, env):                                      # a stack machine
+    s = []
+    for op, *arg in code:
+        if op == "PUSH": s.append(arg[0])
+        elif op == "LOAD": s.append(env[arg[0]])
+        else: b = s.pop(); s.append(OPS[op](s.pop(), b))
+    return s[0]
+src = "x * (2 + 3) - y * 0 + 10 / 5"
+tree = Parser(src).program()
+print("tree     ", tree); print("optimized", optimize(tree))
+code = emit(optimize(tree)); print("code     ", code); print("result   ", run(code, {"x": 4, "y": 9}))
+for bad in ("2 + * 3", "(1 + 2"):
+    try: Parser(bad).program()
+    except SyntaxError as e: print(f"{bad!r}: {e}")
+```
+```ra
+tree      ('+', ('-', ('*', ('name', 'x'), ('+', ('num', 2), ('num', 3))), ('*', ('name', 'y'), ('num', 0))), ('/', ('num', 10), ('num', 5)))
+optimized ('+', ('*', ('name', 'x'), ('num', 5)), ('num', 2))
+code      [('LOAD', 'x'), ('PUSH', 5), ('*',), ('PUSH', 2), ('+',)]
+result    22
+'2 + * 3': unexpected '*'
+'(1 + 2': missing )
+```
+## Vài phép tối ưu hay gặp ||| Common optimizations
+- **Gấp hằng số**: `60 * 60 * 24` thành `86400` lúc biên dịch. ||| **Constant folding**: `60 * 60 * 24` becomes `86400` at compile time.
+- **Chèn hàm tại chỗ** (inline), rồi các phép khác mới thấy cơ hội. ||| **Inlining**, which opens up the other optimizations.
+- **Bỏ mã chết**, **đưa phép tính không đổi ra khỏi vòng lặp**, **dùng lại kết quả chung**. ||| **Dead code removal**, **moving invariant work out of loops**, **reusing common results**.
+- **Véc-tơ hoá**: làm 4, 8 hay 16 phần tử bằng một lệnh SIMD. ||| **Vectorization**: 4, 8 or 16 elements per SIMD instruction.
+! Trình tối ưu của C và C++ **giả sử không có hành vi không xác định**. Tràn số có dấu hay đọc ngoài mảng có thể làm cả đoạn kiểm tra biến mất. ||| C and C++ optimizers **assume there is no undefined behaviour**. Signed overflow or reading outside an array can make whole checks disappear.
+. Biên dịch sẵn (C, Rust): khởi động nhanh. **JIT** (Java, JavaScript): biên dịch đoạn chạy nhiều ngay lúc chạy, dùng được thông tin thực tế. ||| Ahead-of-time (C, Rust): fast start. **JIT** (Java, JavaScript): compiles hot code while running, using what it has observed.
+> bieu_thuc nh_lien_ket kt_hop_ngu nh_c_toi_uu
+? Lỗi "thiếu dấu ngoặc đóng" do khâu nào phát hiện? ||| Which stage reports "missing closing bracket"?
++ Phân tích cú pháp ||| The parser
+~ Phân tích từ vựng ||| The lexer
+~ Sinh mã ||| The code generator
+= Từng từ đều hợp lệ; chỉ thứ tự ghép là sai ngữ pháp. ||| Each token is valid; only their arrangement breaks the grammar.
+? Vì sao phép nhân được tính trước phép cộng trong bộ phân tích trên? ||| Why does the parser above do multiplication before addition?
++ `term` nằm sâu hơn `expr` nên nhân được gom thành nhánh con trước ||| `term` sits below `expr`, so products are grouped into subtrees first
+~ Vì `*` đứng trước trong bảng `OPS` ||| Because `*` comes first in `OPS`
+~ Vì tối ưu đổi lại thứ tự ||| Because the optimizer reorders it
+= Ngữ pháp mang luôn thứ tự ưu tiên. ||| The grammar itself encodes precedence.
+
+# pv_unix | Dòng lệnh Unix, Vim và Emacs | The Unix command line, Vim and Emacs | ciu coreutils bash_man vim_doc emacs_tour strace_doc tcpdump_doc | ciu:unix ciu:vim ciu:emacs ciu:strace ciu:tcpdump
+. Triết lý Unix: mỗi công cụ làm một việc, nối lại bằng ống `|`. Vài lệnh ngắn thay được cả một chương trình nhỏ. ||| The Unix idea: each tool does one job, joined with pipes `|`. A few short commands replace a whole small program.
+| Lệnh | Việc | Ví dụ ||| Command | Job | Example
+| `cat`, `less` | in ra, xem từng trang | `less app.log` ||| `cat`, `less` | print, page through | `less app.log`
+| `grep` | lọc dòng theo mẫu | `grep -rn TODO src` ||| `grep` | keep matching lines | `grep -rn TODO src`
+| `sed` | sửa theo dòng | `sed 's/http:/https:/'` ||| `sed` | edit line by line | `sed 's/http:/https:/'`
+| `awk` | xử lý theo cột | `awk '{ s += $2 } END { print s }'` ||| `awk` | work with columns | `awk '{ s += $2 } END { print s }'`
+| `sort`, `uniq -c` | sắp xếp, đếm dòng trùng liền nhau | `sort ¦ uniq -c ¦ sort -rn` ||| `sort`, `uniq -c` | sort, count adjacent duplicates | `sort ¦ uniq -c ¦ sort -rn`
+| `tr` | đổi hoặc xoá từng ký tự | `tr 'A-Z' 'a-z'` ||| `tr` | replace or delete characters | `tr 'A-Z' 'a-z'`
+| `curl`, `wget` | gọi địa chỉ web, tải tệp | `curl -sI https://example.com` ||| `curl`, `wget` | call a URL, download | `curl -sI https://example.com`
+| `find`, `xargs` | tìm tệp rồi chạy lệnh trên chúng | `find . -name '*.py' ¦ xargs wc -l` ||| `find`, `xargs` | find files, run a command on them | `find . -name '*.py' ¦ xargs wc -l`
+```bash
+cat > access.log <<'END'
+10.0.0.1 GET /home 200 120
+10.0.0.2 GET /home 200 90
+10.0.0.1 GET /cart 500 45
+10.0.0.3 GET /Home 200 110
+10.0.0.1 GET /cart 500 47
+END
+echo "requests per address:"; awk '{ print $1 }' access.log | sort | uniq -c | sort -rn
+echo "errors:"; grep -c ' 500 ' access.log
+echo "pages:"; awk '{ print $3 }' access.log | tr 'A-Z' 'a-z' | sort -u | tr '\n' ' '; echo
+echo "mean time:"; awk '{ s += $5 } END { print s / NR }' access.log
+sed -E 's/^([0-9]+\.[0-9]+)\.[0-9.]+/\1.x.x/' access.log | head -2
+```
+```ra
+requests per address:
+      3 10.0.0.1
+      1 10.0.0.3
+      1 10.0.0.2
+errors:
+2
+pages:
+/cart /home 
+mean time:
+82.4
+10.0.x.x GET /home 200 120
+10.0.x.x GET /home 200 90
+```
+! `uniq` chỉ gộp các dòng trùng **đứng cạnh nhau**, nên luôn `sort` trước. ||| `uniq` only merges **adjacent** duplicates, so always `sort` first.
+## Nhìn vào chương trình đang chạy ||| Looking inside a running program
+- `strace -f -e trace=openat,connect ./app` in mọi lời gọi hệ thống: tệp nào được mở, kết nối đi đâu. Hữu ích nhất khi chương trình "không tìm thấy tệp" mà không nói tệp nào. ||| `strace -f -e trace=openat,connect ./app` prints every system call: which files are opened, where it connects. Most useful when a program says "file not found" without saying which.
+- `strace -c ./app` đếm và cộng thời gian từng loại lời gọi. ||| `strace -c ./app` counts calls and adds up their time.
+- `sudo tcpdump -i any -n port 443` xem gói tin đi qua; `-w a.pcap` lưu lại để mở bằng Wireshark. Chỉ bắt gói trên máy và mạng bạn được phép. ||| `sudo tcpdump -i any -n port 443` shows passing packets; `-w a.pcap` saves them for Wireshark. Capture only on machines and networks you are allowed to.
+## Vim: đủ để sống sót ||| Vim: enough to survive
+. Vim có **chế độ**. Mở lên là chế độ lệnh; nhấn `i` để gõ chữ, `Esc` để quay lại. Lệnh ghép được như câu: động từ + phạm vi, ví dụ `d` (xoá) + `w` (từ). ||| Vim has **modes**. It starts in normal mode; press `i` to type, `Esc` to return. Commands combine like a sentence: verb + range, such as `d` (delete) + `w` (word).
+| Gõ | Việc ||| Type | Does
+| `:w` `:q` `:wq` `:q!` | lưu, thoát, lưu và thoát, thoát bỏ sửa đổi ||| `:w` `:q` `:wq` `:q!` | save, quit, save and quit, quit without saving
+| `h j k l`, `w`, `b`, `0`, `$` | trái, xuống, lên, phải, từ sau, từ trước, đầu dòng, cuối dòng ||| `h j k l`, `w`, `b`, `0`, `$` | left, down, up, right, next word, back, line start, line end
+| `gg`, `G`, `42G` | đầu tệp, cuối tệp, dòng 42 ||| `gg`, `G`, `42G` | file start, file end, line 42
+| `dd`, `yy`, `p` | cắt dòng, chép dòng, dán ||| `dd`, `yy`, `p` | cut a line, copy a line, paste
+| `ciw`, `di(` | thay cả từ, xoá trong ngoặc ||| `ciw`, `di(` | change a word, delete inside brackets
+| `/chu`, `n`, `u`, `Ctrl-r` | tìm, kế tiếp, hoàn tác, làm lại ||| `/text`, `n`, `u`, `Ctrl-r` | search, next, undo, redo
+| `:%s/a/b/g` | thay a bằng b trong cả tệp ||| `:%s/a/b/g` | replace a with b everywhere
+## Emacs
+. Không có chế độ; lệnh là tổ hợp phím. `C-` là Ctrl, `M-` là Alt. Lệnh nào cũng gọi được bằng tên qua `M-x`. ||| No modes; commands are key chords. `C-` is Ctrl, `M-` is Alt. Every command can also be called by name with `M-x`.
+| Gõ | Việc ||| Type | Does
+| `C-x C-f`, `C-x C-s`, `C-x C-c` | mở tệp, lưu, thoát ||| `C-x C-f`, `C-x C-s`, `C-x C-c` | open, save, quit
+| `C-g` | huỷ lệnh đang dở ||| `C-g` | cancel the current command
+| `C-SPC`, `C-w`, `M-w`, `C-y` | đánh dấu, cắt, chép, dán ||| `C-SPC`, `C-w`, `M-w`, `C-y` | mark, cut, copy, paste
+| `C-s`, `M-%` | tìm, thay thế ||| `C-s`, `M-%` | search, replace
+| `C-x b`, `C-x 2`, `C-x o` | đổi vùng đệm, chia đôi, sang cửa sổ kia ||| `C-x b`, `C-x 2`, `C-x o` | switch buffer, split, other window
+| `M-x grep`, `M-x compile` | tìm trong nhiều tệp, biên dịch và nhảy tới lỗi ||| `M-x grep`, `M-x compile` | search files, compile and jump to errors
+. Chọn một trong hai và dùng thật một tuần. Biết Vim ở mức sống sót là đáng, vì máy chủ nào cũng có `vi`. ||| Pick one and use it for real for a week. Survival-level Vim is worth it, since nearly every server has `vi`.
+> hk_lenh nh_bash_du_lieu nh_bash_luong git_ba_vung
+? Muốn 3 dòng xuất hiện nhiều nhất trong một tệp? ||| How do you get the 3 most frequent lines of a file?
++ `sort f | uniq -c | sort -rn | head -3`
+~ `uniq -c f | head -3`
+~ `sort -u f | head -3`
+= Sắp, đếm, sắp theo số đếm giảm dần, lấy ba dòng đầu. ||| Sort, count, sort by count descending, take three.
+? Đang ở trong Vim, gõ gì để thoát mà không lưu? ||| You are in Vim. How do you leave without saving?
++ `Esc` rồi `:q!` ||| `Esc`, then `:q!`
+~ `Ctrl-C` hai lần ||| `Ctrl-C` twice
+~ `:w`
+= `Esc` đưa về chế độ lệnh trước đã. ||| `Esc` returns to normal mode first.
+
+# pv_devops | DevOps: từ máy mình tới người dùng | DevOps: from your machine to users | ciu dora twelve_factor sre_book devops_road | ciu:devops ciu:pipelines
+. DevOps là cách làm việc để nhóm viết mã cũng chịu trách nhiệm cho mã khi chạy thật, và mọi bước lặp lại được giao cho máy. ||| DevOps is a way of working in which the people who write the code also own it in production, and every repeated step is automated.
+| Khâu | Câu hỏi | Công cụ hay gặp ||| Step | Question | Common tools
+| Quản lý mã | ai đổi gì, khi nào? | Git ||| Source control | who changed what, when? | Git
+| CI | mỗi lần đẩy mã có dựng và thử tự động không? | GitHub Actions, GitLab CI, Jenkins ||| CI | does every push build and test? | GitHub Actions, GitLab CI, Jenkins
+| Đóng gói | chạy ở đâu cũng giống nhau? | Docker ||| Packaging | does it run the same everywhere? | Docker
+| Hạ tầng bằng mã | dựng lại máy chủ từ đầu được không? | Terraform, Ansible ||| Infrastructure as code | can servers be rebuilt from scratch? | Terraform, Ansible
+| CD | phát hành là một nút bấm? | Argo CD, script của nhóm ||| CD | is a release one button? | Argo CD, team scripts
+| Vận hành | nhiều bản chạy, hỏng thì thay | Kubernetes, systemd ||| Running | several copies, replaced on failure | Kubernetes, systemd
+| Theo dõi | có hỏng không, vì sao? | Prometheus, Grafana, OpenTelemetry ||| Observing | is it broken, and why? | Prometheus, Grafana, OpenTelemetry
+## Phát hành mà không làm sập ||| Releasing without an outage
+| Cách | Làm thế nào | Quay lại ||| Method | How | Going back
+| Cuốn chiếu | thay từng máy một | chậm, thay ngược lại ||| Rolling | replace machines one by one | slow, roll the other way
+| Xanh – lam | dựng cả cụm mới, chuyển đường sang | tức thì, tốn gấp đôi máy ||| Blue–green | build a full new set, switch traffic | instant, needs double the machines
+| Chim hoàng yến | cho 1% người dùng vào bản mới, tăng dần | nhanh, ít người bị ảnh hưởng ||| Canary | send 1% of users first, then more | fast, few users affected
+| Cờ tính năng | mã đã lên nhưng tắt, bật cho từng nhóm | tắt cờ, không cần phát hành ||| Feature flags | ship the code off, turn it on per group | flip the flag, no release needed
+```py chay
+import hashlib
+def in_canary(user, percent, feature="new-cart"):        # same user always gets the same answer
+    return int(hashlib.sha256(f"{feature}:{user}".encode()).hexdigest(), 16) % 100 < percent
+users = [f"u{i}" for i in range(10_000)]
+for p in (1, 10, 50): print(f"{p:3}% ->", sum(in_canary(u, p) for u in users))
+print("still in at 10% if in at 1%:", all(in_canary(u, 10) for u in users if in_canary(u, 1)))
+
+slo = 0.999                                              # promise: 99.9% of requests succeed
+requests, failed = 4_000_000, 2_600
+budget = requests * (1 - slo)
+print(f"error budget {budget:.0f}, used {failed / budget:.0%};", "ship" if failed < budget else "stop and fix reliability")
+print("downtime allowed per 30 days:", round(30 * 24 * 60 * (1 - slo), 1), "minutes")
+```
+```ra
+  1% -> 97
+ 10% -> 1012
+ 50% -> 5068
+still in at 10% if in at 1%: True
+error budget 4000, used 65%; ship
+downtime allowed per 30 days: 43.2 minutes
+```
+. **SLI** là số đo, **SLO** là mục tiêu nội bộ, **SLA** là cam kết với khách. Phần được phép hỏng gọi là **ngân sách lỗi**: còn thì cứ phát hành, hết thì dừng lại sửa độ tin cậy. ||| An **SLI** is the measurement, an **SLO** the internal goal, an **SLA** the promise to customers. The allowed failures are the **error budget**: while some is left, ship; when it is gone, stop and fix reliability.
+. DORA đo việc giao phần mềm bằng: tần suất phát hành, thời gian từ lúc nhập mã tới lúc chạy thật, tỉ lệ thay đổi gây lỗi, thời gian phục hồi sau khi phát hành hỏng. ||| DORA measures software delivery by deployment frequency, lead time from commit to production, change failure rate, and recovery time after a failed deployment.
+- Cấu hình nằm trong biến môi trường, không nằm trong mã; mật khẩu không bao giờ vào Git. ||| Configuration lives in the environment, not in code; secrets never enter Git.
+- Ứng dụng không giữ trạng thái trên máy mình, để máy nào cũng thay được. ||| Applications keep no state on their own machine, so any machine can be replaced.
+- **Đường ống dữ liệu liên tục** cũng cần được canh như dịch vụ: việc định kỳ chạy chồng lên nhau hoặc dồn cục là lỗi hay gặp, nên chia nhỏ thành việc luôn chạy và làm lại được. ||| **Continuous data pipelines** need care like any service: periodic jobs that overlap or bunch up are a common failure, so split them into small, always-running, repeatable steps.
+> dk_lop dk_nhieu_tang git_kho pv_kiem_thu
+? SLO 99,9% trong 30 ngày cho phép hỏng khoảng bao lâu? ||| How much downtime does a 99.9% SLO allow in 30 days?
++ Khoảng 43 phút ||| About 43 minutes
+~ Khoảng 7 giờ ||| About 7 hours
+~ Khoảng 4 phút ||| About 4 minutes
+= 0,1% của 43 200 phút. 99,99% mới là khoảng 4 phút. ||| 0.1% of 43,200 minutes. 99.99% is what gives about 4 minutes.
+? Canary khác xanh – lam ở điểm nào? ||| How does canary differ from blue–green?
++ Canary cho một phần nhỏ người dùng vào trước rồi tăng dần ||| Canary lets a small share of users in first, then more
+~ Canary cần gấp đôi máy ||| Canary needs double the machines
+~ Canary không quay lại được ||| Canary cannot be rolled back
+= Nhờ vậy lỗi chỉ chạm ít người trước khi bị phát hiện. ||| A bug reaches few people before it is noticed.
+
+# pv_thong_tin | Lý thuyết thông tin và nén dữ liệu | Information theory and compression | ciu shannon rfc1951 mit6042 | ciu:information_theory ciu:entropy ciu:compression ciu:lz77 ciu:parity ciu:markov_text
+. Tin càng bất ngờ càng nhiều thông tin: sự kiện có xác suất p mang −log_{2} p bit. **Entropy** là trung bình của nó: H = −Σ p·log_{2} p. Shannon (1948) chứng minh không cách nén không mất dữ liệu nào xuống dưới H bit mỗi ký hiệu, tính trung bình với nguồn đó. ||| The more surprising the news, the more information: an event of probability p carries −log_{2} p bits. **Entropy** is the average: H = −Σ p·log_{2} p. Shannon (1948) proved that no lossless code can average fewer than H bits per symbol for that source.
+```py chay
+import heapq, math
+from collections import Counter
+def entropy(s): n = len(s); return -sum(c / n * math.log2(c / n) for c in Counter(s).values())
+def huffman(s):                                          # merge the two rarest until one tree is left
+    h = [(c, i, {ch: ""}) for i, (ch, c) in enumerate(sorted(Counter(s).items()))]; heapq.heapify(h); n = len(h)
+    while len(h) > 1:
+        a, b = heapq.heappop(h), heapq.heappop(h)
+        heapq.heappush(h, (a[0] + b[0], n, {k: "0" + v for k, v in a[2].items()} | {k: "1" + v for k, v in b[2].items()})); n += 1
+    return h[0][2]
+print("fair coin", entropy("HT"), "| always heads", abs(entropy("HHHH")), "| biased 9:1", round(entropy("H" * 9 + "T"), 3))
+text = "abracadabra"; code = huffman(text)
+print(code)
+print(f"entropy {entropy(text):.3f}, huffman {sum(len(code[c]) for c in text) / len(text):.3f}, ascii 8 bits per letter")
+```
+```ra
+fair coin 1.0 | always heads 0.0 | biased 9:1 0.469
+{'a': '0', 'c': '100', 'd': '101', 'b': '110', 'r': '111'}
+entropy 2.040, huffman 2.091, ascii 8 bits per letter
+```
+. Huffman cho mã tốt nhất khi mỗi ký hiệu phải có số bit nguyên. Mã hoá số học và ANS tiến sát entropy hơn vì chia được phần lẻ của bit. ||| Huffman is optimal when each symbol gets a whole number of bits. Arithmetic coding and ANS come closer to the entropy because they can use fractions of a bit.
+## LZ77: "chép lại đoạn cách đây 20 chữ" ||| LZ77: "copy what was 20 letters ago"
+. Huffman chỉ biết tần suất từng chữ. LZ77 tìm **đoạn lặp**: thay nó bằng cặp (lùi bao xa, dài bao nhiêu). DEFLATE (ZIP, gzip, PNG) là LZ77 rồi Huffman. ||| Huffman only knows letter frequencies. LZ77 finds **repeated pieces** and replaces them with (how far back, how long). DEFLATE (ZIP, gzip, PNG) is LZ77 followed by Huffman.
+```py chay
+import zlib, random
+def lz77(s, window=4096, least=4):
+    out, i = [], 0
+    while i < len(s):
+        best = (0, 0)
+        for j in range(max(0, i - window), i):
+            n = 0
+            while i + n < len(s) and s[j + n] == s[i + n]: n += 1      # may run past i: that is allowed
+            if n > best[1]: best = (i - j, n)
+        if best[1] >= least: out.append(best); i += best[1]
+        else: out.append(s[i]); i += 1
+    return out
+def unlz(tokens):
+    out = []
+    for t in tokens:
+        if isinstance(t, str): out.append(t)
+        else:
+            for _ in range(t[1]): out.append(out[-t[0]])
+    return "".join(out)
+s = "to be or not to be, that is to be"
+z = lz77(s); print(z, unlz(z) == s); print(lz77("a" * 20))
+random.seed(0); text, noise = (s * 50).encode(), random.randbytes(1650)
+print("text ", len(text), "->", len(zlib.compress(text, 9))); print("noise", len(noise), "->", len(zlib.compress(noise, 9)))
+```
+```ra
+['t', 'o', ' ', 'b', 'e', ' ', 'o', 'r', ' ', 'n', 'o', 't', ' ', (13, 5), ',', ' ', 't', 'h', 'a', 't', ' ', 'i', 's', (15, 6)] True
+['a', (1, 19)]
+text  1650 -> 50
+noise 1650 -> 1661
+```
+! Không thuật toán nào nén được mọi tệp: có 2^{n} tệp n bit nhưng ít tệp ngắn hơn thế. Dữ liệu ngẫu nhiên, đã nén hoặc đã mã hoá sẽ to ra một chút. ||| No algorithm shrinks every file: there are 2^{n} files of n bits but fewer shorter ones. Random, compressed or encrypted data grows slightly.
+## Thêm bit để chống lỗi ||| Adding bits against errors
+. Nén bỏ phần thừa; mã sửa lỗi thêm phần thừa **có tính toán**. Một bit chẵn lẻ phát hiện một bit sai nhưng không biết bit nào. Mã Hamming (7,4) thêm 3 bit cho 4 bit dữ liệu và chỉ đúng vị trí sai. ||| Compression removes redundancy; error-correcting codes add **planned** redundancy. A parity bit detects one wrong bit but not which. The Hamming (7,4) code adds 3 bits to 4 data bits and points at the wrong position.
+```py chay
+def encode(d):                                           # d = 4 bits; positions 1, 2, 4 are parity
+    c = [0, 0, 0, d[0], 0, d[1], d[2], d[3]]
+    for p in (1, 2, 4): c[p] = sum(c[i] for i in range(1, 8) if i & p) % 2
+    return c[1:]
+def correct(c):
+    bad = 0
+    for i, bit in enumerate(c, 1): bad ^= i * bit        # XOR of the positions holding a 1
+    if bad: c = c[:]; c[bad - 1] ^= 1
+    return bad, c
+word = encode([1, 0, 1, 1]); hit = word[:]; hit[4] ^= 1
+print(word, "->", hit, "-> wrong position", *correct(hit), correct(hit)[1] == word)
+print("parity of", word, "=", sum(word) % 2, "| after two errors parity still says", (sum(word) + 2) % 2)
+```
+```ra
+[0, 1, 1, 0, 0, 1, 1] -> [0, 1, 1, 0, 1, 1, 1] -> wrong position 5 [0, 1, 1, 0, 0, 1, 1] True
+parity of [0, 1, 1, 0, 0, 1, 1] = 0 | after two errors parity still says 0
+```
+> huffman ic_hamming pv_dem hk_bam
+? Entropy của một xúc xắc cân đối 8 mặt? ||| The entropy of a fair 8-sided die?
++ 3 bit ||| 3 bits
+~ 8 bit ||| 8 bits
+~ 1 bit
+= log_{2} 8 = 3.
+? Nén một tệp ZIP thêm lần nữa thường ra sao? ||| What usually happens when you zip a ZIP file?
++ Gần như không nhỏ đi, có khi to hơn ||| It barely shrinks and may even grow
+~ Nhỏ đi một nửa ||| It halves
+~ Hỏng dữ liệu ||| The data is corrupted
+= Đầu ra của lần nén đầu trông gần như ngẫu nhiên. ||| The first pass output already looks almost random.
+
+# pv_gc | Thu gom rác | Garbage collection | ciu py_gc py_gc_internals java_gc | ciu:gc
+. Đối tượng nào không còn đường nào tới từ các **gốc** (biến toàn cục, ngăn xếp, thanh ghi) thì là rác. Bộ thu gom tìm và trả lại bộ nhớ, đổi lấy một ít thời gian. ||| An object with no path from the **roots** (globals, stacks, registers) is garbage. A collector finds it and returns the memory, in exchange for some time.
+| Cách | Ý tưởng | Được, mất ||| Method | Idea | Pros and cons
+| Đếm tham chiếu | mỗi đối tượng đếm số nơi trỏ tới, về 0 thì trả ngay | trả sớm và đều; tốn ở mỗi phép gán; không dọn được vòng ||| Reference counting | count pointers to each object, free at 0 | prompt and steady; costs on every assignment; misses cycles
+| Đánh dấu và quét | đi từ gốc đánh dấu, quét bỏ phần còn lại | dọn được vòng; phải dừng hoặc chạy xen kẽ ||| Mark and sweep | mark from the roots, sweep the rest | handles cycles; needs pauses or interleaving
+| Sao chép | chép phần còn sống sang vùng khác | cấp phát rất nhanh, không phân mảnh; cần thêm chỗ ||| Copying | copy live objects to another area | very fast allocation, no fragmentation; needs spare space
+| Theo thế hệ | đa số đối tượng chết trẻ, nên dọn vùng trẻ thường xuyên | dừng ngắn; phải theo dõi con trỏ từ già sang trẻ ||| Generational | most objects die young, so collect the young area often | short pauses; must track old-to-young pointers
+```py chay
+class Heap:                                              # mark and sweep on a toy heap
+    def __init__(self): self.objects, self.roots = {}, set()
+    def new(self, name, *refs): self.objects[name] = list(refs)
+    def collect(self):
+        live, todo = set(), list(self.roots)
+        while todo:                                      # mark
+            o = todo.pop()
+            if o not in live: live.add(o); todo += self.objects[o]
+        dead = sorted(self.objects.keys() - live)        # sweep
+        for o in dead: del self.objects[o]
+        return dead
+h = Heap(); h.new("app", "config"); h.new("config"); h.new("a", "b"); h.new("b", "a"); h.new("old", "config"); h.roots = {"app"}
+print("freed:", h.collect(), "| kept:", sorted(h.objects))
+
+import gc, weakref
+gc.disable()
+class Node: pass
+def watch(cycle):
+    n = Node(); n.me = n if cycle else None
+    return weakref.ref(n)                                # does not keep n alive
+print("no cycle, freed at once:", watch(False)() is None)
+w = watch(True); print("cycle, still there:", w() is not None)
+gc.collect(); print("after the cycle collector:", w() is None); gc.enable()
+```
+```ra
+freed: ['a', 'b', 'old'] | kept: ['app', 'config']
+no cycle, freed at once: True
+cycle, still there: True
+after the cycle collector: True
+```
+. CPython dùng đếm tham chiếu là chính, thêm bộ dọn vòng theo thế hệ. Java dùng bộ thu gom theo thế hệ (G1 là mặc định trên máy chủ), và ZGC khi cần dừng dưới 1 mili giây. Go đánh dấu đồng thời với chương trình. C++ và Rust không có bộ thu gom: vòng đời được quyết định lúc biên dịch. ||| CPython mainly counts references and adds a generational cycle collector. Java uses generational collectors (G1 by default on servers) and ZGC when pauses must stay under 1 millisecond. Go marks concurrently with the program. C++ and Rust have none: lifetimes are decided at compile time.
+! Có bộ thu gom vẫn rò rỉ được bộ nhớ: từ điển đệm không giới hạn, danh sách người nhận sự kiện không huỷ. Đối tượng vẫn còn đường tới nên không phải rác. ||| You can still leak with a collector: unbounded cache dictionaries, event listeners never removed. The objects are still reachable, so they are not garbage.
+! Đừng dựa vào `__del__` hay finalizer để đóng tệp. Dùng `with` để đóng đúng lúc. ||| Do not rely on `__del__` or finalizers to close files. Use `with` to close on time.
+> cpp_shared c_heap py_with cache
+? Vì sao đếm tham chiếu đơn thuần không dọn được hai đối tượng trỏ vào nhau? ||| Why can plain reference counting not free two objects that point at each other?
++ Mỗi cái luôn còn ít nhất một tham chiếu ||| Each always has at least one reference
+~ Vì chúng quá lớn ||| Because they are too large
+~ Vì chúng nằm trên ngăn xếp ||| Because they are on the stack
+= Bộ đếm không bao giờ về 0 dù chương trình không còn dùng tới. ||| The count never reaches 0 even though the program is done with them.
+? Giả thuyết thế hệ nói gì? ||| What does the generational hypothesis say?
++ Phần lớn đối tượng chết rất sớm ||| Most objects die very young
+~ Đối tượng già chiếm ít bộ nhớ ||| Old objects take little memory
+~ Mọi đối tượng sống như nhau ||| All objects live equally long
+= Nên dọn riêng vùng trẻ thường thu lại được nhiều nhất. ||| So collecting the young area alone recovers the most.
+
+# pv_bao_mat | An ninh hệ thống: mô hình đe doạ và phòng thủ | Systems security: threat models and defences | ciu mit6858 saltzer owasp_top10 capsicum | ciu:security ciu:threat_model ciu:buffer_defence ciu:privilege_sep ciu:capabilities ciu:sandbox ciu:web_security ciu:symbolic ciu:side_channel ciu:asan
+. Câu hỏi đầu tiên không phải "dùng công cụ gì" mà là: **bảo vệ cái gì, khỏi ai, họ làm được gì?** Đó là mô hình đe doạ. Phần lớn sự cố xảy ra vì mô hình đó sai: tưởng nhân viên không bấm nhầm, tưởng mạng nội bộ là an toàn. ||| The first question is not "which tool" but: **what are we protecting, from whom, and what can they do?** That is the threat model. Most incidents happen because the model was wrong: assuming staff never click a bad link, assuming the internal network is safe.
+| STRIDE | Đe doạ | Cách chống chính ||| STRIDE | Threat | Main defence
+| Spoofing | giả danh | xác thực hai lớp, chữ ký ||| Spoofing | pretending to be someone | two-factor login, signatures
+| Tampering | sửa dữ liệu | mã xác thực, quyền ghi ||| Tampering | changing data | authentication codes, write permissions
+| Repudiation | chối đã làm | nhật ký chỉ ghi thêm ||| Repudiation | denying an action | append-only logs
+| Information disclosure | lộ dữ liệu | mã hoá, quyền đọc tối thiểu ||| Information disclosure | leaking data | encryption, least read access
+| Denial of service | làm tê liệt | giới hạn tốc độ, giới hạn tài nguyên ||| Denial of service | knocking it over | rate and resource limits
+| Elevation of privilege | leo quyền | tách quyền, hộp cát ||| Elevation of privilege | gaining rights | privilege separation, sandboxes
+## Vài nguyên tắc sống lâu (Saltzer và Schroeder, 1975) ||| Long-lived principles (Saltzer and Schroeder, 1975)
+- **Quyền tối thiểu**: chỉ cấp đúng thứ cần cho việc đang làm. ||| **Least privilege**: grant only what the current job needs.
+- **Mặc định từ chối**: quên cấu hình thì bị chặn, không phải được phép. ||| **Fail-safe defaults**: a forgotten rule means blocked, not allowed.
+- **Kiểm tra mọi lần truy cập**, không chỉ lần đầu. ||| **Complete mediation**: check every access, not only the first.
+- **Thiết kế mở**: an toàn nhờ khoá bí mật, không nhờ giấu cách làm. ||| **Open design**: security rests on secret keys, not on a secret method.
+- **Dễ dùng**: biện pháp phiền phức sẽ bị người ta đi vòng. ||| **Usability**: people work around annoying protection.
+## Lỗi bộ nhớ và các lớp phòng thủ ||| Memory errors and layers of defence
+| Lớp | Làm gì ||| Layer | What it does
+| Canary trên ngăn xếp | đặt một giá trị bí mật trước địa chỉ trả về; bị đổi là dừng ||| Stack canary | a secret value before the return address; if changed, abort
+| DEP / NX | vùng dữ liệu không chạy được như mã ||| DEP / NX | data pages cannot run as code
+| ASLR | đặt các vùng nhớ ở địa chỉ ngẫu nhiên ||| ASLR | places memory regions at random addresses
+| CFI | lệnh nhảy gián tiếp chỉ được tới đích hợp lệ ||| CFI | indirect jumps may only reach valid targets
+| AddressSanitizer | khi kiểm thử: mọi lần đọc ghi đều kiểm tra, vùng cấm quanh mỗi biến ||| AddressSanitizer | in testing: checks each access, with red zones around objects
+| Ngôn ngữ an toàn bộ nhớ | loại hẳn lớp lỗi này: Rust, Go, Java, Python ||| Memory-safe languages | remove the whole class: Rust, Go, Java, Python
+. Các lớp trên chỉ làm khó kẻ tấn công. Cách chữa thật vẫn là kiểm tra độ dài. Đoạn dưới mô phỏng canary bằng một mảng, không đụng bộ nhớ thật. ||| These layers only raise the cost of an attack. The real fix is still checking lengths. The code below simulates a canary with a plain list, not real memory.
+```py chay
+import secrets
+def call(copy, data):
+    canary = secrets.token_bytes(4)
+    frame = bytearray(8) + canary + b"RET!"               # buffer | canary | return address
+    copy(frame, data)
+    if frame[8:12] != canary: return "canary changed: abort before returning"
+    return "ok, return address " + frame[12:16].decode()
+def unsafe(frame, data): frame[0:len(data)] = data        # trusts the sender
+def safe(frame, data): frame[0:8] = data[:8].ljust(8, b"\0")
+print(call(unsafe, b"hello")); print(call(unsafe, b"A" * 16)); print(call(safe, b"A" * 16))
+```
+```ra
+ok, return address RET!
+canary changed: abort before returning
+ok, return address RET!
+```
+## Tách quyền, năng lực và hộp cát ||| Privilege separation, capabilities and sandboxes
+. **Tách quyền**: chia chương trình thành nhiều tiến trình; phần đọc dữ liệu lạ có ít quyền nhất. OpenSSH và các trình duyệt làm vậy: trang web hỏng chỉ chiếm được một tiến trình không mở nổi tệp. ||| **Privilege separation**: split a program into processes; the part that reads untrusted data has the fewest rights. OpenSSH and browsers do this: a compromised page gets only a process that cannot open files.
+. **Năng lực** (capability): thay vì hỏi "bạn là ai?", hệ thống hỏi "bạn có đang cầm vé không?". Vé (như một bộ mô tả tệp đã mở) vừa chỉ đối tượng vừa mang quyền, nên chương trình không thể bị lừa dùng quyền của mình cho kẻ khác (lỗi "người phó bối rối"). ||| **Capabilities**: instead of "who are you?" the system asks "do you hold a ticket?" The ticket (such as an open file descriptor) names the object and carries the right, so a program cannot be tricked into using its own power for someone else (the "confused deputy" problem).
+```py chay
+FILES = {"/etc/secret": "root only", "/home/an/out": ""}
+def compiler_by_name(path, text): FILES[path] = text       # runs with the service's own rights
+compiler_by_name("/etc/secret", "log"); print("confused deputy:", FILES)
+FILES["/etc/secret"] = "root only"
+def open_as(user, path):                                    # the check happens where the user asks
+    if not path.startswith(f"/home/{user}/"): raise PermissionError(path)
+    return lambda text: FILES.__setitem__(path, text)       # the capability: one file, write only
+def compiler_by_ticket(write, text): write(text)            # cannot name any other file
+compiler_by_ticket(open_as("an", "/home/an/out"), "log")
+try: open_as("an", "/etc/secret")
+except PermissionError as e: print("denied:", e)
+print(FILES)
+```
+```ra
+confused deputy: {'/etc/secret': 'log', '/home/an/out': ''}
+denied: /etc/secret
+{'/etc/secret': 'root only', '/home/an/out': 'log'}
+```
+. **Hộp cát** cho mã lạ: `seccomp` lọc lời gọi hệ thống, WebAssembly chỉ thấy bộ nhớ của nó, máy ảo cách ly cả nhân. Mã bạn chạy trên trang này cũng nằm trong hộp cát của trình duyệt. ||| **Sandboxes** for untrusted code: `seccomp` filters system calls, WebAssembly sees only its own memory, virtual machines isolate a whole kernel. The code you run on this page is in the browser's sandbox too.
+## Mô hình an ninh của web ||| The web security model
+. Trình duyệt tách các trang theo **nguồn gốc** (giao thức + tên miền + cổng): trang này không đọc được dữ liệu trang kia. Lỗ hổng hay gặp là chỗ ranh giới đó bị vượt: XSS (chèn mã vào trang của bạn), CSRF (mượn cookie của người dùng), chèn SQL. Cách chống nằm ở các bài An ninh mạng. ||| Browsers separate pages by **origin** (scheme + host + port): one site cannot read another's data. Common flaws are where that border is crossed: XSS (injecting code into your page), CSRF (borrowing the user's cookie), SQL injection. The Cybersecurity lessons show the defences.
+## Kênh kề: thời gian cũng nói ||| Side channels: timing talks too
+. So sánh dừng ở chữ sai đầu tiên thì thời gian cho biết đã đúng mấy chữ. Đoạn dưới đếm số bước thay cho đồng hồ. ||| A comparison that stops at the first wrong character reveals through its timing how many were right. The code counts steps instead of using a clock.
+```py chay
+import hmac
+def early(a, b):
+    for i, (x, y) in enumerate(zip(a, b), 1):
+        if x != y: return False, i
+    return len(a) == len(b), len(a)
+def constant(a, b):
+    diff = len(a) ^ len(b)
+    for x, y in zip(a, b): diff |= x ^ y                   # always looks at every byte
+    return diff == 0, len(a)
+key = b"s3cret"
+for guess in (b"aaaaaa", b"s3aaaa", b"s3crea", b"s3cret"):
+    print(guess, "early:", early(guess, key), " constant:", constant(guess, key), " hmac:", hmac.compare_digest(guess, key))
+```
+```ra
+b'aaaaaa' early: (False, 1)  constant: (False, 6)  hmac: False
+b's3aaaa' early: (False, 3)  constant: (False, 6)  hmac: False
+b's3crea' early: (False, 6)  constant: (False, 6)  hmac: False
+b's3cret' early: (True, 6)  constant: (True, 6)  hmac: True
+```
+. Cũng cùng họ: cache của CPU, điện năng tiêu thụ, Spectre. Với mã của mình, hãy dùng `hmac.compare_digest` và thư viện mật mã có sẵn. ||| Same family: CPU caches, power use, Spectre. In your own code use `hmac.compare_digest` and established crypto libraries.
+## Để máy tìm lỗi ||| Letting machines find bugs
+. **Chạy mờ** (fuzzing) thử hàng triệu đầu vào biến đổi. **Thực thi ký hiệu** coi đầu vào là ẩn số, đi từng nhánh, rồi nhờ bộ giải tìm giá trị đi tới chỗ lỗi. ||| **Fuzzing** tries millions of mutated inputs. **Symbolic execution** treats inputs as unknowns, follows each branch, and asks a solver for values that reach the bug.
+```py chay
+def program(x, y):
+    if x * 2 == y:
+        if y > 100 and x % 7 == 3: return "BUG"
+    return "fine"
+# path condition collected from the branches: 2x = y, y > 100, x mod 7 = 3 -> one unknown is left
+x = next(x for x in range(51, 1000) if x % 7 == 3)
+print("solved:", (x, 2 * x), program(x, 2 * x))
+import random
+random.seed(0); tries = sum(program(random.randrange(1000), random.randrange(1000)) == "BUG" for _ in range(20_000))
+print("20,000 random tries found it", tries, "times")
+```
+```ra
+solved: (52, 104) BUG
+20,000 random tries found it 2 times
+```
+> hk_sql hk_xss hk_phien ce_tran nh_c_an_toan hk_bam
+? Tiến trình giải mã ảnh trong trình duyệt nên có quyền gì? ||| What rights should a browser's image decoding process have?
++ Gần như không gì: nhận byte vào, trả điểm ảnh ra ||| Almost none: bytes in, pixels out
+~ Như người dùng ||| The same as the user
+~ Quyền quản trị để chạy nhanh ||| Administrator, for speed
+= Ảnh là dữ liệu lạ, nên phần đọc nó phải ít quyền nhất. ||| Images are untrusted data, so their reader gets the fewest rights.
+? ASLR bật rồi thì khỏi cần kiểm tra độ dài? ||| With ASLR on, can you skip length checks?
++ Không, nó chỉ làm khai thác khó hơn, lỗi vẫn còn ||| No, it only makes exploitation harder; the bug remains
+~ Đúng ||| Yes
+~ Đúng nếu là máy 64 bit ||| Yes on 64-bit machines
+= Phòng thủ nhiều lớp bổ sung cho nhau, không thay cho việc sửa lỗi. ||| Layers complement each other; they do not replace fixing the bug.
+
+# pv_thiet_ke | Thiết kế hệ thống: quy trình và ước lượng | System design: process and estimates | ciu sdp latency_num sre_book | ciu:system_design ciu:estimates ciu:latency_numbers ciu:considerations
+. Câu hỏi kiểu "thiết kế một trang chia sẻ ảnh" không có đáp án duy nhất. Người hỏi xem bạn có **hỏi lại, ước lượng, chọn và nêu cái giá** không. ||| A question like "design a photo sharing site" has no single answer. The interviewer watches whether you **ask, estimate, choose and name the price**.
+## Bốn bước ||| Four steps
+- **Hiểu đề và khoanh phạm vi** (khoảng 5 phút): ai dùng, làm gì, việc nào không làm, có cần luôn sẵn sàng không. Viết ra 3 tới 5 việc chính. ||| **Understand and scope** (about 5 minutes): who uses it, to do what, what is out of scope, must it always be up. Write down 3 to 5 use cases.
+- **Ràng buộc bằng số**: yêu cầu mỗi giây, tỉ lệ đọc và ghi, dữ liệu mỗi ngày, dung lượng 5 năm, độ trễ mong muốn. ||| **Constraints in numbers**: requests per second, read–write ratio, data per day, storage for 5 years, target latency.
+- **Vẽ thô**: khách → cân bằng tải → dịch vụ → bộ đệm → cơ sở dữ liệu; API và bảng dữ liệu chính; thuật toán cốt lõi. ||| **Rough drawing**: client → load balancer → service → cache → database; the API and main tables; the core algorithm.
+- **Tìm nút cổ chai và mở rộng**: chỗ nào gãy trước khi tải gấp 10? Mỗi cách sửa đổi lấy điều gì? ||| **Find bottlenecks and scale**: what breaks first at 10 times the load? What does each fix cost?
+## Tính nhẩm ||| Back-of-the-envelope
+. Một ngày có 86 400 giây, làm tròn 100 000. Vậy 1 triệu yêu cầu mỗi ngày là khoảng 10 mỗi giây. Giờ cao điểm lấy gấp 2 tới 5 lần. Theo quy tắc 80/20, đệm 20% dữ liệu nóng thường đỡ được phần lớn lượt đọc. ||| A day has 86,400 seconds, round to 100,000. So 1 million requests per day is about 10 per second. Take 2 to 5 times that for the peak. By the 80/20 rule, caching the hottest 20% often absorbs most reads.
+```py chay
+def size(b): u = next(u for u in range(5, -1, -1) if b >= 1000 ** u); return f"{b / 1000 ** u:.1f} {'B KB MB GB TB PB'.split()[u]}"
+def estimate(users, writes_per_user, reads_per_write, bytes_per_item, years=5, peak=3, copies=3):
+    writes = users * writes_per_user / 86_400; reads = writes * reads_per_write
+    day = users * writes_per_user * bytes_per_item
+    print(f"writes {writes:8,.0f}/s   peak {writes * peak:8,.0f}/s   in  {writes * bytes_per_item / 1e6:8,.1f} MB/s")
+    print(f"reads  {reads:8,.0f}/s   peak {reads * peak:8,.0f}/s   out {reads * bytes_per_item / 1e6:8,.1f} MB/s")
+    print(f"storage {size(day)}/day, {size(day * 365 * years * copies)} in {years} years with {copies} copies; cache the hottest 20% of a day: {size(0.2 * day)}")
+print("photo sharing: 10 M daily users"); estimate(10e6, 0.5, 50, 1.5e6)
+print("short links: 1 M new links a day"); estimate(1e6, 1, 100, 500)
+```
+```ra
+photo sharing: 10 M daily users
+writes       58/s   peak      174/s   in      86.8 MB/s
+reads     2,894/s   peak    8,681/s   out  4,340.3 MB/s
+storage 7.5 TB/day, 41.1 PB in 5 years with 3 copies; cache the hottest 20% of a day: 1.5 TB
+short links: 1 M new links a day
+writes       12/s   peak       35/s   in       0.0 MB/s
+reads     1,157/s   peak    3,472/s   out      0.6 MB/s
+storage 500.0 MB/day, 2.7 TB in 5 years with 3 copies; cache the hottest 20% of a day: 100.0 MB
+```
+## Những con số nên thuộc ||| Numbers worth knowing
+| Việc | Thời gian (cỡ) | Nếu 1 ns là 1 giây ||| Operation | Time (order of magnitude) | If 1 ns were 1 second
+| đọc cache L1 | 1 ns | 1 giây ||| L1 cache read | 1 ns | 1 second
+| đọc bộ nhớ chính | 100 ns | 1,5 phút ||| main memory read | 100 ns | 1.5 minutes
+| chuyển ngữ cảnh | 1 – 5 µs | khoảng 1 giờ ||| context switch | 1 – 5 µs | about an hour
+| nén 1 KB | 2 µs | nửa giờ ||| compress 1 KB | 2 µs | half an hour
+| đọc ngẫu nhiên từ SSD | 100 µs | hơn 1 ngày ||| random SSD read | 100 µs | over a day
+| đi về trong cùng trung tâm dữ liệu | 500 µs | 6 ngày ||| round trip inside a data centre | 500 µs | 6 days
+| dời đầu đọc đĩa quay | 5 – 10 ms | 2 – 4 tháng ||| hard disk seek | 5 – 10 ms | 2 – 4 months
+| đi về giữa hai châu lục | 150 ms | gần 5 năm ||| round trip between continents | 150 ms | almost 5 years
+. Bài học rút ra: đọc tuần tự hơn đọc ngẫu nhiên; gộp nhiều yêu cầu nhỏ thành một; đặt dữ liệu gần người dùng; nén trước khi gửi xa. ||| Lessons: sequential beats random; batch small requests; keep data near the user; compress before sending far.
+## Hai loại việc với dữ liệu lớn ||| Two kinds of large-data work
+. **Chắt lọc** một khối lớn thành vài con số (đếm, tổng, top 10), và **biến đổi** bộ dữ liệu này thành bộ khác. Cả hai đều hợp với MapReduce: chia khối, làm song song, gộp theo khoá. ||| **Distilling** a large set into a few values (counts, sums, top 10), and **transforming** one data set into another. Both suit MapReduce: split, work in parallel, combine by key.
+```py chay
+from collections import defaultdict
+def map_reduce(chunks, mapper, reducer):
+    groups = defaultdict(list)
+    for chunk in chunks:                                 # each chunk could be another machine
+        for k, v in mapper(chunk): groups[k].append(v)   # shuffle: same key, same place
+    return {k: reducer(v) for k, v in sorted(groups.items())}
+logs = ["home 200 12\ncart 500 40", "home 200 18\nhome 404 3"]
+print(map_reduce(logs, lambda c: ((l.split()[0], int(l.split()[2])) for l in c.split("\n")), lambda v: (len(v), sum(v) / len(v))))
+```
+```ra
+{'cart': (1, 40.0), 'home': (3, 11.0)}
+```
+! Nhảy thẳng vào "dùng Kafka và Kubernetes" là lỗi hay gặp nhất. Một máy chủ và một cơ sở dữ liệu phục vụ được rất nhiều người; hãy chứng minh bằng số rằng không đủ rồi mới thêm. ||| Jumping straight to "use Kafka and Kubernetes" is the most common mistake. One server and one database serve a lot of people; show with numbers that they are not enough before adding more.
+> pv_mo_rong pv_cap pv_bai_thiet_ke kt_cache
+? 500 triệu tin nhắn mỗi ngày, mỗi tin 200 byte. Khoảng bao nhiêu mỗi giây và mỗi ngày? ||| 500 million messages a day of 200 bytes. About how many per second, and how much per day?
++ Khoảng 5 000 – 6 000 tin/giây, 100 GB/ngày ||| About 5,000 – 6,000 per second, 100 GB per day
+~ Khoảng 500 tin/giây, 1 GB/ngày ||| About 500 per second, 1 GB per day
+~ Khoảng 5 triệu tin/giây, 10 TB/ngày ||| About 5 million per second, 10 TB per day
+= 5·10^{8} / 86 400 ≈ 5 800; 5·10^{8} × 200 = 10^{11} byte.
+? Việc đầu tiên nên làm khi nghe đề? ||| What should you do first on hearing the question?
++ Hỏi để rõ người dùng, việc chính và phạm vi ||| Ask about users, main tasks and scope
+~ Vẽ ngay sơ đồ máy chủ ||| Draw servers at once
+~ Chọn cơ sở dữ liệu ||| Pick a database
+= Thiết kế đúng cho đề sai vẫn là sai. ||| A right design for the wrong problem is still wrong.
+
+# pv_mo_rong | Mở rộng hệ thống: bản sao, bộ đệm, phân mảnh | Scaling: clones, caches and shards | ciu sdp dynamo caffeine_doc aws_builders | ciu:scalability ciu:load_balancer ciu:cache_design ciu:sharding ciu:async_work ciu:scale_cases ciu:microservices
+. Đi từ một máy tới nhiều máy, theo thứ tự chỗ nào gãy trước. ||| From one machine to many, in the order things break.
+| Bước | Làm gì | Cái giá ||| Step | What you do | The price
+| 1. Tách cơ sở dữ liệu | máy riêng cho dữ liệu | thêm một chặng mạng ||| 1. Separate the database | its own machine | one more network hop
+| 2. Nhân bản dịch vụ | nhiều máy giống hệt sau cân bằng tải | máy không được giữ trạng thái: phiên đăng nhập để ở kho chung ||| 2. Clone the service | identical machines behind a load balancer | no state on the machine: sessions live in a shared store
+| 3. Bộ đệm | giữ kết quả hay dùng trong RAM | dữ liệu có thể cũ; khó nhất là lúc nào xoá ||| 3. Cache | keep hot results in RAM | data may be stale; invalidation is the hard part
+| 4. CDN | tệp tĩnh đặt gần người dùng | phải đổi tên tệp khi nội dung đổi ||| 4. CDN | static files near the user | rename files when content changes
+| 5. Bản sao chỉ đọc | một máy ghi, nhiều máy đọc | bản đọc trễ hơn bản ghi một chút ||| 5. Read replicas | one writes, many read | replicas lag slightly
+| 6. Phân mảnh | chia dữ liệu theo khoá ra nhiều máy | khó nối bảng, khó chia lại, khoá nóng ||| 6. Sharding | split data by key | joins and re-splitting are hard, hot keys
+| 7. Làm sau | việc chậm bỏ vào hàng đợi | người dùng thấy "đang xử lý"; việc phải làm lại được ||| 7. Do it later | slow work goes to a queue | users see "processing"; jobs must be repeatable
+## Cân bằng tải ||| Load balancing
+```py chay
+import random
+def simulate(choose, n=20_000, servers=20, seed=3):
+    rnd = random.Random(seed); load = [0] * servers
+    for i in range(n):
+        load[choose(rnd, load, i)] += 1
+        if i % 1000 == 999: load = [max(0, l - 45) for l in load]      # work finishes over time
+    return max(load), min(load)
+print("round robin :", simulate(lambda r, l, i: i % len(l)))
+print("random      :", simulate(lambda r, l, i: r.randrange(len(l))))
+print("best of two :", simulate(lambda r, l, i: min(r.randrange(len(l)), r.randrange(len(l)), key=l.__getitem__)))
+```
+```ra
+round robin : (100, 100)
+random      : (183, 50)
+best of two : (101, 98)
+```
+. "Chọn ngẫu nhiên hai máy rồi lấy máy rảnh hơn" gần tốt bằng xem hết mọi máy mà rẻ hơn nhiều. Cân bằng tải cũng phải **kiểm tra sức khoẻ** để ngừng gửi vào máy hỏng. ||| "Pick two at random, take the less busy" is nearly as good as checking them all and much cheaper. A balancer must also run **health checks** and stop sending to broken machines.
+## Bộ đệm ||| Caching
+| Kiểu | Cách làm | Hợp khi ||| Style | How | Good when
+| Đọc qua bên (cache-aside) | tìm trong đệm; không có thì đọc kho rồi cất vào | mặc định ||| Cache-aside | look in the cache; on a miss read the store and save it | default
+| Ghi xuyên (write-through) | ghi cả đệm và kho | đọc ngay sau khi ghi ||| Write-through | write cache and store | read right after write
+| Ghi sau (write-behind) | ghi đệm, kho cập nhật sau | ghi dồn dập, chấp nhận mất vài giây dữ liệu ||| Write-behind | write the cache, the store later | bursts of writes, may lose seconds of data
+```py chay
+class Clock:
+    now = 0.0
+class Cache:
+    def __init__(self, load, ttl): self.load, self.ttl, self.data, self.waiting, self.calls = load, ttl, {}, {}, 0
+    def get_naive(self, k):
+        if k in self.data and self.data[k][1] > Clock.now: return "hit"
+        self.calls += 1; self.waiting.setdefault(k, 0); return "load"             # everyone loads
+    def get_once(self, k):
+        if k in self.data and self.data[k][1] > Clock.now: return "hit"
+        if k in self.waiting: return "wait for the first one"                      # request coalescing
+        self.waiting[k] = 1; self.calls += 1; return "load"
+for name in ("get_naive", "get_once"):
+    c = Cache(None, 60)
+    for _ in range(1000): getattr(c, name)("front page")                           # it just expired
+    print(f"{name}: {c.calls} database queries for 1000 simultaneous readers")
+import random
+random.seed(1)
+same, spread = [60] * 5000, [60 * random.uniform(0.9, 1.1) for _ in range(5000)]
+print("entries expiring in the worst second:", *(max(sum(int(t) == s for t in e) for s in range(50, 70)) for e in (same, spread)))
+```
+```ra
+get_naive: 1000 database queries for 1000 simultaneous readers
+get_once: 1 database queries for 1000 simultaneous readers
+entries expiring in the worst second: 5000 451
+```
+. Hai mẹo trên là bài học thật từ các trang lớn: **gộp yêu cầu trùng** và **thêm độ lệch ngẫu nhiên** vào hạn dùng, để cả triệu mục không hết hạn cùng một giây. ||| Both tricks come from real large sites: **merge identical requests** and **add random jitter** to expiry times so that a million entries do not expire in the same second.
+. Loại bỏ mục nào khi đầy? LRU bỏ mục lâu chưa dùng, LFU bỏ mục ít dùng. Bộ đệm hiện đại (W-TinyLFU trong Caffeine) kết hợp: một cửa sổ LRU nhỏ, cộng bộ ước lượng tần suất rất gọn để quyết định ai được vào. ||| What to evict when full? LRU drops the least recently used, LFU the least often used. Modern caches (W-TinyLFU in Caffeine) combine them: a small LRU window plus a compact frequency sketch that decides who gets in.
+## Phân mảnh ||| Sharding
+| Chia theo | Được | Mất ||| Split by | Gains | Loses
+| khoảng khoá | đọc theo khoảng nhanh | dồn vào mảnh cuối khi khoá tăng dần ||| key range | fast range reads | increasing keys pile up on the last shard
+| băm của khoá | đều | không đọc theo khoảng được ||| hash of the key | even | no range reads
+| bảng tra | linh hoạt | bảng tra thành điểm yếu ||| lookup table | flexible | the table is a weak point
+. Dùng băm nhất quán để thêm máy mà không phải dời hết. Khoá "ngôi sao" quá nóng thì tách thêm đuôi ngẫu nhiên hoặc đệm riêng. ||| Use consistent hashing to add machines without moving everything. Split a too-hot "celebrity" key with a random suffix, or cache it separately.
+## Học từ các hệ thống thật ||| Learning from real systems
+| Bài toán | Cách nhiều nơi đã làm ||| Problem | What many have done
+| dòng tin của mạng xã hội | ghi sẵn bài mới vào hộp của từng người theo dõi; riêng người có hàng triệu người theo dõi thì ghép lúc đọc ||| social timelines | write each post into every follower's inbox; merge posts by accounts with millions of followers at read time
+| phát trực tiếp cho hàng triệu người | nhiều tầng đệm; mỗi tầng gộp các yêu cầu giống nhau thành một ||| live video to millions | layers of cache, each merging identical requests into one
+| ảnh ở mọi kích thước | tạo sẵn cỡ hay dùng, cỡ khác tạo khi cần rồi đệm; định dạng mới cho trình duyệt hỗ trợ ||| images in every size | pre-make common sizes, create others on demand and cache; newer formats where supported
+| rất nhiều dữ liệu văn bản | nén: tốn CPU nhưng bớt đĩa, bớt mạng; phải đo trên dữ liệu của mình ||| huge amounts of text data | compress: costs CPU, saves disk and network; measure on your own data
+| lượng lớn giao dịch trên ít máy | xử lý bất đồng bộ, mỗi luồng không bao giờ chờ ||| many transactions on few machines | asynchronous processing, threads never wait
+| cả trung tâm dữ liệu hỏng | chạy ở nhiều nơi cùng lúc thay vì giữ một nơi dự phòng ít khi thử ||| a whole data centre fails | run in several at once instead of a rarely tested standby
+| một khối mã quá lớn cho nhiều nhóm | tách dịch vụ theo nhóm và nghiệp vụ; đổi lại phải lo mạng, phiên bản, theo dõi ||| one codebase too large for many teams | services split by team and domain; the price is networks, versions and tracing
+| trò chơi có người dùng khắp nơi | máy chủ theo vùng; dữ liệu chia theo người chơi, không có bảng nóng chung ||| games with players everywhere | regional servers; data partitioned by player, no shared hot table
+. Dữ liệu cập nhật "đủ đúng" thường là được: số lượt xem trễ vài giây không ai phàn nàn, số dư tài khoản thì phải đúng ngay. ||| "Correct enough" is often fine: nobody minds a view count that is seconds late, but an account balance must be right.
+> cache pv_bang_bam pv_cap pv_tin_nhan sql_chi_muc
+? Người dùng đăng nhập ở máy A, yêu cầu sau sang máy B thì bị đăng xuất. Sửa gốc? ||| A user logs in on machine A; the next request goes to B and they are logged out. The root fix?
++ Để phiên ở kho dùng chung hoặc trong token có chữ ký ||| Keep sessions in a shared store or a signed token
+~ Luôn gửi người đó về máy A ||| Always send that user to A
+~ Bắt đăng nhập lại ||| Ask them to log in again
+= Ghim người dùng vào máy thì máy đó hỏng là mất phiên. ||| Pinning users loses their session when that machine fails.
+? Mọi mục đệm có hạn đúng 60 giây và được nạp cùng lúc. Chuyện gì xảy ra ở giây 60? ||| Every cache entry has a 60-second lifetime and was loaded together. What happens at second 60?
++ Tất cả cùng hết hạn, cơ sở dữ liệu nhận một đợt dồn ||| All expire together and the database is hit by a burst
+~ Không gì cả ||| Nothing
+~ Bộ đệm tự kéo dài hạn ||| The cache extends them
+= Thêm độ lệch ngẫu nhiên cho hạn dùng. ||| Add random jitter to the lifetime.
+
+# pv_cap | CAP, NoSQL và chuẩn hoá tới 4NF | CAP, NoSQL and normalization up to 4NF | ciu cap_paper dynamo bigtable spanner redis_types pg_doc | ciu:cap ciu:nosql ciu:normalization ciu:transactions_dc
+. **CAP**: khi mạng giữa các máy bị cắt đôi, hệ thống phải chọn: từ chối trả lời để giữ **nhất quán** (C), hay vẫn trả lời và chấp nhận lệch nhau (A). Đứt mạng (P) là chuyện sẽ xảy ra, không phải thứ để chọn. ||| **CAP**: when the network between machines splits, a system must choose: refuse to answer and stay **consistent** (C), or keep answering and accept differences (A). Partitions (P) will happen; they are not optional.
+! "Chọn 2 trong 3" dễ gây hiểu nhầm. Lúc mạng bình thường thì có cả C và A; khi đó đánh đổi là **độ trễ** với nhất quán (PACELC). ||| "Pick 2 of 3" is misleading. With a healthy network you can have both C and A; the trade-off is then **latency** versus consistency (PACELC).
+```py chay
+class Replica:
+    def __init__(self): self.value, self.version = "old", 0
+class Store:                                             # n copies, write to w, read from r
+    def __init__(self, n, w, r): self.nodes, self.w, self.r = [Replica() for _ in range(n)], w, r
+    def write(self, value, reachable):
+        if len(reachable) < self.w: return "refused"
+        v = max(self.nodes[i].version for i in reachable) + 1
+        for i in reachable[:self.w]: self.nodes[i].value, self.nodes[i].version = value, v
+        return "ok"
+    def read(self, reachable):
+        if len(reachable) < self.r: return "refused"
+        return max((self.nodes[i] for i in reachable[:self.r]), key=lambda x: x.version).value
+for n, w, r in ((3, 2, 2), (3, 1, 1)):
+    s = Store(n, w, r)
+    print(f"n={n} w={w} r={r}: write on side A ->", s.write("new", [0, 1]), "| read on side B ->", s.read([2]), "| read after healing ->", s.read([2, 1, 0]))
+```
+```ra
+n=3 w=2 r=2: write on side A -> ok | read on side B -> refused | read after healing -> new
+n=3 w=1 r=1: write on side A -> ok | read on side B -> old | read after healing -> old
+```
+. w + r > n thì tập đọc luôn chạm ít nhất một bản mới nhất. Bản đầu giữ nhất quán nên bên thiểu số bị từ chối; bản sau luôn trả lời nhưng có thể trả giá trị cũ. ||| When w + r > n, the read set always touches at least one latest copy. The first setup stays consistent, so the minority side is refused; the second always answers but may return old data.
+| Mức nhất quán | Hứa gì ||| Consistency level | Promise
+| tuyến tính (mạnh) | như chỉ có một bản duy nhất ||| linearizable (strong) | as if there were one copy
+| nhân quả | thấy trả lời thì cũng thấy câu hỏi trước đó ||| causal | whoever sees the reply also sees the question
+| đọc thứ mình vừa ghi | ít nhất chính bạn thấy thay đổi của mình ||| read your writes | you at least see your own changes
+| cuối cùng | ngừng ghi thì rồi các bản sẽ giống nhau ||| eventual | copies converge once writes stop
+## Các họ NoSQL ||| NoSQL families
+| Họ | Hợp với | Ví dụ ||| Family | Good for | Example
+| Khoá – giá trị | đệm, phiên, giỏ hàng | Redis, DynamoDB ||| Key–value | caches, sessions, carts | Redis, DynamoDB
+| Tài liệu | bản ghi lồng nhau, mỗi bản ghi khác nhau chút | MongoDB ||| Document | nested records that differ slightly | MongoDB
+| Cột rộng | ghi rất nhiều, truy vấn biết trước | Bigtable, Cassandra ||| Wide column | very heavy writes, known queries | Bigtable, Cassandra
+| Đồ thị | quan hệ nhiều bước | Neo4j ||| Graph | multi-hop relations | Neo4j
+. Với NoSQL, thiết kế bắt đầu từ **câu truy vấn**, rồi lặp dữ liệu cho mỗi câu chỉ đọc một chỗ. Với SQL, bắt đầu từ dữ liệu rồi mới tới truy vấn. PostgreSQL cũng có JSON và chỉ mục toàn văn, nên hãy chọn nó trước nếu chưa có lý do khác. ||| With NoSQL, design starts from the **queries**, duplicating data so each one reads a single place. With SQL, start from the data. PostgreSQL also has JSON and full-text indexes, so choose it first unless you have a reason not to.
+## Chuẩn hoá: mỗi sự thật ở một chỗ ||| Normalization: every fact in one place
+| Dạng | Luật | Vi phạm ||| Form | Rule | Violation
+| 1NF | mỗi ô một giá trị | ô `sdt` chứa "0901, 0902" ||| 1NF | one value per cell | a `phones` cell with "0901, 0902"
+| 2NF | cột không khoá phụ thuộc **cả** khoá ghép | (ma_sv, ma_mon) → tên sinh viên ||| 2NF | non-key columns depend on the **whole** composite key | (student_id, course_id) → student name
+| 3NF | không phụ thuộc qua cột trung gian | ma_sv → ma_khoa → tên khoa ||| 3NF | no dependency through another column | student_id → faculty_id → faculty name
+| BCNF | mọi vế trái của phụ thuộc đều là siêu khoá | giảng viên → môn trong bảng (sv, môn, gv) ||| BCNF | the left side of every dependency is a superkey | teacher → course in (student, course, teacher)
+| 4NF | không có hai danh sách độc lập trong một bảng | (người, kỹ năng, ngôn ngữ): phải lưu mọi cặp ||| 4NF | no two independent lists in one table | (person, skill, language): every pair must be stored
+```py chay
+rows = {("An", s, l) for s in ("C", "SQL") for l in ("Vietnamese", "English", "French")}
+skills, languages = {(p, s) for p, s, _ in rows}, {(p, l) for p, _, l in rows}
+joined = {(p, s, l) for p, s in skills for q, l in languages if p == q}
+print(len(rows), "rows ->", len(skills), "+", len(languages), "| nothing lost:", joined == rows)
+```
+```ra
+6 rows -> 2 + 3 | nothing lost: True
+```
+## Giao dịch qua nhiều trung tâm dữ liệu ||| Transactions across data centres
+. **Cam kết hai pha (2PC)**: hỏi "sẵn sàng chưa?", ai cũng gật thì mới ghi thật; người điều phối chết giữa chừng thì mọi người bị kẹt. **Saga**: chuỗi giao dịch nhỏ, hỏng giữa đường thì chạy các bước bù (hoàn tiền). **Spanner** của Google chạy Paxos cho từng mảnh và dùng đồng hồ có sai số biết trước (TrueTime) để xếp thứ tự giao dịch toàn cầu. ||| **Two-phase commit (2PC)**: ask "ready?", write only if all agree; a coordinator dying midway leaves everyone stuck. **Sagas**: a chain of small transactions with compensating steps on failure (a refund). Google's **Spanner** runs Paxos per shard and uses clocks with a known error bound (TrueTime) to order transactions globally.
+> sql_chuan_hoa sql_co_lap pv_dong_thuan pv_mo_rong
+? Hệ thống đặt vé máy bay chọn gì khi mạng bị cắt? ||| What should an airline seat system choose during a partition?
++ Nhất quán: thà báo lỗi còn hơn bán một ghế hai lần ||| Consistency: better an error than selling one seat twice
+~ Sẵn sàng: luôn bán ||| Availability: always sell
+~ Tắt P đi ||| Turn off P
+= Ngược lại, số lượt thích thì nên luôn trả lời. ||| A like counter, in contrast, should always answer.
+? n = 5, muốn đọc luôn thấy bản mới nhất và ghi chỉ cần 2 máy. r tối thiểu? ||| n = 5, reads must see the latest value and writes need only 2 nodes. Minimum r?
++ 4
+~ 2
+~ 3
+= Cần w + r > n, tức 2 + r > 5. ||| w + r > n means 2 + r > 5.
+
+# pv_dong_thuan | Đồng thuận: Paxos và Raft | Consensus: Paxos and Raft | ciu raft_site paxos_simple chubby mit6824 fallacies | ciu:paxos ciu:raft ciu:fallacies ciu:distributed_time
+. Nhiều máy phải thống nhất **một** thứ tự các thay đổi, dù vài máy chết và tin nhắn đến trễ hay mất. Đó là đồng thuận, nền của khoá phân tán, cấu hình dùng chung và cơ sở dữ liệu nhiều bản. ||| Several machines must agree on **one** order of changes although some crash and messages arrive late or never. That is consensus, the basis of distributed locks, shared configuration and replicated databases.
+## Tám điều hay tưởng nhầm về mạng ||| The eight fallacies of distributed computing
+. Mạng luôn thông; độ trễ bằng 0; băng thông vô hạn; mạng an toàn; sơ đồ mạng không đổi; chỉ có một người quản trị; gửi dữ liệu không tốn gì; mạng đồng nhất. Cả tám đều sai. ||| The network is reliable; latency is zero; bandwidth is infinite; the network is secure; topology does not change; there is one administrator; transport cost is zero; the network is homogeneous. All eight are false.
+. Hệ quả: mọi lời gọi qua mạng cần **thời hạn**, **thử lại có giãn cách và ngẫu nhiên**, và người nhận phải chịu được **tin trùng**. Hết hạn không có nghĩa là thất bại: có thể việc đã xong mà câu trả lời bị mất. ||| Hence every network call needs a **timeout** and **retries with backoff and jitter**, and receivers must tolerate **duplicates**. A timeout does not mean failure: the work may be done and only the reply lost.
+## Đa số ||| Majorities
+. Hai nhóm quá bán bất kỳ luôn có chung ít nhất một máy, nên không thể có hai quyết định trái nhau. 2f + 1 máy chịu được f máy hỏng: 3 máy chịu 1, 5 máy chịu 2. Thêm máy thứ tư không chịu được nhiều hơn. ||| Any two majorities share at least one machine, so two conflicting decisions are impossible. 2f + 1 machines survive f failures: 3 survive 1, 5 survive 2. A fourth machine adds no tolerance.
+## Raft
+- **Bầu trưởng**: không nghe tin từ trưởng trong khoảng chờ ngẫu nhiên thì tăng **nhiệm kỳ** và xin phiếu. Mỗi máy một phiếu mỗi nhiệm kỳ; quá bán là thắng. ||| **Leader election**: hearing nothing from the leader for a random timeout, a node raises the **term** and asks for votes. One vote per node per term; a majority wins.
+- **Chép nhật ký**: khách chỉ nói với trưởng. Trưởng gửi mục mới cho mọi người; quá bán đã ghi thì mục đó **đã chốt**. ||| **Log replication**: clients talk only to the leader. It sends new entries to all; once a majority has stored an entry, it is **committed**.
+- **An toàn**: chỉ bầu cho ai có nhật ký mới ít nhất bằng mình, nên trưởng mới luôn có đủ mục đã chốt. ||| **Safety**: vote only for someone whose log is at least as up to date as yours, so a new leader always holds every committed entry.
+```py chay
+import random
+class Node:
+    def __init__(self, name): self.name, self.term, self.voted, self.log, self.up = name, 0, None, [], True
+    def last(self): return (self.log[-1][0] if self.log else 0, len(self.log))
+class Cluster:
+    def __init__(self, n, seed): self.nodes, self.rnd, self.leader, self.committed = [Node(f"n{i}") for i in range(n)], random.Random(seed), None, 0
+    def elect(self):
+        up = [n for n in self.nodes if n.up]
+        for _ in range(20):
+            c = self.rnd.choice(up); c.term = max(n.term for n in up) + 1; votes = 0      # random timeout
+            for n in up:
+                if n.term < c.term: n.term, n.voted = c.term, None
+                if n.voted in (None, c.name) and c.last() >= n.last(): n.voted = c.name; votes += 1
+            if votes * 2 > len(self.nodes): self.leader = c; return f"{c.name} leads term {c.term} with {votes} votes"
+        self.leader = None; return "no leader: majority missing"
+    def write(self, value, reaches=None):
+        if not self.leader or not self.leader.up: return "refused"
+        self.leader.log.append((self.leader.term, value)); acks = 0
+        for n in self.nodes:
+            if n.up and (reaches is None or n.name in reaches or n is self.leader): n.log = self.leader.log[:]; acks += 1
+        if acks * 2 > len(self.nodes): self.committed = len(self.leader.log); return f"committed on {acks}"
+        return f"only on {acks}: not committed"
+c = Cluster(5, 2)
+print(c.elect()); print("x=1", c.write("x=1")); print("x=2", c.write("x=2", reaches=["n0", "n1", "n2"]))
+c.leader.up = False; print("leader crashed;", c.elect()); print("new leader's log:", [v for _, v in c.leader.log])
+print("x=3", c.write("x=3"))
+for n in c.nodes[:3]: n.up = False
+print("three down;", c.elect(), "| x=4", c.write("x=4"))
+```
+```ra
+n0 leads term 1 with 5 votes
+x=1 committed on 5
+x=2 committed on 3
+leader crashed; n1 leads term 2 with 3 votes
+new leader's log: ['x=1', 'x=2']
+x=3 committed on 4
+three down; no leader: majority missing | x=4 refused
+```
+. Mục `x=2` chỉ tới 3 máy nhưng vẫn còn sau khi trưởng chết, vì máy thiếu nó không thể thắng phiếu. ||| Entry `x=2` reached only 3 nodes yet survives the leader's death, because a node without it cannot win the vote.
+## Paxos trong bốn câu ||| Paxos in four sentences
+. Người đề xuất chọn số thứ tự n và hỏi đa số: "hứa không nhận số nhỏ hơn n nhé?" (chuẩn bị). Người nhận hứa, và kể giá trị đã nhận trước đó nếu có. Người đề xuất **bắt buộc dùng lại** giá trị có số lớn nhất được kể; không có thì mới dùng giá trị của mình. Đa số chấp nhận (n, giá trị) là quyết định xong. ||| A proposer picks a number n and asks a majority: "promise to ignore numbers below n?" (prepare). Acceptors promise and report any value they already accepted. The proposer **must reuse** the reported value with the highest number; only if there is none may it use its own. Once a majority accepts (n, value), it is decided.
+```py chay
+class Acceptor:
+    def __init__(self): self.promised, self.accepted = -1, None
+    def prepare(self, n):
+        if n <= self.promised: return None
+        self.promised = n; return ("promise", self.accepted)
+    def accept(self, n, v):
+        if n < self.promised: return False
+        self.promised, self.accepted = n, (n, v); return True
+def propose(acceptors, n, value, reach):
+    promises = [p for i in reach if (p := acceptors[i].prepare(n))]
+    if len(promises) * 2 <= len(acceptors): return f"{value}: no majority of promises"
+    earlier = [a for _, a in promises if a]
+    if earlier: value = max(earlier)[1]                  # the rule that makes Paxos safe
+    ok = sum(acceptors[i].accept(n, value) for i in reach)
+    return f"decided {value}" if ok * 2 > len(acceptors) else "not decided"
+a = [Acceptor() for _ in range(3)]
+print(propose(a, 1, "red", [0, 1])); print(propose(a, 2, "blue", [1, 2])); print(propose(a, 1, "green", [0, 1, 2]))
+```
+```ra
+decided red
+decided red
+green: no majority of promises
+```
+. Trong thực tế đừng tự viết: dùng etcd, ZooKeeper hay Consul. Google có Chubby, một dịch vụ khoá chạy Paxos, dùng nhiều nhất để bầu trưởng và cất cấu hình nhỏ. ||| In practice do not write your own: use etcd, ZooKeeper or Consul. Google built Chubby, a lock service on Paxos, used mostly for electing leaders and storing small configuration.
+! Khoá phân tán có hạn dùng chưa đủ an toàn: tiến trình bị dừng lâu rồi tỉnh dậy vẫn tưởng mình giữ khoá. Kèm một số tăng dần với mỗi lần cấp khoá và để kho dữ liệu từ chối số cũ. ||| A distributed lock with an expiry is not enough: a process paused for long wakes up still believing it holds the lock. Attach an increasing number to each grant and let the storage reject older ones.
+> pv_cap pv_scc hdh_tranh_chap pv_tin_nhan
+? Cụm 4 máy chịu được mấy máy hỏng? ||| How many failures does a 4-node cluster survive?
++ 1
+~ 2
+~ 3
+= Quá bán của 4 là 3, nên chỉ được mất 1, bằng cụm 3 máy. ||| A majority of 4 is 3, so only 1 may fail, the same as with 3 nodes.
+? Vì sao thời gian chờ bầu cử của Raft phải ngẫu nhiên? ||| Why are Raft's election timeouts random?
++ Để ít khi nhiều máy cùng ứng cử và chia phiếu ||| So that several nodes rarely stand at once and split the vote
+~ Để chống tấn công ||| To resist attacks
+~ Để tiết kiệm điện ||| To save power
+= Đây cũng là cách phá khoá sống. ||| The same cure as for livelock.
+
+# pv_tin_nhan | Hàng đợi, phát – nhận và đóng gói dữ liệu | Queues, publish–subscribe and serialization | ciu kafka_doc rabbit_doc protobuf_doc grpc_doc redis_types celery_doc zmq_guide msgpack avro thrift_doc activemq sqs_doc sns_doc | ciu:messaging ciu:serialization ciu:kafka ciu:rabbitmq ciu:protobuf ciu:grpc ciu:redis
+. Hai dịch vụ nói chuyện trực tiếp thì cả hai phải cùng sống. Đặt một hàng đợi ở giữa: bên gửi cất tin rồi đi tiếp, bên nhận làm khi rảnh, và lúc tải cao điểm chỉ làm hàng dài ra chứ không làm sập. ||| When two services talk directly, both must be alive. Put a queue in between: the sender drops the message and moves on, the receiver works when it can, and a peak makes the queue longer instead of crashing anything.
+| Kiểu | Ai nhận | Công cụ ||| Style | Who receives | Tools
+| Hàng đợi việc | mỗi tin đúng một người làm | RabbitMQ, Amazon SQS, ActiveMQ, Celery (thư viện Python) ||| Work queue | one worker per message | RabbitMQ, Amazon SQS, ActiveMQ, Celery (Python library)
+| Phát – nhận | mọi người đăng ký đều nhận một bản | Amazon SNS, Redis Pub/Sub, RabbitMQ (fanout) ||| Publish–subscribe | every subscriber gets a copy | Amazon SNS, Redis Pub/Sub, RabbitMQ (fanout)
+| Nhật ký sự kiện | tin được giữ lại, mỗi nhóm tự nhớ đã đọc tới đâu | Kafka ||| Event log | messages are kept, each group remembers its position | Kafka
+| Thư viện, không có máy chủ giữa | hai đầu nối thẳng theo khuôn có sẵn | ZeroMQ ||| Library without a broker | endpoints connect directly in set patterns | ZeroMQ
+| Kho trong bộ nhớ | đệm, bộ đếm, hàng đợi nhẹ | Redis ||| In-memory store | cache, counters, light queues | Redis
+## Hứa giao mấy lần? ||| How many times is a message delivered?
+| Lời hứa | Nghĩa ||| Promise | Meaning
+| nhiều nhất một lần | có thể mất, không trùng ||| at most once | may be lost, never duplicated
+| ít nhất một lần | không mất, có thể trùng (phổ biến nhất) ||| at least once | never lost, may be duplicated (most common)
+| đúng một lần | chỉ có khi cả chuỗi xử lý nằm trong cùng một hệ giao dịch ||| exactly once | only when the whole processing chain shares one transactional system
+```py chay
+import random
+def deliver(messages, handler, lost_ack=0.3, seed=1):
+    rnd, queue, sent = random.Random(seed), list(messages), 0
+    while queue:
+        m = queue.pop(0); sent += 1; handler(m)
+        if rnd.random() < lost_ack: queue.append(m)       # the ack was lost, so the broker sends it again
+    return sent
+orders = [(f"order-{i}", 10) for i in range(20)]
+balance = {"naive": 0, "safe": 0}; seen = set()
+def naive(m): balance["naive"] += m[1]
+def safe(m):                                              # idempotent consumer
+    if m[0] not in seen: seen.add(m[0]); balance["safe"] += m[1]
+print("deliveries:", deliver(orders, naive), deliver(orders, safe)); print(balance, "expected 200")
+```
+```ra
+deliveries: 34 34
+{'naive': 340, 'safe': 200} expected 200
+```
+. Quy tắc thực tế: chọn "ít nhất một lần" và viết bên nhận **luỹ đẳng**. Tin lỗi nhiều lần thì chuyển sang **hàng đợi thư chết** để người xem, đừng thử lại mãi. ||| Practical rule: take "at least once" and make consumers **idempotent**. A message that keeps failing goes to a **dead-letter queue** for a human; do not retry forever.
+## Kafka: chia phần và vị trí đọc ||| Kafka: partitions and offsets
+```py chay
+import zlib
+class Topic:
+    def __init__(self, parts): self.parts, self.offsets = [[] for _ in range(parts)], {}
+    def send(self, key, value): self.parts[zlib.crc32(key.encode()) % len(self.parts)].append((key, value))
+    def poll(self, group, part, n=2):
+        o = self.offsets.get((group, part), 0); batch = self.parts[part][o:o + n]
+        self.offsets[group, part] = o + len(batch); return batch
+t = Topic(2)
+for i in range(3):
+    for user in ("an", "dung", "lan"): t.send(user, i)
+print(t.parts)
+print("billing  p0:", t.poll("billing", 0), t.poll("billing", 0)); print("analytics p0:", t.poll("analytics", 0))
+t.offsets["billing", 0] = 0; print("replay p0:", t.poll("billing", 0, 1))
+```
+```ra
+[[('an', 0), ('an', 1), ('an', 2)], [('dung', 0), ('lan', 0), ('dung', 1), ('lan', 1), ('dung', 2), ('lan', 2)]]
+billing  p0: [('an', 0), ('an', 1)] [('an', 2)]
+analytics p0: [('an', 0), ('an', 1)]
+replay p0: [('an', 0)]
+```
+. Thứ tự chỉ được giữ **trong một phần**, nên dùng mã người dùng làm khoá để mọi sự kiện của họ vào cùng một phần. Trong một nhóm, mỗi phần chỉ một người đọc, nên số phần là giới hạn song song. ||| Order is kept only **within a partition**, so use the user id as key to put all of a user's events in one. Within a group each partition has one reader, so the number of partitions limits parallelism.
+## Đóng gói dữ liệu ||| Serialization
+| Định dạng | Có lược đồ | Đặc điểm ||| Format | Schema | Character
+| JSON | không bắt buộc | người đọc được, to, không có kiểu byte ||| JSON | optional | readable, large, no bytes type
+| MessagePack | không | như JSON nhưng nhị phân, nhỏ hơn ||| MessagePack | none | like JSON but binary and smaller
+| Protocol Buffers | tệp `.proto` | mỗi trường một số; đi cùng gRPC ||| Protocol Buffers | `.proto` files | each field has a number; pairs with gRPC
+| Thrift | tệp `.thrift` | định dạng cộng luôn khung gọi hàm từ xa ||| Thrift | `.thrift` files | format plus an RPC framework
+| Avro | JSON, đi kèm dữ liệu | hợp tệp lớn và Kafka; bên đọc và ghi có thể khác bản lược đồ ||| Avro | JSON, stored with the data | good for large files and Kafka; reader and writer schemas may differ
+```py chay
+import json
+def varint(n):
+    out = b""
+    while n > 127: out += bytes([n & 127 | 128]); n >>= 7
+    return out + bytes([n])
+def field(num, v):                                        # the real Protocol Buffers wire format
+    if isinstance(v, int): return varint(num << 3) + varint(v)
+    b = v.encode(); return varint(num << 3 | 2) + varint(len(b)) + b
+def decode(b):
+    i, out = 0, {}
+    def read():
+        nonlocal i
+        n = s = 0
+        while True:
+            x = b[i]; i += 1; n |= (x & 127) << s; s += 7
+            if x < 128: return n
+    while i < len(b):
+        tag = read()
+        if tag & 7 == 0: out[tag >> 3] = read()
+        else: n = read(); out[tag >> 3] = b[i:i + n].decode(); i += n
+    return out
+msg = field(1, 150) + field(2, "testing")
+print(msg.hex(" "), decode(msg))
+j = json.dumps({"id": 150, "name": "testing"}, separators=(",", ":"))
+print("json", len(j), "bytes, protobuf", len(msg), "bytes")
+print("old reader, new field:", {k: v for k, v in decode(msg + field(3, "new")).items() if k in (1, 2)})
+```
+```ra
+08 96 01 12 07 74 65 73 74 69 6e 67 {1: 150, 2: 'testing'}
+json 27 bytes, protobuf 12 bytes
+old reader, new field: {1: 150, 2: 'testing'}
+```
+! Trong Protocol Buffers, **không bao giờ dùng lại số của trường đã xoá**. Dữ liệu cũ sẽ bị đọc nhầm. Đánh dấu số đó là `reserved`. ||| In Protocol Buffers, **never reuse the number of a deleted field**. Old data would be misread. Mark the number `reserved`.
+. **gRPC** gọi hàm trên máy khác như gọi hàm thường: mô tả dịch vụ trong `.proto`, công cụ sinh mã cho nhiều ngôn ngữ, truyền qua HTTP/2, hỗ trợ dòng dữ liệu hai chiều. Dùng nhiều giữa các dịch vụ nội bộ; ra ngoài cho trình duyệt thì REST với JSON vẫn tiện hơn. ||| **gRPC** calls a function on another machine like a local one: describe the service in `.proto`, generate code for many languages, send over HTTP/2, with two-way streaming. Common between internal services; for browsers REST with JSON is still more convenient.
+> nh_iot_mqtt hang_doi_vong pv_mo_rong pv_dong_thuan
+? Hệ thống giao "ít nhất một lần". Bên trừ tiền phải làm gì? ||| Delivery is "at least once". What must the payment consumer do?
++ Nhớ mã tin đã xử lý và bỏ qua tin trùng ||| Remember processed message ids and skip duplicates
+~ Tắt gửi lại ||| Turn off redelivery
+~ Không cần gì ||| Nothing
+= Ghi mã tin và trừ tiền trong cùng một giao dịch. ||| Store the id and the charge in the same transaction.
+? Kafka có 6 phần, một nhóm chạy 10 người đọc. Mấy người có việc? ||| A Kafka topic has 6 partitions and a group of 10 readers. How many are busy?
++ 6
+~ 10
+~ 1
+= Mỗi phần chỉ gán cho một người đọc trong nhóm. ||| Each partition is assigned to one reader in the group.
+
+# pv_bai_thiet_ke | Sáu bài thiết kế mẫu | Six worked design exercises | ciu sdp uuid_rfc dynamo mmds | ciu:ex_unique_id ciu:ex_kv ciu:ex_photo ciu:ex_recommend ciu:ex_short_url ciu:ex_cache
+. Mỗi bài dưới đây là phần cốt lõi. Hãy tự làm trên giấy 20 phút theo bốn bước của bài trước rồi mới đọc. ||| Each exercise below is the core only. Try it on paper for 20 minutes with the four steps of the previous lesson before reading.
+## 1. Mã số duy nhất ||| 1. Unique IDs
+. Yêu cầu: nhiều máy cùng tạo, không trùng, không hỏi nhau, xếp theo thời gian. Kiểu Snowflake: 41 bit mili giây, 10 bit số máy, 12 bit đếm. UUID phiên bản 7 (RFC 9562) cùng ý với 128 bit. ||| Requirements: many machines, no duplicates, no coordination, sortable by time. Snowflake style: 41 bits of milliseconds, 10 bits of machine, 12 bits of counter. UUID version 7 (RFC 9562) is the same idea with 128 bits.
+```py chay
+class Snowflake:
+    EPOCH = 1_700_000_000_000
+    def __init__(self, machine, clock): self.machine, self.clock, self.last, self.seq = machine, clock, -1, 0
+    def next(self):
+        now = self.clock()
+        if now < self.last: raise RuntimeError("clock went backwards")
+        self.seq = self.seq + 1 if now == self.last else 0
+        if self.seq > 4095: raise RuntimeError("wait for the next millisecond")
+        self.last = now
+        return now - self.EPOCH << 22 | self.machine << 12 | self.seq
+time = iter([1_700_000_000_005] * 3 + [1_700_000_000_006] * 2)
+a, b = Snowflake(1, lambda: next(time)), Snowflake(2, lambda: 1_700_000_000_005)
+ids = [a.next(), a.next(), b.next(), a.next(), a.next()]
+print(ids, len(set(ids)) == 5)
+i = ids[1]; print("ms", i >> 22, "machine", i >> 12 & 1023, "count", i & 4095)
+print("ids per second per machine:", f"{4096 * 1000:,}", "| lasts", round(2 ** 41 / 1000 / 86400 / 365), "years")
+```
+```ra
+[20975616, 20975617, 20979712, 20975618, 25169920] True
+ms 5 machine 1 count 1
+ids per second per machine: 4,096,000 | lasts 70 years
+```
+## 2. Rút gọn địa chỉ ||| 2. URL shortener
+. Đổi số thứ tự sang cơ số 62: 7 chữ được 62^{7} ≈ 3,5 nghìn tỉ địa chỉ. Đọc nhiều hơn ghi rất nhiều nên đệm trước, kho sau. Dùng 302 nếu muốn đếm lượt bấm, 301 nếu muốn trình duyệt nhớ luôn. Mã tuần tự dễ đoán, nên trộn số hoặc dùng số ngẫu nhiên nếu địa chỉ riêng tư. ||| Convert a counter to base 62: 7 characters give 62^{7} ≈ 3.5 trillion addresses. Reads far outnumber writes, so cache first, store second. Use 302 to count clicks, 301 to let browsers remember. Sequential codes are guessable, so scramble the number or use random ones for private links.
+```py chay
+import string
+A = string.digits + string.ascii_letters
+def encode(n):
+    s = ""
+    while True:
+        n, r = divmod(n, 62); s = A[r] + s
+        if not n: return s
+def decode(s):
+    n = 0
+    for c in s: n = n * 62 + A.index(c)
+    return n
+def scramble(n, bits=41): return n * 0x5DEECE66D % (1 << bits)          # odd multiplier: reversible
+print([encode(n) for n in (1, 2, 3)], [encode(scramble(n)) for n in (1, 2, 3)])
+print(decode(encode(123456789)), f"{62 ** 7:,}", scramble(scramble(77)) != 77, pow(0x5DEECE66D, -1, 1 << 41) * scramble(77) % (1 << 41))
+```
+```ra
+['1', '2', '3'] ['rwramF', 'T2SkJk', '1kzjv5Z']
+123456789 3,521,614,606,208 True 77
+```
+. Mẹo nhân chỉ làm mã khó đoán bằng mắt, không phải bảo mật. ||| The multiplication trick only hides the pattern from the eye; it is not security.
+## 3. Kho khoá – giá trị ||| 3. Key–value store
+. Một máy: ghi nối vào cuối tệp nhật ký, giữ bảng băm trong RAM từ khoá tới vị trí, thỉnh thoảng dồn tệp. Nhiều máy: băm nhất quán để chia khoá, mỗi khoá 3 bản, đọc ghi theo đa số, hai bản lệch nhau thì so véc-tơ phiên bản (theo bài báo Dynamo). ||| One machine: append to a log file, keep a hash map in RAM from key to position, compact now and then. Many machines: consistent hashing to split keys, 3 copies each, quorum reads and writes, version vectors to compare diverging copies (after the Dynamo paper).
+```py chay
+class LogStore:
+    def __init__(self): self.log, self.index = [], {}
+    def put(self, k, v): self.index[k] = len(self.log); self.log.append((k, v))
+    def get(self, k): i = self.index.get(k); return None if i is None else self.log[i][1]
+    def delete(self, k): self.put(k, None)                        # tombstone
+    def recover(self): self.index = {k: i for i, (k, _) in enumerate(self.log)}
+    def compact(self): self.log = [(k, self.log[i][1]) for k, i in self.index.items() if self.log[i][1] is not None]; self.recover()
+s = LogStore()
+for i in range(5): s.put("x", i)
+s.put("y", 9); s.delete("y"); s.index = {}; s.recover()           # crash, then rebuild from the log
+print(s.get("x"), s.get("y"), len(s.log), "->", (s.compact(), len(s.log))[1])
+def compare(a, b):                                                # version vectors
+    keys = a.keys() | b.keys(); le = all(a.get(k, 0) <= b.get(k, 0) for k in keys); ge = all(a.get(k, 0) >= b.get(k, 0) for k in keys)
+    return "equal" if le and ge else "b is newer" if le else "a is newer" if ge else "conflict: keep both"
+print(compare({"n1": 2}, {"n1": 2, "n2": 1}), "|", compare({"n1": 3}, {"n1": 2, "n2": 1}))
+```
+```ra
+4 None 7 -> 1
+b is newer | conflict: keep both
+```
+## 4. Chia sẻ ảnh ||| 4. Photo sharing
+. Ảnh để ở kho đối tượng sau CDN, cơ sở dữ liệu chỉ giữ thông tin mô tả. Tải lên đi thẳng tới kho bằng địa chỉ có chữ ký ngắn hạn. Tạo các cỡ ảnh bằng việc trong hàng đợi. Dòng tin: ghi sẵn cho người theo dõi thường, ghép lúc đọc với người quá nổi tiếng. ||| Images live in object storage behind a CDN; the database holds only metadata. Uploads go straight to storage with a short-lived signed URL. Resized versions are made by queue workers. Feeds: write ahead for normal accounts, merge at read time for very famous ones.
+```py chay
+import heapq
+from collections import defaultdict
+follows = {"an": ["binh", "star"], "binh": ["star"], "chi": ["binh", "star"]}
+followers = defaultdict(list)
+for u, fs in follows.items():
+    for f in fs: followers[f].append(u)
+inbox, posts, writes = defaultdict(list), defaultdict(list), 0
+def post(user, t, text, famous=3):
+    global writes
+    posts[user].append((t, user, text))
+    if len(followers[user]) < famous:                              # fan-out on write
+        for f in followers[user]: inbox[f].append((t, user, text)); writes += 1
+def feed(user, n=3):                                               # plus fan-out on read for the famous
+    return heapq.nlargest(n, inbox[user] + [p for f in follows[user] if len(followers[f]) >= 3 for p in posts[f]])
+post("binh", 1, "cat"); post("star", 2, "beach"); post("binh", 3, "dog"); post("star", 4, "moon")
+print(feed("an")); print("inbox writes:", writes, "instead of", 2 * 2 + 2 * 3)
+```
+```ra
+[(4, 'star', 'moon'), (3, 'binh', 'dog'), (2, 'star', 'beach')]
+inbox writes: 4 instead of 10
+```
+## 5. Gợi ý ||| 5. Recommendations
+. "Người mua món này cũng mua": đếm các cặp cùng xuất hiện, chia cho độ phổ biến để món bán chạy không lấn hết. Tính sẵn theo lô mỗi đêm, tra lúc cần. Người mới chưa có lịch sử thì đưa món phổ biến (bài toán khởi đầu lạnh). ||| "People who bought this also bought": count pairs that occur together and divide by popularity so best-sellers do not dominate. Compute in a nightly batch, look up on demand. For new users without history show popular items (the cold-start problem).
+```py chay
+import math
+from collections import Counter
+from itertools import combinations
+baskets = [{"milk", "bread"}, {"milk", "bread", "jam"}, {"milk", "beer"}, {"bread", "jam"}, {"milk", "tea"}, {"beer", "chips"}, {"milk", "beer", "chips"}]
+count = Counter(i for b in baskets for i in b)
+pairs = Counter(frozenset(p) for b in baskets for p in combinations(sorted(b), 2))
+def similar(item): return sorted(((round(pairs[frozenset((item, o))] / math.sqrt(count[item] * count[o]), 2), o) for o in count if o != item and pairs[frozenset((item, o))]), reverse=True)
+print("jam ->", similar("jam")); print("chips ->", similar("chips"))
+```
+```ra
+jam -> [(0.82, 'bread'), (0.32, 'milk')]
+chips -> [(0.82, 'beer'), (0.32, 'milk')]
+```
+## 6. Bộ đệm phân tán ||| 6. A distributed cache
+. Mỗi máy là một LRU: bảng băm cộng danh sách liên kết đôi, O(1). Chia khoá bằng băm nhất quán. Thêm hạn dùng, gộp yêu cầu trùng, và giới hạn theo **byte** chứ không theo số mục. ||| Each machine is an LRU: hash table plus doubly linked list, O(1). Split keys by consistent hashing. Add expiry, request merging, and a limit in **bytes**, not entries.
+```py chay
+from collections import OrderedDict
+class LRU:
+    def __init__(self, limit): self.limit, self.used, self.d = limit, 0, OrderedDict()
+    def get(self, k):
+        if k not in self.d: return None
+        self.d.move_to_end(k); return self.d[k]
+    def put(self, k, v):
+        if len(v) > self.limit: return                            # would evict everything for one item
+        self.used += len(v) - len(self.d.pop(k, b"")); self.d[k] = v
+        while self.used > self.limit: self.used -= len(self.d.popitem(last=False)[1])
+c = LRU(10); c.put("a", b"1234"); c.put("b", b"5678"); c.get("a"); c.put("c", b"abcd")
+print(list(c.d), c.used, c.get("b"))
+```
+```ra
+['a', 'c'] 8 None
+```
+> cache pv_thiet_ke pv_mo_rong pv_bang_bam
+? Vì sao ghi sẵn dòng tin cho mọi người theo dõi không hợp với tài khoản 50 triệu người theo dõi? ||| Why does writing to every follower's feed fail for an account with 50 million followers?
++ Mỗi bài đăng thành 50 triệu lần ghi ||| Every post becomes 50 million writes
+~ Vì ảnh quá lớn ||| Because the images are too large
+~ Vì CDN không cho phép ||| Because the CDN forbids it
+= Nên ghép bài của họ lúc đọc, có đệm. ||| So merge their posts at read time, with caching.
+? Snowflake bị trùng mã khi nào? ||| When can Snowflake IDs collide?
++ Hai máy mang cùng số máy, hoặc đồng hồ bị lùi ||| Two machines share a machine number, or the clock goes backwards
+~ Khi tạo hơn một triệu mã ||| After more than a million IDs
+~ Khi qua năm mới ||| At new year
+= Vì vậy mã trên báo lỗi khi thấy thời gian đi lùi. ||| That is why the code raises an error when time runs backwards.
+
+# pv_bai_bao | Các bài báo nền tảng | The papers behind today's systems | ciu gfs mapreduce bigtable chubby dynamo spanner asan csp_paper drepper pipelines photon codesearch | ciu:papers ciu:nand2tetris
+. Đọc bài báo theo ba lượt: tóm tắt và hình (5 phút), rồi ý chính bỏ qua chứng minh (1 giờ), rồi chi tiết nếu thật sự cần. Bảng dưới là ý chính bằng lời của trang này; hãy mở bản gốc ở phần nguồn. ||| Read a paper in three passes: abstract and figures (5 minutes), the main ideas without proofs (1 hour), details only if needed. The table gives the main ideas in our own words; open the originals in the sources below.
+| Bài | Ý chính | Dấu vết ngày nay ||| Paper | Main idea | Traces today
+| Communicating Sequential Processes (1978) | tiến trình độc lập trao đổi qua kênh | kênh của Go ||| Communicating Sequential Processes (1978) | independent processes talk over channels | Go channels
+| The Google File System (2003) | tệp khổng lồ chia khối 64 MB, ba bản, một máy chủ giữ thông tin; máy hỏng là chuyện thường ngày | HDFS; Google đã thay bằng Colossus ||| The Google File System (2003) | huge files in 64 MB chunks, three copies, one master for metadata; failure is normal | HDFS; Google replaced it with Colossus
+| MapReduce (2004) | người viết chỉ lo hai hàm, hệ thống lo chia việc và máy hỏng | Hadoop, rồi Spark; Google chuyển sang Dataflow ||| MapReduce (2004) | write two functions, the system handles splitting and failures | Hadoop, then Spark; Google moved to Dataflow
+| Bigtable (2006) | bảng thưa, sắp theo khoá hàng; ghi vào bộ nhớ rồi đổ ra tệp đã sắp | HBase, Cassandra, LSM-tree ||| Bigtable (2006) | a sparse table sorted by row key; write to memory, flush sorted files | HBase, Cassandra, LSM-trees
+| Chubby (2006) | dịch vụ khoá thô chạy trên Paxos | ZooKeeper, etcd ||| Chubby (2006) | a coarse lock service on Paxos | ZooKeeper, etcd
+| Dynamo (2007) | luôn nhận ghi; băm nhất quán, đa số lỏng, véc-tơ phiên bản | Cassandra, Riak; DynamoDB lấy cảm hứng ||| Dynamo (2007) | always accept writes; consistent hashing, sloppy quorums, version vectors | Cassandra, Riak; inspiration for DynamoDB
+| What Every Programmer Should Know About Memory (2007) | cache và TLB quyết định tốc độ; duyệt đúng chiều nhanh hơn nhiều lần | xem ví dụ bên dưới ||| What Every Programmer Should Know About Memory (2007) | caches and TLB decide speed; the right traversal order is many times faster | see the example below
+| AddressSanitizer (2012) | ánh xạ 8 byte thành 1 byte "bóng" để kiểm tra mọi truy cập; chậm khoảng 2 lần | `-fsanitize=address` trong GCC và Clang ||| AddressSanitizer (2012) | maps 8 bytes to 1 shadow byte to check every access; about 2 times slower | `-fsanitize=address` in GCC and Clang
+| Spanner (2012) | giao dịch toàn cầu nhờ đồng hồ biết sai số | Cloud Spanner; CockroachDB theo ý tương tự ||| Spanner (2012) | global transactions using clocks with known error | Cloud Spanner; CockroachDB follows similar ideas
+| Continuous Pipelines at Google (2015) | việc theo lịch dễ dồn cục; thay bằng luồng việc chạy liên tục có người điều phối | các hệ xử lý dòng ||| Continuous Pipelines at Google (2015) | periodic jobs bunch up; replace them with continuously run, coordinated workflows | stream processors
+| High-Availability at Massive Scale (2015) | hệ quảng cáo chạy ở nhiều trung tâm cùng lúc thay vì chuyển đổi khi hỏng | kiến trúc đa vùng ||| High-Availability at Massive Scale (2015) | ads systems run in several data centres at once instead of failing over | multi-region designs
+| How Developers Search for Code (2015) | lập trình viên tìm mã nhiều lần mỗi ngày, chủ yếu để xem ví dụ dùng | tìm kiếm mã trong GitHub và IDE ||| How Developers Search for Code (2015) | developers search code many times a day, mostly for usage examples | code search in GitHub and IDEs
+. Cache quyết định tốc độ ra sao? Đoạn dưới mô phỏng một cache 64 đường, mỗi đường 8 phần tử, và đếm số lần trượt khi duyệt ma trận 256 × 256. ||| How does the cache decide speed? The code simulates a cache of 64 lines of 8 elements and counts misses while walking a 256 × 256 matrix.
+```py chay
+from collections import OrderedDict
+def misses(addresses, lines=64, width=8):
+    cache, miss = OrderedDict(), 0
+    for a in addresses:
+        l = a // width
+        if l in cache: cache.move_to_end(l)
+        else:
+            miss += 1; cache[l] = 1
+            if len(cache) > lines: cache.popitem(last=False)
+    return miss
+n = 256
+print("row by row      :", misses(i * n + j for i in range(n) for j in range(n)))
+print("column by column:", misses(i * n + j for j in range(n) for i in range(n)))
+B = 8
+print("transpose, naive:", misses(x for i in range(n) for j in range(n) for x in (i * n + j, n * n + j * n + i)))
+print("transpose, tiled:", misses(x for bi in range(0, n, B) for bj in range(0, n, B) for i in range(bi, bi + B) for j in range(bj, bj + B) for x in (i * n + j, n * n + j * n + i)))
+```
+```ra
+row by row      : 8192
+column by column: 65536
+transpose, naive: 73728
+transpose, tiled: 16384
+```
+. Muốn hiểu cả chiếc máy từ dưới lên, khoá **Nand to Tetris** cho bạn tự dựng: từ một cổng NAND tới ALU, CPU, trình dịch hợp ngữ, máy ảo, trình biên dịch rồi viết trò chơi trên đó. Phần Kiến trúc máy tính và Mạch số của trang này đi cùng đường ấy. ||| To understand the whole machine from the bottom up, **Nand to Tetris** has you build it: from one NAND gate to an ALU, a CPU, an assembler, a virtual machine, a compiler, then a game on top. This site's Computer architecture and Digital circuits chapters follow the same path.
+> pv_dong_thuan pv_cap kt_cache pv_luong
+? GFS coi việc máy hỏng là gì? ||| How does GFS treat machine failures?
++ Chuyện bình thường, nên luôn giữ ba bản và tự sửa ||| As normal, so it keeps three copies and repairs itself
+~ Sự cố hiếm cần người xử lý ||| As rare events needing an operator
+~ Lỗi phần mềm ||| As software bugs
+= Với hàng nghìn máy rẻ, lúc nào cũng có máy đang hỏng. ||| With thousands of cheap machines, some are always broken.
+? Duyệt ma trận theo cột chậm hơn theo hàng (trong C) vì sao? ||| Why is walking a matrix by columns slower than by rows (in C)?
++ Mỗi bước nhảy sang một đường cache khác ||| Every step jumps to another cache line
+~ Vì nhiều phép nhân hơn ||| Because it needs more multiplications
+~ Vì cột dài hơn hàng ||| Because columns are longer than rows
+= Số phép tính như nhau, chỉ khác số lần trượt cache. ||| The arithmetic is the same; only the cache misses differ.

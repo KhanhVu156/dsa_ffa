@@ -26,6 +26,7 @@ from itsdangerous import BadData, URLSafeSerializer, URLSafeTimedSerializer
 # Tự động nạp các biến từ file .env (chứa link Redis Upstash)
 load_dotenv()
 
+import bai_doc
 import cong_dong
 import giao_dien
 import huong_dan
@@ -36,7 +37,7 @@ import tai_khoan
 import tim_kiem
 import tinh_toan
 import van_hanh
-from mon import CHUONG_TAT, KHOA_TIENG_ANH, MON, MON_CUA_BAI, MUC, NHOM, TEN_TRANG, ten_ngan
+from mon import BO_PHAN, BO_PHAN_CUA_BAI, CHUONG_TAT, KHOA_TIENG_ANH, MON, MON_CUA_BAI, MUC, NHOM, TEN_TRANG, ten_ngan
 from thuat_toan import DANH_MUC
 from thuat_toan import ctf
 from thuat_toan.bai_tap import BAI_TAP, BAI_THEO_NHOM, bo_test
@@ -721,7 +722,7 @@ def ngu_canh_danh_muc(khoa):
     return {"trang": ma, "ma_mon": ma, "chuong": chuong, "danh_muc": DANH_MUC, "khoa": khoa, "ten_chuong": next(ten for ten, dm in chuong if khoa in dm),
             "so_bai": i + 1, "tong_bai": len(thu_tu), "bai_truoc": thu_tu[i - 1] if i else None, "bai_sau": thu_tu[i + 1] if i + 1 < len(thu_tu) else None}
 
-@app.route('/<any("it", "an-ninh-mang", "electrical-engineering"):ma>')
+@app.route('/<any("it", "an-ninh-mang", "electrical-engineering", "lap-trinh-nhung", "tinyml"):ma>')
 def trang_mon(ma):
     return render_template('mon.html', trang=ma, ma=ma, lo_trinh=LO_TRINH, so_bai_tap=len(BAI_TAP), so_ctf=len(CTF),
                            bai_tap_ic=mach_ic.BAI_TAP_IC, muc=MUC_KHO,
@@ -759,7 +760,7 @@ def thuat_toan_khac():
                            bai_giang=BAI_GIANG[khoa], ma_gia=MA_GIA[khoa], ma=dich_ma(ma_nguon(DANH_MUC[khoa][4]), lang),
                            ma_khac=ma_khac(khoa), ghi_san=list(buoc_ghi_san(khoa)), bai_tap=BAI_TAP, bai_tap_cua_bai=BAI_THEO_BAI_HOC.get(khoa, []),
                            ctf={k: c for k, c in CTF.items() if c['bai'] == khoa}, muc=MUC_KHO, can_hoc=CAN_HOC.get(khoa, []),
-                           ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])],
+                           ham=[o.__name__ for o in cac_ham(DANH_MUC[khoa][4])], cac_bo_phan=BO_PHAN, bo_phan=BO_PHAN_CUA_BAI.get(khoa),
                            url_trace=url_for('api_trace', khoa=khoa, **{'lang': lang} if lang != 'vi' else {}) + ''.join('&' + urlencode([c]) for c in tham_so(khoa)),
                            params=request.args, ket_qua=ket_qua, error=error)
 
@@ -934,7 +935,7 @@ def robots():
 
 @app.route('/sitemap.xml')
 def sitemap():
-    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'danh_sach_tieng_anh', 'trinh_bien_dich', 'xem_thuat_toan', 'dung_mach', 'cai_dat', 'tai_lieu', 'rieng_tu')]
+    trang = [url_for(e) for e in ('index', 'danh_sach_lo_trinh', 'danh_sach_bai_tap', 'danh_sach_ctf', 'danh_sach_tieng_anh', 'trinh_bien_dich', 'xem_thuat_toan', 'dung_mach', 'mo_hinh_may_tinh', 'ban_do', 'cai_dat', 'tai_lieu', 'rieng_tu')]
     trang += [url_for('trang_mon', ma=m) for m in MON] + [url_for('trang_lo_trinh', ma=m) for m in LO_TRINH] + [muc_hoc(k)[2] for k in MUC]
     dong = ''.join(f'<url><loc>{escape(dia_chi_goc() + t)}</loc></url>\n' for t in trang)
     return Response(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{dong}</urlset>\n', mimetype='application/xml')
@@ -1017,6 +1018,21 @@ def api_bai_tap_ic(khoa):
     return jsonify(mach_ic.cham(khoa, hat, dap, ngon_ngu()))
 
 # ==============================================================================
+# BÀI ĐỌC: lập trình cơ bản, lập trình nhúng, TinyML, khoa học máy tính
+# ==============================================================================
+app.add_template_filter(bai_doc.van)
+
+def tron(ds, hat):
+    """Xáo đáp án theo khoá của câu hỏi: thứ tự cố định giữa các lần tải trang."""
+    return random.Random(hat).sample(ds, len(ds))
+
+@app.route('/bai/<khoa>')
+def bai_doc_trang(khoa):
+    if khoa not in bai_doc.BAI_DOC:
+        abort(404)
+    return render_template('bai_doc.html', bai=bai_doc.BAI_DOC[khoa], mach=bai_doc.MACH.get(khoa), cac_bo_phan=BO_PHAN, bo_phan=BO_PHAN_CUA_BAI.get(khoa), nguon=bai_doc.NGUON, tron=tron, chu_chay=giao_dien.chu_chay(ngon_ngu()), **ngu_canh_danh_muc(khoa))
+
+# ==============================================================================
 # TIẾNG ANH CHO KĨ SƯ
 # ==============================================================================
 @app.route('/tieng-anh')
@@ -1044,6 +1060,15 @@ def trinh_bien_dich():
 def xem_thuat_toan():
     return render_template('xem_thuat_toan.html', vi_du=giao_dien.vi_du_xem(ngon_ngu()), chu_chay=giao_dien.chu_chay(ngon_ngu()), khung=khung_xem.NGUON)
 
+@app.route('/ban-do')
+def ban_do():
+    return render_template('ban_do.html', trang='ban_do', khoa_ta=KHOA_TIENG_ANH)
+
+@app.route('/mo-hinh-may-tinh')
+def mo_hinh_may_tinh():
+    mo = request.args.get('mo')
+    return render_template('mo_hinh_may_tinh.html', cac_bo_phan=BO_PHAN, bo_phan=mo if mo in BO_PHAN else next(iter(BO_PHAN)))
+
 @app.route('/dung-mach')
 def dung_mach():
     return render_template('dung_mach.html')
@@ -1061,7 +1086,9 @@ def cai_dat():
 
 @app.route('/tai-lieu')
 def tai_lieu():
-    return render_template('tai_lieu.html', sach=huong_dan.SACH, doc_tai=huong_dan.DOC_TAI, trang_chinh_thuc=huong_dan.TRANG_CHINH_THUC,
+    return render_template('tai_lieu.html', sach=huong_dan.SACH, doc_tai=huong_dan.DOC_TAI, trang_chinh_thuc=huong_dan.TRANG_CHINH_THUC, dan_bai=huong_dan.DAN_BAI,
+                           nguon_doc=[(ten, [bai_doc.NGUON[n] for n in dict.fromkeys(n for _, ds in chuong for b in ds.values() for n in b['nguon'])])
+                                      for nhom in bai_doc.NHOM_DOC.values() for ten, _, chuong in nhom],
                            bai_theo_sach={vt: [k for _, dm in CHUONG_TAT for k, v in dm.items() if vt in re.findall(r'\w+', v[2])]
                                           for nhom in huong_dan.SACH.values() for vt in nhom})
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from app import app
+from bai_doc import BAI_DOC
 from thuat_toan import DANH_MUC
 
 
@@ -17,7 +18,7 @@ def client():
 
 def test_trang_chu_va_lien_ket_cu(client):
     trang = client.get("/").get_data(as_text=True)
-    assert 'href="/thuat-toan"' in trang and "DT035" not in trang
+    assert 'href="/bai/cb_may_tinh"' in trang and 'href="/ban-do"' in trang and "DT035" not in trang
     r = client.get("/?n=5&k=3&che_do=liet_ke&page=2")
     moi = "/thuat-toan?algo=chinh_hop&n=5&k=3&chay=1"
     assert r.status_code == 301 and r.location == moi == client.get("/chinh-hop?n=5&k=3&co_rang_buoc=1").location
@@ -45,7 +46,9 @@ def test_chinh_hop_rang_buoc_va_nhay_thang(client):
 def test_chuyen_bai_truoc_sau(client):
     bai = list(DANH_MUC)
     lay = lambda k: client.get(f"/thuat-toan?algo={k}").get_data(as_text=True).split('aria-label="Chuyển bài"')[1]
-    assert "←" not in lay(bai[0]) and f"algo={bai[1]}" in lay(bai[0])
+    truoc = [k for k in BAI_DOC if k.startswith("cb_")]
+    assert truoc[-1] in lay(bai[0]) and f"algo={bai[1]}" in lay(bai[0])                  # bài Python đầu tiên nối sau phần "con số 0"
+    assert "←" not in client.get(f"/bai/{truoc[0]}").get_data(as_text=True)
     assert "→" not in lay(bai[-1]) and f"algo={bai[-2]}" in lay(bai[-1])
 
 
@@ -56,3 +59,8 @@ def test_moi_o_chon_deu_dung_dropdown_tu_ve():
         for the in re.findall(r"<select\b[^>]*>", html):
             khoa = re.search(r'\bid="([^"]+)"', the)
             assert khoa and 'class="field"' in the and f'for="{khoa[1]}"' in html and "js/chon.js" in html, (tep.name, the)
+
+
+def test_css_khong_co_quy_tac_nen_toi_hong():
+    """dark: viết trong quy tắc có ::before thành :where() rỗng, chữ của ô đang chọn chìm vào nền."""
+    assert ":where()" not in (Path(__file__).parent.parent / "static/css/app.css").read_text(encoding="utf-8")

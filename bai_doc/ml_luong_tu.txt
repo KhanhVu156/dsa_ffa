@@ -1,0 +1,276 @@
+# ml_lt_co_ban | Lượng tử hoá: thang, điểm không và hai loại sai số | Quantization: scale, zero point and two kinds of error | quant_white quant_jacob horowitz | q:1 q:2.1 q:2.2 q:2.2.1 q:2.2.2 q:2.2.3 c:2.1.3 c:4.2.3.1
+. Mạng được huấn luyện bằng số thực 32 bit. **Lượng tử hoá** đổi trọng số và kích hoạt sang số nguyên ít bit, thường là 8. Bộ nhớ giảm 4 lần, và phép nhân cộng số nguyên 8 bit tốn ít năng lượng hơn số thực nhiều lần. Phép cơ bản cần tăng tốc là **nhân rồi cộng dồn** (MAC). ||| Networks are trained in 32-bit floating point. **Quantization** converts weights and activations to low-bit integers, usually 8. Memory drops 4 times, and 8-bit integer multiply-adds use several times less energy than floating point. The basic operation to speed up is **multiply-accumulate** (MAC).
+## Công thức ||| The formula
+. Chọn **thang** s (độ rộng một nấc), **điểm không** z (số nguyên ứng với số thực 0) và số bit b. Đổi sang nguyên: q = kẹp(làm tròn(x/s) + z). Đổi ngược: x̂ = s·(q − z). Số thực 0 phải biểu diễn đúng tuyệt đối, vì phần đệm và ReLU sinh ra rất nhiều số 0. ||| Choose a **scale** s (the width of one step), a **zero point** z (the integer that stands for real 0) and a bit width b. To integer: q = clamp(round(x/s) + z). Back: x̂ = s·(q − z). Real 0 must be exact, because padding and ReLU produce many zeros.
+| Kiểu | Đặc điểm | Hợp với ||| Kind | Property | Good for
+| Bất đối xứng | z tuỳ ý, dùng hết dải số | Kích hoạt lệch một phía ||| Asymmetric | Any z, uses the full range | One-sided activations
+| Đối xứng có dấu | z = 0, dải −128 tới 127 | Trọng số quanh 0; bớt phép tính ||| Symmetric signed | z = 0, range −128 to 127 | Weights around 0; less arithmetic
+| Đối xứng không dấu | z = 0, dải 0 tới 255 | Kích hoạt sau ReLU ||| Symmetric unsigned | z = 0, range 0 to 255 | Activations after ReLU
+| Luỹ thừa của 2 | s = 2^{−k} | Nhân thang bằng dịch bit; thang thô hơn ||| Power of two | s = 2^{−k} | Scaling by bit shift; coarser choice
+## Sai số cắt và sai số làm tròn ||| Clipping error and rounding error
+. Khoảng biểu diễn hẹp thì số lớn bị **cắt**; khoảng rộng thì nấc to nên **làm tròn** sai nhiều hơn (tối đa nửa nấc). Chọn khoảng là cân hai thứ này. ||| A narrow range **clips** large values; a wide one has larger steps, so **rounding** errs more (up to half a step). Choosing the range balances the two.
+```py chay
+import random
+random.seed(3)
+
+def quantize(x, lo, hi, bits=8):
+    n = 2 ** bits - 1
+    lo, hi = min(lo, 0.0), max(hi, 0.0)                 # real zero must be representable
+    s = (hi - lo) / n
+    z = round(-lo / s)
+    q = [min(max(round(v / s) + z, 0), n) for v in x]
+    return q, s, z
+
+back = lambda q, s, z: [s * (v - z) for v in q]
+q, s, z = quantize([-0.9, 0.0, 0.31, 2.1, 5.0], -1.0, 3.0)
+print(f"scale {s:.5f} zero point {z}")
+print("integers", q)
+print("restored", [round(v, 3) for v in back(q, s, z)])
+
+# Mostly small values plus a few outliers: how wide should a 4-bit range be?
+x = [random.gauss(0, 1) for _ in range(5000)] + [9.0, -8.5]
+print("\nrange    clipping  rounding   total MSE")
+for r in (1.0, 2.0, 2.5, 3.0, 5.0, 9.0):
+    y = back(*quantize(x, -r, r, 4))
+    clip = sum((a - b) ** 2 for a, b in zip(x, y) if abs(a) > r) / len(x)
+    rnd = sum((a - b) ** 2 for a, b in zip(x, y) if abs(a) <= r) / len(x)
+    print(f"+-{r:<5} {clip:9.4f} {rnd:9.4f} {clip + rnd:11.4f}")
+```
+```ra
+scale 0.01569 zero point 64
+integers [7, 64, 84, 198, 255]
+restored [-0.894, 0.0, 0.314, 2.102, 2.996]
+
+range    clipping  rounding   total MSE
++-1.0      0.1761    0.0010      0.1771
++-2.0      0.0291    0.0057      0.0348
++-2.5      0.0174    0.0090      0.0264
++-3.0      0.0135    0.0131      0.0266
++-5.0      0.0058    0.0371      0.0428
++-9.0      0.0000    0.1207      0.1207
+```
+. Lấy đúng số nhỏ nhất và lớn nhất không phải lúc nào cũng tốt: hai số lạc loài kéo khoảng ra ±9 và làm mọi số khác thô đi. ||| Taking the exact minimum and maximum is not always best: two outliers stretch the range to ±9 and make every other value coarse.
+## Độ mịn ||| Granularity
+. **Một thang cho cả tenxơ** đơn giản, phần cứng nào cũng có. **Mỗi kênh ra một thang** khớp hơn khi các kênh chênh nhau, và bộ tích luỹ của mỗi kênh vẫn chỉ cần một thang. Chia nhóm mịn hơn nữa thì chính xác hơn mà ít phần cứng hỗ trợ. ||| **One scale per tensor** is simple and universally supported. **One scale per output channel** fits better when channels differ, and each channel's accumulator still needs only one scale. Finer groups are more accurate but rarely supported in hardware.
+! Tính thang từ một tập rồi dùng cho dữ liệu khác hẳn. Khi chạy thật, giá trị ngoài khoảng bị cắt âm thầm, không có báo lỗi nào. ||| Computing the scale on one data set and using it on very different data. At run time, values out of range are clipped silently, with no error.
+? Khoảng −1 tới 3 bằng 8 bit không dấu. Mỗi nấc rộng bao nhiêu? ||| Range −1 to 3 with unsigned 8 bits. How wide is a step?
++ 4/255 ≈ 0,0157 ||| 4/255 ≈ 0.0157
+~ 4/8 = 0,5 ||| 4/8 = 0.5
+~ 1/255 ||| 1/255
+= Có 256 mức nên 255 nấc. ||| 256 levels give 255 steps.
+> kt_float kt_bu_hai nh_so_thuc ml_lt_so_nguyen
+
+# ml_lt_so_nguyen | Suy luận chỉ bằng số nguyên | Integer-only inference | quant_jacob quant_white cmsis_nn | q:2.3 q:2.3.1 q:2.3.2 q:2.3.3 q:2.4 q:2.4.1 q:2.4.2
+. Một lớp tính y = Σ w·x + b. Thay w = s_{w}·q_{w} và x = s_{x}·(q_{x} − z_{x}) thì các thang rút ra ngoài, bên trong chỉ còn số nguyên. Tổng cộng dồn cần **32 bit** để không tràn; độ lệch b cũng lưu 32 bit với thang s_{w}·s_{x}. ||| A layer computes y = Σ w·x + b. Substituting w = s_{w}·q_{w} and x = s_{x}·(q_{x} − z_{x}) pulls the scales outside, leaving integers inside. The running sum needs **32 bits** to avoid overflow; the bias b is also stored in 32 bits with scale s_{w}·s_{x}.
+. Kết quả 32 bit phải đưa về 8 bit cho lớp sau: nhân với M = s_{w}·s_{x}/s_{y}. M luôn nhỏ hơn 1 trong thực tế, nên viết M = m·2^{−n} với m là số nguyên 32 bit: chỉ còn một phép nhân 64 bit và một phép dịch. Bước này gọi là **lượng tử lại** (requantization). ||| The 32-bit result must return to 8 bits for the next layer: multiply by M = s_{w}·s_{x}/s_{y}. In practice M is below 1, so write M = m·2^{−n} with a 32-bit integer m: one 64-bit multiplication and one shift. This step is **requantization**.
+```c chay
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+
+/* real multiplier M in (0,1) -> 31-bit integer and a right shift */
+static void make_multiplier(double M, int32_t *mult, int *shift) {
+    int e; double f = frexp(M, &e);                        /* M = f * 2^e, 0.5 <= f < 1 */
+    int64_t q = llround(f * (1LL << 31));
+    if (q == (1LL << 31)) { q /= 2; e++; }
+    *mult = (int32_t)q; *shift = 31 - e;
+}
+static int8_t requantize(int32_t acc, int32_t mult, int shift, int zero) {
+    int64_t p = (int64_t)acc * mult;
+    int64_t half = 1LL << (shift - 1);
+    int32_t r = (int32_t)((p + half) >> shift) + zero;     /* round to nearest */
+    return (int8_t)(r < -128 ? -128 : r > 127 ? 127 : r);
+}
+
+int main(void) {
+    enum { IN = 4, OUT = 2 };
+    const float W[OUT][IN] = {{6.0f, -12.0f, -1.6f, 3.0f}, {0.3f, 0.04f, 0.13f, -0.2f}}, B[OUT] = {0.1f, 0.01f};
+    const float x[IN] = {1.0f, 0.2f, 2.5f, 0.0f};
+    const float sx = 3.0f / 255; const int zx = -128;      /* activations 0..3 */
+    const float sy = 4.0f / 255; const int zy = -64;
+
+    int8_t qx[IN];
+    for (int i = 0; i < IN; i++) qx[i] = (int8_t)(lroundf(x[i] / sx) + zx);
+    for (int per_channel = 0; per_channel <= 1; per_channel++) {
+        printf("%s\n", per_channel ? "one scale per output channel" : "one scale for the whole tensor");
+        for (int o = 0; o < OUT; o++) {
+            float m = 0;
+            for (int k = per_channel ? o : 0; k < (per_channel ? o + 1 : OUT); k++)
+                for (int i = 0; i < IN; i++) m = fmaxf(m, fabsf(W[k][i]));
+            float sw = m / 127, exact = B[o];
+            int32_t acc = (int32_t)lroundf(B[o] / (sw * sx)), mult; int shift;
+            for (int i = 0; i < IN; i++) {
+                int qw = (int)lroundf(W[o][i] / sw);
+                acc += qw * (qx[i] - zx);                  /* integers only from here on */
+                exact += W[o][i] * x[i];
+            }
+            make_multiplier((double)sw * sx / sy, &mult, &shift);
+            int8_t qy = requantize(acc, mult, shift, zy);
+            printf("  y%d exact %+.3f  acc %6d  int8 %4d  = %+.3f\n", o, (double)exact, (int)acc, qy, (double)((qy - zy) * sy));
+        }
+    }
+    return 0;
+}
+```
+```ra
+one scale for the whole tensor
+  y0 exact -0.300  acc   -250  int8  -82  = -0.282
+  y1 exact +0.643  acc    477  int8  -30  = +0.533
+one scale per output channel
+  y0 exact -0.300  acc   -250  int8  -82  = -0.282
+  y1 exact +0.643  acc  23159  int8  -23  = +0.643
+```
+. Hai kênh có trọng số chênh nhau 40 lần: với một thang chung, kênh nhỏ chỉ dùng được vài mức số nguyên. ||| The two channels' weights differ 40 times: with one shared scale, the small channel gets only a few integer levels.
+## Vì sao trọng số nên đối xứng ||| Why weights should be symmetric
+. Nhân (q_{w} − z_{w})(q_{x} − z_{x}) ra bốn hạng. Hai hạng tính trước được, nhưng hạng z_{w}·q_{x} phụ thuộc dữ liệu nên phải cộng thêm lúc chạy. Cho z_{w} = 0 là mất hạng đó. Vì vậy cách phổ biến là **trọng số đối xứng, kích hoạt bất đối xứng**. ||| Expanding (q_{w} − z_{w})(q_{x} − z_{x}) gives four terms. Two can be precomputed, but z_{w}·q_{x} depends on the data and costs extra at run time. Setting z_{w} = 0 removes it. Hence the common choice: **symmetric weights, asymmetric activations**.
+## Mô phỏng và gộp lớp ||| Simulation and fusing
+- **Mô phỏng lượng tử**: trên máy tính, chèn khối "lượng tử rồi đổi lại số thực" sau trọng số và sau kích hoạt. Mọi thứ vẫn là số thực nhưng chỉ nhận các giá trị trên lưới, nhờ vậy thử được trên GPU. ||| **Simulated quantization**: on a computer, insert "quantize then restore" blocks after weights and activations. Everything stays floating point but only takes grid values, so it runs on a GPU.
+- **Gộp chuẩn hoá theo lô**: lúc suy luận, batch norm chỉ là nhân và cộng cố định, nên nhập luôn vào trọng số và độ lệch của lớp trước: W' = γW/√(σ²+ε), b' = β + γ(b − μ)/√(σ²+ε). ||| **Batch-norm folding**: at inference batch norm is a fixed multiply and add, so merge it into the previous layer: W' = γW/√(σ²+ε), b' = β + γ(b − μ)/√(σ²+ε).
+- **Gộp hàm kích hoạt**: ReLU ngay sau tích chập chỉ là chọn khoảng bắt đầu từ 0 lúc lượng tử lại, không tốn thêm bước. ||| **Activation fusing**: a ReLU right after a convolution is just a requantization range starting at 0, at no extra cost.
+| Lớp | Cần để ý ||| Layer | What to watch
+| Gộp cực đại | Không cần lượng tử lại: đầu ra nằm trên cùng lưới ||| Max pooling | No requantization: outputs stay on the same grid
+| Gộp trung bình | Trung bình không nguyên nên phải làm tròn lại, dùng chung thang ||| Average pooling | The mean is not an integer: round again, same scale
+| Cộng hai nhánh | Hai thang phải đưa về một thang trước khi cộng ||| Adding two branches | Bring both to one scale before adding
+| Ghép (concat) | Các nhánh nên dùng chung thang, nếu không phải lượng tử lại ||| Concatenation | Branches should share a scale, or requantize
+| Sigmoid, swish | Cần bảng tra 256 phần tử hoặc phần cứng riêng ||| Sigmoid, swish | Needs a 256-entry table or dedicated hardware
+! Cộng thẳng hai mảng INT8 có thang khác nhau: chương trình không báo lỗi, chỉ có kết quả vô nghĩa. ||| Adding two INT8 arrays with different scales directly: no error is raised, the result is simply meaningless.
+? Tích hai số INT8 cộng dồn 1000 lần, 16 bit có đủ không? ||| Accumulating 1000 products of two INT8 values: are 16 bits enough?
++ Không; mỗi tích tới khoảng 16.000 nên cần 32 bit ||| No; each product reaches about 16,000, so 32 bits are needed
+~ Có, vì mỗi số chỉ 8 bit ||| Yes, since each number is only 8 bits
+~ Có, nếu dùng số không dấu ||| Yes, with unsigned numbers
+= Hai tích lớn cùng dấu đã sát hoặc vượt 32.767. ||| Two large products of the same sign already reach or exceed 32,767.
+> nh_simd ml_lt_ptq
+
+# ml_lt_ptq | Lượng tử hoá sau huấn luyện (PTQ) | Post-training quantization (PTQ) | quant_white dfq adaround | q:3 q:3.1 q:3.2 q:3.3 q:3.4 q:3.5 q:3.6 q:3.7 c:4.2.3.2
+. **PTQ** nhận một mô hình đã huấn luyện và đổi sang số nguyên, không cần nhãn, chỉ cần vài trăm mẫu để hiệu chỉnh (thường 500 tới 1000). Với 8 bit, đa số mạng mất dưới 1% độ chính xác. ||| **PTQ** takes a trained model and converts it to integers without labels, using only a few hundred calibration samples (typically 500 to 1000). At 8 bits most networks lose under 1% accuracy.
+## Chọn khoảng ||| Range setting
+- **Nhỏ nhất và lớn nhất**: không cắt gì, nhưng sợ số lạc loài. ||| **Min and max**: no clipping, but sensitive to outliers.
+- **Sai số bình phương nhỏ nhất (MSE)**: thử nhiều khoảng, lấy khoảng làm tenxơ khôi phục gần bản gốc nhất. Tốt hơn rõ rệt ở 4 bit. ||| **Minimum squared error (MSE)**: try many ranges and keep the one whose restored tensor is closest. Clearly better at 4 bits.
+- **Entropy chéo** cho lớp cuối của mạng phân loại: thứ tự các điểm lớn quan trọng hơn giá trị các điểm nhỏ. ||| **Cross-entropy** for a classifier's last layer: the order of the large scores matters more than the values of small ones.
+- **Từ thống kê batch norm**: khoảng β ± α·γ, với α = 6; không cần dữ liệu. ||| **From batch-norm statistics**: the range β ± α·γ with α = 6; needs no data.
+## Ba phép sửa ||| Three repairs
+. **Cân bằng giữa các lớp** (CLE). Với ReLU, f(s·x) = s·f(x) khi s > 0, nên chia kênh i của lớp trước cho s_{i} và nhân lại ở lớp sau thì mạng không đổi. Chọn s_{i} = √(r1·r2)/r2 (r là khoảng trọng số của kênh ở mỗi lớp) để hai lớp có khoảng bằng nhau. Sau đó phần độ lệch lớn có thể dời sang lớp sau. ||| **Cross-layer equalization** (CLE). For ReLU, f(s·x) = s·f(x) when s > 0, so dividing channel i of one layer by s_{i} and multiplying it back in the next leaves the network unchanged. Choose s_{i} = √(r1·r2)/r2 (r is the channel's weight range in each layer) so both ranges match. Large biases can then be absorbed into the next layer.
+. **Sửa độ lệch**: lượng tử hoá có thể làm trung bình đầu ra bị dịch. Tính phần dịch đó trên dữ liệu mẫu (hoặc từ thống kê batch norm) rồi trừ vào độ lệch b, không tốn thêm phép tính lúc chạy. ||| **Bias correction**: quantization can shift the mean output. Measure that shift on calibration data (or from batch-norm statistics) and subtract it from the bias b, at no run-time cost.
+. **AdaRound**: làm tròn về số gần nhất tốt nhất cho từng trọng số riêng lẻ, nhưng không tốt nhất cho cả lớp. AdaRound học xem mỗi trọng số nên làm tròn lên hay xuống để đầu ra của lớp ít đổi nhất. ||| **AdaRound**: rounding to nearest is best for each weight alone, not for the layer as a whole. AdaRound learns whether each weight should round up or down so the layer's output changes least.
+```py chay
+import itertools, random
+random.seed(5)
+dot = lambda w, x: sum(a * b for a, b in zip(w, x))
+relu = lambda v: max(v, 0.0)
+def q(ws, s, n=7): return [max(-n - 1, min(n, round(w / s))) * s for w in ws]     # signed 4 bit
+
+# --- cross-layer equalization: 2 hidden channels with very different ranges
+W1, W2 = [[8.0, -6.0], [0.05, 0.04]], [0.1, 9.0]
+data = [[random.uniform(0, 1), random.uniform(0, 1)] for _ in range(500)]
+def net(w1, w2, x): return sum(b * relu(dot(a, x)) for a, b in zip(w1, w2))
+def mse4(w1, w2):
+    s1 = max(abs(v) for r in w1 for v in r) / 7; s2 = max(map(abs, w2)) / 7
+    qa, qb = [q(r, s1) for r in w1], q(w2, s2)
+    return sum((net(W1, W2, x) - net(qa, qb, x)) ** 2 for x in data) / len(data)
+r1, r2 = [max(map(abs, r)) for r in W1], [abs(v) for v in W2]
+S = [(a * b) ** .5 / b for a, b in zip(r1, r2)]
+E1, E2 = [[v / s for v in r] for r, s in zip(W1, S)], [v * s for v, s in zip(W2, S)]
+print(f"4-bit error before CLE {mse4(W1, W2):.4f}, after {mse4(E1, E2):.4f}")
+print(f"float output unchanged: {abs(net(W1, W2, data[0]) - net(E1, E2, data[0])) < 1e-9}")
+
+# --- choose rounding for the whole neuron instead of weight by weight (what AdaRound relaxes)
+w, s = [0.31, 0.32, 0.33, -0.09, 0.51], 0.2
+near = q(w, s)
+def err(c): return sum((dot(w, x) - dot(c, x)) ** 2 for x in xs) / len(xs)
+xs = [[random.uniform(0, 1) for _ in w] for _ in range(300)]
+best = min(itertools.product(*[(int(v // s) * s, int(v // s) * s + s) for v in w]), key=err)
+print("\nnearest ", [round(v, 1) for v in near], f"error {err(near):.5f}")
+print("best    ", [round(v, 1) for v in best], f"error {err(best):.5f}")
+
+# --- bias correction: remove the mean shift
+shift = sum(dot(near, x) - dot(w, x) for x in xs) / len(xs)
+print(f"mean shift {shift:+.3f}; error with it subtracted {sum((dot(near, x) - shift - dot(w, x)) ** 2 for x in xs) / len(xs):.5f}")
+```
+```ra
+4-bit error before CLE 0.4013, after 0.0010
+float output unchanged: True
+
+nearest  [0.4, 0.4, 0.4, 0.0, 0.6] error 0.04644
+best     [0.2, 0.4, 0.4, -0.2, 0.6] error 0.00349
+mean shift +0.209; error with it subtracted 0.00282
+```
+. Ví dụ thử hết 2⁵ cách làm tròn. Mạng thật có hàng triệu trọng số nên AdaRound đổi bài toán thành tối ưu liên tục từng lớp. ||| The example tries all 2⁵ roundings. Real networks have millions of weights, so AdaRound turns it into a continuous optimization per layer.
+## Trình tự nên theo ||| Recommended order
+- Gộp batch norm → CLE → đặt bộ lượng tử (trọng số đối xứng, kích hoạt bất đối xứng) → khoảng trọng số theo MSE → AdaRound nếu có dữ liệu, không thì sửa độ lệch → khoảng kích hoạt theo MSE. ||| Fold batch norm → CLE → place quantizers (symmetric weights, asymmetric activations) → weight ranges by MSE → AdaRound if you have data, otherwise bias correction → activation ranges by MSE.
+. Vài số trong sách trắng của Qualcomm cho ImageNet: MobileNetV2 71,7% ở số thực, còn 0,1% khi đổi thẳng 8 bit theo tenxơ, và trở lại 70,9% sau CLE với dời độ lệch. Mạng có tích chập theo chiều sâu là loại nhạy nhất. ||| Some ImageNet figures from Qualcomm's white paper: MobileNetV2 scores 71.7% in floating point, 0.1% when naively converted per tensor at 8 bits, and 70.9% again after CLE with bias absorption. Networks with depthwise convolutions are the most sensitive.
+## Tìm chỗ hỏng ||| Finding the culprit
+- Đặt mọi thứ 32 bit: phải ra đúng độ chính xác gốc, nếu không thì sai ở quy trình. ||| Set everything to 32 bits: accuracy must match the original, or the pipeline itself is wrong.
+- Chỉ lượng tử trọng số, rồi chỉ lượng tử kích hoạt, để biết bên nào gây tụt. ||| Quantize only weights, then only activations, to see which one hurts.
+- Trọng số gây lỗi: CLE, theo kênh, AdaRound, sửa độ lệch. Kích hoạt gây lỗi: đổi cách chọn khoảng. ||| Weights at fault: CLE, per channel, AdaRound, bias correction. Activations at fault: change the range method.
+- Vẫn hỏng thì lượng tử từng lớp một, vẽ phân bố của lớp xấu nhất, cho riêng nó 16 bit. Không được nữa thì dùng QAT. ||| Still bad: quantize one layer at a time, plot the worst layer's distribution, give it 16 bits. If that fails, use QAT.
+! Hiệu chỉnh bằng dữ liệu "sạch" trong phòng rồi đem dùng ngoài trời. Mẫu hiệu chỉnh phải đủ mọi tình huống thật. ||| Calibrating with clean indoor data and deploying outdoors. Calibration samples must cover real conditions.
+? Vì sao CLE không làm đổi kết quả của mạng số thực? ||| Why does CLE leave the floating-point result unchanged?
++ ReLU cho phép rút hệ số dương ra ngoài, hệ số chia và nhân triệt tiêu nhau ||| ReLU lets a positive factor pass through, so the division and multiplication cancel
+~ Vì hệ số luôn bằng 1 ||| Because the factor is always 1
+~ Vì CLE chỉ sửa độ lệch ||| Because CLE only changes biases
+= f(s·x) = s·f(x) với s > 0. ||| f(s·x) = s·f(x) for s > 0.
+> ml_lt_qat ml_lt_so_nguyen
+
+# ml_lt_qat | Huấn luyện có tính tới lượng tử (QAT) và INT8 khi học | Quantization-aware training (QAT) and INT8 learning | quant_white lsq quant_jacob ondevice256 | q:4 q:4.1 q:4.2 q:4.3 q:4.4 q:4.5 q:5 c:2.1.4 c:2.1.5 c:4.2.3 c:4.2.3.3
+. Khi PTQ chưa đủ, nhất là ở 4 bit, ta cho mạng **tập làm quen với lượng tử lúc huấn luyện**: lượt xuôi dùng trọng số đã lượng tử, lượt ngược chỉnh trọng số thực ẩn phía sau. ||| When PTQ falls short, especially at 4 bits, let the network **get used to quantization while training**: the forward pass uses quantized weights, the backward pass updates the hidden real weights.
+## Đạo hàm của phép làm tròn ||| The derivative of rounding
+. Hàm làm tròn là bậc thang nên đạo hàm bằng 0 gần như mọi nơi: không học được gì. **Ước lượng đi thẳng** (straight-through estimator, STE) giả vờ đạo hàm bằng 1 trong khoảng biểu diễn và bằng 0 ngoài khoảng. ||| Rounding is a staircase, so its derivative is 0 almost everywhere and nothing is learned. The **straight-through estimator** (STE) pretends the derivative is 1 inside the range and 0 outside.
+. Thang s cũng học được: với x trong khoảng, ∂x̂/∂s = làm tròn(x/s) − x/s; ngoài khoảng là n hoặc p (hai đầu lưới). Thang cần tốc độ học nhỏ hơn, hoặc dùng Adam. ||| The scale s can be learned too: inside the range ∂x̂/∂s = round(x/s) − x/s; outside it is n or p (the grid ends). The scale needs a smaller learning rate, or Adam.
+```py chay
+import random
+random.seed(2)
+BITS, N, P = 2, -2, 1                                    # signed 2-bit grid: -2, -1, 0, 1
+target = [0.31, 0.30, 0.55, -1.2]
+data = []
+for _ in range(300):
+    x = [random.gauss(0, 1) for _ in target]; x[1] = 0.95 * x[0] + 0.31 * x[1]   # correlated inputs
+    data.append((x, sum(a * b for a, b in zip(target, x))))
+
+def fake(w, s): return [min(max(round(v / s), N), P) * s for v in w]
+def loss(w, s=None):
+    v = fake(w, s) if s else w
+    return sum((sum(a * b for a, b in zip(v, x)) - y) ** 2 for x, y in data) / len(data)
+
+w = target[:]                                            # a perfectly trained float model
+s = min((k / 100 for k in range(5, 150)), key=lambda c: sum((a - b) ** 2 for a, b in zip(w, fake(w, c))))
+print(f"float loss {loss(w):.3f}; PTQ with best MSE scale {s:.2f}: loss {loss(w, s):.3f}, weights {[round(v, 2) for v in fake(w, s)]}")
+
+best = (loss(w, s), w[:], s)
+for epoch in range(60):
+    random.shuffle(data)
+    for i in range(0, 300, 20):
+        gw, gs = [0.0] * 4, 0.0
+        for x, y in data[i:i + 20]:
+            v = fake(w, s)                               # forward with quantized weights
+            e = 2 * (sum(a * b for a, b in zip(v, x)) - y) / 20
+            for j in range(4):
+                g, u = e * x[j], w[j] / s
+                inside = N <= u <= P
+                gw[j] += g if inside else 0              # straight-through estimator
+                gs += g * (round(u) - u if inside else (N if u < N else P))
+        w = [a - 0.02 * g for a, g in zip(w, gw)]        # update the hidden float weights
+        s = max(s - 0.002 * gs, 0.01)
+    if loss(w, s) < best[0]: best = (loss(w, s), w[:], s)
+print(f"QAT: scale {best[2]:.2f}, loss {best[0]:.3f}, weights {[round(v, 2) for v in fake(best[1], best[2])]}")
+```
+```ra
+float loss 0.000; PTQ with best MSE scale 0.51: loss 0.195, weights [0.51, 0.51, 0.51, -1.02]
+QAT: scale 0.52, loss 0.044, weights [0.52, 0.0, 0.52, -1.03]
+```
+## Làm cho đúng ||| Doing it well
+- Bắt đầu từ mô hình số thực đã tốt, chạy CLE và đặt thang theo MSE trước. MobileNetV2 với trọng số 4 bit theo tenxơ không học nổi nếu bỏ CLE. ||| Start from a good floating-point model, apply CLE and set scales by MSE first. MobileNetV2 with per-tensor 4-bit weights cannot train at all without CLE.
+- Batch norm: **gộp sẵn** vào trọng số trước khi học là cách đơn giản mà tốt; nếu lượng tử theo kênh thì giữ batch norm và nhập hệ số của nó vào thang ở cuối. ||| Batch norm: **static folding** into the weights before training is simple and good; with per-channel quantization keep batch norm and merge its factor into the scale at the end.
+- Khởi tạo tốt giúp giai đoạn đầu; học đủ lâu thì chênh lệch gần như mất. ||| Good initialization helps early; after enough training the gap nearly vanishes.
+| | PTQ | QAT ||| | PTQ | QAT
+| Cần | Vài trăm mẫu không nhãn | Dữ liệu có nhãn, GPU, chỉnh tham số ||| Needs | A few hundred unlabeled samples | Labeled data, GPU, tuning
+| Thời gian | Phút | Giờ tới ngày ||| Time | Minutes | Hours to days
+| Hợp với | 8 bit, đa số mạng | 4 bit, mạng rất gọn ||| Good for | 8 bits, most networks | 4 bits, very compact networks
+## Lượng tử cả lúc học trên thiết bị ||| Quantizing on-device learning itself
+. QAT ở trên vẫn tính bằng số thực trên máy lớn. Muốn **học ngay trên thiết bị** thì gradient cũng phải là số nguyên, mà gradient trải rộng và đổi độ lớn theo thời gian. Các hướng: thang gradient tự điều chỉnh theo từng tenxơ, chỉ cập nhật vài lớp hoặc vài kênh, tính trước lịch bộ nhớ. Mạng nhị phân (±1), tam phân (−1, 0, 1) và XNOR đi xa hơn nữa nhưng phải đổi kiến trúc và mất chính xác nhiều hơn. ||| QAT above still computes in floating point on a big machine. To **learn on the device** the gradients must be integers too, yet they span a wide range and change over time. Approaches: per-tensor gradient scales that adapt, updating only some layers or channels, planning memory in advance. Binary (±1), ternary (−1, 0, 1) and XNOR networks go further but need a changed architecture and lose more accuracy.
+! Lưu trọng số thực ẩn rồi đem đi chấm: mô hình trên chip dùng bản đã lượng tử. Luôn chấm bản sẽ thật sự chạy. ||| Scoring with the hidden real weights: the chip runs the quantized ones. Always score what will actually run.
+? STE giả định điều gì? ||| What does the STE assume?
++ Đạo hàm của phép làm tròn bằng 1 trong khoảng biểu diễn ||| The derivative of rounding is 1 inside the range
+~ Không có sai số làm tròn ||| There is no rounding error
+~ Mọi trọng số là số nguyên ||| All weights are integers
+= Nhờ vậy gradient đi "xuyên" qua khối lượng tử về trọng số thực. ||| So the gradient passes "through" the quantizer to the real weights.
+> ml_no_ron ml_lt_ptq ml_nen

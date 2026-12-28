@@ -1,0 +1,381 @@
+# nh_stm_lo_trinh | STM32: lộ trình, công cụ và các mức lập trình | STM32: roadmap, tools and levels of abstraction | cs_f401 st_cubeide arm_cmsis | b040 b087 b095 b121 b198 b349 b119
+. Bo dễ tìm để học là Nucleo-F401RE: Cortex-M4F tới 84 MHz, 512 KB Flash, 96 KB SRAM, có sẵn mạch nạp ST-LINK và cổng COM ảo. Phần mềm: STM32CubeIDE, miễn phí cho Windows, macOS, Linux. ||| An easy board to learn on is the Nucleo-F401RE: a Cortex-M4F up to 84 MHz, 512 KB Flash, 96 KB SRAM, with ST-LINK and a virtual COM port built in. Software: STM32CubeIDE, free on Windows, macOS and Linux.
+## Thứ tự học ||| Order of study
+- C: con trỏ, struct, toán tử bit, `volatile`. ||| C: pointers, structs, bit operators, `volatile`.
+- Xung nhịp (RCC) → GPIO → ngắt ngoài → SysTick → UART → ADC → timer/PWM → I2C, SPI → DMA. ||| Clock (RCC) → GPIO → external interrupts → SysTick → UART → ADC → timers/PWM → I2C, SPI → DMA.
+- Mỗi ngoại vi làm hai lần: một lần bằng thanh ghi để hiểu, một lần bằng HAL để biết cách làm việc thật. ||| Do each peripheral twice: once with registers to understand, once with HAL as in real work.
+- Sau đó: linker, bootloader, RTOS. ||| Then: linker, bootloader, RTOS.
+## Năm mức lập trình ||| Five levels
+| Mức | Bật chân PA5 | Được | Mất ||| Level | Set pin PA5 | Gain | Cost
+| Thanh ghi | `*(volatile uint32_t*)0x40020018 = 1<<5;` | Hiểu hết, nhỏ nhất | Dễ sai, gắn với một chip ||| Registers | `*(volatile uint32_t*)0x40020018 = 1<<5;` | Full understanding, smallest | Error-prone, tied to one chip
+| CMSIS | `GPIOA->BSRR = 1<<5;` | Có tên thay địa chỉ | Vẫn phải đọc tài liệu chip ||| CMSIS | `GPIOA->BSRR = 1<<5;` | Names instead of addresses | Still needs the manual
+| LL | `LL_GPIO_SetOutputPin(...)` | Gần bằng thanh ghi, dễ đọc | Ít kiểm tra lỗi ||| LL | `LL_GPIO_SetOutputPin(...)` | Nearly register speed, readable | Few checks
+| HAL | `HAL_GPIO_WritePin(...)` | Chạy được giữa nhiều dòng STM32, có sẵn DMA và ngắt | Lớn hơn, nhiều tầng ||| HAL | `HAL_GPIO_WritePin(...)` | Portable across STM32 families, DMA and interrupts ready | Bigger, more layers
+| Khung lớn | Zephyr, Arduino, Mbed | Nhanh ra sản phẩm mẫu | Phải học thêm khung ||| Frameworks | Zephyr, Arduino, Mbed | Fast prototypes | The framework itself must be learned
+. Thư viện SPL (STD) cũ đã được ST thay bằng HAL và LL; chỉ gặp trong dự án cũ. Mbed OS cũng đã bị ARM cho dừng phát triển từ tháng 7/2026, nên đừng bắt đầu dự án mới với nó. ||| ST replaced the old SPL (STD) library with HAL and LL; you will meet it only in older projects. ARM also retired Mbed OS in July 2026, so do not start new projects on it.
+## CMSIS ||| CMSIS
+. CMSIS là bộ chuẩn của ARM: **CMSIS-Core** cho truy cập NVIC, SysTick và các lệnh đặc biệt; **CMSIS-Driver**, **CMSIS-RTOS** là giao diện chung; **CMSIS-DSP** và **CMSIS-NN** là thư viện tính. Hãng chip thêm tệp `stm32f401xe.h` với struct của từng ngoại vi. ||| CMSIS is ARM's standard set: **CMSIS-Core** gives access to NVIC, SysTick and special instructions; **CMSIS-Driver** and **CMSIS-RTOS** are common interfaces; **CMSIS-DSP** and **CMSIS-NN** are maths libraries. The chip maker adds `stm32f401xe.h` with a struct per peripheral.
+? Vì sao nên thử lập trình thanh ghi ít nhất một lần dù đi làm dùng HAL? ||| Why try registers at least once even if you will use HAL at work?
++ Khi HAL không chạy, bạn phải đọc được thanh ghi để biết vì sao ||| When HAL does not work, you must read registers to find out why
+~ Vì HAL có phí bản quyền ||| Because HAL costs money
+~ Vì HAL không hỗ trợ ngắt ||| Because HAL has no interrupt support
+= Lúc gỡ lỗi, nơi duy nhất nói thật là thanh ghi. ||| When debugging, the registers are the only truth.
+> nh_debug_cong_cu
+
+# nh_clock | Cây xung nhịp và RCC | The clock tree and RCC | cs_st_rm cs_f401 | b093 b094 b321
+. Xung nhịp là nhịp tim của chip: mọi thanh ghi đổi trạng thái theo nó. Nó quyết định tốc độ CPU, tốc độ baud, thời gian ADC, và cả điện năng: càng nhanh càng tốn. ||| The clock is the chip's heartbeat: every register changes on it. It sets CPU speed, baud rates, ADC timing, and power: faster costs more.
+| Nguồn | Tần số | Đặc điểm ||| Source | Frequency | Character
+| HSI | 16 MHz | RC trong chip, có ngay khi bật, sai khoảng 1 % ở 25 °C ||| HSI | 16 MHz | Internal RC, ready at once, about 1 % off at 25 °C
+| HSE | 4–26 MHz | Thạch anh ngoài, sai vài chục phần triệu ||| HSE | 4–26 MHz | External crystal, tens of ppm
+| LSI | khoảng 32 kHz | RC trong, nuôi watchdog độc lập ||| LSI | about 32 kHz | Internal RC for the independent watchdog
+| LSE | 32,768 kHz | Thạch anh đồng hồ: 2^{15} nhịp đúng một giây ||| LSE | 32.768 kHz | Watch crystal: 2^{15} ticks is exactly one second
+| PLL | tới 84 MHz | Nhân tần từ HSI hoặc HSE ||| PLL | up to 84 MHz | Multiplies HSI or HSE
+. PLL của F4: chia đầu vào cho M ra 1–2 MHz, nhân N ra 192–432 MHz, chia P (2, 4, 6, 8) ra xung hệ thống, chia Q ra 48 MHz cho USB. ||| The F4 PLL: divide the input by M to 1–2 MHz, multiply by N to 192–432 MHz, divide by P (2, 4, 6, 8) for the system clock and by Q for the 48 MHz USB clock.
+```py chay
+def pll(source_mhz, target_mhz, usb=48):
+    for m in range(2, 64):
+        vco_in = source_mhz / m
+        if not 1 <= vco_in <= 2:
+            continue
+        for p in (2, 4, 6, 8):
+            n = target_mhz * p / vco_in
+            vco = vco_in * n
+            q = vco / usb
+            if n == int(n) and 192 <= n <= 432 and 192 <= vco <= 432 and q == int(q) and 2 <= q <= 15:
+                yield m, int(n), p, int(q)
+
+for source, target in ((8, 84), (16, 84), (8, 48)):
+    print(f"{source} -> {target} MHz: M,N,P,Q =", next(pll(source, target), None))
+```
+```ra
+8 -> 84 MHz: M,N,P,Q = (5, 210, 4, 7)
+16 -> 84 MHz: M,N,P,Q = (10, 210, 4, 7)
+8 -> 48 MHz: M,N,P,Q = (4, 192, 8, 8)
+```
+## Thứ tự tăng tốc an toàn ||| Safe order for speeding up
+- Bật HSE, chờ cờ `HSERDY`. ||| Turn on HSE, wait for `HSERDY`.
+- Đặt mức điện áp lõi và **số chu kỳ chờ của Flash trước** (84 MHz ở 3,3 V: 2). ||| Set the core voltage scale and the **Flash wait states first** (84 MHz at 3.3 V: 2).
+- Đặt bộ chia: APB1 tối đa 42 MHz, APB2 tối đa 84 MHz. ||| Set the dividers: APB1 at most 42 MHz, APB2 at most 84 MHz.
+- Cấu hình PLL khi nó đang tắt, bật, chờ `PLLRDY`, rồi mới chuyển `SW` sang PLL. ||| Configure the PLL while it is off, enable it, wait for `PLLRDY`, then switch `SW` to PLL.
+. Bật xung cho ngoại vi: `RCC->AHB1ENR ¦= RCC_AHB1ENR_GPIOAEN;`. Sau lệnh bật nên đọc lại thanh ghi đó một lần, vì ngoại vi cần vài chu kỳ mới sẵn sàng. ||| Enable a peripheral clock with `RCC->AHB1ENR ¦= RCC_AHB1ENR_GPIOAEN;`. Read the register back once afterwards: the peripheral needs a few cycles to be ready.
+! Tăng xung lõi trước khi tăng chu kỳ chờ của Flash: lệnh đọc ra sai, chip treo ở chỗ không ai ngờ. ||| Raising the clock before the Flash wait states: instructions are misread and the chip dies somewhere surprising.
+! Timer trên APB1 chạy **gấp đôi** PCLK1 khi bộ chia APB1 khác 1. PWM lệch đúng hai lần là do đây. ||| Timers on APB1 run at **twice** PCLK1 when the APB1 divider is not 1. That is why a PWM is off by exactly two.
+? Vì sao đồng hồ thời gian thực dùng thạch anh 32,768 kHz? ||| Why does a real-time clock use a 32.768 kHz crystal?
++ Chia đôi 15 lần được đúng 1 Hz ||| Halving it 15 times gives exactly 1 Hz
+~ Vì nó nhanh nhất ||| It is the fastest
+~ Vì CPU cần tần số lẻ ||| The CPU needs an odd frequency
+= 32768 = 2^{15}, và tần số thấp thì ít tốn điện. ||| 32768 = 2^{15}, and a low frequency saves power.
+> mos_pll
+
+# nh_gpio | GPIO trên STM32 bằng thanh ghi | STM32 GPIO with registers | cs_st_rm | b039 b096 b097
+| Thanh ghi | Độ lệch | Mỗi chân | Việc ||| Register | Offset | Per pin | Role
+| MODER | 0x00 | 2 bit | 00 vào, 01 ra, 10 chức năng ngoại vi, 11 tương tự ||| MODER | 0x00 | 2 bits | 00 input, 01 output, 10 alternate function, 11 analog
+| OTYPER | 0x04 | 1 bit | 0 đẩy kéo, 1 cực máng hở ||| OTYPER | 0x04 | 1 bit | 0 push-pull, 1 open-drain
+| OSPEEDR | 0x08 | 2 bit | Độ dốc sườn ||| OSPEEDR | 0x08 | 2 bits | Edge speed
+| PUPDR | 0x0C | 2 bit | 01 kéo lên, 10 kéo xuống ||| PUPDR | 0x0C | 2 bits | 01 pull-up, 10 pull-down
+| IDR | 0x10 | 1 bit | Đọc mức chân ||| IDR | 0x10 | 1 bit | Read the pin
+| ODR | 0x14 | 1 bit | Mức ra ||| ODR | 0x14 | 1 bit | Output level
+| BSRR | 0x18 | 1 + 1 bit | Nửa thấp đặt 1, nửa cao xoá 0, không cần đọc trước ||| BSRR | 0x18 | 1 + 1 bit | Low half sets, high half clears, no read needed
+| AFRL, AFRH | 0x20, 0x24 | 4 bit | Chọn ngoại vi nào nối vào chân ||| AFRL, AFRH | 0x20, 0x24 | 4 bits | Which peripheral drives the pin
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct { volatile uint32_t MODER, OTYPER, OSPEEDR, PUPDR, IDR, ODR, BSRR, LCKR, AFR[2]; } GPIO_TypeDef;
+/* On the chip: #define GPIOA ((GPIO_TypeDef *)0x40020000u). Here it is an ordinary variable. */
+static GPIO_TypeDef port, *GPIOA = &port;
+
+static void set_field(volatile uint32_t *reg, unsigned pos, unsigned width, uint32_t value) {
+    uint32_t mask = ((1u << width) - 1u) << pos;
+    *reg = (*reg & ~mask) | (value << pos & mask);       /* clear, then set, in one write */
+}
+static void bsrr_effect(GPIO_TypeDef *g) {               /* what the hardware does on a BSRR write */
+    g->ODR = (g->ODR & ~(g->BSRR >> 16)) | (g->BSRR & 0xFFFFu);
+}
+
+int main(void) {
+    GPIOA->MODER = 0xA8000000u;                          /* reset value: PA13..PA15 belong to the debugger */
+    set_field(&GPIOA->MODER, 5 * 2, 2, 1);               /* PA5 output: the Nucleo LED */
+    set_field(&GPIOA->MODER, 2 * 2, 2, 2);               /* PA2 alternate function */
+    set_field(&GPIOA->AFR[0], 2 * 4, 4, 7);              /* AF7 = USART2 TX */
+    printf("MODER=%08X AFRL=%08X\n", (unsigned)GPIOA->MODER, (unsigned)GPIOA->AFR[0]);
+    GPIOA->BSRR = 1u << 5;        bsrr_effect(GPIOA); printf("ODR=%04X\n", (unsigned)GPIOA->ODR);
+    GPIOA->BSRR = 1u << (5 + 16); bsrr_effect(GPIOA); printf("ODR=%04X\n", (unsigned)GPIOA->ODR);
+    return 0;
+}
+```
+```ra
+MODER=A8000420 AFRL=00000700
+ODR=0020
+ODR=0000
+```
+## Đẩy kéo hay cực máng hở ||| Push-pull or open-drain
+. **Đẩy kéo** chủ động đưa chân lên và xuống: LED, SPI, UART. **Cực máng hở** chỉ kéo xuống, mức 1 do điện trở kéo lên tạo ra: cần khi nhiều thiết bị chung một dây (I2C) hoặc nối với mức điện áp khác. ||| **Push-pull** drives both high and low: LEDs, SPI, UART. **Open-drain** only pulls low and a resistor makes the 1: needed when several devices share a wire (I2C) or the other side uses another voltage.
+. Chân đầu vào để thả nổi đọc ra giá trị ngẫu nhiên; nút bấm luôn cần kéo lên hoặc kéo xuống. Chân có ghi `FT` trong datasheet mới chịu được 5 V. ||| A floating input reads random values; buttons always need a pull-up or pull-down. Only pins marked `FT` in the datasheet tolerate 5 V.
+! `GPIOA->MODER = 1 << 10;` xoá luôn cấu hình PA13, PA14: mất kết nối gỡ lỗi SWD. Luôn đọc, sửa, ghi. ||| `GPIOA->MODER = 1 << 10;` also wipes PA13 and PA14 and the SWD debugger drops off. Always read-modify-write.
+! `ODR ^= 1 << 5` có thể mất cập nhật nếu ngắt cũng sửa ODR ở giữa. BSRR ghi một lần nên an toàn. ||| `ODR ^= 1 << 5` can lose an update if an interrupt changes ODR in the middle. BSRR is a single write, so it is safe.
+? Muốn hạ chân PB3 bằng BSRR, ghi giá trị nào? ||| Which BSRR value drives PB3 low?
++ `1 << 19` ||| `1 << 19`
+~ `1 << 3` ||| `1 << 3`
+~ `0` ||| `0`
+= Nửa cao xoá: 3 + 16 = 19. ||| The high half clears: 3 + 16 = 19.
+> nh_c_bit nh_c_struct
+
+# nh_exti | Ngắt ngoài EXTI và SysTick | External interrupts (EXTI) and SysTick | cs_st_rm arm_m4 | b098 b099 b100 b118 b120
+. EXTI bắt sườn lên hoặc xuống của chân. Có 16 đường cho chân: đường số n dùng chung cho PAn, PBn, PCn…, `SYSCFG_EXTICR` chọn cổng nào. Vì vậy **PA0 và PB0 không thể cùng làm ngắt**. ||| EXTI catches rising or falling edges. There are 16 pin lines: line n is shared by PAn, PBn, PCn…, and `SYSCFG_EXTICR` selects the port. So **PA0 and PB0 cannot both be interrupts**.
+```c
+/* Falling edge on PC13 (the Nucleo button) */
+RCC->AHB1ENR |= RCC_AHB1ENR_GPIOCEN;
+RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;              /* forgotten most often */
+SYSCFG->EXTICR[3] = (SYSCFG->EXTICR[3] & ~(0xFu << 4)) | (2u << 4);   /* line 13 <- port C */
+EXTI->FTSR |= 1u << 13;
+EXTI->IMR  |= 1u << 13;
+NVIC_SetPriority(EXTI15_10_IRQn, 5);
+NVIC_EnableIRQ(EXTI15_10_IRQn);
+
+void EXTI15_10_IRQHandler(void) {                  /* lines 10..15 share one handler */
+    if (EXTI->PR & (1u << 13)) {
+        EXTI->PR = 1u << 13;                       /* write 1 to clear; do not use |= */
+        button_event = 1;
+    }
+}
+```
+. `PR` xoá bằng cách **ghi 1**. Viết `PR ¦= …` sẽ đọc ra mọi cờ đang chờ rồi ghi lại, xoá luôn cờ của đường khác. ||| `PR` bits are cleared by **writing 1**. `PR ¦= …` reads all pending flags and writes them back, clearing other lines too.
+## SysTick ||| SysTick
+. SysTick là bộ đếm xuống 24 bit nằm trong lõi, chip Cortex-M nào cũng giống nhau. Nạp `LOAD = số xung − 1`, mỗi lần về 0 thì ngắt. ||| SysTick is a 24-bit down-counter inside the core, the same on every Cortex-M that has it. Load `LOAD = clocks − 1`; it interrupts on reaching 0.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+static uint32_t now;                                  /* incremented by SysTick_Handler every 1 ms */
+static int elapsed(uint32_t since, uint32_t ms) { return now - since >= ms; }   /* safe across wrap-around */
+
+int main(void) {
+    const uint32_t clock = 84000000u;
+    printf("LOAD for 1 ms = %u, longest period = %u ms\n",
+           (unsigned)(clock / 1000 - 1), (unsigned)((1u << 24) / (clock / 1000)));
+    now = 0xFFFFFFF0u;                                /* 49.7 days after power-on */
+    uint32_t start = now, bad_deadline = now + 50;    /* wraps to a small number */
+    now += 10;
+    printf("subtraction: %d   deadline compare: %d\n", elapsed(start, 50), now >= bad_deadline);
+    now += 40;
+    printf("subtraction: %d\n", elapsed(start, 50));
+    return 0;
+}
+```
+```ra
+LOAD for 1 ms = 83999, longest period = 199 ms
+subtraction: 0   deadline compare: 1
+subtraction: 1
+```
+. So sánh `now >= deadline` báo hết giờ sai khi bộ đếm 32 bit quay vòng sau 49,7 ngày. Phép trừ không dấu `now - start` luôn đúng. ||| `now >= deadline` fires wrongly when the 32-bit counter wraps after 49.7 days. The unsigned subtraction `now - start` is always right.
+! Gọi `HAL_Delay()` trong ngắt có ưu tiên cao hơn hoặc bằng SysTick: bộ đếm không tăng, chờ mãi mãi. ||| Calling `HAL_Delay()` in an interrupt with priority equal to or above SysTick: the counter never advances and it waits forever.
+? Lõi chạy 16 MHz. LOAD để ngắt mỗi 1 ms? ||| The core runs at 16 MHz. LOAD for a 1 ms interrupt?
++ 15999 ||| 15999
+~ 16000 ||| 16000
+~ 1000 ||| 1000
+= Đếm từ N − 1 về 0 là N xung. ||| Counting from N − 1 to 0 takes N clocks.
+> nh_arm_ngat nh_8051_gpio
+
+# nh_stm_uart | UART trên STM32: hỏi vòng, ngắt, tốc độ baud | STM32 UART: polling, interrupts, baud rate | cs_st_rm | b089 b090 b091 b092 b191 b192
+. Khối truyền có thanh ghi dữ liệu và thanh ghi dịch. Ghi `DR` xong, phần cứng chuyển sang thanh ghi dịch rồi đẩy từng bit ra. Vì thế có hai cờ khác nhau. ||| The transmitter has a data register and a shift register. After you write `DR`, hardware moves it to the shift register and sends bits out. Hence two different flags.
+| Cờ trong SR | Nghĩa ||| Flag in SR | Meaning
+| TXE | DR trống, được ghi byte tiếp ||| TXE | DR is empty; write the next byte
+| TC | Bit cuối đã ra hết dây; chờ cờ này trước khi tắt UART hoặc đổi chiều RS-485 ||| TC | The last bit has left the wire; wait for it before disabling the UART or turning RS-485 around
+| RXNE | Có byte mới trong DR ||| RXNE | A new byte is in DR
+| ORE | Byte mới tới khi byte cũ chưa đọc: mất dữ liệu ||| ORE | A byte arrived before the last was read: data lost
+| FE, NE, PE | Sai khung (lệch baud), nhiễu, sai chẵn lẻ ||| FE, NE, PE | Framing error (baud mismatch), noise, parity
+## Tính BRR ||| Computing BRR
+. Lấy mẫu 16 lần mỗi bit: `BRR = f_PCLK / baud`, làm tròn. Bốn bit thấp là phần lẻ tính theo 1/16. ||| With 16× oversampling: `BRR = f_PCLK / baud`, rounded. The low four bits are the fraction in sixteenths.
+```py chay
+for clock, baud in ((16e6, 9600), (16e6, 115200), (42e6, 115200), (42e6, 921600)):
+    brr = round(clock / baud)
+    actual = clock / brr
+    print(f"{clock/1e6:g} MHz {baud}: BRR={brr:#06x} = {brr >> 4} + {brr & 15}/16, error {actual / baud - 1:+.2%}")
+```
+```ra
+16 MHz 9600: BRR=0x0683 = 104 + 3/16, error -0.02%
+16 MHz 115200: BRR=0x008b = 8 + 11/16, error -0.08%
+42 MHz 115200: BRR=0x016d = 22 + 13/16, error -0.11%
+42 MHz 921600: BRR=0x002e = 2 + 14/16, error -0.93%
+```
+```c
+void uart2_init(void) {                             /* PA2 = TX, PA3 = RX, 16 MHz, 115200 8N1 */
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
+    RCC->APB1ENR |= RCC_APB1ENR_USART2EN;
+    GPIOA->MODER  = (GPIOA->MODER & ~(0xFu << 4)) | (0xAu << 4);
+    GPIOA->AFR[0] = (GPIOA->AFR[0] & ~(0xFFu << 8)) | (0x77u << 8);
+    USART2->BRR = 0x8B;
+    USART2->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_RXNEIE | USART_CR1_UE;
+    NVIC_EnableIRQ(USART2_IRQn);
+}
+void uart2_send(uint8_t b) { while (!(USART2->SR & USART_SR_TXE)) {} USART2->DR = b; }
+
+void USART2_IRQHandler(void) {
+    if (USART2->SR & (USART_SR_RXNE | USART_SR_ORE)) {   /* reading SR then DR clears both */
+        ring_push(&rx, (uint8_t)USART2->DR);
+    }
+}
+```
+| Cách | Dùng khi ||| Method | Use when
+| Hỏi vòng | In log lúc khởi động, thử mạch ||| Polling | Boot messages, bring-up
+| Ngắt | Lệnh ngắn, tốc độ thường ||| Interrupt | Short commands, ordinary speeds
+| DMA và ngắt IDLE | Luồng dài, tốc độ cao, gói không biết trước độ dài ||| DMA with the IDLE interrupt | Long streams, high speed, packets of unknown length
+- CTS và RTS: bên nhận báo "đang bận, dừng lại". Dây nối chéo như TX và RX. ||| CTS and RTS: the receiver says "busy, hold on". Cross them like TX and RX.
+! Không xử lý ORE: ngắt cứ gọi lại mãi vì cờ chưa được xoá, chương trình chính đứng hình. ||| Not handling ORE: the interrupt fires forever because the flag is never cleared and the main program freezes.
+? Muốn tắt UART ngay sau khi gửi xong byte cuối, chờ cờ nào? ||| Which flag must you await before switching the UART off after the last byte?
++ TC ||| TC
+~ TXE ||| TXE
+~ RXNE ||| RXNE
+= TXE chỉ nói DR trống; byte còn nằm trong thanh ghi dịch. ||| TXE only says DR is empty; the byte may still be in the shift register.
+> nh_uart nh_ring
+
+# nh_stm_adc | ADC trên STM32 | The STM32 ADC | cs_st_rm st_adc_an | b148 b149
+. ADC kiểu **xấp xỉ dần** (SAR) đoán từng bit từ cao xuống: so điện áp vào với nửa thang, giữ hoặc bỏ bit, rồi thử bit kế. 12 bit cần 12 nhịp so sánh, cộng thời gian lấy mẫu. ||| A **successive approximation** (SAR) ADC guesses bit by bit from the top: compare the input with half scale, keep or drop the bit, try the next. 12 bits need 12 comparisons plus sampling time.
+```c chay
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+
+static uint32_t sar(double volts, double vref, int bits) {
+    uint32_t code = 0;
+    for (int b = bits - 1; b >= 0; b--) {
+        uint32_t trial = code | 1u << b;
+        double dac = vref * trial / (1u << bits);
+        int keep = volts >= dac;
+        if (keep) code = trial;
+        if (bits <= 4) printf("  try %2u: %.3f V -> %s\n", (unsigned)trial, dac, keep ? "keep" : "drop");
+    }
+    return code;
+}
+
+int main(void) {
+    printf("4-bit: %u\n", (unsigned)sar(2.0, 3.3, 4));
+    uint32_t raw = sar(2.0, 3.3, 12);
+    printf("12-bit: %u = %.4f V, one step %.2f mV\n", (unsigned)raw, raw * 3.3 / 4096, 3300.0 / 4096);
+    double adcclk = 21e6;
+    printf("3 cycles sampling: %.2f us, 480 cycles: %.2f us\n", (3 + 12) / adcclk * 1e6, (480 + 12) / adcclk * 1e6);
+    return 0;
+}
+```
+```ra
+  try  8: 1.650 V -> keep
+  try 12: 2.475 V -> drop
+  try 10: 2.062 V -> drop
+  try  9: 1.856 V -> keep
+4-bit: 9
+12-bit: 2482 = 1.9997 V, one step 0.81 mV
+3 cycles sampling: 0.71 us, 480 cycles: 23.43 us
+```
+| Chế độ | Làm gì ||| Mode | What it does
+| Đơn | Một lần rồi dừng ||| Single | One conversion, then stop
+| Liên tục | Tự lặp lại ||| Continuous | Repeats by itself
+| Quét | Đi qua danh sách kênh trong SQR; cần DMA vì chỉ có một thanh ghi kết quả ||| Scan | Walks the channel list in SQR; needs DMA since there is one result register
+| Nhóm chen | Chen ngang nhóm thường, có bốn thanh ghi kết quả riêng ||| Injected group | Interrupts the regular group and has four result registers
+| Canh ngưỡng | Ngắt khi vượt LTR hoặc HTR, không cần CPU so sánh ||| Analog watchdog | Interrupts beyond LTR or HTR with no CPU comparison
+. Thứ tự: bật xung, chân ở chế độ tương tự, chọn bộ chia xung ADC (tối đa 36 MHz), thời gian lấy mẫu, danh sách kênh, bật `ADON`, chờ ổn định vài µs, `SWSTART`, chờ `EOC`, đọc `DR`. ||| Order: clock on, pin in analog mode, ADC prescaler (36 MHz maximum), sampling time, channel list, `ADON`, wait a few µs, `SWSTART`, wait for `EOC`, read `DR`.
+! Nguồn tín hiệu trở kháng lớn (phân áp 100 kΩ) mà lấy mẫu 3 chu kỳ: tụ trong ADC chưa nạp đầy, số đo thấp và dính kênh trước. Tăng thời gian lấy mẫu hoặc thêm mạch đệm. ||| A high-impedance source (100 kΩ divider) with 3-cycle sampling: the internal capacitor does not charge fully, so the value is low and tainted by the previous channel. Sample longer or add a buffer.
+? ADC 12 bit, tham chiếu 3,3 V, đọc được 1024. Điện áp khoảng? ||| 12-bit ADC, 3.3 V reference, reading 1024. The voltage is about?
++ 0,825 V ||| 0.825 V
+~ 1,024 V ||| 1.024 V
+~ 1,65 V ||| 1.65 V
+= 1024/4096 là một phần tư của 3,3 V. ||| 1024/4096 is a quarter of 3.3 V.
+> nh_adc_cam_bien
+
+# nh_stm_dma | DMA: chép dữ liệu không cần CPU | DMA: moving data without the CPU | cs_st_rm st_dma | b182 b186 b309
+. DMA là một bộ chép độc lập trên bus. CPU chỉ nói: từ đâu, tới đâu, bao nhiêu, rồi làm việc khác; xong thì có ngắt. STM32F4 có hai bộ, mỗi bộ 8 **luồng** (stream), mỗi luồng chọn một trong 8 **kênh** yêu cầu. Chỉ DMA2 làm được bộ nhớ sang bộ nhớ. ||| DMA is an independent copier on the bus. The CPU only says from where, to where, how many, and moves on; an interrupt tells when it is done. STM32F4 has two controllers with 8 **streams** each, and each stream picks one of 8 request **channels**. Only DMA2 can do memory-to-memory.
+| Cài đặt | Ví dụ nhận UART vào bộ đệm ||| Setting | Example: UART into a buffer
+| Hướng | Ngoại vi → bộ nhớ ||| Direction | Peripheral → memory
+| PAR | `&USART2->DR`, **không** tăng địa chỉ ||| PAR | `&USART2->DR`, address **not** incremented
+| M0AR | Bộ đệm, tăng địa chỉ ||| M0AR | Buffer, address incremented
+| NDTR | Số **phần tử**, tối đa 65535 ||| NDTR | Number of **items**, at most 65535
+| Chế độ vòng | Hết bộ đệm thì quay lại đầu ||| Circular mode | Wraps to the start
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* A circular DMA stream filling a buffer while the program reads behind it */
+#define SIZE 16
+static uint8_t buffer[SIZE];
+static uint32_t ndtr = SIZE, read_at;
+
+static void dma_receives(const char *s) {
+    for (; *s; s++) { buffer[SIZE - ndtr] = (uint8_t)*s; if (--ndtr == 0) ndtr = SIZE; }
+}
+static void on_idle(void) {                         /* called from the UART IDLE interrupt */
+    uint32_t write_at = (SIZE - ndtr) % SIZE;
+    printf("packet: ");
+    while (read_at != write_at) { putchar(buffer[read_at]); read_at = (read_at + 1) % SIZE; }
+    putchar('\n');
+}
+
+int main(void) {
+    dma_receives("temp=25");  on_idle();
+    dma_receives("humid=60%"); on_idle();
+    dma_receives("ok");       on_idle();
+    return 0;
+}
+```
+```ra
+packet: temp=25
+packet: humid=60%
+packet: ok
+```
+- Ngắt nửa bộ đệm và đủ bộ đệm cho xử lý kiểu hai nửa: DMA ghi nửa này, CPU tính nửa kia. ||| Half-transfer and transfer-complete interrupts allow ping-pong processing: DMA fills one half while the CPU works on the other.
+- Cấu hình chỉ sửa được khi `EN = 0`; tắt xong phải chờ bit đó thật sự về 0, rồi xoá mọi cờ cũ. ||| Settings can change only when `EN = 0`; after disabling, wait until the bit really reads 0, then clear all old flags.
+- Bộ nhớ sang bộ nhớ bắt buộc dùng FIFO và không dùng được chế độ vòng. ||| Memory-to-memory requires the FIFO and cannot be circular.
+! Bộ đệm DMA là biến cục bộ: hàm thoát rồi mà DMA vẫn ghi vào ngăn xếp của hàm khác. ||| A DMA buffer that is a local variable: the function returns while DMA keeps writing into another function's stack.
+! Trên Cortex-M7 quên xử lý cache: CPU đọc dữ liệu cũ dù DMA đã ghi xong. ||| On a Cortex-M7, forgetting the cache: the CPU reads stale data although DMA has finished.
+? DMA nhận 100 mẫu ADC 16 bit. NDTR bằng? ||| DMA receives 100 ADC samples of 16 bits. NDTR is?
++ 100 ||| 100
+~ 200 ||| 200
+~ 1600 ||| 1600
+= NDTR đếm phần tử theo độ rộng phía ngoại vi. ||| NDTR counts items of the peripheral data width.
+> nh_ring nh_arm_mpu
+
+# nh_stm_flash | Flash trong chip và mã định danh | Internal Flash and the unique ID | cs_st_rm | b190 b110 b088
+. Flash chỉ đổi được bit từ 1 thành 0; muốn về 1 phải **xoá cả sector**. F401RE có sector 0–3 mỗi cái 16 KB, sector 4 là 64 KB, sector 5–7 mỗi cái 128 KB. Mỗi sector chịu ít nhất 10 000 lần xoá. ||| Flash bits can only go from 1 to 0; returning to 1 means **erasing the whole sector**. The F401RE has sectors 0–3 of 16 KB, sector 4 of 64 KB and 5–7 of 128 KB. Each lasts at least 10 000 erases.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Append-only log: write each new value into the next free slot, erase only when full */
+#define SLOTS 64
+static uint32_t sector[SLOTS];
+static unsigned erases;
+
+static void erase(void) { memset(sector, 0xFF, sizeof sector); erases++; }
+static void program(unsigned i, uint32_t v) { sector[i] &= v; }        /* real Flash: bits only go 1 -> 0 */
+
+static unsigned next_free(void) { unsigned i = 0; while (i < SLOTS && sector[i] != 0xFFFFFFFFu) i++; return i; }
+static void save(uint32_t v) {
+    unsigned i = next_free();
+    if (i == SLOTS) { erase(); i = 0; }
+    program(i, v);
+}
+static uint32_t load(void) { unsigned i = next_free(); return i ? sector[i - 1] : 0; }
+
+int main(void) {
+    erase();
+    for (uint32_t v = 1; v <= 1000; v++) save(v);
+    printf("last=%u after %u erases for 1000 saves\n", (unsigned)load(), erases);
+    program(0, 0x0F); program(0, 0xF0);
+    printf("writing twice without erasing gives %02X\n", (unsigned)(sector[0] & 0xFF));
+    return 0;
+}
+```
+```ra
+last=1000 after 16 erases for 1000 saves
+writing twice without erasing gives 00
+```
+. Trình tự thật: mở khoá bằng cách ghi `0x45670123` rồi `0xCDEF89AB` vào `FLASH->KEYR`; chờ `BSY` hết; đặt `SER` và số sector, `STRT` để xoá; đặt `PG` rồi ghi từng từ; khoá lại. Trong lúc xoá, CPU không đọc lệnh từ Flash được nên cả chương trình đứng, sector 128 KB mất cỡ một giây. ||| Real sequence: unlock by writing `0x45670123` then `0xCDEF89AB` to `FLASH->KEYR`; wait for `BSY`; set `SER` and the sector number, `STRT` to erase; set `PG` and write words; lock again. While erasing, the CPU cannot fetch from Flash, so the whole program stalls, about a second for a 128 KB sector.
+! Mất điện giữa lúc xoá và ghi: mất cấu hình. Dùng hai sector luân phiên và ghi kèm CRC. ||| Power lost between erase and write: the settings are gone. Alternate between two sectors and store a CRC.
+## Mã định danh 96 bit ||| The 96-bit unique ID
+. Mỗi chip có mã riêng chỉ đọc; trên F401 ở `0x1FFF7A10`, địa chỉ **khác nhau giữa các dòng** nên phải tra tài liệu. Dùng làm số sê-ri hoặc tên thiết bị. Đừng dùng làm khoá bí mật: ai gỡ lỗi được chip cũng đọc được. ||| Every chip has a read-only ID; on the F401 it is at `0x1FFF7A10`, but the address **differs between families**, so check the manual. Use it as a serial number or device name. Never as a secret key: anyone with debug access can read it.
+? Ô Flash đang chứa 0x0F, ghi thêm 0xF0 mà không xoá. Kết quả? ||| A Flash cell holds 0x0F and you write 0xF0 without erasing. Result?
++ 0x00 ||| 0x00
+~ 0xF0 ||| 0xF0
+~ 0xFF ||| 0xFF
+= Bit chỉ đi từ 1 xuống 0, nên kết quả là phép AND. Nhiều chip còn từ chối và báo lỗi. ||| Bits only fall from 1 to 0, so the result is the AND. Many chips refuse and flag an error instead.
+> nh_eeprom nh_boot_nhay

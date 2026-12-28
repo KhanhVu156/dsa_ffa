@@ -1,0 +1,439 @@
+# nh_bash_co_ban | Bash: đường dẫn, quyền và ký tự đặc biệt | Bash: paths, permissions and special characters | bash_man shellcheck | b313 b305 b300 b298
+. Bash là chương trình đọc lệnh bạn gõ rồi chạy chương trình khác. Một tệp chứa các lệnh đó gọi là **script**. Người làm nhúng dùng nó để build, nạp hàng loạt bo và đọc log. ||| Bash reads the commands you type and starts other programs. A file of such commands is a **script**. Embedded developers use it to build, flash many boards and read logs.
+## Đường dẫn và quyền ||| Paths and permissions
+| Viết | Nghĩa ||| Written | Meaning
+| `/home/lab/fw` | Đường dẫn tuyệt đối, tính từ gốc `/` ||| `/home/lab/fw` | Absolute path, from the root `/`
+| `src/main.c` | Đường dẫn tương đối, tính từ thư mục đang đứng ||| `src/main.c` | Relative path, from the current directory
+| `.` , `..` , `~` | Thư mục này, thư mục cha, thư mục nhà ||| `.` , `..` , `~` | This directory, its parent, your home
+. `ls -l` in mười ký tự đầu như `-rwxr-x---`: loại tệp (`-` tệp thường, `d` thư mục, `l` liên kết, `c` thiết bị ký tự như `/dev/ttyUSB0`, `b` thiết bị khối), rồi ba nhóm đọc-ghi-chạy cho chủ, nhóm và người khác. Mỗi nhóm là một chữ số: r = 4, w = 2, x = 1. ||| `ls -l` begins with ten characters such as `-rwxr-x---`: the kind (`-` file, `d` directory, `l` link, `c` character device such as `/dev/ttyUSB0`, `b` block device), then read-write-execute for the owner, the group and others. Each group is one digit: r = 4, w = 2, x = 1.
+```bash
+printf '#!/usr/bin/env bash\necho "hello from $0"\n' > hello.sh
+chmod 750 hello.sh
+stat -c '%A %a' hello.sh
+./hello.sh
+```
+```ra
+-rwxr-x--- 750
+hello from ./hello.sh
+```
+. Dòng đầu `#!` (**shebang**) cho hệ điều hành biết chương trình nào chạy tệp này. `/usr/bin/env bash` tìm Bash theo `PATH`; `#!/bin/bash` chỉ thẳng một chỗ. ||| The first line `#!` (**shebang**) tells the operating system which program runs the file. `/usr/bin/env bash` finds Bash through `PATH`; `#!/bin/bash` names one location.
+## Ba kiểu trích dẫn ||| Three kinds of quoting
+```bash
+port="/dev/ttyUSB0"; name="my board"
+echo "double: $port"
+echo 'single: $port'
+echo "command: $(basename "$port")"
+show() { echo "$# arguments"; }
+show $name
+show "$name"
+```
+```ra
+double: /dev/ttyUSB0
+single: $port
+command: ttyUSB0
+2 arguments
+1 arguments
+```
+! Quên ngoặc kép quanh biến. `rm $file` với `file="a b"` xoá hai tệp `a` và `b`. Hãy luôn viết `"$file"`; công cụ ShellCheck bắt được lỗi này. ||| Forgetting quotes around a variable. `rm $file` with `file="a b"` removes two files, `a` and `b`. Always write `"$file"`; ShellCheck catches this.
+## Ký tự đặc biệt ||| Special characters
+| Ký tự | Việc ||| Character | Job
+| `#` | Chú thích ||| `#` | Comment
+| `\` | Tắt nghĩa đặc biệt của ký tự kế tiếp; cuối dòng thì nối dòng ||| `\` | Removes the special meaning of the next character; at the end of a line, continues it
+| `;` `&&` `¦¦` | Lệnh sau: luôn chạy; chạy khi lệnh trước thành công; chạy khi thất bại ||| `;` `&&` `¦¦` | Next command: always; only after success; only after failure
+| `&` | Chạy nền ||| `&` | Run in the background
+| `>` `>>` `<` `2>&1` | Ghi đè, ghi nối, đọc từ tệp, gộp luồng lỗi vào luồng ra ||| `>` `>>` `<` `2>&1` | Overwrite, append, read from a file, merge errors into output
+| `¦` | Đưa kết quả lệnh trái vào lệnh phải ||| `¦` | Feed the left output into the right command
+| `*` `?` `[abc]` | Khớp tên tệp: bất kỳ chuỗi, một ký tự, một trong các ký tự ||| `*` `?` `[abc]` | Match file names: any string, one character, one of these
+| `{1..5}` | Sinh danh sách 1 2 3 4 5 ||| `{1..5}` | Generates 1 2 3 4 5
+| `$?` `$#` `$1` `"$@"` `$$` | Mã thoát, số tham số, tham số thứ nhất, mọi tham số, số tiến trình ||| `$?` `$#` `$1` `"$@"` `$$` | Exit code, argument count, first argument, all arguments, process number
+| `!!` | Chạy lại lệnh trước, chỉ ở chế độ gõ tay ||| `!!` | Repeat the last command, interactive only
+## alias và bảng hash ||| alias and the hash table
+. `alias gs='git status'` đặt tên tắt, đưa vào `~/.bashrc` để dùng lâu dài, `unalias gs` để bỏ. Script không dùng alias; trong script hãy viết hàm. **Git Bash** trên Windows là bản Bash đi kèm Git, chạy được `ls`, `grep`, `ssh` và script của bạn. ||| `alias gs='git status'` makes a shortcut; put it in `~/.bashrc` to keep it and use `unalias gs` to drop it. Scripts do not expand aliases, so write functions there. **Git Bash** on Windows ships with Git and runs `ls`, `grep`, `ssh` and your scripts.
+. Bash nhớ chỗ của lệnh đã chạy để khỏi tìm lại trong `PATH`. Bạn vừa cài bản `openocd` mới ở thư mục khác mà Bash vẫn gọi bản cũ? Gõ `hash -r` để xoá bảng, `hash -d openocd` để xoá một lệnh. ||| Bash remembers where a command was found instead of searching `PATH` again. Installed a new `openocd` elsewhere and Bash still runs the old one? `hash -r` clears the table, `hash -d openocd` one entry.
+? `chmod 640 key.txt` cho ai quyền gì? ||| What does `chmod 640 key.txt` allow?
++ Chủ đọc ghi, nhóm chỉ đọc, người khác không có quyền ||| Owner reads and writes, group reads, others nothing
+~ Mọi người đọc ghi ||| Everyone reads and writes
+~ Chủ được chạy tệp ||| The owner may execute it
+= 6 = 4 + 2 (đọc, ghi); 4 = đọc; 0 = không gì cả. ||| 6 = 4 + 2 (read, write); 4 = read; 0 = nothing.
+> nh_make nh_bash_du_lieu
+
+# nh_bash_du_lieu | Bash: biến, mảng, chuỗi và toán tử | Bash: variables, arrays, strings and operators | bash_man | b299 b304 b306
+. Biến Bash không khai kiểu: mọi thứ là chuỗi, chỉ được coi là số bên trong `(( ))`. **Không có dấu cách** quanh dấu `=`. ||| Bash variables have no declared type: everything is a string, treated as a number only inside `(( ))`. **No spaces** around `=`.
+```bash
+baud=115200
+bytes=$(( baud / 10 ))              # 10 bits per byte: start + 8 + stop
+echo "$bytes bytes/s, remainder $(( baud % 7 )), power $(( 2 ** 10 ))"
+readonly baud
+echo "from the environment: ${LOGLEVEL:-info}"
+```
+```ra
+11520 bytes/s, remainder 1, power 1024
+from the environment: info
+```
+## Mảng ||| Arrays
+```bash
+ports=(ttyUSB0 ttyUSB1)
+ports+=(ttyACM0)                    # append
+ports[1]=ttyUSB7                    # change
+echo "first ${ports[0]}, count ${#ports[@]}, all ${ports[*]}"
+unset 'ports[0]'                    # leaves a hole: indexes stay
+echo "indexes now: ${!ports[*]}"
+declare -A pin=([led]=PA5 [button]=PC13)
+for k in led button; do echo "$k -> ${pin[$k]}"; done
+sum=0; for n in 10 20 30; do (( sum += n )); done; echo "sum $sum"
+```
+```ra
+first ttyUSB0, count 3, all ttyUSB0 ttyUSB7 ttyACM0
+indexes now: 1 2
+led -> PA5
+button -> PC13
+sum 60
+```
+## Chuỗi ||| Strings
+```bash
+f="build/blink-v1.2.elf"
+echo "length ${#f}"
+echo "substring ${f:6:5}"           # offset 6, length 5
+echo "file ${f##*/}, stem ${f%.elf}, swapped ${f/.elf/.bin}"
+echo "joined ${f}.sha256"
+[[ $f == *blink* ]] && echo "contains blink"
+IFS=, read -ra field <<< "25.1,60,ok"
+echo "fields ${#field[@]}, second ${field[1]}"
+[[ "Hello" > "Embedded" ]] && echo "Hello sorts after Embedded"
+```
+```ra
+length 20
+substring blink
+file blink-v1.2.elf, stem build/blink-v1.2, swapped build/blink-v1.2.bin
+joined build/blink-v1.2.elf.sha256
+contains blink
+fields 3, second 60
+Hello sorts after Embedded
+```
+## Toán tử so sánh ||| Comparison operators
+| Loại | Viết ||| Kind | Written
+| Số trong `[[ ]]` | `-eq` `-ne` `-lt` `-le` `-gt` `-ge` ||| Numbers in `[[ ]]` | `-eq` `-ne` `-lt` `-le` `-gt` `-ge`
+| Số trong `(( ))` | `==` `!=` `<` `<=` `>` `>=`, và `a ? b : c` ||| Numbers in `(( ))` | `==` `!=` `<` `<=` `>` `>=`, and `a ? b : c`
+| Chuỗi | `==` `!=` `<` `>`; `-z` rỗng, `-n` không rỗng ||| Strings | `==` `!=` `<` `>`; `-z` empty, `-n` not empty
+| Tệp | `-e` có, `-f` tệp thường, `-d` thư mục, `-s` không rỗng, `-r` `-w` `-x` quyền ||| Files | `-e` exists, `-f` regular file, `-d` directory, `-s` not empty, `-r` `-w` `-x` permissions
+| Logic | `&&` `¦¦` `!` ||| Logic | `&&` `¦¦` `!`
+! So sánh số bằng `<` trong `[[ ]]`: nó so theo chữ, nên `[[ 10 < 9 ]]` là đúng. Dùng `(( 10 < 9 ))` hoặc `-lt`. Bash cũng không tính số lẻ; dùng `awk` hoặc `bc`. ||| Comparing numbers with `<` in `[[ ]]`: it compares text, so `[[ 10 < 9 ]]` is true. Use `(( 10 < 9 ))` or `-lt`. Bash also has no decimals; use `awk` or `bc`.
+? `x = 5` báo lỗi "command not found". Vì sao? ||| `x = 5` says "command not found". Why?
++ Có dấu cách nên Bash coi x là tên lệnh ||| Because of the spaces Bash takes x as a command
+~ Chưa khai kiểu cho x ||| x has no declared type
+~ Thiếu dấu chấm phẩy ||| A semicolon is missing
+= Phép gán phải viết liền: `x=5`. ||| An assignment is written without spaces: `x=5`.
+> nh_bash_luong
+
+# nh_bash_luong | Bash: rẽ nhánh, vòng lặp và hàm | Bash: branches, loops and functions | bash_man | b302 b303
+```bash
+check() {                           # $1 = temperature
+  local t=$1                        # local: gone after the function
+  if   (( t > 80 )); then echo "$t too hot"; return 2
+  elif (( t > 60 )); then echo "$t warm";    return 1
+  else                    echo "$t ok"
+  fi
+}
+for t in 25 70 95; do
+  check "$t" || echo "  code $?"
+done
+n=3; while (( n > 0 )); do printf '%d ' "$n"; (( n-- )); done; echo go
+until (( n == 2 )); do (( ++n )); done; echo "n=$n"
+case "blink.hex" in
+  *.elf)       echo "flash with openocd" ;;
+  *.hex|*.bin) echo "needs an address or a format flag" ;;
+  *)           echo "unknown" ;;
+esac
+```
+```ra
+25 ok
+70 warm
+  code 1
+95 too hot
+  code 2
+3 2 1 go
+n=2
+needs an address or a format flag
+```
+. `if` chạy một lệnh và nhìn **mã thoát**: 0 là thành công, khác 0 là thất bại. `[ ]`, `[[ ]]`, `(( ))`, `grep -q`, `make` đều dùng được sau `if`. `test -f x` chính là `[ -f x ]`. ||| `if` runs a command and looks at its **exit code**: 0 means success, anything else failure. `[ ]`, `[[ ]]`, `(( ))`, `grep -q` and `make` all work after `if`. `test -f x` is the same as `[ -f x ]`.
+## Hàm trả về hai thứ khác nhau ||| Functions give back two different things
+- `return n`: mã thoát 0–255, dùng cho đúng/sai. ||| `return n`: an exit code 0–255, for success or failure.
+- Dữ liệu: in ra bằng `echo` rồi bắt lại bằng `$( )`. ||| Data: print it with `echo` and capture it with `$( )`.
+```bash
+crc8() { local s=0 b; for b in "$@"; do (( s ^= b )); done; printf '0x%02X' "$s"; }
+frame="0x01 0x7F 0x10"
+echo "check byte $(crc8 $frame)"    # unquoted on purpose: split into words
+ls() { command ls -1 "$@" | wc -l; } # overriding a command; 'command' reaches the original
+touch a b c; echo "files: $(ls)"
+```
+```ra
+check byte 0x6E
+files: 3
+```
+! Đè một lệnh hệ thống bằng hàm cùng tên rồi gọi lại chính tên đó bên trong: đệ quy vô hạn. Dùng `command ls` để gọi bản gốc. ||| Overriding a system command with a function and calling the same name inside: endless recursion. `command ls` reaches the original.
+! Quên `local`: biến trong hàm mặc định là toàn cục và ghi đè biến của script. ||| Forgetting `local`: variables inside a function are global by default and overwrite the script's.
+? Muốn hàm trả về chuỗi "v1.2" cho biến, viết thế nào? ||| How does a function hand the string "v1.2" to a variable?
++ `echo v1.2` trong hàm, rồi `v=$(ham)` ||| `echo v1.2` inside, then `v=$(fn)`
+~ `return "v1.2"` ||| `return "v1.2"`
+~ `v=ham` ||| `v=fn`
+= `return` chỉ nhận số 0–255. ||| `return` only takes a number 0–255.
+> nh_bash_tep
+
+# nh_bash_tep | Bash: tệp, regex và tự động hoá | Bash: files, regular expressions and automation | bash_man shellcheck regex_posix | b301 b314 b307 b091
+```bash
+printf '%s\n' '[INFO] boot 192.168.0.1' '[ERROR] i2c timeout addr=0x68' '[INFO] temp=25.1' '[ERROR] crc' > uart.log
+while IFS= read -r line; do                  # -r keeps backslashes, IFS= keeps spaces
+  [[ $line =~ ^\[ERROR\]\ (.+)$ ]] && echo "error: ${BASH_REMATCH[1]}"
+done < uart.log
+grep -c ERROR uart.log                       # count lines
+grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' uart.log
+grep -o 'temp=[0-9.]*' uart.log | cut -d= -f2
+[[ -s uart.log ]] && cp uart.log "uart_$(date +%Y).bak" && ls | wc -l
+tail -n 1 uart.log
+```
+```ra
+error: i2c timeout addr=0x68
+error: crc
+2
+192.168.0.1
+25.1
+2
+[ERROR] crc
+```
+## Biểu thức chính quy ||| Regular expressions
+| Viết | Khớp ||| Written | Matches
+| `^` `$` | Đầu dòng, cuối dòng ||| `^` `$` | Start, end of line
+| `.` | Một ký tự bất kỳ ||| `.` | Any one character
+| `*` `+` `?` `{2,5}` | Phần đứng trước: 0 trở lên, 1 trở lên, 0 hoặc 1, từ 2 tới 5 lần ||| `*` `+` `?` `{2,5}` | The item before: 0 or more, 1 or more, 0 or 1, 2 to 5 times
+| `[A-F0-9]` `[^,]` | Một ký tự trong tập, ngoài tập ||| `[A-F0-9]` `[^,]` | One character in, not in the set
+| `(ab¦cd)` | Nhóm, hoặc ||| `(ab¦cd)` | Group, either
+. Cẩn thận: `*` trong tên tệp nghĩa là "chuỗi bất kỳ", còn trong regex nghĩa là "lặp lại thứ đứng trước". ||| Beware: `*` in file names means "any string", in a regex it means "repeat the previous item".
+## Script build có thể tin được ||| A build script you can trust
+```bash
+cat > ci.sh <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail                            # stop on error, on unset variables, on a failed pipe stage
+trap 'echo "failed at line $LINENO"' ERR
+limit=65536
+size=$(printf '   text data bss dec hex\n  61200 1200 9000 71400 116e8\n' | awk 'NR==2 {print $1 + $2}')
+echo "flash used $size of $limit"
+(( size <= limit ))
+echo "ready to flash"
+grep -q "BOOT OK" /dev/null                  # pretend: the board printed nothing
+echo "never printed"
+EOF
+bash ci.sh || echo "exit code $?"
+```
+```ra
+flash used 62400 of 65536
+ready to flash
+failed at line 9
+exit code 1
+```
+. Việc thật để tự động hoá: lấy mã mới, build, chạy bài kiểm, nạp cả dãy bo, theo dõi CPU và RAM của máy build, sao lưu có dấu thời gian, kiểm mã hoá UTF-8 trước khi commit. Lịch chạy đặt bằng `cron` hoặc systemd timer; CI chạy đúng script đó trên máy chủ. ||| Real jobs to automate: fetch, build, test, flash a row of boards, watch the build machine's CPU and RAM, take time-stamped backups, check UTF-8 before a commit. Schedule with `cron` or a systemd timer; CI runs the very same script on a server.
+. Batch là ngôn ngữ cũ của Windows, PowerShell là bản hiện nay; người viết phần mềm nhúng vẫn dùng Bash qua Git Bash hoặc WSL vì công cụ đều sinh ra trên Unix. ||| Batch is the old Windows language and PowerShell its successor; embedded developers still use Bash through Git Bash or WSL because the tools come from Unix.
+! `set -e` không dừng khi lệnh lỗi nằm trong `if`, trước `&&` hay trước dấu ống (khi thiếu `pipefail`). Nó là lưới đỡ, không thay việc tự kiểm kết quả quan trọng. ||| `set -e` does not stop for a failure inside `if`, before `&&`, or earlier in a pipe (without `pipefail`). It is a safety net, not a replacement for checking important results.
+? `make | tee log.txt` luôn báo thành công dù build lỗi. Thêm gì? ||| `make | tee log.txt` always reports success. What do you add?
++ `set -o pipefail` ||| `set -o pipefail`
+~ `set -x` ||| `set -x`
+~ `sudo` ||| `sudo`
+= Mặc định mã thoát của ống là mã của lệnh cuối, tức `tee`. ||| By default a pipe's exit code is that of its last command, here `tee`.
+> nh_debug_ky_thuat
+
+# nh_git_nhung | Git trong dự án nhúng: cất tạm, sửa lịch sử, cứu commit | Git in embedded projects: stash, history and lost commits | git_book git_doc | b136 b323 b324 b373 emb:git
+. Bốn vùng của Git, nhánh và gộp đã có bài riêng (xem cuối bài). Đây là phần người làm nhúng gặp thêm: tệp build không nên commit, thư viện của hãng, và những lần lỡ tay. ||| Git's four areas, branches and merging have their own lessons (linked below). This covers what embedded work adds: build files that must stay out, vendor libraries, and slips of the hand.
+## .gitignore ||| .gitignore
+```c
+# build products: anything that can be rebuilt
+build/
+*.o
+*.elf
+*.map
+# personal editor settings and secrets
+.vscode/
+.env
+# keep one exception
+!bootloader/release.hex
+```
+. Tệp **đã** được theo dõi thì `.gitignore` không có tác dụng; phải `git rm --cached build/a.o` trước. `.gitattributes` là chuyện khác: kết thúc dòng, tệp nhị phân, cách gộp. `.gitkeep` chỉ là quy ước đặt một tệp rỗng để Git giữ thư mục trống. ||| `.gitignore` has no effect on files **already** tracked; first `git rm --cached build/a.o`. `.gitattributes` is different: line endings, binaries, merge rules. `.gitkeep` is only a convention, an empty file that makes Git keep an empty directory.
+## Cất tạm, chép một commit, lùi lại ||| Stash, copy one commit, go back
+```bash
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@x GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@x
+git init -q -b main .; echo v1 > uart.c; git add .; git commit -qm "uart driver"
+git switch -qc feature; echo dma > dma.c; git add .; git commit -qm "dma"; echo fix >> uart.c; git commit -qam "fix baud"
+echo half-done >> dma.c; git stash -q; echo "after stash: $(git status --short | wc -l) changes"
+git switch -q main; git cherry-pick feature >/dev/null; git log --format=%s | head -2
+git switch -q feature; git stash pop -q; git status --short
+git reset -q --hard; git reset -q --soft HEAD~1; echo "soft: $(git status --short)"
+git reset -q; echo "mixed: $(git status --short)"
+```
+```ra
+after stash: 0 changes
+fix baud
+uart driver
+ M dma.c
+soft: M  uart.c
+mixed:  M uart.c
+```
+| Lệnh | Nhánh lùi | Vùng chờ | Tệp của bạn ||| Command | Branch moves | Index | Your files
+| `reset --soft X` | có | giữ | giữ ||| `reset --soft X` | yes | kept | kept
+| `reset X` (mixed) | có | bỏ | giữ ||| `reset X` (mixed) | yes | cleared | kept
+| `reset --hard X` | có | bỏ | **mất** phần chưa commit ||| `reset --hard X` | yes | cleared | uncommitted work **lost**
+| `revert X` | thêm commit đảo ngược | | dùng cho commit đã đẩy lên ||| `revert X` | adds an opposite commit | | for commits already pushed
+. `rebase` chép các commit của bạn lên đầu nhánh khác nên lịch sử thẳng; `rebase -i` để gộp (squash), sửa lời, bỏ commit. Đừng rebase commit người khác đã lấy về. ||| `rebase` replays your commits on top of another branch, giving a straight history; `rebase -i` squashes, rewords or drops commits. Do not rebase commits others have fetched.
+## Commit "mất tích" ||| The "missing" commit
+```bash
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@x GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@x
+git init -q -b main .; echo 1 > a; git add .; git commit -qm base
+git switch -q --detach; echo 2 > a; git commit -qam "work on detached HEAD"
+lost=$(git rev-parse HEAD); git switch -q main 2>/dev/null
+git log --format=%s                              # the work is not here
+git reflog --format=%gs | head -2                # but Git remembers every HEAD move
+git branch rescue "$lost"; git log -1 --format=%s rescue
+```
+```ra
+base
+checkout: moving from 2379c36ee3eb86f22365813e6936b88b450d8dd6 to main
+commit: work on detached HEAD
+work on detached HEAD
+```
+. Commit không nhánh nào trỏ tới gọi là **dangling**; Git chưa xoá nó ngay (mặc định reflog giữ mục không còn tới được 30 ngày). Tìm bằng `git reflog` hoặc `git fsck --lost-found`, rồi đặt nhánh vào. Phòng trước: tạo nhánh trước khi commit. ||| A commit no branch reaches is **dangling**; Git does not delete it at once (by default the reflog keeps unreachable entries for 30 days). Find it with `git reflog` or `git fsck --lost-found`, then put a branch on it. Prevention: create the branch before committing.
+## Hỏi nhanh khi phỏng vấn ||| Quick interview answers
+| Câu hỏi | Trả lời ||| Question | Answer
+| Hơn hệ quản lý tập trung ở đâu? | Mỗi máy có đủ lịch sử, làm việc không cần mạng, nhánh rất rẻ ||| Advantage over central systems? | Every clone has the full history, works offline, branches are cheap
+| `fetch` và `pull` | `fetch` chỉ tải về; `pull` = fetch rồi merge hoặc rebase ||| `fetch` and `pull` | `fetch` only downloads; `pull` = fetch, then merge or rebase
+| Fast-forward và `--no-ff` | Chỉ dời con trỏ; `--no-ff` buộc tạo commit gộp để thấy nhánh từng tồn tại. Kiểu gộp ba bên mặc định nay là `ort`, thay `recursive` từ bản 2.34 ||| Fast-forward and `--no-ff` | Only moves the pointer; `--no-ff` forces a merge commit so the branch stays visible. The default three-way strategy is `ort`, replacing `recursive` since 2.34
+| Đổi tên giữ lịch sử | `git mv`; Git nhận ra việc đổi tên theo nội dung, xem bằng `git log --follow` ||| Rename and keep history | `git mv`; Git detects renames by content, see `git log --follow`
+| Bỏ khỏi vùng chờ | `git restore --staged tep` ||| Unstage | `git restore --staged file`
+| Sửa lời commit cuối | `git commit --amend` (chưa đẩy lên) ||| Fix the last message | `git commit --amend` (before pushing)
+| Xem | `git diff A B`, `git show X`, `git log --oneline --graph`, `git branch -a` ||| Look | `git diff A B`, `git show X`, `git log --oneline --graph`, `git branch -a`
+| Xoá nhánh | `git branch -d ten`; trên máy chủ `git push origin --delete ten` ||| Delete a branch | `git branch -d name`; on the server `git push origin --delete name`
+| Hook | Script chạy tự động, ví dụ `pre-commit` chạy clang-format ||| Hook | A script Git runs, such as `pre-commit` with clang-format
+| Submodule | Kho con ghim đúng một commit, ví dụ FreeRTOS-Kernel hay CMSIS trong dự án của bạn; lấy bằng `git clone --recurse-submodules` ||| Submodule | A nested repository pinned to one commit, such as FreeRTOS-Kernel or CMSIS in your project; fetch with `git clone --recurse-submodules`
+| Thẻ (tag) | `git tag -a v1.2 -m "..."`: tên cố định cho bản firmware đã phát hành; in `git describe` vào firmware để biết bo đang chạy bản nào ||| Tag | `git tag -a v1.2 -m "..."`: a fixed name for a released firmware; build `git describe` into the firmware so a board can report its version
+? Commit sai đã đẩy lên `main` cho cả nhóm. Dùng lệnh nào? ||| A bad commit is already on the team's `main`. Which command?
++ `git revert` ||| `git revert`
+~ `git reset --hard` rồi đẩy đè ||| `git reset --hard` and force-push
+~ `git stash` ||| `git stash`
+= Revert thêm commit mới nên lịch sử của người khác vẫn khớp. ||| Revert adds a new commit, so everyone else's history still fits.
+> git_ba_vung git_to_tien git_rebase git_bisect git_rac git_tron
+
+# nh_python_on | Python cho người làm nhúng: ôn nhanh | Python for embedded developers: a quick review | py_doc | b084 b085 b086 b117 b177 b178 b179 b180 b356 b357 b358 b359 b360 b361 b362 b363
+. Người biết C chỉ cần nhìn chỗ khác. Mỗi mục dưới đây đều có bài đầy đủ hơn trong môn Python (xem cuối bài). ||| Someone who knows C mainly needs the differences. Each item has a fuller lesson in the Python subject (linked below).
+| Kiểu | Có thứ tự | Sửa được | Trùng lặp | Viết ||| Type | Ordered | Mutable | Duplicates | Written
+| list | có | có | có | `[1, 2]` ||| list | yes | yes | yes | `[1, 2]`
+| tuple | có | không | có | `(1, 2)` ||| tuple | yes | no | yes | `(1, 2)`
+| set | không | có | không | `{1, 2}` ||| set | no | yes | no | `{1, 2}`
+| dict | theo thứ tự thêm (từ 3.7) | có | khoá không trùng | `{"a": 1}` ||| dict | insertion order (since 3.7) | yes | unique keys | `{"a": 1}`
+```py chay
+def decode(line, *, sep=","):               # sep must be passed by name
+    """'25.1,60' -> dict; raises ValueError on a broken line"""
+    t, h = line.split(sep)
+    return {"temp": float(t), "hum": int(h)}
+
+good, bad = [], 0
+for line in ["25.1,60", "26.0,58", "garbage", "24.7,61"]:
+    try:
+        r = decode(line)
+    except ValueError as e:
+        bad += 1
+        print("skip:", e)
+    else:
+        good.append(r)
+
+print("hot:", [r["temp"] for r in good if r["temp"] > 25])
+print("wettest:", max(good, key=lambda r: r["hum"]))
+print("unique humidity:", sorted({r["hum"] for r in good}), "bad:", bad)
+```
+```ra
+skip: not enough values to unpack (expected 2, got 1)
+hot: [25.1, 26.0]
+wettest: {'temp': 24.7, 'hum': 61}
+unique humidity: [58, 60, 61] bad: 1
+```
+## Hàm là giá trị: closure và decorator ||| Functions are values: closures and decorators
+```py chay
+import functools
+
+def retry(times):                           # a decorator with a parameter
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(*args, **kwargs):
+            for n in range(1, times + 1):
+                try:
+                    return fn(*args, **kwargs)
+                except OSError as e:
+                    print(f"try {n}: {e}")
+            raise OSError(f"{fn.__name__} failed {times} times")
+        return inner
+    return wrap
+
+def counter():                              # a closure keeps n alive
+    n = 0
+    def step():
+        nonlocal n
+        n += 1
+        return n
+    return step
+
+tick = counter()
+
+@retry(3)
+def read_sensor():
+    if tick() < 3:
+        raise OSError("no answer")
+    return 25.1
+
+print(read_sensor())
+fns = [lambda x, k=k: x * k for k in (2, 3)]  # k=k freezes the value now
+print([f(10) for f in fns])
+```
+```ra
+try 1: no answer
+try 2: no answer
+25.1
+[20, 30]
+```
+## Lớp và đa hình ||| Classes and polymorphism
+```py chay
+from abc import ABC, abstractmethod
+
+class Sensor(ABC):
+    def __init__(self, name):
+        self.name = name                    # self is C's "this", written out
+    @abstractmethod
+    def read(self): ...
+    def report(self):
+        return f"{self.name}={self.read()}"
+
+class Fake(Sensor):
+    def __init__(self, name, values):
+        super().__init__(name)
+        self._values = iter(values)
+    def read(self):
+        return next(self._values)
+
+class File:                                 # no inheritance: duck typing is enough
+    def report(self):
+        return "file=ok"
+
+for s in [Fake("temp", [25, 26]), File()]:
+    print(s.report())
+try:
+    Sensor("x")
+except TypeError as e:
+    print(type(e).__name__)
+```
+```ra
+temp=25
+file=ok
+TypeError
+```
+! `def f(x, log=[])`: danh sách mặc định chỉ tạo **một lần** và dùng chung cho mọi lần gọi. Viết `log=None` rồi tạo bên trong. ||| `def f(x, log=[])`: the default list is created **once** and shared by all calls. Use `log=None` and create it inside.
+. Vẽ **lưu đồ** trước khi viết vẫn có ích khi có nhiều nhánh: hình bầu dục là bắt đầu và kết thúc, hình chữ nhật là việc làm, hình thoi là câu hỏi có hoặc không. ||| A **flowchart** still helps before writing branch-heavy code: ovals start and end, rectangles do work, diamonds ask a yes/no question.
+? Vì sao `[lambda x: x * k for k in (2, 3)]` cho hai hàm đều nhân 3? ||| Why do both functions in `[lambda x: x * k for k in (2, 3)]` multiply by 3?
++ Chúng cùng nhìn biến k, lúc gọi k đã bằng 3 ||| They look up the same k, which is 3 by the time they run
+~ Lambda chỉ giữ được một hàm ||| A lambda can hold only one function
+~ Python tính k ngược từ phải ||| Python evaluates k from the right
+= Closure giữ **biến**, không giữ giá trị; `k=k` chép giá trị tại lúc tạo. ||| A closure keeps the **variable**, not its value; `k=k` copies the value at creation.
+> py_if py_lap py_danh_sach py_tu_dien py_ham py_decorator py_ngoai_le py_lop py_ke_thua nh_python_nhung

@@ -1,0 +1,161 @@
+# nh_boot_vi_sao | Bootloader là gì và chia Flash thế nào | What a bootloader is and how to split Flash | cs_st_rm st_boot | b105 b106 b107 b124 emb:todo
+. Bootloader là chương trình nhỏ chạy **đầu tiên**. Nó trả lời một câu hỏi: chạy ứng dụng đang có, hay nhận bản mới? Nhờ nó, máy đã giao cho khách vẫn cập nhật được mà không cần mạch nạp. ||| A bootloader is a small program that runs **first**. It answers one question: start the existing application, or receive a new one? Thanks to it, devices in the field can be updated without a programmer.
+| Vùng | Địa chỉ trên F401RE | Kích thước ||| Region | Address on the F401RE | Size
+| Bootloader | `0x08000000` | 32 KB (sector 0–1) ||| Bootloader | `0x08000000` | 32 KB (sectors 0–1)
+| Thông tin: phiên bản, CRC, cờ | `0x08008000` | 16 KB (sector 2) ||| Metadata: version, CRC, flags | `0x08008000` | 16 KB (sector 2)
+| Ứng dụng A | `0x08020000` | 128 KB (sector 5) ||| Application A | `0x08020000` | 128 KB (sector 5)
+| Ứng dụng B | `0x08040000` | 128 KB (sector 6) ||| Application B | `0x08040000` | 128 KB (sector 6)
+. Chia theo biên **sector**, vì xoá là xoá cả sector. Phải nạp được bootloader từ lúc sản xuất, và không bao giờ tự xoá chính nó. ||| Split on **sector** borders, because erasing works on whole sectors. The bootloader is programmed at the factory and must never erase itself.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct { uint32_t version; int crc_ok; int confirmed; int tries; } Slot;
+
+/* A/B update: never lose the last version known to work */
+static int choose(Slot *s) {
+    int newest = s[1].version > s[0].version;
+    for (int k = 0; k < 2; k++) {
+        Slot *c = &s[k ? !newest : newest];
+        if (!c->crc_ok) continue;
+        if (c->confirmed) return (int)(c - s);
+        if (c->tries > 0) { c->tries--; return (int)(c - s); }
+    }
+    return -1;                                       /* nothing valid: stay and wait for an update */
+}
+
+int main(void) {
+    Slot s[2] = {{10, 1, 1, 0}, {11, 1, 0, 3}};      /* 11 is new, unconfirmed, may be tried 3 times */
+    for (int boot = 1; boot <= 5; boot++) {
+        int c = choose(s);
+        printf("boot %d: slot %c version %u\n", boot, 'A' + c, (unsigned)s[c].version);
+    }
+    s[0].crc_ok = 0;
+    printf("both bad: %d\n", choose(s));
+    return 0;
+}
+```
+```ra
+boot 1: slot B version 11
+boot 2: slot B version 11
+boot 3: slot B version 11
+boot 4: slot A version 10
+boot 5: slot A version 10
+both bad: -1
+```
+. Bản mới phải tự báo "tôi chạy ổn" (nối mạng được, cảm biến đọc được). Không báo thì sau vài lần khởi động bootloader quay về bản cũ. ||| The new version must confirm "I work" (network up, sensors readable). If it does not, after a few boots the bootloader returns to the old one.
+## Cập nhật qua mạng (FOTA) ||| Over-the-air update (FOTA)
+- Tải bản mới vào vùng rảnh theo từng khối qua UART, Bluetooth, Wi-Fi hoặc 4G; ứng dụng cũ vẫn chạy. ||| Download the new image block by block into the free slot over UART, Bluetooth, Wi-Fi or cellular while the old application runs.
+- Kiểm **chữ ký số** rồi mới đánh dấu dùng được. CRC chỉ bắt lỗi đường truyền, không chặn được bản giả. ||| Verify the **digital signature** before marking it usable. A CRC catches transmission errors but not forged images.
+- Chặn quay về bản cũ có lỗ hổng bằng số phiên bản chỉ tăng. ||| Prevent rollback to a vulnerable version with a counter that only increases.
+- Đừng tự viết từ đầu cho sản phẩm thật: MCUboot và OTA của ESP-IDF làm sẵn các việc trên. ||| Do not write it from scratch for a real product: MCUboot and ESP-IDF OTA already do all this.
+! Chỉ có một vùng ứng dụng và mất điện giữa lúc ghi: máy không còn gì để chạy ngoài bootloader. ||| With a single application slot, power loss mid-write leaves nothing to run but the bootloader.
+? Vì sao kiểm chữ ký thay vì chỉ kiểm CRC? ||| Why verify a signature rather than only a CRC?
++ Kẻ tấn công tính lại CRC được, nhưng không ký được ||| An attacker can recompute a CRC but cannot sign
+~ CRC chậm hơn ||| A CRC is slower
+~ Chữ ký ngắn hơn ||| A signature is shorter
+= Khoá ký nằm ngoài thiết bị; thiết bị chỉ giữ khoá công khai. ||| The signing key stays off the device, which holds only the public key.
+> nh_stm_flash
+
+# nh_boot_nhay | Nhảy từ bootloader sang ứng dụng | Jumping from the bootloader to the application | arm_m4 cs_st_rm | b111 b107
+```c
+typedef void (*Entry)(void);
+
+void jump_to(uint32_t base) {                       /* e.g. 0x08020000 */
+    uint32_t stack = *(volatile uint32_t *)base;
+    uint32_t reset = *(volatile uint32_t *)(base + 4);
+    if (stack < 0x20000000u || stack > 0x20018000u) return;       /* erased Flash reads FFFFFFFF */
+
+    __disable_irq();
+    HAL_RCC_DeInit();                               /* clocks back to reset state */
+    SysTick->CTRL = 0; SysTick->LOAD = 0; SysTick->VAL = 0;
+    for (int i = 0; i < 8; i++) { NVIC->ICER[i] = 0xFFFFFFFFu; NVIC->ICPR[i] = 0xFFFFFFFFu; }
+    SCB->VTOR = base;                               /* the application's vector table */
+    __DSB(); __ISB();
+    __set_MSP(stack);
+    __enable_irq();
+    ((Entry)reset)();
+}
+```
+- Ứng dụng phải được **liên kết ở địa chỉ của nó**: sửa `ORIGIN` của FLASH trong `.ld` thành `0x08020000`. ||| The application must be **linked at its own address**: change the FLASH `ORIGIN` in its `.ld` to `0x08020000`.
+- `VTOR` chỉ sang bảng vector của ứng dụng; một số `SystemInit` đặt lại VTOR về `0x08000000`, phải sửa cả ở đó. ||| `VTOR` points to the application's vector table; some `SystemInit` versions reset it to `0x08000000`, so fix it there too.
+- Ngoại vi phải trở về trạng thái như vừa reset. Cách sạch nhất: ghi cờ vào RAM được giữ hoặc thanh ghi backup, reset chip, rồi nhảy ngay đầu `main` khi chưa bật gì. ||| Peripherals must be as after reset. The cleanest way: leave a flag in retained RAM or a backup register, reset the chip and jump at the very start of `main` before anything is enabled.
+! Ứng dụng chạy nhưng chết ở ngắt đầu tiên: VTOR vẫn trỏ bảng của bootloader. ||| The application runs but dies on the first interrupt: VTOR still points at the bootloader's table.
+! Còn ngắt đang chờ từ ngoại vi của bootloader khi nhảy: ứng dụng nhận một ngắt nó chưa sẵn sàng. ||| A pending interrupt from a bootloader peripheral hits the application before it is ready.
+? Vì sao phải kiểm tra giá trị ngăn xếp trước khi nhảy? ||| Why check the stack value before jumping?
++ Flash trống đọc ra 0xFFFFFFFF, nhảy vào đó là lỗi ngay ||| Empty Flash reads 0xFFFFFFFF, and jumping there faults at once
+~ Để biết ứng dụng lớn bao nhiêu ||| To know the application size
+~ Vì ngăn xếp phải bằng 0 ||| Because the stack must be 0
+= Đây là phép thử rẻ; phép thử thật là CRC hoặc chữ ký. ||| It is a cheap sanity check; the real check is a CRC or signature.
+> nh_arm_bo_nho nh_khoi_dong
+
+# nh_hex | Tệp HEX, SREC và thứ tự byte | HEX files, SREC and byte order | intel_hex srec | b108 b109 b308 b315 b377
+. Tệp `.bin` chỉ có dữ liệu, không biết nạp vào đâu. **Intel HEX** và **Motorola S-record** là văn bản có địa chỉ và mã kiểm mỗi dòng, nên gửi qua UART được và phát hiện sai được. ||| A `.bin` has only data and no address. **Intel HEX** and **Motorola S-record** are text with an address and checksum on every line, so they can go over UART and errors are caught.
+. Mỗi dòng Intel HEX gồm: dấu `:`, số byte, địa chỉ 4 chữ số, loại, dữ liệu, mã kiểm. ||| Each Intel HEX line holds: a `:`, the byte count, a 4-digit address, the type, the data and the checksum.
+| Loại HEX | Nghĩa ||| HEX type | Meaning
+| 00, 01 | Dữ liệu; hết tệp ||| 00, 01 | Data; end of file
+| 04 | 16 bit cao của địa chỉ ||| 04 | Upper 16 address bits
+| 02, 03, 05 | Địa chỉ đoạn (×16); điểm bắt đầu ||| 02, 03, 05 | Segment address (×16); start address
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Fed one character at a time, straight from the UART interrupt queue */
+typedef struct { int count; int nibble; uint8_t byte, record[256 + 5]; uint32_t upper; int done; } Hex;
+
+static int digit(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+
+static const char *feed(Hex *h, char c) {
+    if (c == ':') { h->count = 0; h->nibble = 0; return NULL; }
+    if (c == '\r') return NULL;
+    if (c != '\n') {
+        int d = digit(c);
+        if (d < 0 || h->count >= (int)sizeof h->record) return "bad character";
+        h->byte = (uint8_t)(h->byte << 4 | d);
+        if (h->nibble ^= 1) return NULL;
+        h->record[h->count++] = h->byte;
+        return NULL;
+    }
+    uint8_t sum = 0, *r = h->record;
+    if (h->count < 5 || h->count != r[0] + 5) return "bad length";
+    for (int i = 0; i < h->count; i++) sum = (uint8_t)(sum + r[i]);
+    if (sum) return "bad checksum";                                /* all bytes including it add up to 0 */
+    uint32_t address = h->upper | (uint32_t)r[1] << 8 | r[2];
+    if (r[3] == 4) h->upper = (uint32_t)r[4] << 24 | (uint32_t)r[5] << 16;
+    else if (r[3] == 1) h->done = 1;
+    else if (r[3] == 0) printf("write %2d bytes at %08X, first word %08X\n", r[0], (unsigned)address,
+                               (unsigned)(r[4] | r[5] << 8 | r[6] << 16 | (uint32_t)r[7] << 24));
+    return NULL;
+}
+
+int main(void) {
+    const char *file = ":020000040800F2\r\n"
+                       ":08000000008001200901000845\r\n"
+                       ":08000000008001200901000846\r\n"
+                       ":00000001FF\r\n";
+    Hex h = {0};
+    for (const char *p = file; *p; p++) { const char *e = feed(&h, *p); if (e) puts(e); }
+    printf("done=%d\n", h.done);
+    return 0;
+}
+```
+```ra
+write  8 bytes at 08000000, first word 20018000
+bad checksum
+done=1
+```
+| Intel HEX | S-record
+| Mã kiểm = bù 2 của tổng | Mã kiểm = bù 1 của tổng ||| Checksum = two's complement of the sum | Checksum = ones' complement of the sum
+| Số byte chỉ tính dữ liệu | Số byte tính cả địa chỉ và mã kiểm ||| Count covers data only | Count covers address and checksum too
+| Loại 04 cho địa chỉ 32 bit | S1, S2, S3: địa chỉ 16, 24, 32 bit; S0 tiêu đề, S5 số bản ghi; S9, S8, S7 kết thúc ||| Type 04 for 32-bit addresses | S1, S2, S3: 16, 24, 32-bit address; S0 header, S5 record count; S9, S8, S7 end
+## Thứ tự byte ||| Byte order
+. Số `0x20018000` trong tệp là `00 80 01 20`: **byte thấp trước** (little endian), giống ARM, x86, RISC-V. **Big endian** đặt byte cao trước: giao thức mạng TCP/IP, nhiều khung CAN, nhiều cảm biến I2C. Chỉ thứ tự byte đổi, thứ tự bit trong byte thì không. ||| The number `0x20018000` appears as `00 80 01 20`: **low byte first** (little endian), as on ARM, x86 and RISC-V. **Big endian** puts the high byte first: TCP/IP headers, many CAN frames, many I2C sensors. Only byte order changes, not bit order within a byte.
+. Nhận tệp qua UART: hỏi vòng thì mất byte lúc đang ghi Flash; ngắt kèm hàng đợi vòng là đủ; tốc độ cao thì DMA. Trong lúc xoá Flash, CPU đứng nên phải để bên gửi chờ một phản hồi "xong" sau mỗi dòng. ||| Receiving over UART: polling loses bytes while Flash is being written; interrupts plus a ring buffer suffice; use DMA at high speed. The CPU stalls during an erase, so make the sender wait for an "ok" after every line.
+! Tính mã kiểm trên ký tự ASCII thay vì trên byte sau khi giải mã. ||| Computing the checksum over ASCII characters instead of the decoded bytes.
+? Dòng HEX có tổng các byte trước mã kiểm là 0x59. Mã kiểm là? ||| The bytes of a HEX line before the checksum sum to 0x59. The checksum is?
++ 0xA7 ||| 0xA7
+~ 0xA6 ||| 0xA6
+~ 0x59 ||| 0x59
+= 0x100 − 0x59. Còn S-record sẽ là 0xFF − 0x59 = 0xA6. ||| 0x100 − 0x59. An S-record would use 0xFF − 0x59 = 0xA6.
+> hk_bam nh_ring kt_bu_hai

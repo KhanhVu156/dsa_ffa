@@ -1,0 +1,881 @@
+# pv_big_o | Big-O: đọc mã rồi nói ra độ phức tạp | Big-O: read code, state its complexity | ciu algs4 mit6006 py_complex | ciu:big_o ciu:master ciu:amortized
+. Big-O trả lời một câu: khi dữ liệu lớn gấp đôi thì công việc tăng bao nhiêu? Nó bỏ qua hằng số và phần tăng chậm, nên `3n² + 50n + 7` là O(n²). ||| Big-O answers one question: when the data doubles, how much more work is there? It ignores constants and slower-growing parts, so `3n² + 50n + 7` is O(n²).
+## Đọc từ mã ra Big-O ||| From code to Big-O
+- Các bước nối tiếp thì **cộng**, rồi giữ phần lớn nhất: O(n) + O(n²) = O(n²). ||| Consecutive steps **add**, then keep the largest: O(n) + O(n²) = O(n²).
+- Vòng lặp lồng nhau thì **nhân**, nếu số lần của vòng trong không phụ thuộc điều gì đặc biệt. ||| Nested loops **multiply**, unless the inner count depends on something special.
+- Mỗi bước giảm còn một nửa thì O(log n). ||| Halving at every step gives O(log n).
+- Hai đầu vào khác nhau thì dùng hai chữ: ghép hai danh sách là O(a + b), không phải O(n). ||| Two different inputs need two letters: merging two lists is O(a + b), not O(n).
+- Gọi thư viện cũng tốn: `x in list` là O(n), `x in set` trung bình O(1), `sorted` là O(n log n), cắt lát `a[1:]` là O(n). ||| Library calls cost too: `x in list` is O(n), `x in set` is O(1) on average, `sorted` is O(n log n), a slice `a[1:]` is O(n).
+```py chay
+def pairs(n):
+    steps = 0
+    for i in range(n):
+        for j in range(i + 1, n): steps += 1
+    return steps
+def halving(n):
+    steps = 0
+    while n > 1: n //= 2; steps += 1
+    return steps
+def harmonic(n):                       # inner loop jumps by i: n/1 + n/2 + ... + n/n
+    steps = 0
+    for i in range(1, n + 1):
+        for j in range(0, n, i): steps += 1
+    return steps
+print(f"{'n':>6}{'halving':>10}{'harmonic':>10}{'pairs':>10}")
+for n in (250, 500, 1000, 2000):
+    print(f"{n:6}{halving(n):10}{harmonic(n):10}{pairs(n):10}")
+```
+```ra
+     n   halving  harmonic     pairs
+   250         7      1663     31125
+   500         8      3678    124750
+  1000         9      8053    499500
+  2000        10     17498   1999000
+```
+. Khi n gấp đôi: cột đầu chỉ thêm 1 (log n), cột giữa hơn gấp đôi một chút (n log n), cột cuối gấp bốn (n²). Hai vòng lồng nhau ở `harmonic` không cho n². ||| When n doubles: the first column only gains 1 (log n), the middle one slightly more than doubles (n log n), the last one quadruples (n²). The two nested loops in `harmonic` do not give n².
+## Đệ quy: định lý thợ ||| Recursion: the master theorem
+. Với T(n) = a·T(n/b) + O(n^{d}), so sánh d với log_{b} a. ||| For T(n) = a·T(n/b) + O(n^{d}), compare d with log_{b} a.
+| Điều kiện | Kết quả | Ví dụ ||| Condition | Result | Example
+| d > log_{b} a | O(n^{d}) | T(n) = T(n/2) + O(n) → O(n)
+| d = log_{b} a | O(n^{d} log n) | merge sort: 2T(n/2) + O(n)
+| d < log_{b} a | O(n^{log a / log b}) | Karatsuba: 3T(n/2) + O(n) → O(n^{1.585})
+. Đệ quy trừ dần thì vẽ cây lời gọi: `f(n-1) + f(n-2)` không nhớ kết quả có số lời gọi tăng theo hàm mũ. ||| For recursion that subtracts, draw the call tree: `f(n-1) + f(n-2)` without remembering results makes exponentially many calls.
+## Chi phí phân bổ ||| Amortized cost
+. Một thao tác thỉnh thoảng rất đắt vẫn có thể rẻ khi chia đều. Mảng động nhân đôi khi đầy: n lần thêm chỉ chép dưới 2n phần tử, nên mỗi lần thêm là O(1) phân bổ. ||| An operation that is occasionally expensive can still be cheap when spread out. A dynamic array that doubles when full copies fewer than 2n elements over n appends, so each append is amortized O(1).
+```py chay
+def copies(n, grow):
+    capacity = size = 0; moved = 0
+    for _ in range(n):
+        if size == capacity: moved += size; capacity = grow(capacity)
+        size += 1
+    return moved
+n = 100_000
+print("double  :", copies(n, lambda c: max(1, 2 * c)) / n, "copies per append")
+print("plus 100:", copies(n, lambda c: c + 100) / n, "copies per append")
+```
+```ra
+double  : 1.31071 copies per append
+plus 100: 499.5 copies per append
+```
+! Phân bổ không phải là trung bình theo xác suất. Nó là cam kết cho cả dãy thao tác trong trường hợp xấu nhất. ||| Amortized is not a probabilistic average. It is a worst-case guarantee for the whole sequence of operations.
+! O là chặn trên. Nói "thuật toán này O(n²)" chưa có nghĩa là nó thật sự chậm như n²; muốn nói vừa khít thì dùng Θ. ||| O is an upper bound. "This algorithm is O(n²)" does not mean it really is as slow as n²; use Θ for a tight statement.
+> nhi_phan sap_xep_tron min_max
+? Vòng ngoài chạy n lần, vòng trong bắt đầu từ n và chia đôi tới khi còn 1. Độ phức tạp? ||| The outer loop runs n times; the inner one starts at n and halves until 1. Complexity?
++ O(n log n)
+~ O(n²)
+~ O(log n)
+= Vòng trong tốn log n bước và lặp lại n lần. ||| The inner loop takes log n steps and repeats n times.
+? Vì sao mảng động phải nhân dung lượng thay vì cộng thêm một số cố định? ||| Why must a dynamic array multiply its capacity rather than add a fixed amount?
++ Cộng cố định làm tổng số lần chép thành O(n²) ||| Adding a constant makes the total copying O(n²)
+~ Nhân đôi tốn ít bộ nhớ hơn ||| Doubling uses less memory
+~ Máy tính chỉ cấp phát được luỹ thừa của 2 ||| Computers can only allocate powers of 2
+= Số lần phải mở rộng là n/k, mỗi lần chép tới n phần tử. ||| It must grow n/k times, copying up to n elements each time.
+
+# pv_mang | Tự viết mảng động | Write your own dynamic array | ciu algs4 cpp_ref | ciu:array ciu:jagged
+. Mảng là một dải ô nhớ liền nhau. Phần tử thứ i nằm ở địa chỉ gốc + i × kích thước, nên đọc ô bất kỳ là O(1). Mảng động (`vector`, `list` của Python) thêm một việc: hết chỗ thì xin dải lớn hơn rồi chép sang. ||| An array is one contiguous stretch of memory. Element i lives at base + i × size, so reading any cell is O(1). A dynamic array (`vector`, Python's `list`) adds one thing: when it runs out of room, it gets a bigger stretch and copies over.
+| Thao tác | Chi phí | Vì sao ||| Operation | Cost | Why
+| đọc, ghi theo chỉ số | O(1) | tính thẳng ra địa chỉ ||| read, write by index | O(1) | the address is computed directly
+| thêm, bớt ở cuối | O(1) phân bổ | thỉnh thoảng phải chép cả mảng ||| add, remove at the end | amortized O(1) | sometimes the whole array is copied
+| chèn, xoá ở giữa | O(n) | phải dời phần đuôi ||| insert, delete in the middle | O(n) | the tail has to shift
+| tìm theo giá trị | O(n) | xem từng ô; đã sắp xếp thì O(log n) ||| search by value | O(n) | check each cell; O(log n) if sorted
+. Bản dưới dùng con trỏ và phép cộng con trỏ, tăng gấp đôi khi đầy và giảm một nửa khi chỉ còn dùng 1/4. ||| The version below uses pointers and pointer arithmetic, doubles when full and halves when only 1/4 is used.
+```c chay
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { int *data; size_t size, capacity; } Vec;
+
+static void resize(Vec *v, size_t capacity) {
+    int *p = realloc(v->data, capacity * sizeof *p);
+    if (!p) { perror("realloc"); exit(1); }
+    v->data = p; v->capacity = capacity;
+}
+static Vec vec_new(void) { Vec v = {0}; resize(&v, 16); return v; }
+static int at(const Vec *v, size_t i) {
+    if (i >= v->size) { fprintf(stderr, "index %zu out of range\n", i); exit(1); }
+    return *(v->data + i);
+}
+static void insert(Vec *v, size_t i, int item) {
+    if (i > v->size) exit(1);
+    if (v->size == v->capacity) resize(v, v->capacity * 2);
+    memmove(v->data + i + 1, v->data + i, (v->size - i) * sizeof(int));
+    *(v->data + i) = item;
+    v->size++;
+}
+static void push(Vec *v, int item) { insert(v, v->size, item); }
+static void prepend(Vec *v, int item) { insert(v, 0, item); }
+static void delete_at(Vec *v, size_t i) {
+    if (i >= v->size) exit(1);
+    memmove(v->data + i, v->data + i + 1, (v->size - i - 1) * sizeof(int));
+    v->size--;
+    if (v->capacity > 16 && v->size <= v->capacity / 4) resize(v, v->capacity / 2);
+}
+static int pop(Vec *v) { int x = at(v, v->size - 1); delete_at(v, v->size - 1); return x; }
+static long find(const Vec *v, int item) {
+    for (size_t i = 0; i < v->size; i++) if (v->data[i] == item) return (long)i;
+    return -1;
+}
+static void remove_all(Vec *v, int item) {               /* one pass, not repeated delete_at */
+    size_t w = 0;
+    for (size_t r = 0; r < v->size; r++) if (v->data[r] != item) v->data[w++] = v->data[r];
+    v->size = w;
+}
+static void show(const char *what, const Vec *v) {
+    printf("%-12s size %2zu cap %2zu:", what, v->size, v->capacity);
+    for (size_t i = 0; i < v->size && i < 8; i++) printf(" %d", at(v, i));
+    puts(v->size > 8 ? " ..." : "");
+}
+
+int main(void) {
+    Vec v = vec_new();
+    for (int i = 0; i < 17; i++) push(&v, i % 5);
+    show("17 pushes", &v);
+    prepend(&v, 99); insert(&v, 2, 77); show("prepend, ins", &v);
+    remove_all(&v, 0); show("remove 0s", &v);
+    printf("find 77 -> %ld, find 1000 -> %ld, pop -> %d\n", find(&v, 77), find(&v, 1000), pop(&v));
+    while (v.size > 3) pop(&v);
+    show("popped", &v);
+    free(v.data);
+}
+```
+```ra
+17 pushes    size 17 cap 32: 0 1 2 3 4 0 1 2 ...
+prepend, ins size 19 cap 32: 99 0 77 1 2 3 4 0 ...
+remove 0s    size 15 cap 32: 99 77 1 2 3 4 1 2 ...
+find 77 -> 1, find 1000 -> -1, pop -> 1
+popped       size  3 cap 16: 99 77 1
+```
+! Giảm một nửa ngay khi còn dùng 1/2 là bẫy: thêm rồi bớt liên tục ở đúng ranh giới sẽ chép cả mảng mỗi lần. Đợi tới 1/4 thì tránh được. ||| Halving as soon as usage drops to 1/2 is a trap: alternating push and pop right at the boundary copies the whole array every time. Waiting until 1/4 avoids it.
+## Mảng nhiều chiều và mảng răng cưa ||| Multi-dimensional and jagged arrays
+. `int a[3][4]` trong C là 12 ô liền nhau, xếp hết hàng này tới hàng kia. Mảng răng cưa là mảng các con trỏ tới từng hàng, nên mỗi hàng dài khác nhau được, đổi lại phải đi qua một con trỏ nữa và các hàng nằm rải rác. ||| `int a[3][4]` in C is 12 contiguous cells, row after row. A jagged array is an array of pointers to rows, so rows may differ in length, at the cost of one more pointer to follow and rows scattered in memory.
+```py chay
+grid = [[0] * 3] * 2          # both rows are the SAME list
+grid[0][0] = 1
+print(grid)
+grid = [[0] * 3 for _ in range(2)]
+grid[0][0] = 1
+print(grid)
+triangle = [[1] * (i + 1) for i in range(4)]   # jagged
+print([len(row) for row in triangle])
+```
+```ra
+[[1, 0, 0], [1, 0, 0]]
+[[1, 0, 0], [0, 0, 0]]
+[1, 2, 3, 4]
+```
+> mang_co_ban c_mang_dong pv_big_o
+? Vì sao `remove_all` đi một lượt với hai chỉ số thay vì gọi `delete_at` nhiều lần? ||| Why does `remove_all` make one pass with two indices instead of calling `delete_at` repeatedly?
++ Gọi nhiều lần thì mỗi lần dời cả đuôi, tổng O(n²) ||| Each call shifts the tail, O(n²) in total
+~ `delete_at` không xoá được phần tử cuối ||| `delete_at` cannot delete the last element
+~ Để giữ dung lượng là luỹ thừa của 2 ||| To keep the capacity a power of 2
+= Một lượt đọc và ghi đè chỉ tốn O(n). ||| One read-and-overwrite pass costs only O(n).
+? Đọc `a[1000000]` có chậm hơn đọc `a[0]` không? ||| Is reading `a[1000000]` slower than reading `a[0]`?
++ Cùng số phép tính; chỉ khác nhau nếu ô đó chưa có trong cache ||| The same number of operations; only different if the cell is not in the cache
+~ Có, phải đi qua một triệu ô ||| Yes, it walks past a million cells
+~ Có, chậm hơn log n lần ||| Yes, slower by a factor log n
+= Địa chỉ được tính bằng một phép nhân và một phép cộng. ||| The address takes one multiplication and one addition.
+
+# pv_dslk | Danh sách liên kết: đủ mọi thao tác | Linked lists: every operation | ciu algs4 nist_dads | ciu:linked_list ciu:ptr_ptr
+. Mỗi nút giữ một giá trị và địa chỉ nút kế. Thêm hay bỏ ở đầu chỉ sửa một con trỏ, nhưng muốn tới phần tử thứ i thì phải đi từng bước. ||| Each node holds a value and the address of the next node. Adding or removing at the front changes one pointer, but reaching element i means walking step by step.
+| | Mảng động | Danh sách liên kết ||| | Dynamic array | Linked list
+| lấy phần tử thứ i | O(1) | O(i) ||| get element i | O(1) | O(i)
+| thêm ở đầu | O(n) | O(1) ||| add at the front | O(n) | O(1)
+| chèn sau một nút đang cầm | O(n) | O(1) ||| insert after a node you hold | O(n) | O(1)
+| bộ nhớ thêm mỗi phần tử | ít | một hoặc hai con trỏ và phần phụ của bộ cấp phát ||| extra memory per element | little | one or two pointers plus allocator overhead
+| đi hết một lượt | nhanh, liền nhau trong cache | chậm hơn vì nút nằm rải rác ||| full traversal | fast, contiguous in the cache | slower, nodes are scattered
+## Con trỏ tới con trỏ ||| Pointer to pointer
+. Hàm muốn đổi chính biến `head` của nơi gọi thì phải nhận địa chỉ của nó, tức `Node **`. Nhờ vậy xoá nút đầu và xoá nút giữa dùng chung một đoạn mã. ||| A function that must change the caller's `head` variable needs its address, a `Node **`. This also lets one piece of code delete both the first node and a middle node.
+```c chay
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Node { int value; struct Node *next; } Node;
+
+static void push_front(Node **head, int value) {
+    Node *n = malloc(sizeof *n);
+    if (!n) exit(1);
+    *n = (Node){ value, *head };
+    *head = n;
+}
+static Node **link_at(Node **p, int index) {            /* the pointer that leads to node #index */
+    while (index-- > 0) { if (!*p) exit(1); p = &(*p)->next; }
+    return p;
+}
+static void insert(Node **head, int index, int value) { push_front(link_at(head, index), value); }
+static void push_back(Node **head, int value) { while (*head) head = &(*head)->next; push_front(head, value); }
+static int erase(Node **p) {                            /* works for the first, middle and last node */
+    Node *dead = *p;
+    if (!dead) exit(1);
+    int v = dead->value; *p = dead->next; free(dead);
+    return v;
+}
+static void remove_value(Node **p, int value) {
+    while (*p && (*p)->value != value) p = &(*p)->next;
+    if (*p) erase(p);
+}
+static int nth_from_end(Node *head, int n) {            /* two pointers, n apart */
+    Node *lead = head;
+    while (n-- > 0) { if (!lead) exit(1); lead = lead->next; }
+    while (lead) { lead = lead->next; head = head->next; }
+    return head->value;
+}
+static void reverse(Node **head) {
+    Node *done = NULL, *cur = *head;
+    while (cur) { Node *next = cur->next; cur->next = done; done = cur; cur = next; }
+    *head = done;
+}
+static Node *merge(Node *a, Node *b) {
+    Node *head = NULL, **tail = &head;
+    while (a && b) { Node **min = b->value < a->value ? &b : &a; *tail = *min; tail = &(*tail)->next; *min = (*min)->next; }
+    *tail = a ? a : b;
+    return head;
+}
+static Node *sort(Node *head) {                         /* merge sort: O(n log n), no index needed */
+    if (!head || !head->next) return head;
+    Node *slow = head, *fast = head->next;
+    while (fast && fast->next) { slow = slow->next; fast = fast->next->next; }
+    Node *right = slow->next; slow->next = NULL;
+    return merge(sort(head), sort(right));
+}
+static void show(const char *what, const Node *n) {
+    printf("%-18s", what);
+    for (; n; n = n->next) printf("%d%s", n->value, n->next ? " -> " : "");
+    puts("");
+}
+
+int main(void) {
+    Node *list = NULL;
+    push_front(&list, 5); push_front(&list, 9); push_back(&list, 2); insert(&list, 1, 7); insert(&list, 4, 7);
+    show("built", list);
+    printf("2nd from end      %d\n", nth_from_end(list, 2));
+    remove_value(&list, 9);  show("remove 9 (first)", list);
+    reverse(&list);          show("reversed", list);
+    list = sort(list);       show("merge sorted", list);
+    while (list) erase(&list);
+}
+```
+```ra
+built             9 -> 7 -> 5 -> 2 -> 7
+2nd from end      2
+remove 9 (first)  7 -> 5 -> 2 -> 7
+reversed          7 -> 2 -> 5 -> 7
+merge sorted      2 -> 5 -> 7 -> 7
+```
+. Mẹo **hai con trỏ** giải được cả lớp câu hỏi: nút thứ n từ cuối, nút giữa, và phát hiện vòng (một con đi 1 bước, một con đi 2 bước; có vòng thì chúng gặp nhau). ||| The **two pointer** trick solves a whole class of questions: the n-th node from the end, the middle node, and cycle detection (one moves 1 step, the other 2; with a cycle they meet).
+```py chay
+def find_cycle(nxt, start):
+    slow = fast = start
+    while fast is not None and nxt[fast] is not None:
+        slow, fast = nxt[slow], nxt[nxt[fast]]
+        if slow == fast:                      # they met inside the cycle
+            slow = start
+            while slow != fast: slow, fast = nxt[slow], nxt[fast]
+            return slow
+print(find_cycle({"a": "b", "b": "c", "c": "d", "d": "e", "e": "c"}, "a"))
+print(find_cycle({"a": "b", "b": "c", "c": None}, "a"))
+```
+```ra
+c
+None
+```
+. Danh sách **liên kết đôi** thêm con trỏ `prev`: xoá một nút đang cầm là O(1), đi ngược được. LRU cache dùng nó cùng bảng băm. ||| A **doubly linked** list adds a `prev` pointer: deleting a node you hold is O(1) and you can walk backwards. An LRU cache combines it with a hash table.
+! Quên lưu `next` trước khi `free` hoặc trước khi đảo chiều là lỗi hay gặp nhất: mất luôn phần còn lại của danh sách. ||| Forgetting to save `next` before `free` or before reversing is the most common bug: the rest of the list is lost.
+> dslk cache c_con_tro nh_ring
+? Vì sao merge sort hợp với danh sách liên kết hơn quicksort hay heapsort? ||| Why does merge sort suit linked lists better than quicksort or heapsort?
++ Nó chỉ đi tuần tự và nối lại nút, không cần nhảy tới chỉ số bất kỳ ||| It only walks in order and relinks nodes, with no random access
+~ Nó là thuật toán duy nhất chạy O(n log n) ||| It is the only O(n log n) algorithm
+~ Nó không so sánh các phần tử ||| It does not compare elements
+= Trộn trên danh sách cũng không cần mảng phụ. ||| Merging lists needs no auxiliary array either.
+? `push_back` ở trên tốn bao nhiêu? ||| What does `push_back` above cost?
++ O(n), vì đi tới cuối; giữ thêm con trỏ `tail` thì còn O(1) ||| O(n), because it walks to the end; keeping a `tail` pointer makes it O(1)
+~ O(1) luôn ||| Always O(1)
+~ O(log n)
+= Không có `tail` thì phải đi qua mọi nút. ||| Without `tail` every node must be visited.
+
+# pv_hang_doi | Ngăn xếp, hàng đợi và cái giá của việc chọn sai đầu | Stacks, queues and the cost of the wrong end | ciu algs4 | ciu:stack ciu:queue
+. **Ngăn xếp** (vào sau ra trước) là mảng động dùng `push` và `pop` ở cuối: không cần viết thêm gì. **Hàng đợi** (vào trước ra trước) mới cần cẩn thận, vì hai việc xảy ra ở hai đầu. ||| A **stack** (last in, first out) is a dynamic array with `push` and `pop` at the end: nothing more to write. A **queue** (first in, first out) needs care because the two actions happen at opposite ends.
+## Bằng danh sách liên kết ||| With a linked list
+. Thêm ở đuôi, lấy ở đầu. Làm ngược lại thì mỗi lần lấy phải đi tìm nút kế cuối, tức O(n). ||| Add at the tail, take from the head. The other way round, every removal must find the next-to-last node, which is O(n).
+```py chay
+class Node:
+    def __init__(self, value): self.value, self.next = value, None
+class LinkedQueue:
+    def __init__(self): self.head = self.tail = None
+    def empty(self): return self.head is None
+    def enqueue(self, value):
+        node = Node(value)
+        if self.empty(): self.head = node
+        else: self.tail.next = node
+        self.tail = node
+    def dequeue(self):
+        if self.empty(): raise IndexError("queue is empty")
+        value, self.head = self.head.value, self.head.next
+        if self.head is None: self.tail = None        # easy to forget
+        return value
+
+class RingQueue:                                       # fixed-size array, indices wrap around
+    def __init__(self, capacity): self.a, self.first, self.count = [None] * capacity, 0, 0
+    def empty(self): return self.count == 0
+    def full(self): return self.count == len(self.a)
+    def enqueue(self, value):
+        if self.full(): raise OverflowError("queue is full")
+        self.a[(self.first + self.count) % len(self.a)] = value
+        self.count += 1
+    def dequeue(self):
+        if self.empty(): raise IndexError("queue is empty")
+        value, self.a[self.first] = self.a[self.first], None
+        self.first = (self.first + 1) % len(self.a); self.count -= 1
+        return value
+
+for q in (LinkedQueue(), RingQueue(3)):
+    out = []
+    for x in "abc": q.enqueue(x)
+    out.append(q.dequeue()); q.enqueue("d")            # the ring reuses slot 0
+    while not q.empty(): out.append(q.dequeue())
+    print(type(q).__name__, out)
+q = RingQueue(1); q.enqueue(1)
+try: q.enqueue(2)
+except OverflowError as e: print("error:", e)
+```
+```ra
+LinkedQueue ['a', 'b', 'c', 'd']
+RingQueue ['a', 'b', 'c', 'd']
+error: queue is full
+```
+| Hàng đợi | enqueue | dequeue | Ghi chú ||| Queue | enqueue | dequeue | Note
+| danh sách liên kết có tail | O(1) | O(1) | mỗi phần tử một lần cấp phát ||| linked list with tail | O(1) | O(1) | one allocation per element
+| mảng vòng cố định | O(1) | O(1) | không cấp phát, có thể đầy ||| fixed ring array | O(1) | O(1) | no allocation, may fill up
+| `list.pop(0)` của Python | O(1) | O(n) | dời cả danh sách; dùng `collections.deque` ||| Python `list.pop(0)` | O(1) | O(n) | shifts the whole list; use `collections.deque`
+## Bài kinh điển: hàng đợi từ hai ngăn xếp ||| A classic: a queue from two stacks
+. Đổ ngăn vào sang ngăn ra khi ngăn ra rỗng. Mỗi phần tử chỉ bị chuyển một lần nên chi phí phân bổ là O(1). ||| Pour the in-stack into the out-stack when the latter is empty. Each element moves only once, so the amortized cost is O(1).
+```py chay
+class TwoStackQueue:
+    def __init__(self): self.inbox, self.outbox, self.moves = [], [], 0
+    def enqueue(self, x): self.inbox.append(x)
+    def dequeue(self):
+        if not self.outbox:
+            while self.inbox: self.outbox.append(self.inbox.pop()); self.moves += 1
+        return self.outbox.pop()
+q = TwoStackQueue()
+for i in range(5): q.enqueue(i)
+first = [q.dequeue() for _ in range(2)]
+for i in range(5, 8): q.enqueue(i)
+print(first + [q.dequeue() for _ in range(6)], "moves:", q.moves)
+```
+```ra
+[0, 1, 2, 3, 4, 5, 6, 7] moves: 8
+```
+> hang_doi_vong ngoac_ngan_xep cua_so nh_ring
+? Trong `LinkedQueue.dequeue`, vì sao phải đặt `tail = None` khi lấy phần tử cuối cùng? ||| In `LinkedQueue.dequeue`, why set `tail = None` after taking the last element?
++ Nếu không, `tail` còn trỏ vào nút đã bỏ ||| Otherwise `tail` still points to the removed node
+~ Để hàm chạy O(1) ||| To make the function O(1)
+~ Để `empty()` trả về đúng ||| So that `empty()` is right
+= Ở bản này `empty()` chỉ xem `head`, nhưng nút đã bỏ vẫn bị giữ lại và bản C sẽ có con trỏ treo. ||| In this version `empty()` only looks at `head`, but the removed node would stay alive, and a C version would have a dangling pointer.
+? Dùng danh sách liên kết đơn, chọn thêm ở đầu và lấy ở đuôi thì sao? ||| With a singly linked list, what if you add at the head and remove at the tail?
++ Mỗi lần lấy tốn O(n) để tìm nút kế cuối ||| Each removal costs O(n) to find the next-to-last node
+~ Vẫn O(1) nếu có con trỏ `tail` ||| Still O(1) with a `tail` pointer
+~ Thành ngăn xếp ||| It becomes a stack
+= Có `tail` cũng không biết nút đứng trước nó. ||| Even with `tail` you do not know the node before it.
+
+# pv_bang_bam | Bảng băm dò tuyến tính và băm phân tán | Linear probing hash tables and distributed hashing | ciu algs4 mit6006 dynamo | ciu:hash_table ciu:consistent_hashing
+. Bảng băm biến khoá thành một chỉ số: `hash(k, m) = h(k) mod m`. Hai khoá rơi vào cùng ô gọi là va chạm. **Dò tuyến tính** xử lý bằng cách đi tiếp tới ô trống kế bên. ||| A hash table turns a key into an index: `hash(k, m) = h(k) mod m`. Two keys landing in one slot collide. **Linear probing** handles this by walking on to the next free slot.
+```py chay
+EMPTY, DELETED = object(), object()
+def h(key):                                  # FNV-1a, 32 bit: same result on every machine
+    x = 2166136261
+    for b in str(key).encode(): x = (x ^ b) * 16777619 % 2**32
+    return x
+class HashTable:
+    def __init__(self, m=8): self.slots, self.used, self.size = [EMPTY] * m, 0, 0
+    def _probe(self, key):
+        i, m = h(key) % len(self.slots), len(self.slots)
+        while self.slots[i] is not EMPTY:
+            if self.slots[i] is not DELETED and self.slots[i][0] == key: return i, True
+            i = (i + 1) % m
+        return i, False
+    def add(self, key, value):
+        i, found = self._probe(key)
+        if not found:
+            self.used += 1; self.size += 1
+        self.slots[i] = (key, value)
+        if self.used * 10 > len(self.slots) * 7: self._grow()
+    def _grow(self):
+        old = [s for s in self.slots if s is not EMPTY and s is not DELETED]
+        self.__init__(2 * len(self.slots))
+        for k, v in old: self.add(k, v)
+    def exists(self, key): return self._probe(key)[1]
+    def get(self, key):
+        i, found = self._probe(key)
+        return self.slots[i][1] if found else None
+    def remove(self, key):
+        i, found = self._probe(key)
+        if found: self.slots[i] = DELETED; self.size -= 1     # not EMPTY: later keys may sit further on
+
+t = HashTable()
+for i, w in enumerate("ant bee cat dog eel fox gnu".split()): t.add(w, i)
+t.add("cat", 200); t.remove("bee")
+print(t.get("cat"), t.exists("bee"), t.get("gnu"), "size", t.size, "slots", len(t.slots))
+```
+```ra
+200 False 6 size 6 slots 16
+```
+! Xoá mà đặt lại thành ô trống là lỗi kinh điển: khoá nằm sau nó trong dãy dò sẽ "biến mất". Phải đánh dấu đã xoá, hoặc dồn lại cả cụm. ||| Resetting a deleted slot to empty is a classic bug: keys further along the probe sequence "disappear". Mark it deleted, or re-insert the cluster.
+## Đầy tới đâu thì mở rộng? ||| How full before growing?
+. Gọi α là tỉ lệ ô đã dùng. Với hàm băm tốt, dò tuyến tính cần khoảng ½(1 + 1/(1−α)) lần xem khi tìm thấy và ½(1 + 1/(1−α)²) khi không thấy (kết quả của Knuth). ||| Let α be the fraction of slots in use. With a good hash, linear probing needs about ½(1 + 1/(1−α)) looks for a hit and ½(1 + 1/(1−α)²) for a miss (Knuth's result).
+```py chay
+for a in (0.25, 0.5, 0.7, 0.9, 0.95):
+    print(f"load {a:4}: hit {0.5 * (1 + 1 / (1 - a)):5.1f}   miss {0.5 * (1 + 1 / (1 - a) ** 2):6.1f} probes")
+```
+```ra
+load 0.25: hit   1.2   miss    1.4 probes
+load  0.5: hit   1.5   miss    2.5 probes
+load  0.7: hit   2.2   miss    6.1 probes
+load  0.9: hit   5.5   miss   50.5 probes
+load 0.95: hit  10.5   miss  200.5 probes
+```
+. Cách kia là **móc xích**: mỗi ô giữ một danh sách. Chịu được bảng đầy tốt hơn, xoá dễ, nhưng tốn con trỏ và kém thân thiện với cache. ||| The other way is **chaining**: each slot holds a list. It tolerates a full table better and deletes easily, but costs pointers and uses the cache less well.
+## Khi bảng băm nằm trên nhiều máy ||| When the table spans many machines
+. Chia khoá theo `hash mod số máy` thì thêm một máy sẽ làm gần như mọi khoá đổi chỗ. **Băm nhất quán** đặt cả máy và khoá lên một vòng tròn; khoá thuộc về máy đầu tiên theo chiều kim đồng hồ, nên thêm một máy chỉ dời khoảng 1/N số khoá. ||| Splitting keys by `hash mod machines` moves nearly every key when a machine is added. **Consistent hashing** puts machines and keys on a circle; a key belongs to the first machine clockwise, so adding one machine moves only about 1/N of the keys.
+```py chay
+import bisect, hashlib
+def point(s): return int.from_bytes(hashlib.sha256(s.encode()).digest()[:8])
+class Ring:
+    def __init__(self, nodes, virtual=200):          # many points per machine even out the load
+        self.points = sorted((point(f"{n}#{v}"), n) for n in nodes for v in range(virtual))
+    def owner(self, key):
+        i = bisect.bisect(self.points, (point(key),)) % len(self.points)
+        return self.points[i][1]
+keys = [f"user:{i}" for i in range(10_000)]
+a, b = Ring(["m1", "m2", "m3", "m4"]), Ring(["m1", "m2", "m3", "m4", "m5"])
+print("ring  moved:", sum(a.owner(k) != b.owner(k) for k in keys) / len(keys))
+print("mod N moved:", sum(point(k) % 4 != point(k) % 5 for k in keys) / len(keys))
+print("load on 5  :", [sum(b.owner(k) == f"m{i}" for k in keys) for i in range(1, 6)])
+```
+```ra
+ring  moved: 0.1836
+mod N moved: 0.7973
+load on 5  : [2156, 1964, 2020, 2024, 1836]
+```
+> bam pv_mo_rong pv_ngau_nhien
+? Vì sao bảng băm không còn O(1) khi kẻ xấu chọn được khoá? ||| Why does a hash table lose O(1) when an attacker chooses the keys?
++ Họ gửi nhiều khoá va chạm, mỗi lần tìm phải đi qua tất cả: O(n) ||| They send many colliding keys, and each lookup walks past them all: O(n)
+~ Hàm băm chạy chậm hơn ||| The hash function runs slower
+~ Bảng không mở rộng được ||| The table cannot grow
+= Vì vậy Python trộn một số bí mật ngẫu nhiên vào hàm băm của chuỗi. ||| This is why Python mixes a random secret into string hashes.
+? Từ 4 lên 5 máy, băm nhất quán dời khoảng bao nhiêu khoá? ||| Going from 4 to 5 machines, how many keys does consistent hashing move?
++ Khoảng 1/5 ||| About 1/5
+~ Khoảng 4/5 ||| About 4/5
+~ Không khoá nào ||| None
+= Máy mới chỉ nhận phần của nó; các khoá khác giữ nguyên chỗ. ||| The new machine takes only its share; the other keys stay put.
+
+# pv_bit | Thao tác bit | Bit manipulation | ciu hacker_delight cpp_ref | ciu:bitwise ciu:complement
+. Sáu phép: `&` (và), `|` (hoặc), `^` (khác nhau), `~` (đảo), `<<` (dịch trái), `>>` (dịch phải). Nên thuộc các mốc 2^{10} = 1 024, 2^{16} = 65 536, 2^{20} ≈ 1 triệu, 2^{30} ≈ 1 tỉ, 2^{32} ≈ 4,3 tỉ. ||| Six operators: `&` (and), `|` (or), `^` (differs), `~` (invert), `<<` (shift left), `>>` (shift right). Know the landmarks 2^{10} = 1,024, 2^{16} = 65,536, 2^{20} ≈ 1 million, 2^{30} ≈ 1 billion, 2^{32} ≈ 4.3 billion.
+| Việc | Cách viết ||| Task | Expression
+| bật bit i | `x ¦= 1u << i` ||| set bit i | `x ¦= 1u << i`
+| tắt bit i | `x &= ~(1u << i)` ||| clear bit i | `x &= ~(1u << i)`
+| đổi bit i | `x ^= 1u << i` ||| flip bit i | `x ^= 1u << i`
+| xoá bit 1 thấp nhất | `x & (x - 1)` ||| drop the lowest set bit | `x & (x - 1)`
+| tách bit 1 thấp nhất | `x & -x` ||| isolate the lowest set bit | `x & -x`
+| là luỹ thừa của 2? | `x && !(x & (x - 1))` ||| is it a power of 2? | `x && !(x & (x - 1))`
+## Bù một và bù hai ||| Ones' and two's complement
+. Bù một của x là đảo mọi bit; nó có hai số 0 (`0000` và `1111`). **Bù hai** là đảo rồi cộng 1: chỉ có một số 0, và một mạch cộng dùng được cho cả số dương lẫn số âm. Mọi máy hiện nay dùng bù hai; C23 và C++20 bắt buộc như vậy. ||| The ones' complement of x flips every bit; it has two zeros (`0000` and `1111`). **Two's complement** flips then adds 1: a single zero, and one adder circuit works for both positive and negative numbers. Every current machine uses it; C23 and C++20 require it.
+## Đếm số bit 1: bốn cách ||| Counting set bits: four ways
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+static int loop(uint32_t x)  { int n = 0; for (; x; x >>= 1) n += x & 1; return n; }        /* up to 32 steps */
+static int kern(uint32_t x)  { int n = 0; for (; x; x &= x - 1) n++; return n; }             /* one step per set bit */
+static int table(uint32_t x) {
+    static const uint8_t t[16] = {0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4};
+    int n = 0; for (; x; x >>= 4) n += t[x & 15]; return n;
+}
+static int swar(uint32_t x) {                                                               /* adds fields in parallel */
+    x -= (x >> 1) & 0x55555555u;
+    x = (x & 0x33333333u) + ((x >> 2) & 0x33333333u);
+    x = (x + (x >> 4)) & 0x0F0F0F0Fu;
+    return (int)((x * 0x01010101u) >> 24);
+}
+static int32_t iabs(int32_t v) { int32_t m = v >> 31; return (v ^ m) - m; }                 /* undefined for INT32_MIN */
+static void swap_xor(int *a, int *b) { if (a != b) { *a ^= *b; *b ^= *a; *a ^= *b; } }
+
+int main(void) {
+    uint32_t v[] = {0, 1, 0xFF, 0xF0F0F0F0u, 0xFFFFFFFFu};
+    for (int i = 0; i < 5; i++)
+        printf("%08X: %d %d %d %d\n", v[i], loop(v[i]), kern(v[i]), table(v[i]), swar(v[i]));
+    int a = 3, b = 9; swap_xor(&a, &b);
+    printf("swap: %d %d   abs(-7) = %d\n", a, b, iabs(-7));
+    int8_t x = 5;
+    printf("5 = %02X, ones' complement = %02X, two's complement = %02X = %d\n",
+           (uint8_t)x, (uint8_t)~x, (uint8_t)(~x + 1), (int8_t)(~x + 1));
+}
+```
+```ra
+00000000: 0 0 0 0
+00000001: 1 1 1 1
+000000FF: 8 8 8 8
+F0F0F0F0: 16 16 16 16
+FFFFFFFF: 32 32 32 32
+swap: 9 3   abs(-7) = 7
+5 = 05, ones' complement = FA, two's complement = FB = -5
+```
+. Trong mã thật, dùng `__builtin_popcount`, `std::popcount` (C++20), `stdc_count_ones` (C23) hoặc `int.bit_count()` của Python: trình biên dịch chọn đúng lệnh của CPU. ||| In real code use `__builtin_popcount`, `std::popcount` (C++20), `stdc_count_ones` (C23) or Python's `int.bit_count()`: the compiler picks the right CPU instruction.
+! Đổi chỗ bằng XOR chỉ để đố nhau. Nó không nhanh hơn biến tạm, và nếu hai con trỏ trỏ cùng một ô thì ô đó thành 0. ||| XOR swap is a puzzle, not an optimization. It is no faster than a temporary, and if both pointers name the same cell, that cell becomes 0.
+## XOR trong bài phỏng vấn ||| XOR in interview questions
+. x ^ x = 0 và thứ tự không quan trọng, nên XOR cả dãy sẽ triệt tiêu mọi số xuất hiện hai lần. ||| x ^ x = 0 and order does not matter, so XOR over a whole array cancels everything that appears twice.
+```py chay
+from functools import reduce
+from operator import xor
+print("single:", reduce(xor, [4, 1, 7, 1, 4]))
+have, n = [0, 1, 2, 4, 5], 5
+print("missing:", reduce(xor, have) ^ reduce(xor, range(n + 1)))
+items = "abc"
+print([[c for i, c in enumerate(items) if mask >> i & 1] for mask in range(2 ** len(items))])
+```
+```ra
+single: 7
+missing: 3
+[[], ['a'], ['b'], ['a', 'b'], ['c'], ['a', 'c'], ['b', 'c'], ['a', 'b', 'c']]
+```
+> kt_bu_hai tap_con c_toan_tu
+? `x & (x - 1)` bằng 0 khi nào? ||| When is `x & (x - 1)` equal to 0?
++ Khi x bằng 0 hoặc là luỹ thừa của 2 ||| When x is 0 or a power of 2
+~ Khi x là số chẵn ||| When x is even
+~ Khi x âm ||| When x is negative
+= Phép này xoá bit 1 thấp nhất; còn 0 nghĩa là nhiều nhất có một bit 1. ||| It drops the lowest set bit; 0 left means at most one bit was set.
+? Vì sao phần cứng chọn bù hai? ||| Why did hardware choose two's complement?
++ Một mạch cộng làm được cả cộng và trừ, và chỉ có một số 0 ||| One adder does both addition and subtraction, and there is a single zero
+~ Nó biểu diễn được số lớn hơn số không dấu ||| It represents larger numbers than unsigned
+~ Nó không bao giờ tràn ||| It never overflows
+= a − b chỉ là a + (~b) + 1. ||| a − b is just a + (~b) + 1.
+
+# pv_sap_xep | Chọn thuật toán sắp xếp và sắp xếp tuyến tính | Choosing a sort, and linear-time sorting | ciu algs4 mit6006 py_sort | ciu:sorting ciu:stability ciu:linear_sorting
+. Ít ai phải tự viết sắp xếp khi đi làm, nhưng cần biết thư viện đang làm gì và khi nào có cách nhanh hơn. ||| Few people write their own sort at work, but you should know what the library does and when something faster exists.
+| Thuật toán | Trung bình | Xấu nhất | Bộ nhớ thêm | Ổn định | Danh sách liên kết ||| Algorithm | Average | Worst | Extra memory | Stable | Linked lists
+| chọn | n² | n² | 1 | không | được ||| selection | n² | n² | 1 | no | yes
+| chèn | n² | n² | 1 | có | được ||| insertion | n² | n² | 1 | yes | yes
+| trộn | n log n | n log n | n | có | rất hợp ||| merge | n log n | n log n | n | yes | ideal
+| nhanh | n log n | n² | log n | không | kém ||| quick | n log n | n² | log n | no | poor
+| đống | n log n | n log n | 1 | không | không ||| heap | n log n | n log n | 1 | no | no
+| đếm | n + k | n + k | n + k | có | được ||| counting | n + k | n + k | n + k | yes | yes
+| cơ số | d(n + k) | d(n + k) | n + k | có | được ||| radix | d(n + k) | d(n + k) | n + k | yes | yes
+. Bản chèn gần như không tốn gì khi dãy đã gần có thứ tự, nên các thư viện dùng nó cho đoạn ngắn. Bản nổi bọt không có lý do gì để chọn. ||| Insertion sort costs almost nothing on nearly sorted input, so libraries use it for short runs. Bubble sort is never the right pick.
+## Ổn định nghĩa là gì? ||| What does stable mean?
+. Hai phần tử bằng khoá giữ nguyên thứ tự ban đầu. Nhờ đó sắp theo lớp rồi sắp theo điểm sẽ cho đúng thứ tự hai tầng. ||| Two elements with equal keys keep their original order. So sorting by class and then by grade gives a correct two-level order.
+```py chay
+people = [("An", 8), ("Binh", 9), ("Chi", 8), ("Dung", 9)]
+def selection(a, key):
+    a = a[:]
+    for i in range(len(a)):
+        m = min(range(i, len(a)), key=lambda j: key(a[j])); a[i], a[m] = a[m], a[i]
+    return a
+print("stable  :", sorted(people, key=lambda p: -p[1]))
+print("unstable:", selection([("a", 2), ("b", 2), ("c", 1)], key=lambda p: p[1]))
+```
+```ra
+stable  : [('Binh', 9), ('Dung', 9), ('An', 8), ('Chi', 8)]
+unstable: [('c', 1), ('b', 2), ('a', 2)]
+```
+## Vì sao so sánh không thể nhanh hơn n log n ||| Why comparisons cannot beat n log n
+. n phần tử có n! thứ tự. Mỗi lần so sánh chỉ cho một câu trả lời có hoặc không, nên cần ít nhất log_{2}(n!) ≈ n log_{2} n − 1,44n lần. Muốn nhanh hơn thì phải dùng thêm thông tin về khoá. ||| n elements have n! orders. Each comparison gives one yes-or-no answer, so at least log_{2}(n!) ≈ n log_{2} n − 1.44n are needed. To go faster you must use extra knowledge about the keys.
+```py chay
+import math
+def counting(a, digit, k=256):                       # stable: equal digits keep their order
+    count = [0] * (k + 1)
+    for x in a: count[digit(x) + 1] += 1
+    for i in range(k): count[i + 1] += count[i]
+    out = [None] * len(a)
+    for x in a: out[count[digit(x)]] = x; count[digit(x)] += 1
+    return out
+def radix(a, passes=4):                              # one byte at a time, lowest byte first
+    for p in range(passes): a = counting(a, lambda x: x >> 8 * p & 255)
+    return a
+data = [3_000_000_000, 7, 65_536, 255, 256, 7, 1]
+print(radix(data))
+for n in (10, 1000, 10**6):
+    print(f"n={n:>8}: at least {math.ceil(math.lgamma(n + 1) / math.log(2)):>11,} comparisons; radix touches {4 * n:,} keys")
+```
+```ra
+[1, 7, 7, 255, 256, 65536, 3000000000]
+n=      10: at least          22 comparisons; radix touches 40 keys
+n=    1000: at least       8,530 comparisons; radix touches 4,000 keys
+n= 1000000: at least  18,488,885 comparisons; radix touches 4,000,000 keys
+```
+. **Bucket sort** chia khoảng giá trị thành các ngăn rồi sắp từng ngăn; O(n) khi dữ liệu trải đều. **Sắp xếp ngoài** dùng khi dữ liệu lớn hơn RAM: sắp từng khối vừa bộ nhớ, ghi ra đĩa, rồi trộn nhiều đường. ||| **Bucket sort** splits the value range into bins and sorts each; O(n) for evenly spread data. **External sorting** is for data larger than RAM: sort memory-sized chunks, write them to disk, then do a multi-way merge.
+```py chay
+import heapq, random
+random.seed(1)
+data = [random.randrange(1000) for _ in range(20)]
+chunks = [sorted(data[i:i + 5]) for i in range(0, 20, 5)]          # pretend each one is a file
+print(list(heapq.merge(*chunks)) == sorted(data), len(chunks), "runs")
+```
+```ra
+True 4 runs
+```
+. Thư viện chuẩn: `sorted` của Python là biến thể của Timsort (ổn định); `std::sort` của C++ thường là introsort (không ổn định), muốn ổn định thì gọi `std::stable_sort`. ||| Standard libraries: Python's `sorted` is a Timsort variant (stable); C++ `std::sort` is usually introsort (not stable), so call `std::stable_sort` when you need stability.
+> bon_sap_xep sap_xep_tron nhanh hau
+? Cần sắp 10 triệu số nguyên 32 bit theo thứ tự tăng, dư bộ nhớ. Cách nào có số bước tuyến tính? ||| You must sort 10 million 32-bit integers with memory to spare. Which method takes linear steps?
++ Radix sort 4 lượt, mỗi lượt 8 bit ||| Radix sort, 4 passes of 8 bits
+~ Heapsort
+~ Quicksort với chốt ngẫu nhiên ||| Quicksort with a random pivot
+= Hai cách kia so sánh nên không thể dưới n log n. ||| The other two compare, so they cannot beat n log n.
+? Vì sao radix sort từ chữ số thấp cần mỗi lượt phải ổn định? ||| Why does least-significant-digit radix sort need each pass to be stable?
++ Để lượt sau không làm hỏng thứ tự mà lượt trước đã tạo ||| So a later pass does not destroy the order made by earlier ones
+~ Để tiết kiệm bộ nhớ ||| To save memory
+~ Để dùng được với số âm ||| To handle negative numbers
+= Hai số bằng nhau ở chữ số cao phải giữ thứ tự theo các chữ số thấp. ||| Numbers equal in the high digit must keep their order by the low digits.
+
+# pv_dem | Tổ hợp và xác suất cho người lập trình | Counting and probability for programmers | ciu mit6042 py_random | ciu:combinatorics ciu:probability ciu:markov
+. Hai câu hỏi hay gặp: "có bao nhiêu trường hợp?" (để biết duyệt hết có kịp không) và "trung bình mất bao lâu?" (để đánh giá thuật toán ngẫu nhiên). ||| Two common questions: "how many cases are there?" (can we try them all?) and "how long does it take on average?" (how good is a randomized algorithm?).
+| Chọn k từ n | Có thứ tự | Không thứ tự ||| Choose k from n | Ordered | Unordered
+| không lặp | n! / (n − k)! | n! / (k!(n − k)!) ||| no repetition | n! / (n − k)! | n! / (k!(n − k)!)
+| có lặp | n^{k} | C(n + k − 1, k) ||| with repetition | n^{k} | C(n + k − 1, k)
+```py chay
+from math import comb, perm, factorial
+print("5 people in a row      :", factorial(5))
+print("gold, silver of 8      :", perm(8, 2))
+print("5-card hands of 52     :", comb(52, 5))
+print("3 scoops of 4 flavours :", comb(4 + 3 - 1, 3))
+print("8-char passwords, 62   :", 62 ** 8)
+```
+```ra
+5 people in a row      : 120
+gold, silver of 8      : 56
+5-card hands of 52     : 2598960
+3 scoops of 4 flavours : 20
+8-char passwords, 62   : 218340105584896
+```
+## Bốn ý của xác suất ||| Four ideas of probability
+- **Phần bù**: P(ít nhất một) = 1 − P(không cái nào). ||| **Complement**: P(at least one) = 1 − P(none).
+- **Có điều kiện**: P(A | B) = P(A và B) / P(B). ||| **Conditional**: P(A | B) = P(A and B) / P(B).
+- **Độc lập**: biết B không làm đổi P(A), khi đó P(A và B) = P(A)·P(B). ||| **Independence**: knowing B does not change P(A); then P(A and B) = P(A)·P(B).
+- **Kỳ vọng cộng được** dù các biến có phụ thuộc nhau hay không: E[X + Y] = E[X] + E[Y]. ||| **Expectations add** whether or not the variables are dependent: E[X + Y] = E[X] + E[Y].
+```py chay
+p = 1.0
+for n in range(1, 24): p *= (365 - n + 1) / 365
+print(f"birthday, 23 people    : {1 - p:.3f}")
+sick, hit, false_alarm = 0.01, 0.99, 0.05            # Bayes' rule
+print(f"P(sick | positive test): {sick * hit / (sick * hit + (1 - sick) * false_alarm):.3f}")
+print(f"rolls to see all faces : {sum(6 / k for k in range(1, 7)):.1f}")   # sum of expectations
+```
+```ra
+birthday, 23 people    : 0.507
+P(sick | positive test): 0.167
+rolls to see all faces : 14.7
+```
+. Dòng giữa đáng nhớ: xét nghiệm đúng 99% nhưng bệnh hiếm, nên một kết quả dương tính chỉ đúng khoảng 17%. ||| The middle line is worth remembering: the test catches 99%, but the disease is rare, so a positive result is right only about 17% of the time.
+## Độ lệch lớn và bước đi ngẫu nhiên ||| Large deviations and random walks
+. Trung bình của nhiều lần thử độc lập khó lệch xa kỳ vọng; xác suất lệch giảm theo hàm mũ (chặn Chernoff). Nhờ vậy chạy lại một thuật toán ngẫu nhiên vài chục lần rồi lấy đa số là đủ tin. Còn bước đi ngẫu nhiên n bước thường cách điểm đầu cỡ √n, không phải n. ||| The mean of many independent trials rarely strays far from its expectation; the chance drops exponentially (Chernoff bounds). So repeating a randomized algorithm a few dozen times and taking the majority is trustworthy. A random walk of n steps, however, usually ends about √n from the start, not n.
+```py chay
+import random
+random.seed(7)
+def walk(n): return sum(random.choice((-1, 1)) for _ in range(n))
+for n in (100, 400, 1600):
+    d = [abs(walk(n)) for _ in range(1000)]
+    print(f"n={n:5}: mean distance {sum(d) / 1000:5.1f}, 0.8*sqrt(n) = {0.8 * n ** .5:5.1f}")
+def gambler(have, goal):
+    while 0 < have < goal: have += random.choice((-1, 1))
+    return have == goal
+print("reach 10 starting at 3:", sum(gambler(3, 10) for _ in range(5000)) / 5000)
+```
+```ra
+n=  100: mean distance   8.0, 0.8*sqrt(n) =   8.0
+n=  400: mean distance  16.2, 0.8*sqrt(n) =  16.0
+n= 1600: mean distance  30.7, 0.8*sqrt(n) =  32.0
+reach 10 starting at 3: 0.304
+```
+## Chuỗi Markov sinh chữ ||| Markov chains that write
+. Trạng thái kế chỉ phụ thuộc trạng thái hiện tại. Đếm xem sau mỗi từ thường là từ gì, rồi đi theo: đó là mô hình ngôn ngữ đơn giản nhất. ||| The next state depends only on the current one. Count which word follows which, then walk: this is the simplest language model.
+```py chay
+import random
+from collections import defaultdict
+random.seed(3)
+text = "the cat sat on the mat and the dog sat on the cat and the cat ran".split()
+follow = defaultdict(list)
+for a, b in zip(text, text[1:]): follow[a].append(b)
+print(dict(sorted(follow.items())))
+word, out = "the", ["the"]
+while len(out) < 10 and follow[word]: word = random.choice(follow[word]); out.append(word)
+print(" ".join(out))
+```
+```ra
+{'and': ['the', 'the'], 'cat': ['sat', 'and', 'ran'], 'dog': ['sat'], 'mat': ['and'], 'on': ['the', 'the'], 'sat': ['on', 'on'], 'the': ['cat', 'mat', 'dog', 'cat', 'cat']}
+the mat and the cat and the cat sat on
+```
+> to_hop hoan_vi pascal hmm py_xuc_xac
+? Rút bài có hoàn lại, xác suất gặp ít nhất một lá át trong 2 lần rút là? ||| Drawing with replacement, what is the chance of at least one ace in 2 draws?
++ 1 − (12/13)²
+~ 2/13
+~ (1/13)²
+= 2/13 đếm hai lần trường hợp cả hai lá đều là át. ||| 2/13 counts the two-aces case twice.
+? Kỳ vọng của tổng hai biến phụ thuộc nhau? ||| The expectation of the sum of two dependent variables?
++ Vẫn bằng tổng hai kỳ vọng ||| Still the sum of the two expectations
+~ Không tính được ||| Cannot be computed
+~ Bằng tích hai kỳ vọng ||| The product of the two expectations
+= Tính cộng không cần độc lập; tính nhân mới cần. ||| Adding needs no independence; multiplying does.
+
+# pv_xau | Tìm xâu: Boyer–Moore và mảng hậu tố | String search: Boyer–Moore and suffix arrays | ciu algs4 cp_algo | ciu:string_search ciu:suffix_array ciu:rabin_karp
+. Bài toán: tìm mẫu dài m trong văn bản dài n. Cách ngây thơ thử mọi vị trí, xấu nhất O(n·m). KMP và Rabin–Karp đã có bài riêng; bài này thêm hai cách thường dùng trong thực tế. ||| The task: find a pattern of length m in a text of length n. The naive way tries every position, O(n·m) at worst. KMP and Rabin–Karp have their own lesson; this one adds two methods used in practice.
+| Cách | Chuẩn bị | Tìm | Hợp khi ||| Method | Preparation | Search | Good when
+| ngây thơ | 0 | O(n·m) | mẫu ngắn, dùng một lần ||| naive | 0 | O(n·m) | short pattern, one-off
+| KMP | O(m) | O(n) | dữ liệu chảy qua, không lùi được ||| KMP | O(m) | O(n) | streams you cannot rewind
+| Rabin–Karp | O(m) | O(n) kỳ vọng | nhiều mẫu cùng độ dài, tìm trùng lặp ||| Rabin–Karp | O(m) | expected O(n) | many patterns of one length, duplicates
+| Boyer–Moore–Horspool | O(m + bảng chữ) | thường cỡ n/m, xấu nhất O(n·m) | mẫu dài, bảng chữ lớn ||| Boyer–Moore–Horspool | O(m + alphabet) | often about n/m, worst O(n·m) | long pattern, large alphabet
+| mảng hậu tố | O(n log n) trở lên | O(m log n) | một văn bản, rất nhiều câu hỏi ||| suffix array | O(n log n) or more | O(m log n) | one text, very many queries
+## So từ cuối mẫu ||| Compare from the end of the pattern
+. Boyer–Moore nhìn chữ ứng với cuối mẫu trước. Nếu chữ đó không có trong mẫu thì nhảy hẳn m ô, nên đa số chữ của văn bản không bao giờ được xem. Bản Horspool chỉ giữ một bảng nhảy. ||| Boyer–Moore looks first at the character under the pattern's end. If that character is not in the pattern, it jumps a full m positions, so most of the text is never read. The Horspool version keeps just one jump table.
+```py chay
+def horspool(text, pat):
+    m, looked, found = len(pat), 0, []
+    jump = {c: m - 1 - i for i, c in enumerate(pat[:-1])}
+    i = 0
+    while i + m <= len(text):
+        j = m - 1
+        while j >= 0:
+            looked += 1
+            if text[i + j] != pat[j]: break
+            j -= 1
+        if j < 0: found.append(i)
+        i += jump.get(text[i + m - 1], m)
+    return found, looked
+text = "the quick brown fox jumps over the lazy dog near the riverbank " * 3
+found, looked = horspool(text, "riverbank")
+print(found, f"read {looked} of {len(text)} characters")
+print(horspool("a" * 30, "b" + "a" * 5)[1], "reads in the bad case of length 30")
+```
+```ra
+[53, 116, 179] read 48 of 189 characters
+150 reads in the bad case of length 30
+```
+## Mảng hậu tố ||| Suffix arrays
+. Sắp xếp mọi hậu tố của văn bản theo từ điển. Mọi chỗ xuất hiện của mẫu nằm liền nhau trong mảng, nên hai lần tìm nhị phân là ra hết. Tiền tố chung dài nhất của hai hậu tố đứng cạnh nhau (mảng LCP) cho luôn đoạn lặp dài nhất. ||| Sort all suffixes of the text alphabetically. All occurrences of a pattern are neighbours in the array, so two binary searches find them all. The longest common prefix of neighbouring suffixes (the LCP array) also gives the longest repeated substring.
+```py chay
+from bisect import bisect_left, bisect_right
+from os.path import commonprefix
+text = "banana bandana"
+sa = sorted(range(len(text)), key=lambda i: text[i:])     # simple; real libraries build it in O(n)
+for i in sa[:6]: print(f"{i:3} {text[i:]!r}")
+def find(p):
+    key = lambda i: text[i:i + len(p)]
+    return sorted(sa[bisect_left(sa, p, key=key):bisect_right(sa, p, key=key)])
+print("ana ->", find("ana"), " ban ->", find("ban"), " xyz ->", find("xyz"))
+print("longest repeat:", max((commonprefix([text[a:], text[b:]]) for a, b in zip(sa, sa[1:])), key=len))
+```
+```ra
+  6 ' bandana'
+ 13 'a'
+  5 'a bandana'
+ 11 'ana'
+  3 'ana bandana'
+  1 'anana bandana'
+ana -> [1, 3, 11]  ban -> [0, 7]  xyz -> []
+longest repeat: ana
+```
+## Vài thao tác chuỗi hay hỏi ||| String tasks often asked
+```py chay
+def is_palindrome(s):
+    s = [c.lower() for c in s if c.isalnum()]
+    return s == s[::-1]
+def longest_unique(s):                          # sliding window
+    last, start, best = {}, 0, 0
+    for i, c in enumerate(s):
+        start = max(start, last.get(c, -1) + 1); last[c] = i; best = max(best, i - start + 1)
+    return best
+def compress(s):
+    out, i = "", 0
+    while i < len(s):
+        j = i
+        while j < len(s) and s[j] == s[i]: j += 1
+        out += s[i] + str(j - i); i = j
+    return min(s, out, key=len)
+print(is_palindrome("A man, a plan, a canal: Panama"), longest_unique("abcabcbb"), compress("aabcccccaaa"), compress("abc"))
+```
+```ra
+True 3 a2b1c5a3 abc
+```
+! Cộng chuỗi trong vòng lặp dài có thể tốn O(n²) vì mỗi lần tạo chuỗi mới. Gom vào danh sách rồi `"".join(...)`. ||| Concatenating strings in a long loop may cost O(n²) because each step creates a new string. Collect in a list, then `"".join(...)`.
+> tim_xau dao_chu xau_con_chung pv_trie
+? Vì sao Boyer–Moore thường nhanh hơn khi mẫu dài hơn? ||| Why is Boyer–Moore usually faster when the pattern is longer?
++ Mỗi lần trượt có thể nhảy tới m ô ||| Each mismatch can jump up to m positions
+~ Nó so nhiều chữ cùng lúc ||| It compares many characters at once
+~ Bảng nhảy lớn hơn ||| The jump table is larger
+= Mẫu 9 chữ có thể bỏ qua 8 trên 9 chữ của văn bản. ||| A 9-character pattern may skip 8 of every 9 text characters.
+? Một cuốn sách cố định và hàng triệu câu tìm kiếm. Nên chuẩn bị gì? ||| One fixed book and millions of queries. What should you prepare?
++ Mảng hậu tố (hoặc chỉ mục) của cuốn sách ||| A suffix array (or an index) of the book
+~ Bảng KMP cho cuốn sách ||| A KMP table of the book
+~ Không gì cả, quét mỗi lần ||| Nothing, scan every time
+= KMP chuẩn bị theo mẫu, nên vẫn phải đọc hết sách cho mỗi câu. ||| KMP prepares the pattern, so it still reads the whole book for every query.
+
+# pv_unicode | Unicode và thứ tự byte | Unicode and byte order | ciu py_unicode unicode_std utf8_rfc | ciu:unicode ciu:endianness
+. Không có "văn bản thường". Một dãy byte chỉ thành chữ khi biết **bảng mã**. Unicode gán cho mỗi ký tự một số (điểm mã); UTF-8, UTF-16, UTF-32 là các cách ghi số đó thành byte. ||| There is no such thing as "plain text". Bytes become characters only once you know the **encoding**. Unicode gives every character a number (a code point); UTF-8, UTF-16 and UTF-32 are ways to write that number as bytes.
+| UTF-8 | Điểm mã | Dạng nhị phân ||| UTF-8 | Code points | Bit pattern
+| 1 byte | 0 – 7F | 0xxxxxxx
+| 2 byte | 80 – 7FF | 110xxxxx 10xxxxxx ||| 2 bytes | 80 – 7FF | 110xxxxx 10xxxxxx
+| 3 byte | 800 – FFFF | 1110xxxx 10xxxxxx 10xxxxxx ||| 3 bytes | 800 – FFFF | 1110xxxx 10xxxxxx 10xxxxxx
+| 4 byte | 10000 – 10FFFF | 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx ||| 4 bytes | 10000 – 10FFFF | 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
+. Nhờ cách đánh dấu này, tệp ASCII cũ vẫn là UTF-8 hợp lệ, và nhìn một byte bất kỳ biết ngay nó là đầu hay giữa ký tự. ||| Thanks to these markers, old ASCII files are valid UTF-8, and any single byte tells you whether it starts or continues a character.
+```py chay
+def utf8(cp):
+    if cp < 0x80: return bytes([cp])
+    if cp < 0x800: return bytes([0xC0 | cp >> 6, 0x80 | cp & 63])
+    if cp < 0x10000: return bytes([0xE0 | cp >> 12, 0x80 | cp >> 6 & 63, 0x80 | cp & 63])
+    return bytes([0xF0 | cp >> 18, 0x80 | cp >> 12 & 63, 0x80 | cp >> 6 & 63, 0x80 | cp & 63])
+for cp in (0x41, 0xE9, 0x1EC7, 0x1F600):
+    c = chr(cp)
+    assert utf8(cp) == c.encode()
+    print(f"U+{cp:05X}  utf-8 {c.encode().hex(' '):12}  utf-16 {c.encode('utf-16-be').hex(' ')}")
+```
+```ra
+U+00041  utf-8 41            utf-16 00 41
+U+000E9  utf-8 c3 a9         utf-16 00 e9
+U+01EC7  utf-8 e1 bb 87      utf-16 1e c7
+U+1F600  utf-8 f0 9f 98 80   utf-16 d8 3d de 00
+```
+. Dòng thứ ba là chữ e có mũ và dấu nặng của tiếng Việt: 3 byte trong UTF-8. Dòng cuối là một biểu tượng cảm xúc: UTF-16 phải dùng một cặp thay thế. ||| The third line is a Vietnamese e with a circumflex and a dot below: 3 bytes in UTF-8. The last is an emoji: UTF-16 needs a surrogate pair.
+## Nhìn giống mà không bằng nhau ||| Looks the same, not equal
+. Một chữ có dấu có thể là một điểm mã dựng sẵn, hoặc chữ gốc cộng các dấu rời. Trước khi so sánh hay tìm kiếm phải **chuẩn hoá** (NFC hoặc NFD). ||| An accented letter may be one precomposed code point, or a base letter plus combining marks. **Normalize** (NFC or NFD) before comparing or searching.
+```py chay
+import unicodedata as u
+one, two = "\u1ec7", "e\u0323\u0302"
+print(one == two, len(one), len(two), u.normalize("NFC", two) == one)
+print([u.name(c) for c in u.normalize("NFD", one)])
+def strip_marks(s): return "".join(c for c in u.normalize("NFD", s) if not u.combining(c))
+print(strip_marks("Vi\u1ec7t Nam"))
+print(ascii("caf\u00e9".encode("utf-8").decode("latin-1")))   # wrong decoder: mojibake
+try: b"\xff\xfe".decode("utf-8")
+except UnicodeDecodeError as e: print(e.reason)
+```
+```ra
+False 1 3 True
+['LATIN SMALL LETTER E', 'COMBINING DOT BELOW', 'COMBINING CIRCUMFLEX ACCENT']
+Viet Nam
+'caf\xc3\xa9'
+invalid start byte
+```
+! `len(s)` không phải "số chữ người dùng thấy": nó đếm điểm mã trong Python, đếm byte trong C, đếm đơn vị UTF-16 trong JavaScript. ||| `len(s)` is not "the number of letters a user sees": it counts code points in Python, bytes in C, UTF-16 units in JavaScript.
+. Luôn ghi rõ bảng mã khi mở tệp. Từ Python 3.15, UTF-8 là mặc định trên mọi hệ điều hành; bản cũ hơn dùng bảng mã của hệ thống. ||| Always state the encoding when opening a file. Since Python 3.15 UTF-8 is the default on every system; older versions use the system's encoding.
+## Đầu to, đầu nhỏ ||| Big and little endian
+. Số nhiều byte được ghi theo thứ tự nào? **Little-endian** (x86, đa số ARM) để byte thấp trước. **Big-endian** để byte cao trước, và là thứ tự của mạng. Chỉ quan trọng khi dữ liệu ra khỏi máy: tệp, mạng, thanh ghi thiết bị. ||| In which order are the bytes of a number stored? **Little-endian** (x86, most ARM) puts the low byte first. **Big-endian** puts the high byte first and is the network order. It matters only when data leaves the machine: files, networks, device registers.
+```py chay
+n = 0x12345678
+print("little:", n.to_bytes(4, "little").hex(" "), "  big:", n.to_bytes(4, "big").hex(" "))
+print("read back in the wrong order:", hex(int.from_bytes(n.to_bytes(4, "little"), "big")))
+print("utf-16 with byte order mark:", "A".encode("utf-16-le").hex(" "), "|", ("\ufeff" + "A").encode("utf-16-be").hex(" "))
+```
+```ra
+little: 78 56 34 12   big: 12 34 56 78
+read back in the wrong order: 0x78563412
+utf-16 with byte order mark: 41 00 | fe ff 00 41
+```
+> py_chuoi hk_tcp kt_float
+? Byte `10110101` trong một dòng UTF-8 là gì? ||| What is the byte `10110101` in a UTF-8 stream?
++ Byte nối tiếp, nằm giữa một ký tự ||| A continuation byte, inside a character
+~ Chữ ASCII ||| An ASCII letter
+~ Byte đầu của ký tự 2 byte ||| The first byte of a 2-byte character
+= Mọi byte bắt đầu bằng `10` đều là byte nối tiếp. ||| Every byte starting with `10` is a continuation byte.
+? Tìm kiếm không thấy tên dù màn hình hiện y hệt. Nghi gì trước? ||| A search misses a name that looks identical on screen. What do you suspect first?
++ Một bên là dạng dựng sẵn, bên kia là dạng tổ hợp ||| One side is precomposed, the other decomposed
+~ Thuật toán tìm kiếm sai ||| The search algorithm is wrong
+~ Phông chữ bị lỗi ||| The font is broken
+= Chuẩn hoá cả hai về NFC rồi so. ||| Normalize both to NFC, then compare.

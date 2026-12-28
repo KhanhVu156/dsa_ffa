@@ -1,0 +1,190 @@
+# nh_python_nhung | Python trong công việc nhúng | Python in embedded work | py_doc pyserial_doc | b133 b218 b316 b319 b333 b082 b083 b169
+. Firmware viết bằng C, nhưng quanh nó có rất nhiều việc hợp với Python: đọc cổng COM, kiểm thử tự động, phân tích log, sinh mã, vẽ đồ thị. ||| Firmware is written in C, but much around it suits Python: reading COM ports, automated tests, log analysis, code generation, plotting.
+```py chay
+import re, struct, csv, io
+
+log = """[  12] boot ok, reset=POWER
+[ 105] temp=25.4 humid=61
+[ 205] temp=25.6 humid=60
+[ 305] ERROR i2c timeout addr=0x68
+[ 405] temp=39.9 humid=60"""
+
+pattern = re.compile(r"\[\s*(?P<ms>\d+)\] temp=(?P<t>[\d.]+) humid=(?P<h>\d+)")
+rows = [(int(m["ms"]), float(m["t"]), int(m["h"])) for m in pattern.finditer(log)]
+out = io.StringIO()
+csv.writer(out, lineterminator="\n").writerows([("ms", "temp", "humid"), *rows])
+print(out.getvalue(), end="")
+print("errors:", re.findall(r"ERROR (\w+)", log), "| hot:", [ms for ms, t, _ in rows if t > 35])
+
+# the same data as the binary frame a C struct would send: uint32, int16 (x10), uint8, little endian
+frame = struct.pack("<IhB", 105, 254, 61)
+print(frame.hex(" "), "->", struct.unpack("<IhB", frame))
+```
+```ra
+ms,temp,humid
+105,25.4,61
+205,25.6,60
+405,39.9,60
+errors: ['i2c'] | hot: [405]
+69 00 00 00 fe 00 3d -> (105, 254, 61)
+```
+| Mẫu | Khớp ||| Pattern | Matches
+| `\d`, `\w`, `\s`, `.` | Chữ số; chữ, số, gạch dưới; khoảng trắng; ký tự bất kỳ ||| `\d`, `\w`, `\s`, `.` | A digit; letter, digit or underscore; whitespace; any character
+| `*`, `+`, `?`, `{2,4}` | 0 trở lên; 1 trở lên; 0 hoặc 1; 2 đến 4 lần ||| `*`, `+`, `?`, `{2,4}` | 0 or more; 1 or more; 0 or 1; 2 to 4 times
+| `^`, `$`, `[A-F0-9]`, `(...)` | Đầu, cuối dòng; một trong các ký tự; nhóm để lấy ra ||| `^`, `$`, `[A-F0-9]`, `(...)` | Line start, end; one of; a group to extract
+## Cổng COM ||| COM ports
+. Xem nhanh bằng Tera Term, PuTTY, RealTerm hoặc Hercules; cần tự động thì dùng pySerial. ||| For a quick look use Tera Term, PuTTY, RealTerm or Hercules; for automation use pySerial.
+```py
+import serial                                   # pip install pyserial
+with serial.Serial("COM5", 115200, timeout=1) as port:      # "/dev/ttyACM0" on Linux
+    port.write(b"version\n")
+    answer = port.readline().decode("ascii", "replace").strip()
+    assert answer.startswith("v2."), answer     # already a hardware test
+```
+. Mở tệp luôn dùng `with open(...) as f`: tự đóng kể cả khi có lỗi. Chế độ: `r` đọc, `w` ghi đè, `a` thêm cuối, `b` nhị phân. ||| Always open files with `with open(...) as f`: it closes even on error. Modes: `r` read, `w` overwrite, `a` append, `b` binary.
+- **Sinh mã**: bảng thanh ghi hoặc cấu hình nằm trong CSV, kịch bản sinh tệp `.c` và `.h`. Sửa một chỗ, không gõ tay 200 dòng. ||| **Code generation**: keep register or configuration tables in CSV and let a script write the `.c` and `.h`. Edit one place, not 200 lines by hand.
+- Ngôn ngữ kịch bản khác hay gặp: Bash, Tcl (Vivado, OpenOCD), Lua, Batch và PowerShell. ||| Other scripting languages you will meet: Bash, Tcl (Vivado, OpenOCD), Lua, Batch and PowerShell.
+! Không đặt `timeout` khi đọc cổng COM: thiết bị im thì chương trình treo mãi. ||| No `timeout` when reading a COM port: a silent device hangs the program forever.
+? Trong `struct.unpack("<IhB", ...)`, dấu `<` nghĩa là gì? ||| In `struct.unpack("<IhB", ...)`, what does `<` mean?
++ Byte thấp trước và không chèn khoảng trống ||| Little endian with no padding
+~ Nhỏ hơn ||| Less than
+~ Số có dấu ||| Signed
+= Bỏ nó đi thì Python căn lề theo máy tính của bạn, có thể lệch với firmware. ||| Without it Python uses your PC's alignment, which may not match the firmware.
+> py_bien py_generator nh_c_struct
+
+# nh_pico | Raspberry Pi Pico với MicroPython | Raspberry Pi Pico with MicroPython | mpy_rp2 rp2040 | b127 b128 b129 b130 b138
+. Pico dùng chip RP2040: hai lõi Cortex-M0+ 133 MHz, 264 KB RAM, 2 MB Flash. Pico 2 dùng RP2350: hai lõi Cortex-M33 hoặc RISC-V 150 MHz, 520 KB RAM. MicroPython là Python thu gọn chạy ngay trên chip: thử lệnh tức thì, đổi lại chậm hơn C hàng chục lần. ||| The Pico uses the RP2040: two 133 MHz Cortex-M0+ cores, 264 KB RAM, 2 MB Flash. The Pico 2 uses the RP2350: two 150 MHz Cortex-M33 or RISC-V cores, 520 KB RAM. MicroPython is a compact Python running on the chip: instant experiments, at tens of times slower than C.
+- Giữ nút BOOTSEL khi cắm USB, kéo tệp `.uf2` của MicroPython vào ổ đĩa hiện ra. ||| Hold BOOTSEL while plugging in USB and drop the MicroPython `.uf2` onto the drive that appears.
+- Dùng Thonny để soạn và chạy; lưu tệp tên `main.py` trên bo thì nó tự chạy khi có điện. ||| Edit and run with Thonny; a file saved on the board as `main.py` runs at power-up.
+```py
+from machine import Pin, ADC, UART, Timer
+import time
+
+led = Pin("LED", Pin.OUT)                       # GP25 on the Pico, behind the Wi-Fi chip on the Pico W
+button = Pin(15, Pin.IN, Pin.PULL_UP)
+Timer(period=500, callback=lambda t: led.toggle())
+
+uart = UART(0, baudrate=115200, tx=Pin(0), rx=Pin(1))     # join GP0 and GP1 for a loopback test
+uart.write("hello\n")
+time.sleep_ms(10)
+if uart.any():
+    print(uart.read())
+
+sensor = ADC(4)                                 # internal temperature sensor
+while True:
+    volts = sensor.read_u16() * 3.3 / 65535
+    print(27 - (volts - 0.706) / 0.001721)
+    time.sleep(2)
+```
+```py chay
+def celsius(raw16, vref=3.3):
+    volts = raw16 * vref / 65535
+    return 27 - (volts - 0.706) / 0.001721
+
+for raw in (14021, 13900, 13700):
+    print(raw, round(celsius(raw), 1))
+print("if the 3.3 V supply is really 3.27 V:", round(celsius(14021, 3.27), 1))
+```
+```ra
+14021 27.0
+13900 30.5
+13700 36.4
+if the 3.3 V supply is really 3.27 V: 30.7
+```
+. Sai 1 % nguồn đã lệch gần 4 °C, vì ADC so với chính điện áp nguồn. Cảm biến này chỉ để theo dõi chip, không để đo phòng. ||| A 1 % supply error already shifts it by nearly 4 °C, because the ADC compares against the supply itself. Use it to watch the chip, not the room.
+| Ngoại vi | Số lượng trên RP2040 ||| Peripheral | On the RP2040
+| UART, SPI, I2C | 2 mỗi loại, chọn được nhiều cặp chân ||| UART, SPI, I2C | 2 each, on several pin pairs
+| PWM | 16 kênh ||| PWM | 16 channels
+| ADC | 12 bit, 3 chân ngoài + nhiệt độ ||| ADC | 12-bit, 3 pins + temperature
+| PIO | 8 máy trạng thái tự tạo giao thức riêng (WS2812, VGA) ||| PIO | 8 state machines for custom protocols (WS2812, VGA)
+? Vì sao `main.py` chạy ngay khi cắm sạc dự phòng? ||| Why does `main.py` run when powered from a power bank?
++ Firmware MicroPython tự tìm và chạy tệp tên đó khi khởi động ||| The MicroPython firmware looks for that file at boot
+~ Thonny điều khiển từ xa ||| Thonny controls it remotely
+~ Vì nó là chương trình C ||| Because it is a C program
+= `boot.py` chạy trước, rồi tới `main.py`. ||| `boot.py` runs first, then `main.py`.
+> nh_da_loi
+
+# nh_esp_mpy | ESP32 và ESP8266 với MicroPython: Wi-Fi | ESP32 and ESP8266 with MicroPython: Wi-Fi | mpy_esp32 mpy_net | b134 b135 b143 b144 b322 b159 b160 b161
+- Nạp firmware: `pip install esptool`, rồi `esptool erase-flash` và `esptool write-flash 0x1000 firmware.bin`. Địa chỉ khác nhau: ESP32 là 0x1000, ESP32-S3, C3 và ESP8266 là 0. Thonny cũng làm được việc này. ||| Flash it: `pip install esptool`, then `esptool erase-flash` and `esptool write-flash 0x1000 firmware.bin`. The offset differs: 0x1000 on ESP32, 0 on ESP32-S3, C3 and ESP8266. Thonny can do it too.
+## Vào mạng có sẵn (Station) ||| Joining a network (Station)
+```py
+import network, time
+
+def connect(ssid, password, seconds=15):
+    wlan = network.WLAN(network.WLAN.IF_STA)
+    wlan.active(True)
+    if not wlan.isconnected():
+        wlan.connect(ssid, password)
+        end = time.ticks_add(time.ticks_ms(), seconds * 1000)
+        while not wlan.isconnected():
+            if time.ticks_diff(end, time.ticks_ms()) <= 0:
+                raise OSError("wifi timeout")          # never wait forever
+            time.sleep_ms(200)
+    return wlan.ifconfig()[0]
+```
+## Lấy dữ liệu từ web ||| Fetching data from the web
+```py
+import requests
+r = requests.get("https://api.open-meteo.com/v1/forecast?latitude=21.03&longitude=105.85&current=temperature_2m")
+try:
+    print(r.json()["current"]["temperature_2m"])
+finally:
+    r.close()                                          # sockets are few; always close
+```
+. Nhiều dịch vụ thời tiết đòi khoá API. Để khoá trong tệp riêng trên bo, đừng đưa lên GitHub. ||| Many weather services need an API key. Keep it in a separate file on the board and out of GitHub.
+## Tự phát Wi-Fi và bật đèn từ trình duyệt ||| Your own access point and a light switch in the browser
+```py
+import network, asyncio
+from machine import Pin
+led = Pin(2, Pin.OUT)
+ap = network.WLAN(network.WLAN.IF_AP)
+ap.active(True)
+ap.config(ssid="lamp", security=3, key="change-me-please")     # 3 = WPA2; address 192.168.4.1
+
+async def handle(reader, writer):
+    line = (await reader.readline()).decode()                  # "GET /on HTTP/1.1"
+    while await reader.readline() not in (b"\r\n", b""):
+        pass
+    if line.startswith("GET /on"):  led.on()
+    if line.startswith("GET /off"): led.off()
+    writer.write("HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n"
+                 "<a href=/on>on</a> <a href=/off>off</a> now: %d" % led.value())
+    await writer.drain()
+    writer.close()
+    await writer.wait_closed()
+
+async def main():
+    await asyncio.start_server(handle, "0.0.0.0", 80)
+    while True:
+        await asyncio.sleep(1)
+asyncio.run(main())
+```
+```py chay
+def route(request, state):
+    """The decision part alone, so it can be tested on a PC."""
+    parts = request.split()
+    if len(parts) < 2 or parts[0] != "GET":
+        return 405, state
+    return {"/on": (200, True), "/off": (200, False), "/": (200, state)}.get(parts[1], (404, state))
+
+for r in ("GET /on HTTP/1.1", "GET /onion HTTP/1.1", "POST /off HTTP/1.1", ""):
+    print(repr(r), "->", route(r, False))
+```
+```ra
+'GET /on HTTP/1.1' -> (200, True)
+'GET /onion HTTP/1.1' -> (404, False)
+'POST /off HTTP/1.1' -> (405, False)
+'' -> (405, False)
+```
+| | ESP8266 | ESP32 | ESP32-S3 | ESP32-C3
+| Lõi | 1 × 80–160 MHz | 2 × 240 MHz | 2 × 240 MHz, có lệnh véc-tơ | 1 × RISC-V 160 MHz ||| Core | 1 × 80–160 MHz | 2 × 240 MHz | 2 × 240 MHz with vector instructions | 1 × RISC-V 160 MHz
+| RAM | khoảng 50 KB cho ứng dụng | 520 KB | 512 KB | 400 KB ||| RAM | about 50 KB for the application | 520 KB | 512 KB | 400 KB
+| Bluetooth | Không | Cổ điển + LE | LE 5 | LE 5 ||| Bluetooth | No | Classic + LE | LE 5 | LE 5
+! Bật tắt thiết bị bằng `GET`: trình duyệt tải trước trang có thể tự bật. Sản phẩm thật dùng `POST`, mật khẩu và HTTPS. ||| Switching devices with `GET`: a browser that preloads links may trigger it. Real products use `POST`, a password and HTTPS.
+! Cấp dòng yếu: Wi-Fi rút tới khoảng 400–500 mA khi phát, nguồn sụt là chip tự khởi động lại (brownout). ||| A weak supply: Wi-Fi draws up to about 400–500 mA while transmitting, and a dip resets the chip (brownout).
+? Vì sao phải có giới hạn thời gian khi chờ Wi-Fi? ||| Why put a time limit on waiting for Wi-Fi?
++ Sai mật khẩu hoặc mất mạng thì vòng lặp chờ mãi mãi ||| A wrong password or missing network would loop forever
+~ Để tiết kiệm Flash ||| To save Flash
+~ Vì Wi-Fi chỉ hoạt động 15 giây ||| Because Wi-Fi only works for 15 seconds
+= Hết giờ thì thử lại sau, hoặc bật chế độ tự phát để người dùng nhập lại mật khẩu. ||| On timeout retry later, or start the access point so the user can re-enter the password.
+> hk_dns nh_iot_mqtt

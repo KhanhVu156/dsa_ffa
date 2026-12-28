@@ -1,0 +1,331 @@
+# nh_m_video | Ảnh số: màu, YUV và thời gian quét | Digital video: colour, YUV and scan timing | kernel_pixfmt bt_709 | emb:multimedia_basics emb:drm_driver
+| Tên | Rộng × cao ||| Name | Width × height
+| SD NTSC / PAL | 720 × 480 / 720 × 576 ||| SD NTSC / PAL | 720 × 480 / 720 × 576
+| HD, Full HD | 1280 × 720, 1920 × 1080 ||| HD, Full HD | 1280 × 720, 1920 × 1080
+| 4K UHD, DCI 4K | 3840 × 2160, 4096 × 2160 ||| 4K UHD, DCI 4K | 3840 × 2160, 4096 × 2160
+| 8K UHD | 7680 × 4320 ||| 8K UHD | 7680 × 4320
+. NTSC (Mỹ, Nhật) 29,97 hình/giây, PAL (châu Âu, Việt Nam) 25. **Quét liên tục** (p) vẽ mọi dòng; **xen kẽ** (i) vẽ dòng lẻ rồi dòng chẵn, tiết kiệm băng thông nhưng răng cưa khi chuyển động. Số lẻ như 29,97 = 30000/1001 có từ khi TV màu phải dời tần số để khỏi đụng sóng âm thanh. ||| NTSC (US, Japan) runs at 29.97 frames/s, PAL (Europe, Vietnam) at 25. **Progressive** (p) draws every line; **interlaced** (i) odd lines then even, saving bandwidth but combing on motion. The odd 29.97 = 30000/1001 dates from colour TV shifting its rate to avoid the sound carrier.
+## Vì sao có YUV ||| Why YUV
+. Mắt nhạy với độ sáng (**luma**, Y) hơn màu (**chroma**, U và V, đúng tên là Cb, Cr). Tách ra thì bớt được mẫu màu mà gần như không thấy. ||| Eyes are more sensitive to brightness (**luma**, Y) than colour (**chroma**, U and V, properly Cb and Cr). Separating them lets us drop colour samples almost invisibly.
+. Ký hiệu J:a:b xét khối rộng J = 4 điểm, cao 2 dòng: a mẫu màu ở dòng đầu, b mẫu màu mới ở dòng hai. ||| J:a:b looks at a block J = 4 pixels wide and 2 rows high: a chroma samples in the first row, b new ones in the second.
+| Kiểu | Bit mỗi điểm (8 bit) | Ghi chú ||| Scheme | Bits per pixel (8-bit) | Note
+| 4:4:4 | 24 | Đủ màu ||| 4:4:4 | 24 | Full colour
+| 4:2:2 | 16 | Nửa chiều ngang; quay phim ||| 4:2:2 | 16 | Half horizontally; production
+| 4:2:0 | 12 | Nửa cả hai chiều; video, camera ||| 4:2:0 | 12 | Half both ways; video, cameras
+| 4:1:1 | 12 | Một phần tư chiều ngang; băng DV ||| 4:1:1 | 12 | A quarter horizontally; DV tape
+```c chay
+#include <math.h>
+#include <stdio.h>
+static int clamp(double v) { int i = (int)lround(v); return i < 0 ? 0 : i > 255 ? 255 : i; }
+static void yuv(const char *name, double r, double g, double b) {      // BT.709, limited range
+    double y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    printf("%-6s Y=%3d Cb=%3d Cr=%3d\n", name, clamp(16 + 219 * y), clamp(128 + 224 * (b - y) / 1.8556), clamp(128 + 224 * (r - y) / 1.5748));
+}
+static void nv12(int w, int h, int align, int fps) {
+    int stride = (w + align - 1) / align * align;                       // bytes from one row to the next
+    long size = (long)stride * h * 3 / 2;
+    printf("NV12 %dx%d: stride %d, UV at %ld, frame %ld bytes, %.0f Mbit/s at %d fps\n", w, h, stride, (long)stride * h, size, size * 8.0 * fps / 1e6, fps);
+}
+int main(void) {
+    yuv("white", 1, 1, 1); yuv("black", 0, 0, 0); yuv("green", 0, 1, 0); yuv("red", 1, 0, 0); yuv("blue", 0, 0, 1);
+    nv12(1920, 1080, 64, 30); nv12(1366, 768, 64, 30);
+    return 0;
+}
+```
+```ra
+white  Y=235 Cb=128 Cr=128
+black  Y= 16 Cb=128 Cr=128
+green  Y=173 Cb= 42 Cr= 26
+red    Y= 63 Cb=102 Cr=240
+blue   Y= 32 Cb=240 Cr=118
+NV12 1920x1080: stride 1920, UV at 2073600, frame 3110400 bytes, 746 Mbit/s at 30 fps
+NV12 1366x768: stride 1408, UV at 1081344, frame 1622016 bytes, 389 Mbit/s at 30 fps
+```
+| Cách xếp trong bộ nhớ | Ví dụ ||| Memory layout | Example
+| Planar: ba mảng Y, U, V rời | I420 ||| Planar: three separate Y, U, V arrays | I420
+| Semi-planar: Y, rồi UVUV xen kẽ | NV12 (NV21 là VUVU) ||| Semi-planar: Y, then interleaved UVUV | NV12 (NV21 is VUVU)
+| Packed: xen kẽ từng điểm | YUYV, RGB888 ||| Packed: interleaved per pixel | YUYV, RGB888
+| Multiplanar: mỗi mặt phẳng một vùng nhớ riêng | NV12M trong V4L2 ||| Multiplanar: each plane in its own memory | NV12M in V4L2
+. **Stride** (pitch) là số byte từ đầu dòng này tới đầu dòng kế, thường lớn hơn bề rộng vì phần cứng đòi căn lề. Tên bốn ký tự như `NV12` là **FourCC**. ||| **Stride** (pitch) is the byte distance between row starts, often larger than the width because hardware needs alignment. Four-letter names such as `NV12` are **FourCC** codes.
+## Tín hiệu quét ||| Scan timing
+. Mỗi dòng: vùng hiện (HActive), **front porch**, xung **HSync**, **back porch**; ba phần sau gọi chung là HBlank. Theo chiều dọc cũng thế với VSync, VBlank. Khoảng trống là di sản của ống hình cần thời gian quay về; màn hình phẳng dùng nó để chuẩn bị dòng kế và máy tính dùng VBlank để đổi khung không bị xé hình. ||| Each line: the visible part (HActive), **front porch**, **HSync** pulse, **back porch**; the last three form HBlank. Vertically the same with VSync and VBlank. Blanking is a legacy of tubes needing time to fly back; flat panels use it to prepare the next line, and computers swap frames during VBlank to avoid tearing.
+. 1080p60: (1920 + 88 + 44 + 148) × (1080 + 4 + 5 + 36) × 60 = 2200 × 1125 × 60 = **148,5 MHz** xung điểm ảnh. ||| 1080p60: (1920 + 88 + 44 + 148) × (1080 + 4 + 5 + 36) × 60 = 2200 × 1125 × 60 = a **148.5 MHz** pixel clock.
+- **HDR**: dải sáng rộng hơn, 10 bit, màu BT.2020. HDR10 có siêu dữ liệu tĩnh cho cả phim, HDR10+ đổi theo cảnh, HLG không cần siêu dữ liệu và TV thường vẫn xem được. ||| **HDR**: wider brightness range, 10 bits, BT.2020 colour. HDR10 has static metadata for the whole film, HDR10+ changes per scene, HLG needs none and still looks fine on ordinary TVs.
+! Tính bộ đệm bằng `w * h * 3 / 2` khi driver dùng stride căn 64. Ảnh nghiêng chéo hoặc sai màu ở đáy là dấu hiệu quên stride. ||| Computing buffers as `w * h * 3 / 2` when the driver aligns the stride to 64. A slanted picture or wrong colours at the bottom mean the stride was forgotten.
+? Một khung 1920 × 1080 NV12, stride bằng bề rộng, nặng bao nhiêu? ||| How big is a 1920 × 1080 NV12 frame with stride equal to width?
++ 3 110 400 byte ||| 3,110,400 bytes
+~ 6 220 800 byte ||| 6,220,800 bytes
+~ 2 073 600 byte ||| 2,073,600 bytes
+= 1920 × 1080 × 1,5. ||| 1920 × 1080 × 1.5.
+> nh_m_codec nh_m_drm
+
+# nh_m_codec | Nén video: H.264, HEVC và các loại khung | Video compression: H.264, HEVC and frame types | itu_h264 itu_h265 ffmpeg_doc | emb:video_coding emb:ffmpeg
+. **Codec** là cách nén (H.264, HEVC, AV1); **container** là hộp gói hình, tiếng, phụ đề và mốc thời gian (MP4, MKV, TS). Đổi container không cần nén lại: `ffmpeg -i a.mkv -c copy a.mp4`. ||| A **codec** is the compression (H.264, HEVC, AV1); a **container** packs video, audio, subtitles and timestamps (MP4, MKV, TS). Changing containers needs no re-encoding: `ffmpeg -i a.mkv -c copy a.mp4`.
+## Bên trong bộ nén ||| Inside an encoder
+- **Đoán**: trong khung (intra, từ điểm lân cận) hoặc giữa các khung (inter: tìm khối giống ở khung khác, gửi vector chuyển động). ||| **Predict**: within a frame (intra, from neighbours) or between frames (inter: find a similar block elsewhere and send a motion vector).
+- **Biến đổi** phần sai lệch bằng DCT số nguyên: gom năng lượng về vài hệ số. Bản số nguyên của H.264 đảo ngược đúng từng bit, không gây mất mát. ||| **Transform** the residual with an integer DCT, gathering energy in a few coefficients. H.264's integer version inverts bit-exactly, so it loses nothing by definition.
+- **Lượng tử hoá**: chia cho bước rồi làm tròn. Đây là **chỗ duy nhất mất dữ liệu** (cùng với việc giảm mẫu màu trước đó). ||| **Quantise**: divide by a step and round. This is **the lossy step** (besides earlier chroma subsampling).
+- **Mã hoá entropy**: CAVLC đơn giản, CABAC gọn hơn khoảng 10–15 % nhưng khó chạy song song. HEVC chỉ có CABAC. ||| **Entropy-code**: CAVLC is simple; CABAC is about 10–15 % smaller but hard to parallelise. HEVC only has CABAC.
+- **Dựng lại** khung y như bộ giải mã sẽ thấy, lọc khử vệt khối (deblocking, thêm SAO ở HEVC) rồi mới dùng làm khung tham chiếu, để hai bên không lệch dần ("phân tích bằng tổng hợp"). ||| **Reconstruct** the frame as the decoder will see it, apply the in-loop deblocking filter (plus SAO in HEVC), then use it as reference so both sides never drift ("analysis by synthesis").
+```c chay
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+int main(void) {
+    // a bright 4-pixel object moves 3 pixels right between two frames
+    int prev[16] = {10,10,10,90,95,93,91,10,10,10,10,10,10,10,10,10}, cur[16];
+    for (int i = 0; i < 16; i++) cur[i] = (i >= 3 ? prev[i - 3] : 10) + (i % 5 == 0);
+    int best = 0, cost = 1 << 30;
+    for (int mv = -4; mv <= 4; mv++) {                          // motion search on the block at 4..11
+        int sad = 0;
+        for (int i = 4; i < 12; i++) sad += abs(cur[i] - prev[i + mv]);
+        if (sad < cost) { cost = sad; best = mv; }
+    }
+    int plain = 0; for (int i = 4; i < 12; i++) plain += abs(cur[i] - prev[i]);
+    printf("no motion: SAD %d; best vector %d: SAD %d\n", plain, best, cost);
+    int step = 4; double mse = 0;
+    for (int i = 4; i < 12; i++) {
+        int r = cur[i] - prev[i + best], q = (int)lround((double)r / step), back = prev[i + best] + q * step;   // quantise
+        mse += (cur[i] - back) * (cur[i] - back) / 8.0;
+    }
+    printf("after quantising with step %d: MSE %.3f, PSNR %.1f dB\n", step, mse, 10 * log10(255.0 * 255 / mse));
+    return 0;
+}
+```
+```ra
+no motion: SAD 418; best vector -3: SAD 2
+after quantising with step 4: MSE 0.250, PSNR 54.2 dB
+```
+## Các loại khung ||| Frame types
+| Khung | Dựa vào ||| Frame | Depends on
+| I | Không khung nào ||| I | Nothing else
+| IDR | Là I, và cấm khung sau nhìn về trước nó: chỗ tua tới được. Khung I thường thì không bảo đảm điều này ||| IDR | An I frame after which nothing refers further back: a place to seek. A plain I frame does not promise that
+| P | Khung trước ||| P | Earlier frames
+| B | Cả trước lẫn sau, nên **thứ tự giải mã** khác **thứ tự chiếu** ||| B | Both directions, so **decoding order** differs from **display order**
+. **GOP** là nhóm từ một khung khoá tới khung khoá kế. GOP **đóng**: không nhìn sang GOP khác; GOP **mở**: vài khung B nhìn sang, nén tốt hơn chút, cắt ghép khó hơn. **GDR**: thay vì một khung I to, làm mới dần từng cột trong nhiều khung, nên tốc độ bit đều, trễ thấp, hợp với gọi video. ||| A **GOP** runs from one key frame to the next. **Closed** GOPs never refer to others; **open** ones let some B frames do so, compressing slightly better but harder to cut. **GDR** refreshes a moving column over many frames instead of one large I frame, keeping the bitrate even and latency low for video calls.
+## H.264 hay HEVC ||| H.264 or HEVC
+| | H.264 (AVC) | H.265 (HEVC) ||| | H.264 (AVC) | H.265 (HEVC)
+| Khối | Macroblock 16 × 16 | CTU tới 64 × 64, chia cây bốn nhánh ||| Block | 16 × 16 macroblock | CTU up to 64 × 64, split as a quadtree
+| Cùng chất lượng | 100 % bit | khoảng một nửa ||| Same quality | 100 % bits | roughly half
+| Hướng đoán trong khung | 9 | 35 ||| Intra modes | 9 | 35
+| Song song | Slice | Slice, tile, wavefront ||| Parallelism | Slices | Slices, tiles, wavefronts
+| Chạy được ở đâu | Gần như mọi nơi | Cần phần cứng mới, bản quyền rắc rối ||| Where it plays | Nearly everywhere | Needs newer hardware, licensing is messy
+. HEVC không làm giảm chất lượng; nó cần ít bit hơn và tốn nhiều phép tính hơn. YouTube nhận cả hai và nén lại; H.264 là lựa chọn ít rắc rối. Bộ nén chọn khối 4 × 4 hay 32 × 32 bằng cách thử và lấy chi phí nhỏ nhất **J = D + λR** (méo cộng λ lần số bit). ||| HEVC does not reduce quality; it needs fewer bits and more computation. YouTube accepts both and re-encodes; H.264 is the low-trouble choice. An encoder picks 4 × 4 or 32 × 32 by trying and taking the lowest cost **J = D + λR** (distortion plus λ times bits).
+- Luồng bit gồm các **NAL unit**: VPS (chỉ HEVC), **SPS** (cỡ ảnh, profile), **PPS** (tham số theo ảnh), AUD (ranh giới khung), rồi các slice. Mất SPS/PPS thì không giải mã được gì: phát lại chúng trước mỗi IDR khi truyền trực tiếp. ||| The stream is made of **NAL units**: VPS (HEVC only), **SPS** (picture size, profile), **PPS** (picture parameters), AUD (frame boundary), then slices. Without SPS/PPS nothing decodes, so repeat them before each IDR when streaming.
+- **CBR** giữ tốc độ bit đều cho đường truyền; **CRF/CQ** giữ chất lượng đều cho lưu trữ. **CPB** là xô nước của bộ giải mã: đổ vào đều theo bitrate, mỗi khung múc ra một phần; CPB nhỏ thì trễ thấp nhưng khung I phải nhỏ. ||| **CBR** keeps an even bitrate for a link; **CRF/CQ** keeps even quality for storage. The **CPB** is the decoder's bucket: filled at the bitrate, each frame scoops some out; a small CPB means low delay but forces small I frames.
+- Tốc độ bit = cỡ tệp × 8 / thời gian. Thước đo chất lượng: PSNR (dễ tính), SSIM, VMAF (gần mắt người hơn). **Khả năng co giãn** (scalability): theo thời gian, không gian, chất lượng. ||| Bitrate = file size × 8 / duration. Quality metrics: PSNR (easy), SSIM, VMAF (closer to the eye). **Scalability** comes in time, space and quality layers.
+! Tăng bitrate để chữa hình vỡ khi mạng mất gói. Hỏng vì mất dữ liệu tham chiếu, cần khung khoá dày hơn, GDR hoặc gửi bù. ||| Raising the bitrate to fix a picture broken by packet loss. The reference is damaged; you need more key frames, GDR or retransmission.
+? Bước nào của bộ nén gây mất dữ liệu? ||| Which encoder step loses data?
++ Lượng tử hoá ||| Quantisation
+~ Mã hoá entropy ||| Entropy coding
+~ Bù chuyển động ||| Motion compensation
+= Các bước kia đảo ngược được; phần đoán sai được gửi đi dưới dạng sai lệch. ||| The others are reversible; prediction errors are sent as the residual.
+> huffman nh_m_video
+
+# nh_m_drm | Hiển thị trên Linux: DRM và KMS | Display on Linux: DRM and KMS | kernel_drm | emb:drm_driver emb:gpu emb:hdmi
+. **DRM** (Direct Rendering Manager) quản GPU và bộ nhớ ảnh; **KMS** (Kernel Mode Setting) là phần chọn độ phân giải và đưa khung ra màn hình. `fbdev` cũ thiếu lớp phủ, con trỏ phần cứng và không còn nhận driver mới; V4L2 dành cho **thu** hình và codec. ||| **DRM** (Direct Rendering Manager) manages the GPU and image memory; **KMS** (Kernel Mode Setting) picks the resolution and sends frames to the screen. Old `fbdev` lacks overlays and hardware cursors and takes no new drivers; V4L2 is for **capture** and codecs.
+. **GPU** là con chip tính toán, có thể nằm chung với CPU (integrated); **card đồ hoạ** là cả bo mang GPU và RAM riêng (discrete). ||| A **GPU** is the processor, possibly integrated with the CPU; a **graphics card** is the whole board with a discrete GPU and its own RAM.
+## Đường ống ||| The pipeline
+| Khối | Việc ||| Block | Job
+| **Framebuffer** | Vùng nhớ ảnh: con trỏ, định dạng FourCC, pitch ||| **Framebuffer** | The picture in memory: pointers, FourCC format, pitch
+| **Plane** | Một lớp ảnh: primary (bắt buộc), cursor, overlay (video) ||| **Plane** | An image layer: primary (required), cursor, overlay (video)
+| **CRTC** | Trộn các plane, tạo thời gian quét, báo VBlank ||| **CRTC** | Blends planes, generates timing, signals VBlank
+| **Encoder**, **bridge** | Đổi sang HDMI, DSI, LVDS; bridge là chip chuyển đổi rời ||| **Encoder**, **bridge** | Converts to HDMI, DSI, LVDS; a bridge is a separate converter chip
+| **Connector** | Cổng vật lý: có cắm không, EDID, danh sách chế độ ||| **Connector** | The physical port: plugged or not, EDID, mode list
+| **Panel** | Màn hình gắn cứng: thứ tự bật nguồn, đèn nền ||| **Panel** | A fixed display: power sequence, backlight
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+struct plane { const char *name; int x, y, w, h, z; char px; int alpha; };   // alpha 0..100
+int main(void) {
+    struct plane p[] = { {"primary", 0, 0, 24, 5, 0, '.', 100}, {"overlay", 3, 1, 12, 3, 1, 'V', 100}, {"cursor", 13, 2, 3, 2, 2, '+', 100} };
+    for (int y = 0; y < 5; y++) {                         // the CRTC scans out line by line
+        char line[25]; line[24] = 0;
+        for (int x = 0; x < 24; x++) for (int i = 0; i < 3; i++)
+            if (x >= p[i].x && x < p[i].x + p[i].w && y >= p[i].y && y < p[i].y + p[i].h) line[x] = p[i].px;
+        puts(line);
+    }
+    const char *f = "NV12"; uint32_t cc = f[0] | f[1] << 8 | f[2] << 16 | (uint32_t)f[3] << 24;
+    printf("FourCC NV12 = 0x%08X\n", (unsigned)cc);
+    return 0;
+}
+```
+```ra
+........................
+...VVVVVVVVVVVV.........
+...VVVVVVVVVV+++........
+...VVVVVVVVVV+++........
+........................
+FourCC NV12 = 0x3231564E
+```
+. Video đặt vào plane overlay thì phần cứng tự co giãn và đổi YUV sang RGB, GPU nghỉ: tiết kiệm pin rõ rệt. ||| Put video in an overlay plane and hardware scales it and converts YUV to RGB while the GPU rests: a clear power saving.
+## Trình tự và từ vựng ||| Sequence and vocabulary
+- Ứng dụng mở `/dev/dri/card0` (major 226), liệt kê tài nguyên bằng libdrm, tạo bộ đệm, thêm framebuffer, rồi gửi một **atomic commit** thay đổi mọi thứ cùng lúc hoặc không gì cả; có thể thử trước bằng `TEST_ONLY`. ||| An application opens `/dev/dri/card0` (major 226), lists resources with libdrm, creates buffers, adds framebuffers, then sends one **atomic commit** that changes everything or nothing; `TEST_ONLY` tries it first.
+- **Page flip**: đổi sang framebuffer khác đúng lúc VBlank để không xé hình; cần ít nhất hai bộ đệm. ||| **Page flip**: switch framebuffers at VBlank to avoid tearing; needs at least two buffers.
+- **GEM**: quản lý bộ đệm đơn giản, mỗi driver tự lo; **TTM**: cho card có VRAM riêng, dời bộ đệm giữa VRAM và RAM. Driver nhúng thường dùng GEM với CMA. Chia bộ đệm giữa camera, codec và màn hình không cần chép: **dma-buf**. ||| **GEM**: simple buffer management; **TTM**: for cards with their own VRAM, moving buffers between VRAM and RAM. Embedded drivers usually use GEM with CMA. Sharing buffers among camera, codec and display without copying: **dma-buf**.
+- **EDID**: 128 byte (cộng phần mở rộng) màn hình gửi qua DDC (I2C, địa chỉ 0x50) nói nó hỗ trợ gì. **DPMS**: mức tiết kiệm điện của màn hình. **Gamma**: bảng tra bù cho độ sáng không tuyến tính. ||| **EDID**: 128 bytes (plus extensions) a monitor sends over DDC (I2C, address 0x50) listing what it supports. **DPMS**: display power states. **Gamma**: a lookup table compensating nonlinear brightness.
+- **Component framework**: gom nhiều thiết bị trong device tree (CRTC, HDMI, DSI) thành một card DRM khi mọi mảnh đã probe xong. ||| **Component framework**: assembles several device tree devices (CRTC, HDMI, DSI) into one DRM card once all have probed.
+- Công cụ: `modetest -c`, `kmscube`, `/sys/class/drm/card0-HDMI-A-1/status`, `drm.debug=0x1f`. Phía trên có Mesa (OpenGL, Vulkan) và Wayland hoặc Qt EGLFS. **Hiển thị không dây** (Miracast) nén màn hình bằng H.264 rồi gửi qua Wi-Fi Direct. ||| Tools: `modetest -c`, `kmscube`, `/sys/class/drm/card0-HDMI-A-1/status`, `drm.debug=0x1f`. Above sit Mesa (OpenGL, Vulkan) and Wayland or Qt EGLFS. **Wireless display** (Miracast) encodes the screen as H.264 over Wi-Fi Direct.
+! Màn hình đen mà `modetest` báo connector "connected" và đã bật chế độ. Hãy nghĩ tới đèn nền, nguồn panel và thứ tự bật trước khi sửa CRTC. ||| A black screen although `modetest` says the connector is connected and the mode is set. Think backlight, panel supply and power sequence before touching the CRTC.
+? Hình bị cắt ngang khi vật chuyển động nhanh. Thiếu gì? ||| Fast motion shows a horizontal tear. What is missing?
++ Đổi khung đồng bộ với VBlank ||| Flipping synchronised with VBlank
+~ Độ phân giải cao hơn ||| A higher resolution
+~ Nhiều plane hơn ||| More planes
+= Bộ quét đọc nửa trên từ khung cũ, nửa dưới từ khung mới. ||| Scan-out read the top from the old frame and the bottom from the new one.
+> nh_m_video nh_k_dma
+
+# nh_m_v4l2 | Camera trên Linux: V4L2 và MIPI CSI-2 | Cameras on Linux: V4L2 and MIPI CSI-2 | kernel_v4l2 libcamera | emb:v4l2_driver emb:mipi_csi2
+## Trình tự ioctl để thu hình ||| The ioctl sequence for capture
+| Bước | ioctl ||| Step | ioctl
+| 1. Hỏi khả năng | `VIDIOC_QUERYCAP` ||| 1. Ask capabilities | `VIDIOC_QUERYCAP`
+| 2. Đặt cỡ và định dạng | `VIDIOC_S_FMT` (đọc lại: driver được phép sửa) ||| 2. Set size and format | `VIDIOC_S_FMT` (read it back: the driver may adjust)
+| 3. Xin bộ đệm | `VIDIOC_REQBUFS` ||| 3. Request buffers | `VIDIOC_REQBUFS`
+| 4. Lấy vị trí rồi `mmap` | `VIDIOC_QUERYBUF` ||| 4. Get offsets and `mmap` | `VIDIOC_QUERYBUF`
+| 5. Đưa bộ đệm trống vào hàng | `VIDIOC_QBUF` ||| 5. Queue empty buffers | `VIDIOC_QBUF`
+| 6. Bật | `VIDIOC_STREAMON` ||| 6. Start | `VIDIOC_STREAMON`
+| 7. Lặp: lấy khung đầy, dùng, trả lại | `VIDIOC_DQBUF`, `VIDIOC_QBUF` ||| 7. Loop: take a full frame, use it, give it back | `VIDIOC_DQBUF`, `VIDIOC_QBUF`
+| 8. Tắt, `munmap` | `VIDIOC_STREAMOFF` ||| 8. Stop, `munmap` | `VIDIOC_STREAMOFF`
+```c chay
+#include <stdio.h>
+#define N 3
+static int in[N * 4], ih, it, out[N * 4], oh, ot, dropped, seq;
+static void qbuf(int b) { in[ih++ % (N * 4)] = b; }
+static int dqbuf(void)  { return ot == oh ? -1 : out[ot++ % (N * 4)]; }              // -EAGAIN when empty
+static void sensor_frame(void) { seq++; if (it == ih) { dropped++; return; } out[oh++ % (N * 4)] = in[it++ % (N * 4)]; }
+int main(void) {
+    for (int slow = 1; slow <= 5; slow += 4) {                                       // frames of work the application needs
+        ih = it = oh = ot = dropped = seq = 0;
+        for (int b = 0; b < N; b++) qbuf(b);
+        int held = -1, busy = 0, used = 0;
+        for (int t = 0; t < 30; t++) {
+            sensor_frame();
+            if (held >= 0 && --busy <= 0) { qbuf(held); held = -1; used++; }         // give it back
+            if (held < 0 && (held = dqbuf()) >= 0) busy = slow;
+        }
+        printf("work = %d frame times: %d frames, used %d, dropped %d\n", slow, seq, used, dropped);
+    }
+    return 0;
+}
+```
+```ra
+work = 1 frame times: 30 frames, used 29, dropped 0
+work = 5 frame times: 30 frames, used 5, dropped 22
+```
+. Hết bộ đệm trống thì camera vẫn chạy nhưng khung bị bỏ. Số thứ tự `sequence` trong `v4l2_buffer` nhảy cóc cho biết đã mất bao nhiêu. ||| With no empty buffer the camera keeps running and frames are lost. Gaps in the `sequence` field of `v4l2_buffer` tell how many.
+## Phía driver ||| The driver side
+| Struct | Là gì ||| Struct | What
+| `video_device` | Một nút `/dev/videoN` cho user space ||| `video_device` | One `/dev/videoN` node for user space
+| `v4l2_subdev` | Một mảnh: cảm biến, ống kính, bộ nhận CSI; có `ops` riêng, có thể lộ ra `/dev/v4l-subdevN` ||| `v4l2_subdev` | One piece: sensor, lens, CSI receiver; own `ops`, may appear as `/dev/v4l-subdevN`
+| `v4l2_device` | Người gom: giữ danh sách subdev của cả hệ ||| `v4l2_device` | The parent: keeps the list of subdevs
+. Subdev được khởi tạo bằng `v4l2_i2c_subdev_init` rồi đăng ký; bên nhận tìm nó qua các `port`/`endpoint` trong device tree (async notifier). Media controller vẽ cả đồ thị: `media-ctl -p`. Bộ đệm do `videobuf2` lo. ||| A subdev is initialised with `v4l2_i2c_subdev_init` and registered; the receiver finds it through device tree `port`/`endpoint` links (async notifier). The media controller shows the graph: `media-ctl -p`. Buffers are handled by `videobuf2`.
+. **MIPI CSI-2**: ảnh đi qua 1–4 cặp dây vi sai tốc độ cao (D-PHY), lệnh cấu hình đi qua I2C riêng. Băng thông = rộng × cao × bit × khung: 1080p60 RAW10 cần 1,24 Gbit/s, hai làn là đủ. ||| **MIPI CSI-2**: images travel on 1–4 high-speed differential lanes (D-PHY), configuration over a separate I2C. Bandwidth = width × height × bits × frames: 1080p60 RAW10 needs 1.24 Gbit/s, two lanes suffice.
+. Cảm biến cho ảnh **Bayer**; ISP nội suy màu, cân bằng trắng, phơi sáng. **libcamera** điều khiển các ISP này thay cho việc tự gọi V4L2. Thử nhanh: `v4l2-ctl --list-formats-ext`, `v4l2-ctl --stream-mmap --stream-count=100`. ||| Sensors output **Bayer** data; the ISP interpolates colour, balances white and sets exposure. **libcamera** drives such ISPs instead of raw V4L2 calls. Quick tests: `v4l2-ctl --list-formats-ext`, `v4l2-ctl --stream-mmap --stream-count=100`.
+! Giữ khung để chạy AI 200 ms rồi mới QBUF, chỉ có 2 bộ đệm: camera rơi còn vài khung mỗi giây. Xin 4–6 bộ đệm, hoặc luôn lấy khung mới nhất và trả ngay các khung cũ. ||| Holding a frame 200 ms for AI before QBUF with only 2 buffers: a few frames per second. Request 4–6 buffers, or always take the newest and return old ones at once.
+? Gọi `VIDIOC_STREAMON` trước khi QBUF bộ đệm nào thì sao? ||| What if `VIDIOC_STREAMON` comes before any QBUF?
++ Không có khung nào để lấy; nhiều driver chờ hoặc báo lỗi ||| No frame can arrive; many drivers wait or return an error
+~ Driver tự xin bộ đệm ||| The driver allocates buffers
+~ Ảnh đi thẳng lên màn hình ||| The picture goes straight to the screen
+= Driver cần chỗ để DMA ghi vào. ||| The driver needs somewhere for DMA to write.
+> nh_m_video nh_d_ky_tu
+
+# nh_m_alsa | Âm thanh trên Linux: ALSA và ASoC | Audio on Linux: ALSA and ASoC | kernel_alsa alsa_lib | emb:alsa_driver
+. **PCM** là chuỗi mẫu biên độ đều nhau theo thời gian: tần số lấy mẫu (48 000 Hz), định dạng (`S16_LE`), số kênh. Một mẫu của mọi kênh gọi là **frame**: stereo 16 bit = 4 byte. ||| **PCM** is a sequence of evenly spaced amplitude samples: rate (48,000 Hz), format (`S16_LE`), channels. One sample of every channel is a **frame**: 16-bit stereo = 4 bytes.
+. **ALSA** thay OSS vì hỗ trợ nhiều card, nhiều kênh, trộn phần cứng, song công và thư viện `alsa-lib`. Thiết bị nằm ở `/dev/snd/`. Máy bàn đặt PipeWire phía trên để trộn nhiều ứng dụng; ở hệ nhúng plugin `dmix` có thể đủ. ||| **ALSA** replaced OSS because it supports several cards and channels, hardware mixing, full duplex and the `alsa-lib` library. Devices are in `/dev/snd/`. Desktops put PipeWire on top to mix applications; on embedded systems the `dmix` plugin may do.
+## Bộ đệm và chu kỳ ||| Buffer and period
+. Bộ đệm vòng chia thành các **period**; DMA phát xong mỗi period thì ngắt một lần, và ứng dụng ghi thêm. Hết dữ liệu khi đang phát là **underrun**, đầy khi đang thu là **overrun**, gọi chung **XRUN** (`-EPIPE`); chữa bằng `snd_pcm_prepare` hoặc `snd_pcm_recover`. ||| The ring buffer is divided into **periods**; DMA interrupts after each one and the application writes more. Running dry on playback is an **underrun**, overflowing on capture an **overrun**, together **XRUN** (`-EPIPE`), repaired with `snd_pcm_prepare` or `snd_pcm_recover`.
+```c chay
+#include <stdio.h>
+int main(void) {
+    const int rate = 48000, frame = 4;
+    int cfg[][2] = { {256, 2}, {1024, 4} };                    // period size in frames, number of periods
+    int hiccup_ms = 15;                                        // the application is late once
+    for (int c = 0; c < 2; c++) {
+        int period = cfg[c][0], buffer = period * cfg[c][1];
+        double period_ms = 1000.0 * period / rate, latency = 1000.0 * buffer / rate;
+        printf("%4d x %d: irq every %5.2f ms, latency up to %5.1f ms, %d bytes, late by %d ms: %s\n",
+               period, cfg[c][1], period_ms, latency, buffer * frame, hiccup_ms, hiccup_ms > latency ? "XRUN" : "ok");
+    }
+    return 0;
+}
+```
+```ra
+ 256 x 2: irq every  5.33 ms, latency up to  10.7 ms, 2048 bytes, late by 15 ms: XRUN
+1024 x 4: irq every 21.33 ms, latency up to  85.3 ms, 16384 bytes, late by 15 ms: ok
+```
+. Trễ thấp cần bộ đệm nhỏ, mà bộ đệm nhỏ thì ứng dụng không được trễ: luồng âm thanh chạy `SCHED_FIFO`, khoá bộ nhớ bằng `mlockall`, không cấp phát hay đọc đĩa trong vòng phát. ||| Low latency needs a small buffer, which forgives no delay: run the audio thread as `SCHED_FIFO`, lock memory with `mlockall`, never allocate or read disks in the audio loop.
+## Driver ALSA ||| An ALSA driver
+- Đăng ký: `snd_card_new` → `snd_pcm_new` → `snd_pcm_set_ops` → `snd_ctl_add` → `snd_card_register`. ||| Register: `snd_card_new` → `snd_pcm_new` → `snd_pcm_set_ops` → `snd_ctl_add` → `snd_card_register`.
+- Hàm phải có: `open`, `hw_params` (cấp bộ đệm DMA), `prepare`, `trigger` (START/STOP, chạy trong ngữ cảnh không được ngủ), `pointer` (DMA đang ở đâu), `close`. Ngắt gọi `snd_pcm_period_elapsed`. ||| Required callbacks: `open`, `hw_params` (DMA buffer), `prepare`, `trigger` (START/STOP, atomic context), `pointer` (where DMA is), `close`. The interrupt calls `snd_pcm_period_elapsed`.
+- **Control**: âm lượng, công tắc, chọn đầu vào, mỗi cái có `info`, `get`, `put`; `put` trả 1 khi giá trị đổi để báo cho ứng dụng khác. ||| **Controls**: volume, switches, input selectors, each with `info`, `get`, `put`; `put` returns 1 when the value changed so others are notified.
+- **ASoC** cho SoC nhúng tách ba phần: codec, CPU DAI (I2S), và **machine** nối chúng; phần nối nay thường chỉ cần `simple-audio-card` trong device tree. **DAPM** biết đường tiếng nào đang dùng và tự tắt nguồn các khối còn lại, theo đúng thứ tự để khỏi có tiếng bụp. ||| **ASoC** for embedded SoCs splits three parts: codec, CPU DAI (I2S) and the **machine** joining them, now often just `simple-audio-card` in the device tree. **DAPM** knows which audio paths are active and powers down the rest in an order that avoids pops.
+- **Xung nhịp**: hai thiết bị cùng ghi "48 kHz" vẫn lệch vài chục phần triệu, nên bộ đệm giữa chúng cạn hoặc tràn sau vài phút. Dùng chung MCLK, hoặc đổi tần số lấy mẫu thích ứng. Trên I2S một bên phát BCLK và LRCLK. ||| **Clocks**: two "48 kHz" devices differ by tens of parts per million, so a buffer between them drains or fills within minutes. Share MCLK or resample adaptively. On I2S one side drives BCLK and LRCLK.
+- **Plugin PCM** trong `.asoundrc`: `plug` (tự đổi định dạng), `dmix`, `dsnoop`, `softvol`; `hw:0,0` là đi thẳng phần cứng. **MIDI**: `rawmidi` cho byte thô, **sequencer** định tuyến sự kiện có mốc thời gian giữa các ứng dụng. ||| **PCM plugins** in `.asoundrc`: `plug` (format conversion), `dmix`, `dsnoop`, `softvol`; `hw:0,0` goes straight to hardware. **MIDI**: `rawmidi` for raw bytes, the **sequencer** routes timestamped events between applications.
+. Công cụ: `aplay -l`, `arecord -D hw:0,0 -f S16_LE -r 48000 -c 2 -d 5 a.wav`, `alsamixer`, `amixer contents`, `/proc/asound/card0/pcm0p/sub0/status`. ||| Tools: `aplay -l`, `arecord -D hw:0,0 -f S16_LE -r 48000 -c 2 -d 5 a.wav`, `alsamixer`, `amixer contents`, `/proc/asound/card0/pcm0p/sub0/status`.
+! Không nghe gì và sửa ngay driver. Kiểm trước: kênh bị tắt tiếng (MM trong `alsamixer`), đường DAPM chưa nối, chân bật loa, rồi mới xem I2S bằng máy hiện sóng. ||| Silence, and straight to the driver. First check muted channels (MM in `alsamixer`), missing DAPM routes, the amplifier enable pin, then I2S on a scope.
+? 48 kHz, period 480 frame, 3 period. Ngắt bao lâu một lần? ||| 48 kHz, 480-frame periods, 3 periods. How often is the interrupt?
++ 10 ms ||| 10 ms
+~ 30 ms ||| 30 ms
+~ 48 ms ||| 48 ms
+= 480 / 48 000 = 10 ms; 30 ms là cả bộ đệm. ||| 480 / 48,000 = 10 ms; 30 ms is the whole buffer.
+> nh_m_gstreamer nh_ring
+
+# nh_m_gstreamer | GStreamer: ghép ống dẫn âm thanh và hình | GStreamer: building media pipelines | gst_doc gst_plugin ffmpeg_doc | emb:gstreamer emb:gst_plugins emb:ffmpeg
+. **GStreamer** ghép các **element** thành **pipeline**: nguồn (chỉ có src pad) → bộ lọc → đích (chỉ có sink pad). **Bin** là hộp gom element; pipeline là bin ngoài cùng, giữ đồng hồ và bus. ||| **GStreamer** joins **elements** into a **pipeline**: source (src pads only) → filters → sink (sink pads only). A **bin** groups elements; the pipeline is the outermost bin and owns the clock and bus.
+```c
+gst-launch-1.0 v4l2src device=/dev/video0 ! video/x-raw,width=1280,height=720,framerate=30/1 \
+  ! videoconvert ! tee name=t \
+  t. ! queue ! autovideosink \
+  t. ! queue ! x264enc tune=zerolatency bitrate=2000 ! h264parse ! mp4mux ! filesink location=a.mp4
+gst-inspect-1.0 x264enc                 # pads, caps and properties of one element
+GST_DEBUG=3,v4l2src:5 GST_DEBUG_DUMP_DOT_DIR=/tmp gst-launch-1.0 ...   # logs and a graph of the pipeline
+```
+| Pad | Xuất hiện ||| Pad | Appears
+| Always | Luôn có ||| Always | Always
+| Sometimes | Khi biết nội dung: `decodebin`, `qtdemux`; nối trong tín hiệu `pad-added` ||| Sometimes | Once the content is known: `decodebin`, `qtdemux`; link in the `pad-added` signal
+| Request | Khi bạn xin: `tee`, `mux` ||| Request | When you ask: `tee`, `mux`
+| Ghost | Pad của element bên trong được đưa ra mặt bin ||| Ghost | An inner element's pad exposed on a bin
+## Thương lượng caps ||| Caps negotiation
+. **Caps** mô tả dữ liệu: loại, cỡ, tốc độ. Hai pad nối được khi giao của hai tập khác rỗng; sau đó chọn một giá trị cố định. ||| **Caps** describe data: type, size, rate. Two pads can link when the intersection of their sets is not empty; then one fixed value is chosen.
+```c chay
+#include <stdio.h>
+struct caps { unsigned formats; int wmin, wmax; };                  // formats is a bit set
+enum { NV12 = 1, YUY2 = 2, RGB = 4 };
+static const char *name(unsigned f) { return f & NV12 ? "NV12" : f & YUY2 ? "YUY2" : "RGB"; }
+static void link_(const char *what, struct caps src, struct caps sink) {
+    unsigned f = src.formats & sink.formats;
+    int lo = src.wmin > sink.wmin ? src.wmin : sink.wmin, hi = src.wmax < sink.wmax ? src.wmax : sink.wmax;
+    if (!f || lo > hi) printf("%-22s not-negotiated\n", what);
+    else printf("%-22s fixed to %s, width %d\n", what, name(f & -f), hi);
+}
+int main(void) {
+    struct caps camera = { YUY2, 320, 1920 }, encoder = { NV12, 16, 4096 }, convert_in = { NV12 | YUY2 | RGB, 1, 8192 };
+    link_("camera ! encoder", camera, encoder);
+    link_("camera ! videoconvert", camera, convert_in);
+    link_("videoconvert ! encoder", convert_in, encoder);
+    return 0;
+}
+```
+```ra
+camera ! encoder       not-negotiated
+camera ! videoconvert  fixed to YUY2, width 1920
+videoconvert ! encoder fixed to NV12, width 4096
+```
+. Lỗi **not-negotiated** gần như luôn chữa bằng `videoconvert`, `videoscale`, `audioconvert`, `audioresample`, hoặc sửa caps filter. ||| A **not-negotiated** error is nearly always cured with `videoconvert`, `videoscale`, `audioconvert`, `audioresample`, or by fixing a caps filter.
+## Trạng thái, tin và thời gian ||| States, messages and time
+- NULL → READY (mở thiết bị) → PAUSED (nạp khung đầu: preroll) → PLAYING. Nguồn trực tiếp không preroll, trả `NO_PREROLL`. ||| NULL → READY (devices open) → PAUSED (first frame loaded: preroll) → PLAYING. Live sources do not preroll and return `NO_PREROLL`.
+- **Buffer** chở dữ liệu xuống; **event** đi trong ống (SEGMENT, EOS, FLUSH xuống; SEEK, QoS lên); **query** hỏi (vị trí, trễ); **message** đi từ element qua **bus** tới ứng dụng (ERROR, EOS, STATE_CHANGED). ||| **Buffers** carry data downstream; **events** travel inside (SEGMENT, EOS, FLUSH down; SEEK, QoS up); **queries** ask (position, latency); **messages** go from elements over the **bus** to the application (ERROR, EOS, STATE_CHANGED).
+- **PTS** là lúc chiếu, **DTS** là lúc giải mã, khác nhau khi có khung B. Sink chờ tới khi đồng hồ pipeline = base time + running time; `sync=false` bỏ chờ. Đồng hồ thường lấy từ card âm thanh. ||| **PTS** is when to show, **DTS** when to decode; they differ with B frames. A sink waits until the pipeline clock = base time + running time; `sync=false` skips waiting. The clock usually comes from the audio card.
+- `queue` tạo **luồng mới** ở phía sau nó. Sau `tee`, mỗi nhánh phải có một `queue`, nếu không pipeline đứng khi preroll. ||| `queue` starts a **new thread** after it. Every branch of a `tee` needs one, or the pipeline stalls during preroll.
+- `appsrc` đẩy dữ liệu của chương trình vào, `appsink` lấy ra (đặt `max-buffers=1 drop=true` khi chỉ cần khung mới nhất). Trễ = tổng độ trễ tối thiểu mỗi element khai; giảm bằng nguồn live, `tune=zerolatency`, `rtpjitterbuffer latency=50`. ||| `appsrc` feeds your program's data in, `appsink` takes it out (`max-buffers=1 drop=true` for just the newest). Latency = the sum of each element's minimum; reduce it with live sources, `tune=zerolatency`, `rtpjitterbuffer latency=50`.
+## Viết plugin ||| Writing a plugin
+- Dựa trên GObject: `_class_init` (thuộc tính, pad template, siêu dữ liệu), `_init` (tạo pad cho một đối tượng), `_chain` (nhận từng buffer), `_event`, `_query`, `change_state`; `GST_PLUGIN_DEFINE` đăng ký. ||| Built on GObject: `_class_init` (properties, pad templates, metadata), `_init` (pads for one instance), `_chain` (each buffer), `_event`, `_query`, `change_state`; `GST_PLUGIN_DEFINE` registers it.
+- Đừng viết từ số không: kế thừa `GstBaseTransform`, `GstVideoFilter`, `GstBaseSrc`, `GstVideoEncoder`. Từ bản 1.20 mọi module nằm chung một kho, dựng bằng Meson; nhiều plugin mới viết bằng Rust. ||| Do not start from nothing: inherit `GstBaseTransform`, `GstVideoFilter`, `GstBaseSrc`, `GstVideoEncoder`. Since 1.20 all modules live in one repository built with Meson; many new plugins are written in Rust.
+. Các gói: **base** (chuẩn), **good** (chất lượng tốt, giấy phép ổn), **ugly** (tốt nhưng vướng giấy phép), **bad** (chưa đủ chín). `playbin3` phát được hầu hết mọi thứ. **FFmpeg** là bộ công cụ và thư viện (libavcodec) để nén, giải nén, đổi định dạng; GStreamer gọi nó qua `gst-libav`. Đổi tệp thì `ffmpeg` gọn hơn, ứng dụng luồng trực tiếp thì GStreamer hợp hơn. ||| Packages: **base** (the reference), **good** (quality and licence fine), **ugly** (good, licence issues), **bad** (not mature). `playbin3` plays almost anything. **FFmpeg** is a tool and library (libavcodec) to encode, decode and convert; GStreamer uses it through `gst-libav`. For converting files `ffmpeg` is simpler, for live applications GStreamer fits better.
+! Cập nhật giao diện từ hàm gọi lại của pad: nó chạy trên luồng dữ liệu. Gửi message lên bus rồi xử lý ở luồng chính. ||| Updating the GUI from a pad callback: it runs on a streaming thread. Post a message on the bus and handle it in the main thread.
+? Pipeline có `tee` hai nhánh, không `queue`, đứng im. Vì sao? ||| A two-branch `tee` without `queue` hangs. Why?
++ Sink thứ nhất chờ preroll trên chính luồng phải nuôi sink thứ hai ||| The first sink blocks in preroll on the very thread that must feed the second
+~ Thiếu codec ||| A codec is missing
+~ Caps sai ||| Wrong caps
+= `queue` cho mỗi nhánh một luồng riêng. ||| `queue` gives each branch its own thread.
+> nh_m_codec nh_m_alsa nh_m_v4l2

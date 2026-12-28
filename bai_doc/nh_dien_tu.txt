@@ -1,0 +1,232 @@
+# nh_doc_so_do | Đọc sơ đồ mạch của một thiết bị thật | Reading the schematic of a real device | hocwiki_schem ti_iec | pdf:khoi pdf:so_do pdf:dien_ap b055 b276
+. Sơ đồ nguyên lý chỉ nói **cái gì nối với cái gì**, không nói linh kiện nằm ở đâu trên bo. Hai chân mang cùng một tên dây là nối với nhau, dù ở hai trang khác nhau. ||| A schematic only says **what connects to what**, not where parts sit on the board. Two pins with the same net name are connected even if they are on different pages.
+. Cách đọc nhanh: tìm nguồn và GND trước, rồi tìm vi điều khiển, rồi lần từng chân của nó ra ngoài. Mỗi nhánh thường là một khối. ||| A quick method: find power and GND first, then the microcontroller, then follow each of its pins outward. Each branch is usually one block.
+| Khối của bo điều hoà | Dấu hiệu trên sơ đồ ||| Block of an air-conditioner board | What to look for
+| Nguồn | Biến áp, cầu bốn diode, tụ hoá lớn, IC 7812 và 7805 ||| Power | Transformer, four-diode bridge, large electrolytic, 7812 and 7805
+| Cảm biến | Nhiệt điện trở mắc nối tiếp một điện trở, điểm giữa vào chân ADC ||| Sensing | A thermistor in series with a resistor, midpoint to an ADC pin
+| Hiển thị, phím, hồng ngoại | LED có điện trở, nút kéo lên, mắt thu ba chân ||| Display, keys, infrared | LEDs with resistors, pulled-up buttons, a three-pin receiver
+| Công suất | ULN2003, rơ-le, triac ghép quang ||| Power stage | ULN2003, relays, opto-coupled triac
+| Bộ nhớ | EEPROM hai dây SCL, SDA ||| Memory | A two-wire EEPROM on SCL and SDA
+## Ba con số luôn phải xem ||| Three numbers to always check
+- **Điện áp** đo giữa hai điểm, đơn vị vôn. **Dòng điện** là lượng điện tích chạy qua một điểm mỗi giây, đơn vị ampe. ||| **Voltage** is measured between two points, in volts. **Current** is the charge passing a point each second, in amperes.
+- **Một chiều (DC)** giữ nguyên chiều; **xoay chiều (AC)** đổi chiều đều đặn. Điện lưới 220 V 50 Hz là giá trị hiệu dụng; đỉnh của nó là 220 × √2 ≈ 311 V. ||| **DC** keeps its direction; **AC** reverses periodically. Mains 220 V 50 Hz is an RMS value; its peak is 220 × √2 ≈ 311 V.
+- **Giá trị định mức** là mức linh kiện chạy lâu dài được. "Absolute maximum" trong datasheet là ngưỡng hỏng, không phải mức để dùng. ||| The **rated value** is what a part can handle continuously. "Absolute maximum" in a datasheet is the damage threshold, not an operating point.
+! Đo dòng bằng cách đặt que đo song song như đo áp. Thang đo dòng có điện trở gần bằng 0 nên bạn vừa nối tắt nguồn. Muốn đo dòng phải mở mạch ra và mắc nối tiếp. ||| Measuring current by placing the probes in parallel, as for voltage. The current range has almost zero resistance, so you just shorted the supply. Break the circuit and insert the meter in series.
+! Phần sơ cấp của bo nối thẳng điện lưới có thể giết người, kể cả sau khi rút điện vì tụ còn tích điện. Người mới chỉ làm việc với nguồn điện áp thấp đã cách ly. ||| The primary side of a mains board can kill, even after unplugging because capacitors stay charged. Beginners should only work with isolated low-voltage supplies.
+? Dòng "Absolute maximum VDD = 4,0 V" nghĩa là gì? ||| What does "Absolute maximum VDD = 4.0 V" mean?
++ Vượt 4,0 V là có thể hỏng chip; hãy chạy ở mức khuyến nghị thấp hơn ||| Exceeding 4.0 V may damage the chip; operate at the lower recommended level
+~ Nên cấp đúng 4,0 V để chip nhanh nhất ||| Supply exactly 4.0 V for best speed
+~ Chip chỉ chạy khi có 4,0 V ||| The chip only runs at 4.0 V
+= Bảng "Recommended operating conditions" mới là mức để dùng. ||| Use the "Recommended operating conditions" table instead.
+
+# nh_linh_kien | Linh kiện cơ bản: điện trở, tụ, diode, transistor | Basic parts: resistors, capacitors, diodes, transistors | ti_flyback vishay_led infineon_mos | pdf:ohm pdf:tu pdf:diode pdf:transistor b027
+## Điện trở cho đèn LED ||| The resistor for an LED
+. LED không tự giới hạn dòng. Phải có điện trở nối tiếp: R = (V_{nguồn} − V_{LED}) / I. Với 3,3 V, LED đỏ 2,0 V và 5 mA thì R = 260 Ω, chọn 270 Ω. ||| An LED does not limit its own current. Add a series resistor: R = (V_{supply} − V_{LED}) / I. With 3.3 V, a 2.0 V red LED and 5 mA, R = 260 Ω; pick 270 Ω.
+```py chay
+E12 = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82]
+
+def led_resistor(supply, v_led, current):
+    exact = (supply - v_led) / current
+    values = [base * 10 ** k for k in range(5) for base in E12]
+    chosen = min(v for v in values if v >= exact)
+    real = (supply - v_led) / chosen
+    return exact, chosen, real
+
+for supply, v_led in ((3.3, 2.0), (5.0, 2.0), (12.0, 3.2)):
+    exact, chosen, real = led_resistor(supply, v_led, 0.005)
+    print(f"{supply:4} V: {exact:6.0f} ohm -> {chosen:5} ohm, {real * 1000:.2f} mA, {real * real * chosen * 1000:.0f} mW")
+```
+```ra
+ 3.3 V:    260 ohm ->   270 ohm, 4.81 mA, 6 mW
+ 5.0 V:    600 ohm ->   680 ohm, 4.41 mA, 13 mW
+12.0 V:   1760 ohm ->  1800 ohm, 4.89 mA, 43 mW
+```
+## Tụ điện ||| Capacitors
+. Tụ tích điện tích. Với tín hiệu xoay chiều nó có **dung kháng** X_{C} = 1 / (2πfC): tần số càng cao càng dễ qua. Đó không phải điện trở, vì tụ lý tưởng không tiêu thụ năng lượng. ||| A capacitor stores charge. For AC it has **reactance** X_{C} = 1 / (2πfC): higher frequencies pass more easily. That is not resistance, because an ideal capacitor dissipates no energy.
+- **Tụ gốm** 100 nF không phân cực, đặt sát chân nguồn của mỗi chip để cấp dòng cho các xung chuyển mạch rất nhanh. ||| **Ceramic** 100 nF, non-polarised, placed right at each chip's supply pin to feed very fast switching currents.
+- **Tụ hoá** vài trăm µF có cực, san phẳng điện áp sau chỉnh lưu. Lắp ngược cực thì phồng hoặc nổ. ||| **Electrolytic**, hundreds of µF, polarised, smooths the rectified voltage. Reversed polarity makes it bulge or burst.
+## Diode, Zener, LED ||| Diode, Zener, LED
+. Diode cho dòng chạy một chiều, sụt khoảng 0,6–0,7 V với silicon. Zener được dùng ở chiều ngược để giữ một điện áp cố định. LED là diode phát sáng, sụt 1,8–3,4 V tuỳ màu. ||| A diode conducts one way and drops about 0.6–0.7 V for silicon. A Zener is used in reverse to hold a fixed voltage. An LED is a diode that emits light, dropping 1.8–3.4 V depending on colour.
+## Transistor ||| Transistors
+| | BJT | MOSFET kênh N ||| | BJT | N-channel MOSFET
+| Điều khiển bằng | Dòng vào cực B | Điện áp giữa G và S ||| Controlled by | Base current | Gate-source voltage
+| Khi dẫn | Sụt V_{CE(sat)} khoảng 0,2 V | Như một điện trở R_{DS(on)} vài mΩ tới vài Ω ||| When on | Drops V_{CE(sat)} of about 0.2 V | Behaves as R_{DS(on)}, a few mΩ to a few Ω
+| Nhớ | Có điện trở ở cực B | Chọn loại "logic level" để 3,3 V mở hết; có điện trở kéo G xuống ||| Remember | Use a base resistor | Pick "logic level" so 3.3 V turns it fully on; add a gate pull-down
+## Diode dập cho tải cuộn dây ||| The flyback diode for inductive loads
+. Rơ-le, động cơ, van từ đều là cuộn dây: V = L·di/dt. Khi transistor ngắt, dòng giảm đột ngột nên cuộn dây tạo điện áp ngược có thể lên hàng trăm vôn và đánh thủng transistor. Diode mắc ngược song song cuộn dây cho dòng chạy vòng tới khi tắt. ||| Relays, motors and solenoids are coils: V = L·di/dt. When the transistor turns off, current collapses and the coil produces a reverse voltage that can reach hundreds of volts and kill the transistor. A diode placed in reverse across the coil lets the current circulate until it dies out.
+. Diode làm rơ-le nhả chậm hơn. Cần nhả nhanh thì ghép thêm Zener; tải xoay chiều thì dùng mạch RC (snubber). ||| The diode slows relay release. For fast release add a Zener; for AC loads use an RC snubber.
+! Nối thẳng động cơ hay rơ-le vào chân vi điều khiển. Một chân STM32 chỉ nên cấp vài mA tới 20 mA; cuộn rơ-le 5 V thường cần khoảng 70 mA. ||| Wiring a motor or relay straight to an MCU pin. An STM32 pin should supply a few mA up to 20 mA; a 5 V relay coil typically needs about 70 mA.
+? Diode mắc ngược song song cuộn rơ-le để làm gì? ||| What is the reverse diode across a relay coil for?
++ Cho dòng cuộn dây có đường chạy khi transistor ngắt ||| It gives the coil current a path when the transistor turns off
+~ Làm rơ-le đóng nhanh hơn ||| It makes the relay close faster
+~ Đổi điện xoay chiều thành một chiều ||| It converts AC to DC
+= Không có đường chạy, điện áp cảm ứng sẽ tăng tới khi thứ yếu nhất trong mạch bị đánh thủng. ||| Without a path, the induced voltage rises until the weakest part breaks down.
+> vk_ra
+
+# nh_nguon | Nguồn điện: từ ổ cắm tới 3,3 V | Power supplies: from the wall socket to 3.3 V | ti_lm78 ti_flyback_psu onsemi_rect | pdf:bien_ap pdf:chinh_luu pdf:on_ap b018 b057 b279 b376
+| Tầng | Làm gì | Kết quả ví dụ ||| Stage | What it does | Example output
+| Biến áp cách ly | Hạ áp và tách khỏi điện lưới | 220 V → 12 V xoay chiều ||| Isolation transformer | Steps down and isolates from mains | 220 V → 12 V AC
+| Cầu bốn diode | Lật nửa chu kỳ âm lên | Xung 100 Hz, đỉnh ≈ 12√2 − 1,4 = 15,6 V ||| Four-diode bridge | Flips the negative half cycle | 100 Hz pulses, peak ≈ 12√2 − 1.4 = 15.6 V
+| Tụ hoá | San phẳng | Còn gợn nhỏ ||| Electrolytic capacitor | Smooths | A small ripple remains
+| IC ổn áp | Giữ điện áp cố định | 5 V hoặc 3,3 V ||| Regulator | Holds a constant voltage | 5 V or 3.3 V
+. Trong mỗi nửa chu kỳ, **hai diode chéo nhau** cùng dẫn, nên dòng qua tải luôn một chiều và mất hai lần sụt áp diode. Điện áp biến áp tỉ lệ với số vòng dây; độ tự cảm tỉ lệ với bình phương số vòng, vì thế khi mô phỏng tỉ số 10:1 phải đặt L_{1}/L_{2} = 100. ||| In each half cycle **two diagonally opposite diodes** conduct, so load current always flows one way and two diode drops are lost. Transformer voltage scales with turns; inductance scales with turns squared, so to simulate a 10:1 ratio set L_{1}/L_{2} = 100.
+```py chay
+import math
+
+def ripple(load_current, capacitance, mains=50):
+    return load_current / (2 * mains * capacitance)
+
+def linear_loss(v_in, v_out, current):
+    return (v_in - v_out) * current, v_out / v_in
+
+peak = 12 * math.sqrt(2) - 1.4
+print(f"peak {peak:.1f} V, ripple {ripple(0.5, 2200e-6):.2f} V")
+heat, efficiency = linear_loss(peak, 5, 0.5)
+print(f"7805: {heat:.1f} W of heat, efficiency {efficiency:.0%}")
+```
+```ra
+peak 15.6 V, ripple 2.27 V
+7805: 5.3 W of heat, efficiency 32%
+```
+## Ổn áp tuyến tính hay nguồn xung ||| Linear regulator or switching supply
+. Ổn áp tuyến tính như 7805 biến phần điện áp thừa thành nhiệt: P = (V_{vào} − V_{ra}) × I. Nó cần V_{vào} cao hơn V_{ra} khoảng 2 V. Nguồn xung bật tắt hàng chục tới hàng trăm nghìn lần mỗi giây nên hiệu suất thường trên 80 %, đổi lại nhiễu hơn. ||| A linear regulator like the 7805 turns the excess voltage into heat: P = (V_{in} − V_{out}) × I. It needs V_{in} about 2 V above V_{out}. A switching supply switches tens to hundreds of thousands of times per second and usually exceeds 80 % efficiency, at the cost of more noise.
+. Sạc điện thoại dùng nguồn xung vì biến áp nhỏ đi khi tần số tăng: mỗi chu kỳ ngắn hơn nên lõi chỉ cần chứa ít từ thông hơn. Lõi phải là ferit; lõi thép lá ở tần số cao sẽ nóng vì dòng xoáy và từ trễ. ||| Phone chargers use switching supplies because the transformer shrinks as frequency rises: each cycle is shorter, so the core holds less flux. The core must be ferrite; laminated steel overheats at high frequency from eddy currents and hysteresis.
+## Nguồn đối xứng ±V ||| Dual ±V supplies
+. Tín hiệu âm thanh dao động quanh 0 V. Nguồn đơn 0–12 V sẽ cắt mất nửa âm, trừ khi dịch tín hiệu lên giữa nguồn và ghép qua tụ. Nguồn ±12 V xử lý thẳng cả hai nửa. ||| Audio swings around 0 V. A single 0–12 V supply clips the negative half unless you bias the signal to mid-supply and couple through capacitors. A ±12 V supply handles both halves directly.
+- Tạo bằng: hai pin nối tiếp lấy điểm giữa làm GND; biến áp có điểm giữa cùng 7812 và 7912; hoặc IC đảo áp khi dòng nhỏ. ||| Make it from two batteries in series with the midpoint as GND; a centre-tapped transformer with 7812 and 7912; or a voltage inverter IC for small currents.
+- Mỗi nhánh nguồn đều cần tụ 100 nF sát chip. ||| Each rail needs its own 100 nF close to the chip.
+! Cho rằng nguồn đối xứng tự nó "giảm nhiễu" hay "tăng gấp đôi độ nhạy". Nó chỉ cho biên độ lớn hơn và bỏ được tụ ghép; nhiễu phụ thuộc op-amp, điện trở và cách đi dây. ||| Believing a dual supply by itself "reduces noise" or "doubles sensitivity". It only allows a larger swing and removes coupling capacitors; noise depends on the op amp, the resistors and the layout.
+? Cấp 12 V vào 7805, tải 5 V 1 A. IC toả bao nhiêu nhiệt? ||| A 7805 fed with 12 V supplies 5 V at 1 A. How much heat does it dissipate?
++ 7 W ||| 7 W
+~ 5 W ||| 5 W
+~ 12 W ||| 12 W
+= (12 − 5) V × 1 A = 7 W: phải có tản nhiệt hoặc đổi sang nguồn xung. ||| (12 − 5) V × 1 A = 7 W: use a heatsink or a switching supply.
+
+# nh_dong_cat | Điều khiển tải lớn: ULN2003, rơ-le, triac, cách ly | Driving large loads: ULN2003, relays, triacs, isolation | ti_uln st_triac vishay_moc | pdf:led_coi pdf:triac pdf:relay b269
+. Vi điều khiển chỉ ra lệnh; dòng lớn phải đi qua linh kiện khác. Chọn theo ba câu hỏi: tải một chiều hay xoay chiều, dòng bao nhiêu, cần bật tắt nhanh tới đâu. ||| The microcontroller only gives orders; large current flows through other parts. Choose by three questions: is the load DC or AC, how much current, how fast must it switch.
+| Cách | Hợp với | Lưu ý ||| Option | Good for | Watch out
+| ULN2003 | Còi, rơ-le, động cơ bước nhỏ | Bảy kênh Darlington kéo xuống GND, tối đa 500 mA mỗi kênh, có sẵn diode dập ||| ULN2003 | Buzzers, relays, small steppers | Seven Darlington channels that sink to GND, 500 mA max each, built-in clamp diodes
+| MOSFET | Tải một chiều cần PWM | Mắc phía GND là dễ nhất ||| MOSFET | DC loads that need PWM | Low-side switching is easiest
+| Rơ-le | Tải xoay chiều hoặc một chiều, dòng lớn | Tiếp điểm nảy và mòn, đóng cắt vài lần mỗi giây là cùng ||| Relay | AC or DC, high current | Contacts bounce and wear; a few operations per second at most
+| Triac | Tải xoay chiều: quạt, đèn sợi đốt | Kích ở cực cổng, tự tắt khi dòng về 0 ||| Triac | AC loads: fans, incandescent lamps | Triggered at the gate, turns off when current crosses zero
+## Rơ-le: COM, NO, NC ||| Relay contacts: COM, NO, NC
+. COM là chân chung. **NO** (thường mở) chỉ nối với COM khi cuộn dây có điện; **NC** (thường đóng) thì ngược lại. Chọn chân theo câu hỏi: mất điện thì tải phải tắt hay phải chạy? ||| COM is the common pin. **NO** (normally open) connects to COM only when the coil is energised; **NC** (normally closed) is the opposite. Choose by asking: if power fails, should the load be off or on?
+## Điều khiển tốc độ quạt bằng triac ||| Fan speed control with a triac
+. Triac dẫn từ lúc được kích tới khi dòng về 0. Muốn giảm công suất phải **chờ điểm điện áp qua 0**, trễ một khoảng rồi mới kích: trễ càng lâu, phần sóng còn lại càng ít. Vì vậy mạch cần thêm khối phát hiện điểm 0; phát PWM tự do không ăn nhịp với lưới sẽ làm quạt giật. ||| A triac conducts from the trigger until current reaches zero. To reduce power, **wait for the zero crossing**, delay, then trigger: a longer delay leaves less of the wave. So the circuit needs a zero-cross detector; free-running PWM that is not synchronised to the mains makes the fan jerk.
+```py chay
+import math
+
+def power_fraction(delay_ms, half_period_ms=10.0):
+    a = math.pi * delay_ms / half_period_ms
+    return abs(1 - a / math.pi + math.sin(2 * a) / (2 * math.pi))
+
+for delay in (0, 2.5, 5, 7.5, 10):
+    print(f"delay {delay:4} ms -> {power_fraction(delay):6.1%} of full power")
+```
+```ra
+delay    0 ms -> 100.0% of full power
+delay  2.5 ms ->  90.9% of full power
+delay    5 ms ->  50.0% of full power
+delay  7.5 ms ->   9.1% of full power
+delay   10 ms ->   0.0% of full power
+```
+. Công thức trên đúng cho tải thuần trở. Động cơ quạt có cuộn dây nên dòng trễ pha, số thật sẽ khác. ||| This formula is for a purely resistive load. A fan motor is inductive, its current lags, and the real numbers differ.
+## Cách ly quang ||| Optical isolation
+. Bộ ghép quang truyền lệnh bằng ánh sáng: phía vi điều khiển là một LED, phía kia là transistor quang hoặc triac quang (MOC3021 kích tuỳ ý, MOC3041 chỉ kích quanh điểm 0). Hai bên không chung dây nên điện lưới không chạy ngược về bo điều khiển. ||| An optocoupler sends the command as light: an LED on the MCU side, a phototransistor or phototriac on the other (MOC3021 fires at any phase, MOC3041 only near zero crossing). The sides share no wire, so mains voltage cannot reach the control board.
+## Ví dụ thật: khoá cửa máy giặt ||| Real example: a washing-machine door lock
+. Khoá dùng một cuộn hút (solenoid) và một điện trở nhiệt PTC nung thanh lưỡng kim. Vi điều khiển đóng rơ-le cho PTC nóng, thanh cong đẩy chốt; xung ngắn vào solenoid xoay cam để khoá. Một tiếp điểm báo "đã khoá" về vi điều khiển, và **chỉ khi có tín hiệu đó** máy mới được quay. Khi mở, vi điều khiển phát vài xung cho cam về vị trí mở và ngắt PTC. ||| The lock uses a solenoid and a PTC heater that bends a bimetal strip. The MCU closes a relay to heat the PTC, the strip moves the bolt, and a short solenoid pulse turns a cam to lock it. A contact reports "locked" back to the MCU, and **only with that signal** may the drum spin. To unlock, the MCU pulses the solenoid so the cam returns and switches the PTC off.
+! Ra lệnh khoá rồi coi như đã khoá. Phần mềm an toàn luôn đọc lại trạng thái thật trước bước nguy hiểm. ||| Commanding the lock and assuming it locked. Safe software always reads back the real state before a dangerous step.
+? Vì sao triac không ngắt được tải một chiều? ||| Why can a triac not switch off a DC load?
++ Nó chỉ tắt khi dòng về 0, mà dòng một chiều không tự về 0 ||| It only turns off when current reaches zero, and DC never does by itself
+~ Nó chỉ chịu được điện áp thấp ||| It only tolerates low voltage
+~ Nó cần nguồn đối xứng ||| It needs a dual supply
+= Tải một chiều dùng MOSFET hoặc transistor. ||| Use a MOSFET or a transistor for DC loads.
+
+# nh_do_dong | Đo dòng điện bằng ba cách | Three ways to measure current | ti_shunt allegro_acs | b026
+| Cách | Nguyên lý | Hợp với | Hạn chế ||| Method | Principle | Good for | Limits
+| Điện trở shunt | Đo áp rơi trên một điện trở rất nhỏ, I = U/R | Dòng nhỏ tới vừa, rẻ, chính xác | Không cách ly, toả nhiệt I²R ||| Shunt resistor | Measure the drop on a tiny resistor, I = U/R | Low to medium current, cheap, accurate | No isolation, dissipates I²R
+| Cảm biến Hall | Từ trường của dòng tạo điện áp ngang trên thanh Hall | Một chiều và xoay chiều, có cách ly | Trôi theo nhiệt độ, nhiễu hơn ||| Hall sensor | The current's magnetic field creates a transverse voltage | DC and AC, isolated | Temperature drift, more noise
+| Biến dòng | Cuộn thứ cấp quanh dây dẫn, dòng nhỏ hơn theo tỉ số vòng | Dòng xoay chiều lớn trong tủ điện | Không đo được một chiều ||| Current transformer | A secondary coil around the conductor scales the current down | Large AC in switchboards | Cannot measure DC
+```c chay
+#include <stdio.h>
+#include <stdint.h>
+
+/* 12-bit ADC, 3.3 V reference. All arithmetic in integers: microvolts and milliamps. */
+static int32_t adc_to_uv(uint16_t raw) { return (int32_t)((int64_t)raw * 3300000 / 4095); }
+
+/* Shunt 10 mohm followed by a x50 amplifier: 1 A gives 0.5 V */
+static int32_t shunt_ma(uint16_t raw) { return adc_to_uv(raw) / 500; }
+
+/* Hall sensor centred at half supply, 100 mV per ampere */
+static int32_t hall_ma(uint16_t raw) { return (adc_to_uv(raw) - 1650000) / 100; }
+
+int main(void) {
+    uint16_t samples[] = {0, 620, 2048, 3000, 4095};
+    for (unsigned i = 0; i < sizeof samples / sizeof samples[0]; i++)
+        printf("raw %4u: shunt %5ld mA, hall %6ld mA\n", (unsigned)samples[i], (long)shunt_ma(samples[i]), (long)hall_ma(samples[i]));
+    return 0;
+}
+```
+```ra
+raw    0: shunt     0 mA, hall -16500 mA
+raw  620: shunt   999 mA, hall -11503 mA
+raw 2048: shunt  3300 mA, hall      4 mA
+raw 3000: shunt  4835 mA, hall   7675 mA
+raw 4095: shunt  6600 mA, hall  16500 mA
+```
+! Để hở cuộn thứ cấp của biến dòng khi dây sơ cấp đang có dòng. Điện áp hở mạch có thể rất cao và nguy hiểm; luôn nối tải hoặc nối tắt trước khi tháo đồng hồ. ||| Leaving a current transformer's secondary open while primary current flows. The open-circuit voltage can be dangerously high; always keep the burden connected or short it before removing the meter.
+! Dùng ACS712 5 V với ADC 3,3 V: đầu ra nghỉ ở 2,5 V và có thể vượt 3,3 V. Phải chia áp hoặc chọn loại chạy 3,3 V. ||| Using a 5 V ACS712 with a 3.3 V ADC: its output idles at 2.5 V and can exceed 3.3 V. Divide it down or pick a 3.3 V part.
+? Cần đo dòng một chiều 10 A mà phải cách ly với mạch điều khiển. Chọn gì? ||| You must measure 10 A DC, isolated from the control circuit. What do you pick?
++ Cảm biến Hall ||| A Hall sensor
+~ Biến dòng ||| A current transformer
+~ Điện trở shunt nối thẳng vào ADC ||| A shunt wired straight to the ADC
+= Biến dòng cần từ thông thay đổi nên không đo được dòng một chiều. ||| A current transformer needs changing flux, so it cannot measure DC.
+
+# nh_tuong_tu_ra | Tạo điện áp thay đổi: DAC và PWM | Producing a variable voltage: DAC and PWM | st_pwm mcp4725 | pdf:dac_pwm b045
+. **DAC** đổi một số thành đúng một mức điện áp, dòng ra rất nhỏ. **PWM** bật tắt nhanh; tải nhận giá trị trung bình V_{tb} = D × V_{nguồn}, với D là phần thời gian ở mức cao. ||| A **DAC** converts a number to one exact voltage with very little output current. **PWM** switches quickly; the load sees the average V_{avg} = D × V_{supply}, where D is the fraction of time high.
+. Vì sao động cơ dùng PWM: transistor chỉ ở hai trạng thái. Ngắt thì dòng bằng 0, dẫn hẳn thì điện áp rơi gần 0, nên công suất mất P = U × I nhỏ ở cả hai. Nếu lái bằng DAC, transistor nằm ở giữa và biến phần còn lại thành nhiệt. ||| Why motors use PWM: the transistor is only ever in two states. Off means no current, fully on means almost no voltage, so the loss P = U × I is small in both. Driven from a DAC the transistor sits in between and turns the rest into heat.
+```py chay
+def losses(v_supply, v_load, current, r_on=0.02):
+    linear = (v_supply - v_load) * current
+    duty = v_load / v_supply
+    pwm = duty * current ** 2 * r_on
+    return linear, duty, pwm
+
+for v_load in (3, 6, 9):
+    linear, duty, pwm = losses(12, v_load, 2)
+    print(f"motor at {v_load} V: linear wastes {linear:.0f} W, PWM {duty:.0%} duty wastes {pwm * 1000:.0f} mW")
+```
+```ra
+motor at 3 V: linear wastes 18 W, PWM 25% duty wastes 20 mW
+motor at 6 V: linear wastes 12 W, PWM 50% duty wastes 40 mW
+motor at 9 V: linear wastes 6 W, PWM 75% duty wastes 60 mW
+```
+| Tải | Tần số PWM hay dùng | Vì sao ||| Load | Common PWM frequency | Why
+| Đèn LED | Trên 200 Hz, quay phim thì vài kHz | Thấp hơn mắt hoặc máy quay thấy nháy ||| LED | Above 200 Hz, several kHz if filmed | Lower values visibly flicker
+| Động cơ một chiều | Khoảng 20 kHz | Vượt ngưỡng tai nghe nên không kêu rít ||| DC motor | About 20 kHz | Above hearing, so no whine
+| Servo | 50 Hz | Servo đọc độ rộng xung 1–2 ms, không đọc phần trăm ||| Servo | 50 Hz | A servo reads the 1–2 ms pulse width, not the percentage
+. Muốn điện áp phẳng từ PWM thì thêm bộ lọc RC có tần số cắt thấp hơn tần số PWM nhiều lần. Lọc càng kỹ thì phản hồi càng chậm. ||| To get a flat voltage from PWM add an RC filter whose cutoff is many times below the PWM frequency. Heavier filtering means slower response.
+! Độ phân giải và tần số PWM kéo nhau: timer 72 MHz, muốn 20 kHz thì chỉ có 3600 nấc; muốn 16 bit thì tần số chỉ còn khoảng 1,1 kHz. ||| PWM resolution and frequency trade off: a 72 MHz timer at 20 kHz has only 3600 steps; 16-bit resolution leaves about 1.1 kHz.
+? Nguồn 12 V, PWM 30 %. Tải nhận trung bình bao nhiêu? ||| Supply 12 V, PWM 30 %. What average does the load see?
++ 3,6 V ||| 3.6 V
+~ 30 V ||| 30 V
+~ 8,4 V ||| 8.4 V
+= 0,3 × 12 V = 3,6 V. ||| 0.3 × 12 V = 3.6 V.
+
+# nh_mo_phong_mach | Mô phỏng mạch trước khi hàn | Simulating before you solder | proteus ltspice | b273 b279
+. Trình mô phỏng cho phép viết phần mềm tầng trên khi bo chưa về, thử trường hợp hỏng mà không cháy linh kiện, và học khi chưa mua được mạch. ||| A simulator lets you write upper-layer software before the board arrives, try failure cases without burning parts, and learn before you can buy hardware.
+| Loại | Ví dụ | Dùng khi ||| Kind | Examples | Use it for
+| Mạch tương tự | LTspice, Falstad, khung dựng mạch của trang này | Nguồn, lọc, khuếch đại ||| Analog circuits | LTspice, Falstad, this site's circuit workbench | Supplies, filters, amplifiers
+| Vi điều khiển cùng mạch | Proteus, Wokwi | Nạp tệp HEX rồi xem LED, LCD, UART ||| MCU plus circuit | Proteus, Wokwi | Load a HEX file and watch LEDs, LCD, UART
+| Lõi xử lý | QEMU, Renode | Chạy firmware tự động trong kiểm thử ||| CPU core | QEMU, Renode | Run firmware automatically in tests
+## Dựng một mạch nguồn trong mô phỏng ||| Building a power supply in a simulator
+- Nguồn xoay chiều: đặt **biên độ đỉnh**, không phải hiệu dụng: 220 V hiệu dụng là 311 V đỉnh, 50 Hz. ||| AC source: set the **peak amplitude**, not RMS: 220 V RMS is 311 V peak, 50 Hz.
+- Biến áp: đặt tỉ số độ tự cảm bằng bình phương tỉ số vòng. ||| Transformer: set the inductance ratio to the square of the turns ratio.
+- Bỏ tụ hoá ra rồi xem lại dạng sóng: đó là cách nhanh nhất để hiểu tụ làm gì. ||| Remove the electrolytic and look at the waveform again: the fastest way to see what it does.
+. Nhà sản xuất chip cũng dùng cách này: driver, tầng trừu tượng, thư viện giữa và ứng dụng được viết song song trên mô hình, thay vì chờ nhau. ||| Chip makers do the same: drivers, abstraction layer, middleware and application are written in parallel on a model instead of waiting for one another.
+! Mô phỏng chạy nên bo thật sẽ chạy. Mô hình thường bỏ qua nhiễu nguồn, dây dài, nhiệt độ, tiếp xúc kém và thứ tự lên nguồn. ||| The simulation works, so the board will. Models usually ignore supply noise, long wires, temperature, bad contacts and power-up order.
+? Mô phỏng biến áp 220 V xuống 11 V bằng hai độ tự cảm. Tỉ số L_{1}/L_{2} là bao nhiêu? ||| You simulate a 220 V to 11 V transformer with two inductances. What is L_{1}/L_{2}?
++ 400 ||| 400
+~ 20 ||| 20
+~ 40 ||| 40
+= Tỉ số vòng 20, bình phương lên là 400. ||| The turns ratio is 20; squared it is 400.

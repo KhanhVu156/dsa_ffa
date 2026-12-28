@@ -145,13 +145,13 @@ class String : public std::string {
   String() {}
   String(const char *s) : std::string(s ? s : "") {}
   String(const std::string &s) : std::string(s) {}
-  String(char c) : std::string(1, c) {}
-  String(int v, int co = 10) : std::string(so_chu_(v, co, v < 0)) {}
-  String(unsigned v, int co = 10) : std::string(so_chu_(v, co, false)) {}
-  String(long v, int co = 10) : std::string(so_chu_(v, co, v < 0)) {}
-  String(unsigned long v, int co = 10) : std::string(so_chu_(v, co, false)) {}
-  String(unsigned char v, int co = 10) : std::string(so_chu_(v, co, false)) {}
-  String(double v, int le = 2) { char b[48]; snprintf(b, sizeof b, "%.*f", le, v); assign(b); }
+  explicit String(char c) : std::string(1, c) {}
+  explicit String(int v, int co = 10) : std::string(so_chu_(v, co, v < 0)) {}
+  explicit String(unsigned v, int co = 10) : std::string(so_chu_(v, co, false)) {}
+  explicit String(long v, int co = 10) : std::string(so_chu_(v, co, v < 0)) {}
+  explicit String(unsigned long v, int co = 10) : std::string(so_chu_(v, co, false)) {}
+  explicit String(unsigned char v, int co = 10) : std::string(so_chu_(v, co, false)) {}
+  explicit String(double v, int le = 2) { char b[48]; snprintf(b, sizeof b, "%.*f", le, v); assign(b); }
   int toInt() const { return atoi(c_str()); }
   float toFloat() const { return atof(c_str()); }
   int indexOf(const String &s) const { auto k = find(s); return k == npos ? -1 : (int)k; }

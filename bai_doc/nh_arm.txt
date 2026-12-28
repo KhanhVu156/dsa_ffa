@@ -1,0 +1,182 @@
+# nh_arm_loi | Họ Cortex-M: lõi, bộ xử lý, vi điều khiển | The Cortex-M family: core, processor, microcontroller | arm_cortexm arm_m4 | b015 b021 b022 b215 b037 b066 emb:embedded
+. ARM bán **thiết kế lõi**, hãng chip mua về ghép thêm Flash, RAM và ngoại vi. STM32F401 là vi điều khiển của ST, bên trong có bộ xử lý Cortex-M4 của ARM, bên trong nữa là lõi tính toán. Vì thế tài liệu cũng tách đôi: NVIC và SysTick đọc của ARM, GPIO và UART đọc của ST. ||| ARM sells the **core design**; chip makers add Flash, RAM and peripherals. An STM32F401 is ST's microcontroller containing ARM's Cortex-M4 processor containing the computing core. So documentation splits too: read ARM for NVIC and SysTick, ST for GPIO and UART.
+| Dòng | Dành cho ||| Profile | For
+| Cortex-A | Điện thoại, máy tính nhúng chạy Linux: có MMU ||| Cortex-A | Phones and embedded computers running Linux; has an MMU
+| Cortex-R | Thời gian thực khắt khe: phanh, ổ đĩa ||| Cortex-R | Hard real time: brakes, storage
+| Cortex-M | Vi điều khiển: rẻ, ít điện, ngắt nhanh ||| Cortex-M | Microcontrollers: cheap, low power, fast interrupts
+| Lõi | Kiến trúc | Điểm riêng ||| Core | Architecture | Notable
+| M0, M0+ | ARMv6-M | Nhỏ nhất; không có lệnh chia, không cho truy cập lệch địa chỉ ||| M0, M0+ | ARMv6-M | Smallest; no divide, no unaligned access
+| M3 | ARMv7-M | Có chia, bit-band, ngắt tới 240 nguồn ||| M3 | ARMv7-M | Divide, bit-banding, up to 240 interrupts
+| M4 | ARMv7E-M | Thêm DSP, tuỳ chọn FPU đơn ||| M4 | ARMv7E-M | Adds DSP, optional single-precision FPU
+| M7 | ARMv7E-M | Đường ống 6 tầng, phát hai lệnh, có cache ||| M7 | ARMv7E-M | Six-stage dual-issue pipeline, caches
+| M33, M55, M85 | ARMv8-M | TrustZone; M55 và M85 có Helium để tính véc-tơ cho học máy ||| M33, M55, M85 | ARMv8-M | TrustZone; M55 and M85 add Helium vectors for machine learning
+## Đường ống và cache ||| Pipeline and cache
+. **Đường ống** cho nhiều lệnh cùng ở các công đoạn khác nhau: năm lệnh, năm tầng chỉ mất 9 chu kỳ thay vì 25. Lệnh nhảy và lệnh cần kết quả của lệnh ngay trước làm đường ống phải chờ. M3 và M4 có ba tầng. ||| A **pipeline** keeps several instructions at different stages: five instructions on five stages take 9 cycles instead of 25. Branches and instructions that need the previous result make it stall. M3 and M4 have three stages.
+. Flash chậm hơn lõi: STM32F4 ở 84 MHz cần 2 chu kỳ chờ. Bộ tăng tốc ART giữ các lệnh vừa đọc để vòng lặp chạy gần như không chờ. M7 có cache thật, nên khi dùng DMA phải **làm sạch hoặc huỷ cache** để CPU và DMA thấy cùng dữ liệu. ||| Flash is slower than the core: an STM32F4 at 84 MHz needs 2 wait states. The ART accelerator keeps recent instructions so loops run almost without waiting. The M7 has real caches, so with DMA you must **clean or invalidate** them so CPU and DMA see the same data.
+! Nói "Cortex-M4 có UART". UART là của hãng chip; hai chip cùng lõi M4 của hai hãng có thanh ghi UART khác hẳn nhau. ||| Saying "the Cortex-M4 has a UART". The UART belongs to the chip maker; two M4 chips from different makers have unrelated UART registers.
+? Muốn biết cách bật ngắt trong NVIC, đọc tài liệu nào? ||| Which document explains enabling an interrupt in the NVIC?
++ Tài liệu lõi Cortex-M của ARM ||| ARM's Cortex-M core documentation
+~ Datasheet của cảm biến ||| The sensor datasheet
+~ Chỉ có trong thư viện HAL ||| It is only in the HAL
+= NVIC là một phần của bộ xử lý. ||| The NVIC is part of the processor.
+> kt_duong_ong kt_cache kt_lc3
+
+# nh_arm_thanh_ghi | Thanh ghi lõi, chế độ chạy và quyền | Core registers, modes and privilege | arm_m4 aapcs | b023 b075 b224
+| Thanh ghi | Việc ||| Register | Role
+| R0–R3 | Tham số và kết quả của hàm, hàm được gọi phá thoải mái ||| R0–R3 | Arguments and results; a callee may overwrite them
+| R4–R11 | Biến; hàm nào dùng phải cất rồi trả lại ||| R4–R11 | Variables; a function that uses them must save and restore
+| R12 | Tạm ||| R12 | Scratch
+| R13 (SP) | Đỉnh ngăn xếp: MSP cho ngắt và nhân, PSP cho tác vụ ||| R13 (SP) | Stack top: MSP for interrupts and kernel, PSP for tasks
+| R14 (LR) | Địa chỉ quay về ||| R14 (LR) | Return address
+| R15 (PC) | Lệnh đang nạp ||| R15 (PC) | Instruction being fetched
+| xPSR | Cờ N Z C V Q, số ngắt đang chạy, bit T ||| xPSR | Flags N Z C V Q, current exception number, the T bit
+. `fun1` gọi `fun2`: lệnh `BL` đặt địa chỉ quay về vào LR. Nếu `fun2` lại gọi hàm khác thì LR bị đè, nên `fun2` phải `PUSH {LR}` lúc vào và `POP {PC}` lúc ra. ||| When `fun1` calls `fun2`, `BL` puts the return address in LR. If `fun2` calls another function LR is overwritten, so it does `PUSH {LR}` on entry and `POP {PC}` on exit.
+. Cortex-M chỉ chạy lệnh **Thumb-2**, nên bit T luôn phải là 1. Địa chỉ hàm vì vậy là số lẻ: `0x08000101` nghĩa là hàm ở `0x08000100`, chế độ Thumb. Nhảy tới địa chỉ chẵn gây UsageFault. ||| Cortex-M runs only **Thumb-2**, so T must be 1. Function addresses are therefore odd: `0x08000101` means a function at `0x08000100` in Thumb state. Jumping to an even address causes a UsageFault.
+## Hai chế độ, hai mức quyền ||| Two modes, two privilege levels
+| | Có đặc quyền | Không đặc quyền ||| | Privileged | Unprivileged
+| Thread | Mã thường sau reset | Tác vụ ứng dụng của RTOS ||| Thread | Normal code after reset | RTOS application tasks
+| Handler | Mọi ngắt | Không tồn tại ||| Handler | All exceptions | Does not exist
+. Đã hạ quyền thì không tự nâng lại được: phải gọi `SVC`, để hàm xử lý chạy ở Handler nâng giúp. Đó chính là cơ chế gọi hệ thống. ||| Once unprivileged, code cannot raise itself: it must issue `SVC` so a handler running in Handler mode does it. That is a system call.
+! Dùng `PUSH`/`POP` lẻ số thanh ghi rồi gọi hàm C: ngăn xếp phải thẳng hàng 8 byte ở chỗ gọi hàm, nếu không `printf("%f")` có thể in sai. ||| Pushing an odd number of registers then calling C: the stack must be 8-byte aligned at calls, otherwise `printf("%f")` may print garbage.
+? Vì sao RTOS dùng hai con trỏ ngăn xếp? ||| Why does an RTOS use two stack pointers?
++ Tác vụ tràn ngăn xếp riêng không làm hỏng ngăn xếp của nhân ||| A task overflowing its own stack does not corrupt the kernel's
+~ Để có gấp đôi bộ nhớ ||| To double the memory
+~ Vì C cần hai ngăn xếp ||| Because C needs two stacks
+= PSP cho từng tác vụ, MSP cho nhân và ngắt. ||| PSP per task, MSP for the kernel and interrupts.
+> nh_c_ham nh_rtos_ngu_canh
+
+# nh_arm_bo_nho | Bản đồ bộ nhớ, bus và lúc khởi động | Memory map, buses and reset | arm_m4 cs_st_rm | b076 b077 b078 b041 b032
+| Vùng | Địa chỉ | Có gì ||| Region | Address | Contents
+| Code | `0x00000000` | Flash của STM32 ở `0x08000000`, soi về 0 lúc khởi động ||| Code | `0x00000000` | STM32 Flash at `0x08000000`, aliased to 0 at boot
+| SRAM | `0x20000000` | Biến, ngăn xếp ||| SRAM | `0x20000000` | Variables, stacks
+| Ngoại vi | `0x40000000` | GPIO, UART… ||| Peripheral | `0x40000000` | GPIO, UART…
+| RAM ngoài | `0x60000000` | Bộ nhớ gắn qua FMC, QSPI ||| External RAM | `0x60000000` | Memory on FMC, QSPI
+| Hệ thống | `0xE0000000` | NVIC, SysTick, MPU, gỡ lỗi ||| System | `0xE0000000` | NVIC, SysTick, MPU, debug
+## Từ lúc có điện tới main ||| From power-on to main
+- CPU đọc từ đầu tiên của bảng vector vào **MSP**. ||| The CPU loads the first word of the vector table into **MSP**.
+- Đọc từ thứ hai: địa chỉ `Reset_Handler`, rồi nhảy tới. ||| Then the second word, the address of `Reset_Handler`, and jumps there.
+- `Reset_Handler` chép `.data` từ Flash sang RAM, xoá `.bss`, gọi `SystemInit`, hàm tạo C++, rồi `main`. ||| `Reset_Handler` copies `.data` from Flash to RAM, clears `.bss`, calls `SystemInit`, C++ constructors, then `main`.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+/* The same steps as Reset_Handler, on arrays instead of a chip */
+static const uint32_t flash[] = {0x20018000, 0x08000009, /* code... */ 0xBF00, 0xBF00, /* .data image */ 42, 7};
+static uint32_t ram[6];
+
+int main(void) {
+    memset(ram, 0xFF, sizeof ram);                       /* RAM holds garbage at power-on */
+    uint32_t msp = flash[0], reset = flash[1];
+    printf("MSP=%08X, jump to %08X (Thumb bit %u)\n", (unsigned)msp, (unsigned)(reset & ~1u), (unsigned)(reset & 1u));
+    const uint32_t *load = &flash[4];
+    uint32_t *data = ram, *bss = ram + 2;
+    while (data < ram + 2) *data++ = *load++;            /* copy .data */
+    while (bss < ram + 6) *bss++ = 0;                    /* zero .bss */
+    for (int i = 0; i < 6; i++) printf("%u ", (unsigned)ram[i]);
+    puts("-> main()");
+    return 0;
+}
+```
+```ra
+MSP=20018000, jump to 08000008 (Thumb bit 1)
+42 7 0 0 0 0 -> main()
+```
+## Bus AHB và APB ||| AHB and APB buses
+. AHB nhanh nối lõi, DMA, bộ nhớ, GPIO; APB chậm hơn nối UART, I2C, timer. Ma trận bus cho lõi và DMA chạy song song khi chúng tới hai đích khác nhau; cùng đích thì phải chờ. Đọc một thanh ghi APB vì vậy mất nhiều chu kỳ hơn đọc RAM. ||| Fast AHB links the core, DMA, memories and GPIO; slower APB links UART, I2C and timers. The bus matrix lets core and DMA work in parallel towards different targets; the same target means waiting. Reading an APB register therefore costs more cycles than RAM.
+. Ngoại vi chưa bật xung nhịp thì ghi vào thanh ghi không có tác dụng, đọc ra 0. Đây là nguyên nhân số một của câu "sao cấu hình đúng mà chân không chạy". ||| A peripheral without its clock ignores writes and reads as 0. That is the number one cause of "the configuration is right but the pin does nothing".
+! Ghi vào vùng không có gì: BusFault. Lỗi ghi có thể tới trễ vài lệnh vì bộ đệm ghi, nên PC trong khung lỗi không chỉ đúng dòng gây lỗi. ||| Writing to an unmapped address: BusFault. Because of the write buffer it may arrive a few instructions late, so the stacked PC does not point at the guilty line.
+? Hai từ đầu tiên của ảnh firmware Cortex-M là gì? ||| What are the first two words of a Cortex-M firmware image?
++ Giá trị đầu của ngăn xếp, rồi địa chỉ Reset_Handler ||| The initial stack pointer, then the address of Reset_Handler
+~ Lệnh nhảy và phiên bản ||| A jump instruction and a version
+~ Hai lệnh đầu của main ||| The first two instructions of main
+= Bootloader cũng đọc đúng hai từ này để nhảy sang ứng dụng. ||| A bootloader reads the same two words to start the application.
+> nh_khoi_dong nh_boot_nhay
+
+# nh_arm_ngat | Ngắt trên Cortex-M: NVIC, ưu tiên, độ trễ | Cortex-M interrupts: NVIC, priority, latency | arm_m4 arm_nvic | b079 b080 b282 b196 emb:embedded
+. Khi ngắt tới, phần cứng **tự cất** R0–R3, R12, LR, PC, xPSR vào ngăn xếp, lấy địa chỉ hàm từ bảng vector rồi nhảy. Vì tám thanh ghi đó đúng là những thứ một hàm C được phép phá, hàm xử lý ngắt chỉ là hàm C thường. ||| On an interrupt the hardware **saves** R0–R3, R12, LR, PC and xPSR to the stack, fetches the handler address from the vector table and jumps. Since those are exactly the registers a C function may destroy, an interrupt handler is just a normal C function.
+| Ngoại lệ | Dùng để ||| Exception | Purpose
+| Reset (−3), NMI (−2), HardFault (−1) | Ưu tiên cố định, cao nhất ||| Reset (−3), NMI (−2), HardFault (−1) | Fixed, highest priority
+| MemManage, BusFault, UsageFault | Vi phạm MPU, sai địa chỉ, lệnh sai. Chưa bật thì dồn thành HardFault ||| MemManage, BusFault, UsageFault | MPU violation, bad address, bad instruction. If disabled they escalate to HardFault
+| SVCall, PendSV, SysTick | Gọi hệ thống, đổi tác vụ, nhịp thời gian: ba trụ của RTOS ||| SVCall, PendSV, SysTick | System call, task switch, time base: the RTOS trio
+| IRQ0… | Ngoại vi của hãng chip ||| IRQ0… | Vendor peripherals
+. Vòng đời: *không hoạt động → chờ → đang chạy*, hoặc *đang chạy và lại chờ* nếu ngắt cùng loại tới trong lúc xử lý. ||| Life cycle: *inactive → pending → active*, or *active and pending* if the same interrupt arrives while being served.
+## Số nhỏ là ưu tiên cao ||| Smaller number, higher priority
+. STM32F4 chỉ dùng 4 bit **cao** của byte ưu tiên: 16 mức. Có thể chia 4 bit đó thành **ưu tiên chen ngang** (được cắt ngang ngắt khác) và **ưu tiên phụ** (chỉ chọn ai đi trước khi cùng chờ). ||| STM32F4 uses only the **top** 4 bits of the priority byte: 16 levels. They can be split into **preemption priority** (may interrupt another handler) and **subpriority** (only decides who goes first when both wait).
+```py chay
+def split(priority, preempt_bits):
+    sub_bits = 4 - preempt_bits
+    return priority >> sub_bits, priority & ((1 << sub_bits) - 1)
+
+def outcome(running, arriving, preempt_bits):
+    if split(arriving, preempt_bits)[0] < split(running, preempt_bits)[0]:
+        return "preempts"
+    return "waits"
+
+for bits in (4, 2):
+    print(f"{bits} preempt bits: priority 5 {outcome(6, 5, bits)} for 6, priority 3 {outcome(6, 3, bits)} for 6")
+print("register byte for priority 5:", hex(5 << 4))
+```
+```ra
+4 preempt bits: priority 5 preempts for 6, priority 3 preempts for 6
+2 preempt bits: priority 5 waits for 6, priority 3 preempts for 6
+register byte for priority 5: 0x50
+```
+## Độ trễ ngắt ||| Interrupt latency
+. Từ lúc tín hiệu tới đến lệnh đầu tiên của hàm xử lý: M3 và M4 mất 12 chu kỳ nếu bộ nhớ không phải chờ, M0 mất 16, M0+ mất 15. Hai ngắt nối nhau thì **nối đuôi** (tail-chaining): bỏ qua lấy ra rồi cất vào, chỉ mất 6 chu kỳ. Phần trễ lớn nhất trong thực tế thường do chính bạn: đoạn tắt ngắt dài hoặc hàm ngắt khác chạy lâu. ||| From signal to the handler's first instruction: 12 cycles on M3 and M4 with zero wait states, 16 on M0, 15 on M0+. Back-to-back interrupts **tail-chain**, skipping the restore and save, in just 6 cycles. In practice the largest delay is usually yours: long critical sections or slow handlers.
+- Trong ngắt: đọc dữ liệu, xoá cờ, đặt vào hàng đợi, thoát. Tính toán để vòng lặp chính. ||| In the handler: read the data, clear the flag, queue it, leave. Compute in the main loop.
+- Ngắt có gọi hàm FreeRTOS thì ưu tiên phải bằng hoặc **số lớn hơn** `configMAX_SYSCALL_INTERRUPT_PRIORITY`. ||| An interrupt that calls FreeRTOS functions must have a priority numerically equal to or **greater than** `configMAX_SYSCALL_INTERRUPT_PRIORITY`.
+! Xoá cờ ngắt ở dòng cuối cùng của hàm: lệnh ghi còn trên đường tới ngoại vi thì hàm đã thoát, ngắt chạy lại lần nữa. Xoá sớm, hoặc thêm `__DSB()`. ||| Clearing the flag on the handler's last line: the write is still travelling to the peripheral when you return, and the interrupt fires again. Clear early or add `__DSB()`.
+? Ngắt A ưu tiên 2, ngắt B ưu tiên 5, cả bốn bit là chen ngang. B đang chạy thì A tới? ||| Interrupt A has priority 2, B has 5, all four bits preempt. A arrives while B runs?
++ A chen ngang B ||| A preempts B
+~ A chờ B xong ||| A waits for B
+~ B bị huỷ ||| B is cancelled
+= Số nhỏ hơn là khẩn hơn. ||| The smaller number is more urgent.
+> nh_exti nh_rtos_ngu_canh
+
+# nh_arm_mpu | MPU, kiểu bộ nhớ và lệnh rào | The MPU, memory types and barriers | arm_m4 st_mpu arm_barrier | b173 b174 b175 b183 b184 b185 b219 b221 b217
+. **MPU** đặt luật cho từng vùng nhớ: ai được đọc, ai được ghi, có được chạy lệnh ở đó không. Vi phạm thì MemManage fault ngay tại lệnh sai, thay vì hỏng dữ liệu âm thầm rồi lỗi ở chỗ khác. ||| The **MPU** sets rules per region: who may read, who may write, whether code may run there. A violation faults at the guilty instruction instead of silently corrupting data and failing elsewhere.
+| Trên Cortex-M3/M4 (ARMv7-M) | Chi tiết ||| On Cortex-M3/M4 (ARMv7-M) | Detail
+| Số vùng | 8 ||| Regions | 8
+| Kích thước | Luỹ thừa của 2, nhỏ nhất 32 byte ||| Size | Power of two, at least 32 bytes
+| Địa chỉ đầu | Phải chia hết cho kích thước ||| Base address | Must be a multiple of the size
+| Chồng nhau | Vùng số lớn thắng ||| Overlap | The higher region number wins
+| Vùng con | Chia 8 phần bằng nhau, tắt được từng phần (vùng từ 256 byte) ||| Subregions | Eight equal parts that can be disabled (regions of 256 bytes or more)
+```py chay
+ACCESS = {"none": 0b000, "priv_rw": 0b001, "user_ro": 0b010, "full": 0b011, "priv_ro": 0b101, "read_only": 0b110}
+
+def region(number, base, size, access, execute=False, memory="normal"):
+    if size < 32 or size & (size - 1):
+        raise ValueError(f"region {number}: size must be a power of two, at least 32")
+    if base % size:
+        raise ValueError(f"region {number}: base {base:#x} is not aligned to {size:#x}")
+    tex, c, b = {"normal": (1, 1, 1), "device": (0, 0, 1), "strongly_ordered": (0, 0, 0)}[memory]
+    rasr = (not execute) << 28 | ACCESS[access] << 24 | tex << 19 | c << 17 | b << 16 | (size.bit_length() - 2) << 1 | 1
+    return f"MPU->RNR = {number}; MPU->RBAR = {base:#010x}; MPU->RASR = {rasr:#010x};"
+
+print(region(0, 0x08000000, 512 * 1024, "read_only", execute=True))
+print(region(1, 0x20000000, 32, "none"))
+try:
+    region(2, 0x20001000, 0x4000, "full")
+except ValueError as error:
+    print(error)
+```
+```ra
+MPU->RNR = 0; MPU->RBAR = 0x08000000; MPU->RASR = 0x060b0025;
+MPU->RNR = 1; MPU->RBAR = 0x20000000; MPU->RASR = 0x100b0009;
+region 2: base 0x20001000 is not aligned to 0x4000
+```
+- Dùng nhiều nhất: vùng cấm 32 byte dưới ngăn xếp để bắt tràn; RAM đặt "không chạy lệnh" để chặn mã bị tiêm vào. ||| Most useful: a forbidden 32 bytes below the stack to catch overflow; RAM marked "execute never" to stop injected code.
+- Trước khi bật: `__DMB()`; sau khi bật: `__DSB(); __ISB();`. Bật thêm `PRIVDEFENA` để mã có đặc quyền vẫn dùng bản đồ mặc định. ||| Before enabling: `__DMB()`; after: `__DSB(); __ISB();`. Set `PRIVDEFENA` so privileged code keeps the default map.
+! MPU chỉ gác **lõi**. DMA là một chủ bus khác, vẫn ghi được vào vùng bạn cấm. ||| The MPU guards only the **core**. DMA is another bus master and can still write into your forbidden region.
+## Kiểu bộ nhớ và ba lệnh rào ||| Memory types and three barriers
+. Bộ nhớ **Normal** (Flash, RAM): bộ xử lý được đổi thứ tự, gộp, đọc trước. **Device** và **Strongly-ordered** (ngoại vi, hệ thống): đúng số lần, đúng thứ tự. ||| **Normal** memory (Flash, RAM): the processor may reorder, merge and speculate. **Device** and **Strongly-ordered** (peripherals, system): exact count, exact order.
+| Lệnh | Bảo đảm | Ví dụ ||| Instruction | Guarantees | Example
+| `DMB` | Truy cập trước hiện ra trước truy cập sau | Ghi dữ liệu xong mới dựng cờ cho lõi khác ||| `DMB` | Earlier accesses are seen before later ones | Write data, then raise the flag for another core
+| `DSB` | Chờ mọi truy cập trước **hoàn tất** | Trước `WFI`, sau khi xoá cờ ngắt, trước khi nhảy ||| `DSB` | Waits until earlier accesses **complete** | Before `WFI`, after clearing an interrupt flag, before a jump
+| `ISB` | Xoá đường ống, nạp lại lệnh | Sau khi đổi CONTROL, MPU, VTOR ||| `ISB` | Flushes the pipeline and refetches | After changing CONTROL, MPU, VTOR
+? DMA ghi vào vùng MPU đặt "cấm mọi truy cập". Kết quả? ||| DMA writes into a region the MPU marks "no access". Result?
++ Ghi thành công ||| The write succeeds
+~ MemManage fault ||| A MemManage fault
+~ DMA bị treo ||| The DMA hangs
+= MPU nằm trong bộ xử lý, không nằm trên bus. ||| The MPU sits in the processor, not on the bus.

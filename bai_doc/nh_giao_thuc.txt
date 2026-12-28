@@ -1,0 +1,226 @@
+# nh_truyen_thong | Truyền thông: song song, nối tiếp, đồng bộ | Communication: parallel, serial, synchronous | ti_uart nxp_i2c | b277 emb:embedded
+. Hai chip nói chuyện được khi thống nhất: mức điện áp, ai nói lúc nào, bit đi theo thứ tự nào, bắt đầu và kết thúc ra sao, làm sao biết bị sai. Tập hợp các quy ước đó là một **giao thức**. ||| Two chips can talk when they agree on voltage levels, who speaks when, bit order, how a message starts and ends, and how errors show. That set of agreements is a **protocol**.
+- **Song song**: 8 bit trên 8 dây cùng lúc. Nhanh ở khoảng cách ngắn, nhưng tốn chân, và các dây tới lệch nhau khi tần số cao. ||| **Parallel**: 8 bits on 8 wires at once. Fast over short distances, but costs pins, and wires arrive skewed at high frequency.
+- **Nối tiếp**: từng bit trên một dây, nhờ **thanh ghi dịch**. Ít dây nên chạy tần số cao hơn nhiều; USB, PCIe, SATA đều nối tiếp. ||| **Serial**: bit by bit on one wire using a **shift register**. Fewer wires allow far higher frequency; USB, PCIe and SATA are all serial.
+- **Đồng bộ**: có dây xung nhịp đi kèm (SPI, I2C). **Bất đồng bộ**: hai bên tự giữ nhịp, phải đặt cùng tốc độ (UART, CAN). ||| **Synchronous**: a clock wire goes along (SPI, I2C). **Asynchronous**: each side keeps its own time and must use the same rate (UART, CAN).
+| | UART | SPI | I2C | CAN
+| Dây | TX, RX | SCK, MOSI, MISO, và một CS mỗi thiết bị | SDA, SCL | CANH, CANL ||| Wires | TX, RX | SCK, MOSI, MISO plus one CS per device | SDA, SCL | CANH, CANL
+| Tốc độ thường gặp | 9600–921600 bit/s | 1–50 MHz | 100 k, 400 k, 1 M | tới 1 Mbit/s; CAN FD tới 8 ||| Usual speed | 9600–921600 bit/s | 1–50 MHz | 100 k, 400 k, 1 M | up to 1 Mbit/s; CAN FD to 8
+| Số thiết bị | 2 | Theo số CS | Tới 112 địa chỉ dùng được | Hàng chục nút ||| Devices | 2 | One per CS | Up to 112 usable addresses | Dozens of nodes
+| Hai chiều cùng lúc | Có | Có | Không | Không ||| Full duplex | Yes | Yes | No | No
+| Tự báo lỗi | Chẵn lẻ (tuỳ chọn) | Không | ACK | CRC, ACK, tự gửi lại ||| Error detection | Optional parity | None | ACK | CRC, ACK, automatic resend
+| Hợp với | Log, module GPS, Bluetooth | Flash, màn hình, thẻ SD | Cảm biến, EEPROM, RTC | Ô tô, máy công nghiệp ||| Good for | Logs, GPS, Bluetooth modules | Flash, displays, SD cards | Sensors, EEPROM, RTC | Cars, industrial machines
+? Màn hình 320 × 240, 16 bit màu, cần 30 hình mỗi giây. Bus nào đủ? ||| A 320 × 240 display with 16-bit colour at 30 frames per second. Which bus is enough?
++ SPI khoảng 40 MHz trở lên ||| SPI at about 40 MHz or more
+~ I2C 400 kHz ||| I2C at 400 kHz
+~ UART 115200 ||| UART at 115200
+= 320 × 240 × 16 × 30 ≈ 37 Mbit/s. ||| 320 × 240 × 16 × 30 ≈ 37 Mbit/s.
+> hk_tcp
+
+# nh_uart | UART, RS-232 và RS-485 | UART, RS-232 and RS-485 | ti_uart ti_rs485 | b277 b089 b319 emb:embedded
+. Đường nghỉ ở mức 1. Khung gồm: bit bắt đầu (0), 5–9 bit dữ liệu **bit thấp trước**, bit chẵn lẻ nếu có, 1–2 bit dừng (1). "115200 8N1" là 8 bit, không chẵn lẻ, 1 bit dừng: 10 bit cho mỗi byte, tức 11 520 byte/s. ||| The idle line is 1. A frame has a start bit (0), 5–9 data bits **least significant first**, optional parity, and 1–2 stop bits (1). "115200 8N1" means 8 bits, no parity, 1 stop bit: 10 bits per byte, or 11 520 bytes/s.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+static int line[128], n;
+static void send(uint8_t b) {                              /* 8N1, 16 samples per bit */
+    int bits[10] = {0};
+    for (int i = 0; i < 8; i++) bits[i + 1] = b >> i & 1;
+    bits[9] = 1;
+    for (int i = 0; i < 10; i++) { for (int s = 0; s < 8; s++) if (n < 128) line[n++] = bits[i]; }
+}
+/* receiver: find the falling edge, then sample the middle of each bit with its own clock */
+static int receive(double samples_per_bit, uint8_t *out) {
+    int start = 0;
+    while (start < n && line[start]) start++;
+    uint8_t b = 0;
+    for (int i = 0; i < 8; i++) {
+        int at = start + (int)((i + 1.5) * samples_per_bit);
+        b |= (uint8_t)(line[at] << i);
+    }
+    *out = b;
+    return line[start + (int)(9.5 * samples_per_bit)];      /* the stop bit must be 1 */
+}
+
+int main(void) {
+    for (int i = 0; i < 8; i++) line[n++] = 1;              /* idle */
+    send(0x55);
+    while (n < 128) line[n++] = 1;
+    const double error[] = {0, 0.03, -0.04, 0.10};
+    for (int i = 0; i < 4; i++) {
+        uint8_t b; int stop = receive(8 * (1 + error[i]), &b);
+        printf("clock error %+3.0f%%: %02X stop=%d %s\n", error[i] * 100, b, stop, b == 0x55 && stop ? "ok" : "BAD");
+    }
+    return 0;
+}
+```
+```ra
+clock error  +0%: 55 stop=1 ok
+clock error  +3%: 55 stop=1 ok
+clock error  -4%: 55 stop=1 ok
+clock error +10%: A5 stop=1 BAD
+```
+. Lệch nhịp cộng dồn tới bit thứ mười, nên tổng sai số hai bên phải dưới khoảng 4–5 %; thực tế giữ dưới 2 % mỗi bên. ||| Clock error accumulates up to the tenth bit, so the total between both sides must stay below about 4–5 %; aim for under 2 % each.
+| Tầng điện | Mức | Khoảng cách ||| Electrical layer | Levels | Distance
+| TTL/CMOS | 0 và 3,3 V hoặc 5 V | Trên cùng bo ||| TTL/CMOS | 0 and 3.3 V or 5 V | On one board
+| RS-232 | +3…+15 V là 0, −3…−15 V là 1 | Khoảng 15 m ||| RS-232 | +3…+15 V is 0, −3…−15 V is 1 | About 15 m
+| RS-485 | Hiệu điện áp giữa A và B | Tới 1200 m ở tốc độ thấp, nhiều thiết bị, một người nói mỗi lúc ||| RS-485 | Differential between A and B | Up to 1200 m at low speed, many devices, one talker at a time
+. RS-485 chỉ là tầng điện; quy ước ai nói, địa chỉ, CRC thường do **Modbus RTU** lo. Hai đầu dây cần điện trở 120 Ω. ||| RS-485 is only the electrical layer; who talks, addresses and CRC usually come from **Modbus RTU**. Both cable ends need 120 Ω.
+! Nối thẳng cổng RS-232 vào chân 3,3 V của vi điều khiển: cháy chân. Cần MAX3232. ||| Wiring RS-232 straight to a 3.3 V pin destroys it. Use a MAX3232.
+! Nối TX với TX. Phải chéo: TX của bên này vào RX của bên kia, và **chung GND**. ||| Connecting TX to TX. They must cross: TX of one side to RX of the other, with a **common GND**.
+? 115200 8N1 gửi 1 KB mất khoảng bao lâu? ||| About how long does 1 KB take at 115200 8N1?
++ 89 ms ||| 89 ms
+~ 9 ms ||| 9 ms
+~ 71 ms ||| 71 ms
+= 1024 × 10 bit / 115200. ||| 1024 × 10 bits / 115200.
+> nh_stm_uart
+
+# nh_spi | SPI: bốn chế độ và cách đọc datasheet | SPI: four modes and how to read the datasheet | st_spi w25q | b277 b062 emb:embedded
+. Chủ tạo xung SCK. Mỗi xung, một bit đi ra MOSI và một bit đi vào MISO. Chủ kéo CS của thiết bị xuống 0 để chọn nó; nâng CS lên là kết thúc lệnh. ||| The controller makes SCK. On each clock one bit leaves on MOSI and one arrives on MISO. Pulling a device's CS low selects it; raising CS ends the command.
+| Chế độ | CPOL | CPHA | Lấy mẫu ở ||| Mode | CPOL | CPHA | Samples on
+| 0 | 0 | 0 | Sườn lên (thường gặp nhất) ||| 0 | 0 | 0 | Rising edge (most common)
+| 1 | 0 | 1 | Sườn xuống ||| 1 | 0 | 1 | Falling edge
+| 2 | 1 | 0 | Sườn xuống ||| 2 | 1 | 0 | Falling edge
+| 3 | 1 | 1 | Sườn lên ||| 3 | 1 | 1 | Rising edge
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* A pretend W25Q Flash chip: answers command 0x9F with its JEDEC id */
+static struct { int byte; uint8_t command; } chip;
+static const uint8_t id[] = {0xEF, 0x40, 0x18};
+static void cs(int level) { if (!level) { chip.byte = 0; } }
+static uint8_t transfer(uint8_t out) {
+    uint8_t in = 0xFF;
+    if (chip.byte == 0) chip.command = out;
+    else if (chip.command == 0x9F && chip.byte <= 3) in = id[chip.byte - 1];
+    chip.byte++;
+    return in;
+}
+
+int main(void) {
+    cs(0);
+    transfer(0x9F);
+    uint8_t maker = transfer(0xFF), type = transfer(0xFF), size = transfer(0xFF);   /* dummy bytes make the clock */
+    cs(1);
+    printf("maker %02X type %02X capacity 2^%u = %u MB\n", maker, type, (unsigned)size, (1u << size) >> 20);
+    return 0;
+}
+```
+```ra
+maker EF type 40 capacity 2^24 = 16 MB
+```
+. Việc đầu tiên với mọi chip SPI là đọc mã nhận dạng. Đọc ra toàn `FF` hoặc `00` thì sai dây, sai chế độ, hoặc quên CS. ||| The first thing to do with any SPI chip is to read its ID. All `FF` or `00` means wiring, mode or CS is wrong.
+- Nhiều thiết bị chung SCK, MOSI, MISO; mỗi thiết bị một CS. Chip chưa được chọn phải thả nổi MISO. ||| Devices share SCK, MOSI and MISO; each has its own CS. An unselected chip must release MISO.
+- Dual, Quad SPI dùng 2 hoặc 4 dây dữ liệu, một chiều mỗi lúc: Flash của ESP32 chạy kiểu này. ||| Dual and Quad SPI use 2 or 4 data lines, one direction at a time: the ESP32's Flash works this way.
+! Nâng CS khi `TXE` vừa lên: byte cuối còn đang dịch. Chờ cờ `BSY` về 0. ||| Raising CS as soon as `TXE` is set: the last byte is still shifting. Wait for `BSY` to clear.
+? Datasheet ghi "SCK nghỉ ở mức thấp, dữ liệu chốt ở sườn lên". Chế độ nào? ||| The datasheet says "SCK idles low, data latched on the rising edge". Which mode?
++ 0 ||| 0
+~ 1 ||| 1
+~ 3 ||| 3
+= Nghỉ thấp là CPOL 0, chốt ở sườn đầu là CPHA 0. ||| Idle low is CPOL 0; latching on the first edge is CPHA 0.
+> nh_eeprom nh_8051_uart
+
+# nh_i2c | I2C: hai dây, nhiều thiết bị | I2C: two wires, many devices | nxp_i2c at24c512 | b061 b277 emb:embedded
+. Hai dây SDA và SCL đều **cực máng hở** với điện trở kéo lên (thường 4,7 kΩ; 2,2 kΩ cho 400 kHz). Ai cũng kéo xuống được, không ai đẩy lên, nên không bao giờ chập. ||| Both SDA and SCL are **open-drain** with pull-ups (usually 4.7 kΩ; 2.2 kΩ for 400 kHz). Anyone can pull low, nobody drives high, so they never fight.
+- **START**: SDA xuống khi SCL cao. **STOP**: SDA lên khi SCL cao. Ngoài hai lúc đó SDA chỉ đổi khi SCL thấp. ||| **START**: SDA falls while SCL is high. **STOP**: SDA rises while SCL is high. Otherwise SDA changes only while SCL is low.
+- Byte đầu: 7 bit địa chỉ và bit R/W. Sau mỗi byte, bên nhận kéo SDA xuống để **ACK**; để cao là NACK. ||| First byte: 7 address bits plus R/W. After each byte the receiver pulls SDA low to **ACK**; leaving it high is NACK.
+- Đọc một thanh ghi: ghi số thanh ghi, **START lặp lại**, rồi đọc; byte cuối chủ trả NACK. ||| To read a register: write its number, **repeated START**, then read; the controller NACKs the last byte.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* A pretend sensor at address 0x68 with registers; WHO_AM_I is register 0x75 */
+static uint8_t regs[128] = {[0x3B] = 0x40, [0x3C] = 0x00, [0x75] = 0x68};
+static uint8_t pointer; static int selected, reading, first;
+
+static void start(void) { selected = 0; first = 1; printf("S "); }
+static void stop(void)  { selected = 0; printf("P\n"); }
+static int write_byte(uint8_t b) {
+    int ack;
+    if (first) { first = 0; reading = b & 1; ack = selected = (b >> 1) == 0x68; pointer = reading ? pointer : 0; }
+    else { ack = selected; pointer = b; }
+    printf("%02X%c ", b, ack ? 'a' : 'N');
+    return ack;
+}
+static uint8_t read_byte(int ack) { uint8_t b = regs[pointer++]; printf("[%02X]%c ", b, ack ? 'a' : 'N'); return b; }
+
+static int read_registers(uint8_t address, uint8_t reg, uint8_t *out, int n) {
+    start();
+    if (!write_byte((uint8_t)(address << 1)) || !write_byte(reg)) { stop(); return -1; }
+    start();
+    write_byte((uint8_t)(address << 1 | 1));
+    for (int i = 0; i < n; i++) out[i] = read_byte(i < n - 1);
+    stop();
+    return 0;
+}
+
+int main(void) {
+    uint8_t b[2];
+    if (read_registers(0x68, 0x75, b, 1) == 0) printf("  id=%02X\n", b[0]);
+    if (read_registers(0x68, 0x3B, b, 2) == 0) printf("  ax=%d (1 g = 16384)\n", (int16_t)(b[0] << 8 | b[1]));
+    if (read_registers(0x50, 0x00, b, 1) != 0) puts("  no device at 0x50");
+    return 0;
+}
+```
+```ra
+S D0a 75a S D1a [68]N P
+  id=68
+S D0a 3Ba S D1a [40]a [00]N P
+  ax=16384 (1 g = 16384)
+S A0N P
+  no device at 0x50
+```
+. **Kéo dài xung** (clock stretching): thiết bị chậm giữ SCL thấp để xin thêm thời gian. **Phân xử**: hai chủ cùng nói, bên nào gửi 1 mà thấy dây 0 thì tự rút lui. ||| **Clock stretching**: a slow device holds SCL low to ask for time. **Arbitration**: when two controllers talk, whoever sends 1 but sees 0 backs off.
+! Quên điện trở kéo lên: dây luôn ở mức 0 hoặc trôi nổi, quét không thấy thiết bị nào. ||| No pull-up resistors: the lines stay low or float and a scan finds nothing.
+! Datasheet ghi địa chỉ 0xD0: đó là địa chỉ đã dịch trái kèm bit R/W, địa chỉ 7 bit là 0x68. ||| A datasheet says 0xD0: that is the shifted address with the R/W bit; the 7-bit address is 0x68.
+! Chủ reset giữa lúc đọc, thiết bị giữ SDA thấp mãi. Phát 9 xung SCL rồi STOP để giải thoát. ||| The controller resets mid-read and the device holds SDA low forever. Send 9 SCL pulses and a STOP to free it.
+? Sau khi gửi địa chỉ, SDA ở mức cao tại xung thứ 9. Nghĩa là gì? ||| After the address, SDA is high at the ninth clock. What does it mean?
++ Không thiết bị nào nhận địa chỉ đó ||| No device answered that address
+~ Thiết bị đã sẵn sàng ||| The device is ready
+~ Truyền xong ||| The transfer is finished
+= ACK là mức thấp. ||| ACK is low.
+> nh_imu
+
+# nh_can | CAN: mạng trong ô tô | CAN: the network inside cars | bosch_can ti_can | b317 emb:embedded
+. Hai dây xoắn CANH và CANL, hai đầu 120 Ω. Bit 0 (**trội**) kéo hai dây ra xa nhau, bit 1 (**lặn**) để chúng bằng nhau. Ai gửi 0 cũng thắng người gửi 1. ||| A twisted pair, CANH and CANL, with 120 Ω at both ends. A 0 (**dominant**) drives them apart, a 1 (**recessive**) leaves them equal. Whoever sends 0 beats whoever sends 1.
+. Khung không ghi "gửi cho ai" mà ghi **ID nội dung**, ví dụ "tốc độ bánh xe". Mọi nút đều nghe, nút nào cần thì lấy. ID nhỏ hơn được ưu tiên hơn. ||| A frame does not say "to whom" but carries a **content ID**, such as "wheel speed". Every node listens and takes what it needs. A smaller ID has higher priority.
+```py chay
+def arbitrate(ids):
+    active = set(ids)
+    for bit in range(10, -1, -1):
+        bus = min((i >> bit) & 1 for i in active)          # a single 0 pulls the bus to 0
+        losers = {i for i in active if (i >> bit) & 1 != bus}
+        if losers:
+            print(f"bit {bit}: bus={bus}, stops: {sorted(hex(i) for i in losers)}")
+        active -= losers
+    return active.pop()
+
+print("winner:", hex(arbitrate([0x65D, 0x120, 0x124])))
+
+def bits_on_wire(data_bytes):                               # standard frame without stuff bits, with the 3-bit gap
+    return 47 + 8 * data_bytes
+
+frame = bits_on_wire(8)
+worst = frame + (34 + 8 * 8 - 1) // 4                       # worst-case stuffing
+print(f"8 bytes: {frame} to {worst} bits, {worst / 500e3 * 1e6:.0f} us at 500 kbit/s")
+```
+```ra
+bit 10: bus=0, stops: ['0x65d']
+bit 2: bus=0, stops: ['0x124']
+winner: 0x120
+8 bytes: 111 to 135 bits, 270 us at 500 kbit/s
+```
+. Bên thua ngừng ngay và thử lại sau; bên thắng không mất bit nào. Vì mọi nút phải thấy cùng một bit trong cùng thời gian, dây càng dài thì tốc độ càng thấp: 1 Mbit/s cho khoảng 40 m, 125 kbit/s cho khoảng 500 m. ||| Losers stop at once and retry; the winner loses nothing. Since every node must see the same bit at the same time, longer cables mean lower speed: 1 Mbit/s for about 40 m, 125 kbit/s for about 500 m.
+- Năm cách bắt lỗi: đọc lại bit mình gửi, luật chèn bit (sau 5 bit giống nhau chèn một bit ngược), CRC, dạng khung, ACK. ||| Five error checks: reading back each bit, bit stuffing (after 5 equal bits insert the opposite), CRC, frame format, ACK.
+- Nút lỗi nhiều tự hạ mình: chủ động → thụ động → **bus-off** (ngắt khỏi mạng), để không kéo sập cả xe. ||| A failing node demotes itself: active → passive → **bus-off**, so that it cannot take down the whole car.
+- CAN FD: tới 64 byte mỗi khung, phần dữ liệu nhanh hơn. LIN: một dây, rẻ, cho kính và ghế. FlexRay, Ethernet ô tô: nhanh, cho lái và camera. ||| CAN FD: up to 64 bytes per frame with a faster data phase. LIN: one wire, cheap, for windows and seats. FlexRay and automotive Ethernet: fast, for steering and cameras.
+! CAN không có mã hoá hay xác thực: ai chạm được vào dây đều gửi được. Xe đời mới thêm mã xác thực (SecOC) và cổng lọc. ||| CAN has no encryption or authentication: anyone touching the wires can send. Modern cars add message authentication (SecOC) and filtering gateways.
+! Thử một nút duy nhất trên bus: không ai ACK, nó gửi lại mãi. Cần hai nút, hoặc chế độ loopback. ||| Testing a single node: nobody ACKs and it resends forever. Use two nodes or loopback mode.
+? Hai nút cùng gửi ID 0x100 và 0x0FF. Nút nào đi trước? ||| Two nodes send IDs 0x100 and 0x0FF together. Which goes first?
++ 0x0FF ||| 0x0FF
+~ 0x100 ||| 0x100
+~ Cả hai hỏng ||| Both are corrupted
+= ID nhỏ hơn có bit 0 sớm hơn, mà 0 thì trội. ||| The smaller ID has a 0 earlier, and 0 is dominant.
+> hk_bam nh_autosar_com

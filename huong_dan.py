@@ -329,3 +329,13 @@ TRANG_CHINH_THUC = [
     ("ESP-IDF", "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/index.html"),
     ("Driver CP210x", "https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers"), ("Driver CH340", "https://www.wch-ic.com/downloads/CH341SER_EXE.html"),
 ]
+
+# Tài liệu làm dàn ý cho các bài trong bai_doc: (tên, tác giả và ghi chú, địa chỉ nếu có bản chính thức)
+DAN_BAI = [
+    ("Coding Interview University", "John Washam · giấy phép CC BY-SA 4.0", "https://github.com/jwasham/coding-interview-university"),
+    ("laptrinhdientu.com", "Các bài viết về điện tử và lập trình nhúng", "https://www.laptrinhdientu.com/"),
+    ("TheEmbeDEADInterview", "Bộ câu hỏi phỏng vấn kĩ sư nhúng", ""),
+    ("TinyML", "Pete Warden, Daniel Situnayake · O'Reilly", "https://www.oreilly.com/library/view/tinyml/9781492052036/"),
+    ("Machine Learning on Commodity Tiny Devices", "Song Guo, Qihua Zhou · CRC Press", ""),
+    ("A White Paper on Neural Network Quantization", "Markus Nagel và cộng sự · Qualcomm AI Research", "https://arxiv.org/abs/2106.08295"),
+]

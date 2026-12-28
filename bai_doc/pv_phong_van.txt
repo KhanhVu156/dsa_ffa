@@ -1,0 +1,277 @@
+# pv_hoc | Học khoa học máy tính trong vài tháng mà không quên | Studying computer science for months without forgetting | ciu dunlosky anki ossu | ciu:how_to_use ciu:mistakes ciu:flashcards ciu:focus ciu:impostor ciu:daily_plan ciu:language ciu:books ciu:video_series ciu:courses ciu:curriculum b268
+. Bài này gom phần lời khuyên của kho **Coding Interview University**: người viết tự học nhiều tháng, mỗi ngày nhiều giờ, để xin việc kỹ sư phần mềm mà không có bằng khoa học máy tính. Bạn có nền tảng rồi thì sẽ cần ít hơn nhiều. ||| This lesson condenses the advice of the **Coding Interview University** repository: its author studied for months, many hours a day, to become a software engineer without a computer science degree. With some background you will need far less.
+## Bốn lỗi người đi trước đã mắc ||| Four mistakes others made first
+- **Đọc xong là quên.** Xem hàng trăm giờ video mà không ôn thì vài tháng sau phải xem lại. Mỗi chủ đề: ghi thẻ, ôn ngắt quãng. ||| **Reading and forgetting.** Hundreds of hours of video without review must be watched again months later. For each topic: make cards, review at growing intervals.
+- **Làm quá nhiều thẻ.** Chỉ ghi điều sẽ cần, không ghi mọi chi tiết vụn. Trả lời đúng một lần chưa phải là thuộc. ||| **Too many cards.** Write down what you will need, not trivia. One correct answer does not mean you know it.
+- **Để dành bài tập tới cuối.** Học xong danh sách liên kết thì làm ngay 2, 3 câu về nó; vài tuần sau quay lại làm thêm 2, 3 câu. Bạn được tuyển vì dùng được kiến thức, không phải vì có nó. ||| **Saving problems for the end.** After linked lists do 2 or 3 questions on them at once; weeks later do 2 or 3 more. You are hired for using knowledge, not for having it.
+- **Mất tập trung.** Tắt thông báo, làm từng khối thời gian, nghe nhạc không lời nếu hợp với bạn. ||| **Losing focus.** Turn off notifications, work in blocks, try music without lyrics if it suits you.
+. Nghiên cứu tổng hợp của Dunlosky và cộng sự (2013) xếp **tự kiểm tra** và **ôn ngắt quãng** vào nhóm hiệu quả cao; đọc lại và tô màu vào nhóm thấp. ||| The review by Dunlosky and colleagues (2013) rates **self-testing** and **spaced practice** as highly effective; rereading and highlighting as low.
+```py chay
+from datetime import date, timedelta
+def review(card, good, today):                           # Leitner boxes: right -> longer gap, wrong -> start again
+    gaps = [1, 3, 7, 14, 30, 60]
+    card["box"] = min(card["box"] + 1, len(gaps) - 1) if good else 0
+    card["due"] = today + timedelta(days=gaps[card["box"]]); return card
+card, day = {"front": "heapify cost?", "back": "O(n)", "box": -1}, date(2027, 1, 4)
+for good in (True, True, True, False, True):
+    review(card, good, day); print(day, "right" if good else "wrong", "-> next", card["due"]); day = card["due"]
+```
+```ra
+2027-01-04 right -> next 2027-01-05
+2027-01-05 right -> next 2027-01-08
+2027-01-08 right -> next 2027-01-15
+2027-01-15 wrong -> next 2027-01-16
+2027-01-16 right -> next 2027-01-19
+```
+. Trang này đã có mục đó: mỗi bài tập làm xong sẽ được nhắc ôn lại theo nhịp giãn dần ở trang chủ. ||| This site does that for you: finished exercises come back for review at growing intervals on the home page.
+## Kế hoạch một ngày ||| The daily plan
+- Lấy chủ đề kế tiếp, học 1 – 2 giờ, rồi **tự viết lại** cấu trúc hay thuật toán đó từ trang trắng, kèm bài thử. ||| Take the next topic, study 1–2 hours, then **write that structure or algorithm from a blank page**, with tests.
+- Làm 1 – 2 câu hỏi liên quan, cộng một câu của chủ đề cũ. ||| Solve 1–2 related questions, plus one on an old topic.
+- Ôn thẻ 15 phút, tốt nhất trước khi học cái mới. ||| Review cards for 15 minutes, ideally before new material.
+. Không cần thuộc lòng mọi thuật toán; cần hiểu đủ để tự viết lại được. ||| You need not memorize every algorithm; understand each well enough to write your own.
+## Chọn ngôn ngữ nào? ||| Which language?
+. Dùng thứ bạn viết thạo nhất và người hỏi đọc được: Python, C++, Java đều an toàn; JavaScript, Go, C# thường cũng được, nhưng hãy hỏi trước. Python ngắn nhất khi viết bảng. Biết thêm C giúp hiểu bộ nhớ. ||| Use what you write best and the interviewer can read: Python, C++ and Java are safe; JavaScript, Go and C# are usually fine, but ask. Python is the shortest on a whiteboard. Knowing some C helps you understand memory.
+| Cần thuộc | Python | C++ | Java ||| Know by heart | Python | C++ | Java
+| mảng động | `list` | `vector` | `ArrayList` ||| dynamic array | `list` | `vector` | `ArrayList`
+| bảng băm | `dict`, `set` | `unordered_map`, `unordered_set` | `HashMap`, `HashSet` ||| hash table | `dict`, `set` | `unordered_map`, `unordered_set` | `HashMap`, `HashSet`
+| hàng đợi hai đầu | `collections.deque` | `deque` | `ArrayDeque` ||| double-ended queue | `collections.deque` | `deque` | `ArrayDeque`
+| heap | `heapq` (nhỏ nhất) | `priority_queue` (lớn nhất) | `PriorityQueue` (nhỏ nhất) ||| heap | `heapq` (smallest) | `priority_queue` (largest) | `PriorityQueue` (smallest)
+| cây có thứ tự | không có sẵn | `map`, `set` | `TreeMap`, `TreeSet` ||| ordered tree | not built in | `map`, `set` | `TreeMap`, `TreeSet`
+| tìm nhị phân | `bisect` | `lower_bound` | `Collections.binarySearch` ||| binary search | `bisect` | `lower_bound` | `Collections.binarySearch`
+## "Mình không đủ giỏi" ||| "I am not good enough"
+. Cảm giác đó gọi là hội chứng kẻ mạo danh và rất nhiều kỹ sư giỏi cũng có. Người khác khoe điều họ biết, không khoe điều họ phải tra. Hãy so với chính mình tháng trước, giữ một tệp ghi những thứ đã làm được. ||| That feeling is called impostor syndrome, and many excellent engineers have it. Others show what they know, not what they look up. Compare with yourself a month ago, and keep a file of things you have done.
+## Lộ trình cả chương trình đại học ||| A full degree-sized path
+| Chặng | Học gì | Ở trang này ||| Stage | What to learn | On this site
+| Nhập môn | lập trình, tư duy tính toán | Bắt đầu từ con số 0, Nhập môn lập trình ||| Introduction | programming, computational thinking | Start from zero, Introduction to programming
+| Lập trình | nhiều kiểu lập trình, thiết kế mã | Python, C, C++, mẫu thiết kế ||| Core programming | several paradigms, code design | Python, C, C++, design patterns
+| Toán | giải tích, đại số tuyến tính, toán rời rạc, xác suất | tổ hợp, xác suất, hệ tuyến tính; giải tích thì học khoá ngoài ||| Mathematics | calculus, linear algebra, discrete math, probability | counting, probability, linear systems; take an outside course for calculus
+| Công cụ | dòng lệnh, Git, trình soạn thảo, gỡ lỗi | Unix, Git, Docker ||| Tools | command line, Git, editors, debugging | Unix, Git, Docker
+| Hệ thống | kiến trúc máy, hệ điều hành, mạng | Kiến trúc máy tính, Hệ điều hành, mạng trong An ninh mạng ||| Systems | architecture, operating systems, networks | Computer architecture, Operating systems, networks under Cybersecurity
+| Lý thuyết | thuật toán, đồ thị, quy hoạch động, NP | Thuật toán, chương này ||| Theory | algorithms, graphs, dynamic programming, NP | Algorithms, this chapter
+| An ninh, ứng dụng | mật mã, web an toàn, cơ sở dữ liệu, học máy, đồ hoạ | An ninh mạng, SQL, TinyML ||| Security, applications | cryptography, secure web, databases, machine learning, graphics | Cybersecurity, SQL, TinyML
+| Đạo đức nghề | quyền riêng tư, bản quyền, ảnh hưởng xã hội | đọc quy tắc nghề nghiệp của ACM ||| Ethics | privacy, copyright, impact on society | read the ACM code of ethics
+| Nâng cao và dự án cuối | chọn một nhánh sâu, làm sản phẩm có người dùng | góc cộng đồng và khung dựng mạch để trình bày ||| Advanced, final project | go deep in one branch, build something people use | the community and circuit builder to show it
+## Sách và khoá học đáng tiền ||| Books and courses worth it
+| Muốn | Chọn ||| Goal | Pick
+| luyện phỏng vấn | Cracking the Coding Interview; Programming Interviews Exposed; Elements of Programming Interviews ||| interview practice | Cracking the Coding Interview; Programming Interviews Exposed; Elements of Programming Interviews
+| thuật toán, dễ đọc | Skiena, The Algorithm Design Manual (nửa sau là danh mục tra cứu); Erickson, Algorithms (miễn phí) ||| readable algorithms | Skiena, The Algorithm Design Manual (the second half is a catalogue); Erickson, Algorithms (free)
+| thuật toán, đầy đủ | Cormen và cộng sự, Introduction to Algorithms ||| complete algorithms | Cormen et al., Introduction to Algorithms
+| hiểu máy | Hyde, Write Great Code tập 1; Hennessy và Patterson, Computer Architecture ||| the machine | Hyde, Write Great Code vol. 1; Hennessy and Patterson, Computer Architecture
+| Unix và mạng | The Linux Command Line (miễn phí); The Unix Programming Environment; TCP/IP Illustrated ||| Unix and networks | The Linux Command Line (free); The Unix Programming Environment; TCP/IP Illustrated
+| thiết kế mã | Head First Design Patterns, rồi mới tới cuốn của "nhóm bốn người" ||| code design | Head First Design Patterns, then the "Gang of Four" book
+| khoá đầy đủ, miễn phí | MIT OpenCourseWare 6.006, 6.046, 6.042, 6.824, 6.858; CS 61B, 61C của Berkeley; Stanford Mining Massive Datasets ||| full free courses | MIT OpenCourseWare 6.006, 6.046, 6.042, 6.824, 6.858; Berkeley CS 61B, 61C; Stanford Mining Massive Datasets
+! Đừng xem hết mọi khoá. Chọn **một** nguồn chính cho mỗi chủ đề; nguồn thứ hai chỉ để gỡ chỗ không hiểu. ||| Do not take every course. Choose **one** main source per topic; use a second only for the parts you do not understand.
+> pv_giai pv_big_o py_bieu_thuc
+? Vừa trả lời đúng một thẻ lần đầu. Nên làm gì? ||| You answered a card right for the first time. What now?
++ Hẹn gặp lại sau khoảng dài hơn ||| Schedule it again after a longer gap
+~ Bỏ thẻ đi ||| Throw it away
+~ Ôn lại 10 lần ngay ||| Repeat it 10 times now
+= Nhớ lâu cần nhiều lần nhớ lại, cách nhau xa dần. ||| Lasting memory needs several recalls, further and further apart.
+? Cách nào giúp nhớ thuật toán lâu nhất? ||| What helps you remember an algorithm longest?
++ Đóng sách và tự viết lại từ trang trắng ||| Close the book and write it from a blank page
+~ Xem lại video lần nữa ||| Watch the video again
+~ Tô màu đoạn quan trọng ||| Highlight the key passage
+= Tự kiểm tra hơn đọc lại. ||| Self-testing beats rereading.
+
+# pv_giai | Giải một câu hỏi lập trình trước mặt người khác | Solving a coding question in front of someone | ciu sdp_leet hired_canvas | ciu:coding_practice ciu:problem_solving ciu:canvas ciu:sites ciu:final_review
+. Người hỏi muốn thấy **cách bạn nghĩ**. Im lặng 15 phút rồi đưa ra lời giải đúng thường kém điểm hơn nói rõ từng bước và sửa được lỗi của mình. ||| Interviewers want to see **how you think**. Fifteen silent minutes and a correct answer often score lower than clear steps and finding your own mistake.
+## Bảy bước ||| Seven steps
+- **Nhắc lại đề** bằng lời mình và hỏi: đầu vào lớn cỡ nào? có số âm, rỗng, trùng không? cần trả về gì khi không có? ||| **Restate** the problem and ask: how large is the input? negatives, empty, duplicates? what to return if there is no answer?
+- **Viết ví dụ** đủ lớn để lộ quy luật, thêm một ví dụ kỳ quặc. ||| **Write an example** large enough to show the pattern, plus an odd one.
+- **Nêu cách thô** và độ phức tạp của nó. Có cái chạy được còn hơn không. ||| **State the brute force** and its complexity. Something that works beats nothing.
+- **Tìm chỗ làm thừa**, rồi tối ưu. ||| **Find the repeated work**, then optimize.
+- **Chốt với người hỏi** trước khi viết mã. ||| **Agree on the plan** before coding.
+- **Viết** gọn, tên biến rõ, vừa viết vừa nói. ||| **Code** cleanly with clear names, talking as you go.
+- **Thử tay** với ví dụ nhỏ và ca biên, rồi nói độ phức tạp. ||| **Trace by hand** with a small and an edge case, then state the complexity.
+. Bốn ô nên có trên giấy (khung thiết kế thuật toán): **ràng buộc, ý tưởng, mã, bài thử**. Mỗi ý tưởng ghi kèm thời gian và bộ nhớ. ||| Keep four boxes on your paper (the algorithm design canvas): **constraints, ideas, code, tests**. Write time and memory next to every idea.
+## Đề gợi ra công cụ nào? ||| Which tool does the question hint at?
+| Dấu hiệu | Thử trước ||| Clue | Try first
+| mảng đã sắp xếp | tìm nhị phân, hai con trỏ ||| sorted array | binary search, two pointers
+| "đoạn con liên tiếp dài nhất, ngắn nhất" | cửa sổ trượt ||| "longest or shortest contiguous part" | sliding window
+| "đã gặp chưa", đếm, ghép cặp | bảng băm ||| "seen before", counting, pairing | hash table
+| k lớn nhất, liên tục lấy nhỏ nhất | heap ||| k largest, repeatedly take the smallest | heap
+| ngoặc, phần tử lớn hơn kế tiếp | ngăn xếp ||| brackets, next greater element | stack
+| mọi cách chọn, sắp | quay lui ||| all selections or orders | backtracking
+| ít bước nhất, lan ra | BFS ||| fewest steps, spreading out | BFS
+| phụ thuộc trước sau | sắp tô pô ||| prerequisites | topological sort
+| nhóm nối với nhau | DFS, union-find ||| connected groups | DFS, union-find
+| tốt nhất hoặc bao nhiêu cách, chọn lặp lại | quy hoạch động ||| best or how many ways, repeated choices | dynamic programming
+| tiền tố của từ | trie ||| word prefixes | trie
+| khoảng thời gian chồng nhau | sắp theo điểm đầu rồi quét ||| overlapping intervals | sort by start, then sweep
+. Giới hạn của n cũng mách nước: n ≤ 20 thì 2^{n} được; n ≤ 500 thì n³; n ≤ 5 000 thì n²; n ≤ 10^{6} thì n log n hoặc n. ||| The size of n is a hint too: n ≤ 20 allows 2^{n}; n ≤ 500 allows n³; n ≤ 5,000 allows n²; n ≤ 10^{6} calls for n log n or n.
+## Một ví dụ trọn vẹn ||| One full example
+. Đề: cho mảng số nguyên và k, đếm số đoạn liên tiếp có tổng bằng k. Hỏi lại: có số âm (nên cửa sổ trượt không dùng được). Thô: thử mọi cặp đầu cuối, O(n²). Chỗ làm thừa: tính lại tổng. Ý mới: tổng đoạn = hiệu hai tổng tiền tố, nên với mỗi vị trí chỉ cần hỏi "đã có bao nhiêu tiền tố bằng `total − k`?". ||| Problem: given integers and k, count contiguous parts with sum k. Ask: negatives exist (so no sliding window). Brute force: every start and end, O(n²). Repeated work: re-adding sums. New idea: a part's sum is the difference of two prefix sums, so at each position ask "how many earlier prefixes equal `total − k`?".
+```py chay
+from collections import Counter
+def brute(a, k): return sum(sum(a[i:j]) == k for i in range(len(a)) for j in range(i + 1, len(a) + 1))
+def count_parts(a, k):                                   # O(n) time, O(n) memory
+    seen, total, found = Counter({0: 1}), 0, 0           # the empty prefix counts once
+    for x in a:
+        total += x
+        found += seen[total - k]
+        seen[total] += 1
+    return found
+for a, k in (([1, 2, 3, -3, 3], 3), ([], 0), ([0, 0], 0), ([5], 5), ([1, 1, 1], 2)):
+    print(a, k, "->", count_parts(a, k), count_parts(a, k) == brute(a, k))
+```
+```ra
+[1, 2, 3, -3, 3] 3 -> 5 True
+[] 0 -> 0 True
+[0, 0] 0 -> 3 True
+[5] 5 -> 1 True
+[1, 1, 1] 2 -> 2 True
+```
+## Khi bí ||| When stuck
+- Nói ra điều đang nghĩ; người hỏi thường gợi ý đúng chỗ bạn vướng. ||| Say what you are thinking; interviewers often hint exactly where you are stuck.
+- Làm bài dễ hơn: n = 1, 2; mảng đã sắp; chỉ có số dương. ||| Solve an easier version: n = 1, 2; sorted input; positives only.
+- Thử lần lượt từng cấu trúc dữ liệu: "nếu có bảng băm thì sao? nếu sắp trước thì sao?" ||| Go through structures one by one: "what if I had a hash table? what if I sorted first?"
+! Đừng học thuộc lời giải. Người hỏi chỉ cần đổi một điều kiện là lộ. Sau khi xem lời giải, đóng lại, hôm sau tự viết. ||| Do not memorize answers. Changing one condition exposes it. After reading a solution, close it and write it yourself the next day.
+. **Tập viết trên giấy hoặc bảng** rồi mới gõ vào máy: bạn sẽ thấy mình hay quên gì. Nơi luyện: LeetCode, HackerRank, Codeforces, Codility, Project Euler (thiên về toán), và các bài tập của trang này. Lập trình thi đấu thì xem Topcoder, Codeforces. ||| **Practise on paper or a whiteboard**, then type it in: you will see what you forget. Places to practise: LeetCode, HackerRank, Codeforces, Codility, Project Euler (more mathematical), and the exercises on this site. For contests see Topcoder and Codeforces.
+> tt_cap_tong cua_so pv_qhd pv_quy_trinh
+? Đề: "chuỗi con dài nhất không lặp chữ". Nghĩ tới gì trước? ||| "Longest substring without repeating letters." What comes to mind first?
++ Cửa sổ trượt cộng bảng băm ||| Sliding window plus a hash table
+~ Quay lui ||| Backtracking
+~ Sắp xếp ||| Sorting
+= "Đoạn liên tiếp dài nhất" là dấu hiệu của cửa sổ trượt. ||| "Longest contiguous part" is the sliding window clue.
+? n tới 200 000 và cách của bạn là O(n²). Nên làm gì? ||| n goes up to 200,000 and your idea is O(n²). What do you do?
++ Nêu cách đó, nói nó quá chậm (4·10^{10} bước) rồi tìm cách n log n ||| State it, say it is too slow (4·10^{10} steps), then look for n log n
+~ Viết luôn cho xong ||| Just code it
+~ Không nói gì về độ phức tạp ||| Say nothing about complexity
+= Nói ra độ phức tạp của cách thô vẫn được điểm. ||| Stating the complexity of the brute force still earns credit.
+
+# pv_cv | Viết CV kỹ thuật | Writing a technical resume | ciu techhandbook | ciu:resume
+. Người lọc hồ sơ thường chỉ lướt mỗi bản rất nhanh. CV có một việc: khiến họ muốn gọi cho bạn. ||| Recruiters usually skim each resume very quickly. A resume has one job: make them want to call you.
+- **Một trang** nếu dưới khoảng 10 năm kinh nghiệm. Một cột, chữ thường, xuất ra PDF, để phần mềm lọc đọc được. ||| **One page** with less than about 10 years of experience. One column, plain fonts, exported to PDF so filtering software can read it.
+- Thứ tự cho người mới: liên hệ, học vấn, dự án, kinh nghiệm, kỹ năng. Người đã đi làm: kinh nghiệm lên trước. ||| Order for beginners: contact, education, projects, experience, skills. With work experience: experience first.
+- Mỗi dòng bắt đầu bằng động từ và có **kết quả đo được**. ||| Start each line with a verb and include a **measured result**.
+| Yếu | Mạnh ||| Weak | Strong
+| Tham gia phát triển web bán hàng | Viết API giỏ hàng bằng Flask, giảm thời gian trả lời từ 800 ms xuống 120 ms nhờ chỉ mục và bộ đệm ||| Took part in a shop website | Built the cart API in Flask; cut response time from 800 ms to 120 ms with an index and a cache
+| Biết C, C++, Python, Java, Go, Rust… | Thạo: Python, C. Đã dùng: SQL, Docker ||| Knows C, C++, Python, Java, Go, Rust… | Fluent: Python, C. Used: SQL, Docker
+| Đam mê công nghệ, ham học hỏi | (bỏ đi; để dự án nói thay) ||| Passionate about technology, eager to learn | (delete; let projects speak)
+. Khuôn một dòng: **làm gì + bằng gì + kết quả bao nhiêu**. Chưa có số thì đo: bao nhiêu người dùng, bao nhiêu bài thử, nhanh hơn mấy lần. ||| One-line template: **did what + with what + with which result**. No number yet? Measure: users, tests, times faster.
+```py chay
+import re
+VERBS = {"built", "wrote", "designed", "cut", "reduced", "added", "fixed", "led", "automated", "tested", "measured"}
+def check(line):
+    problems = []
+    if line.split()[0].lower() not in VERBS: problems.append("start with a strong verb")
+    if not re.search(r"\d", line): problems.append("no number")
+    if len(line.split()) > 28: problems.append("too long")
+    if re.search(r"\b(passionate|hard-?working|team player|various|etc)\b", line, re.I): problems.append("empty words")
+    return problems or ["ok"]
+for l in ("Responsible for various website features", "Built a sensor logger on STM32; 30 days on one battery", "Cut page load from 3 s to 0.9 s by resizing images"):
+    print(l, "->", ", ".join(check(l)))
+```
+```ra
+Responsible for various website features -> start with a strong verb, no number, empty words
+Built a sensor logger on STM32; 30 days on one battery -> ok
+Cut page load from 3 s to 0.9 s by resizing images -> ok
+```
+. Sinh viên chưa đi làm: 2 – 3 dự án chạy được thật, có liên kết mã nguồn, README nêu cách chạy và ảnh chụp. Một dự án làm tới nơi hơn mười dự án theo hướng dẫn. ||| Students without jobs: 2–3 projects that really run, with links to the code, a README on how to run them, and a screenshot. One finished project beats ten tutorials.
+. Nộp ở đâu cũng nên chỉnh lại cho đúng từ khoá trong tin tuyển, nhưng **chỉ ghi điều có thật**: mỗi dòng đều có thể thành câu hỏi 10 phút. Người quen giới thiệu thường hiệu quả hơn nộp qua web. ||| Adjust it to the keywords in each advert, but **write only what is true**: any line can become a 10-minute question. A referral usually works better than a web form.
+! Khuôn mẫu trên theo kiểu Mỹ: không ảnh, không ngày sinh, không tình trạng hôn nhân. Công ty Việt Nam đôi khi vẫn yêu cầu, hãy theo tin tuyển dụng. ||| This is the US style: no photo, birth date or marital status. Some countries still expect them; follow the job advert.
+> pv_quy_trinh pv_hanh_vi git_kho
+? Dòng nào tốt hơn cho một dự án lớp? ||| Which line is better for a class project?
++ "Viết bộ lập lịch RTOS cho STM32, 5 tác vụ, đo độ trễ dưới 20 µs" ||| "Wrote an RTOS scheduler for STM32, 5 tasks, measured latency under 20 µs"
+~ "Làm đồ án môn hệ thống nhúng, đạt điểm A" ||| "Did the embedded systems project, grade A"
+~ "Yêu thích vi điều khiển và luôn cố gắng" ||| "Love microcontrollers and always try hard"
+= Có việc cụ thể, công nghệ và số đo. ||| It has a concrete task, the technology and a measurement.
+? Có nên ghi một ngôn ngữ mới học hai ngày vào mục "thạo"? ||| Should a language you learned for two days go under "fluent"?
++ Không, người hỏi có thể bắt viết ngay ||| No, the interviewer may ask you to write it on the spot
+~ Có, để qua máy lọc ||| Yes, to pass the filter
+~ Có, ai cũng vậy ||| Yes, everyone does
+= Tách "thạo" và "đã dùng" là đủ trung thực và vẫn qua được máy lọc. ||| Separating "fluent" from "used" is honest and still passes filters.
+
+# pv_quy_trinh | Các vòng tuyển dụng và phỏng vấn thử | The hiring process and mock interviews | ciu techhandbook | ciu:interview_process ciu:mock_interview ciu:prep_courses ciu:recruiting
+| Vòng | Hỏi gì | Chuẩn bị ||| Round | What it checks | How to prepare
+| 1. Người tuyển dụng gọi | bạn là ai, muốn gì, khi nào đi làm | giới thiệu 60 giây; hỏi các vòng sau gồm gì ||| 1. Recruiter call | who you are, what you want, when | a 60-second introduction; ask what the next rounds are
+| 2. Bài thi trên máy | 2 – 4 câu, giới hạn giờ | luyện có bấm giờ; đọc hết đề trước ||| 2. Online test | 2–4 timed questions | practise with a timer; read all questions first
+| 3. Gọi video kỹ thuật | 1 – 2 câu, viết mã chung | nói khi làm; thử mic, mạng ||| 3. Technical video call | 1–2 questions in a shared editor | talk while coding; test microphone and network
+| 4. Vòng chính (3 – 5 buổi) | thuật toán, kiến thức nền, thiết kế, hành vi | ngủ đủ; mỗi buổi là một lần mới, đừng mang buổi hỏng theo ||| 4. Main rounds (3–5 sessions) | algorithms, fundamentals, design, behaviour | sleep; each session starts fresh, do not carry a bad one along
+| 5. Đề nghị | lương, cấp, ngày vào | xin bản viết và vài ngày suy nghĩ; hỏi rõ mọi khoản ||| 5. Offer | pay, level, start date | ask for it in writing and a few days to think; clarify every item
+. Người mới ra trường ít bị hỏi thiết kế hệ thống lớn; người có khoảng 4 năm kinh nghiệm trở lên thì gần như chắc chắn. ||| New graduates rarely get large system design; people with about 4 years of experience almost surely do.
+## Phỏng vấn thử ||| Mock interviews
+. Đọc bài khác hẳn với nói trước người lạ. Trước vòng thật nên có ít nhất 3 buổi thử: bạn bè thay nhau hỏi, hoặc các dịch vụ ghép cặp như Pramp, interviewing.io. Ghi hình lại, tự chấm theo bảng dưới. ||| Reading is nothing like speaking to a stranger. Do at least 3 mock sessions before the real one: friends taking turns, or services such as Pramp and interviewing.io. Record yourself and score with the table below.
+```py chay
+RUBRIC = {"asked about limits and edge cases": 2, "gave the brute force first": 1, "explained before coding": 2,
+          "code runs without big fixes": 3, "tested by hand": 2, "stated time and memory": 2}
+def score(done):
+    got = sum(w for k, w in RUBRIC.items() if k in done)
+    return got, sum(RUBRIC.values()), [k for k in sorted(RUBRIC, key=RUBRIC.get, reverse=True) if k not in done]
+got, best, todo = score({"gave the brute force first", "code runs without big fixes", "stated time and memory"})
+print(f"{got}/{best}; practise next: {todo[0]}, then {todo[1]}")
+
+p = 0.2                                                   # chance per application chain, just an example
+for n in (1, 5, 10, 15): print(f"{n:2} companies: {1 - (1 - p) ** n:.0%} chance of at least one offer")
+```
+```ra
+6/12; practise next: asked about limits and edge cases, then explained before coding
+ 1 companies: 20% chance of at least one offer
+ 5 companies: 67% chance of at least one offer
+10 companies: 89% chance of at least one offer
+15 companies: 96% chance of at least one offer
+```
+. Con số 20% chỉ là ví dụ để thấy một điều: bị từ chối là bình thường, nên nộp nhiều nơi và đừng để tất cả vào một công ty. ||| The 20% is only an example to show one thing: rejection is normal, so apply to several places instead of betting on one company.
+## Tuần cuối ||| The last week
+- Ôn thẻ và làm lại bài cũ, không học chủ đề mới. ||| Review cards and redo old problems; learn nothing new.
+- Đọc về sản phẩm của công ty và tin tuyển dụng; ghi 5 câu muốn hỏi. ||| Read about the company's product and the advert; write down 5 questions.
+- Hôm đó: giấy, bút, nước, đến sớm 10 phút. ||| On the day: paper, pen, water, 10 minutes early.
+. Trượt thì xin góp ý, ghi lại câu đã gặp ngay trong ngày. Nhiều nơi cho nộp lại sau 6 tới 12 tháng. ||| If you fail, ask for feedback and write down the questions the same day. Many places let you reapply after 6 to 12 months.
+! Khoá luyện trả tiền chỉ đáng khi bạn cần kỷ luật hoặc người chấm. Nội dung thì sách và nguồn miễn phí đã đủ. ||| Paid courses are worth it only for discipline or feedback. For content, books and free sources are enough.
+> pv_giai pv_hanh_vi pv_cv nh_y_quy_trinh
+? Buổi thứ hai trong ngày làm không tốt. Buổi thứ ba nên? ||| Your second session of the day went badly. In the third you should?
++ Bắt đầu lại như chưa có gì ||| Start fresh as if nothing happened
+~ Xin lỗi về buổi trước ||| Apologize for the previous one
+~ Xin về ||| Leave
+= Người hỏi khác thường không biết, và kết quả được xét chung. ||| The next interviewer usually does not know, and results are judged together.
+? Lợi ích lớn nhất của phỏng vấn thử? ||| The main benefit of mock interviews?
++ Tập vừa nghĩ vừa nói trước người khác ||| Practising thinking aloud in front of someone
+~ Biết trước đề thật ||| Learning the real questions
+~ Học thêm thuật toán ||| Learning more algorithms
+= Đó là kỹ năng riêng, không có được khi tự làm bài một mình. ||| It is a separate skill that solo practice does not build.
+
+# pv_hanh_vi | Câu hỏi hành vi, câu hỏi ngược, và sau khi được nhận | Behavioural questions, your questions, and after the offer | ciu techhandbook | ciu:behavioural ciu:questions_to_ask ciu:after_job
+. Câu hỏi hành vi tìm bằng chứng từ **chuyện đã xảy ra**, không phải lời hứa. Chuẩn bị 5 – 6 câu chuyện thật rồi dùng lại cho nhiều câu hỏi. ||| Behavioural questions look for evidence in **what happened**, not promises. Prepare 5–6 true stories and reuse them.
+## Kể theo STAR ||| Tell it as STAR
+| Phần | Nội dung | Khoảng ||| Part | Content | Share
+| Situation | bối cảnh, đủ hiểu là dừng | 10% ||| Situation | the setting, just enough | 10%
+| Task | việc của **bạn** là gì | 10% ||| Task | what **you** had to do | 10%
+| Action | bạn đã làm gì, vì sao chọn cách đó | 60% ||| Action | what you did and why that way | 60%
+| Result | kết quả có số; bạn học được gì | 20% ||| Result | the outcome with a number; what you learned | 20%
+. Ví dụ: "Nhóm bốn người làm xe dò đường, tuần cuối xe cứ khựng lại (S). Tôi lo phần động cơ (T). Tôi đo bằng máy hiện sóng, thấy nguồn sụt mỗi khi động cơ khởi động, thử thêm tụ rồi tách nguồn cho vi điều khiển, và đo lại sau mỗi lần đổi (A). Xe chạy 20 vòng không lỗi; từ đó tôi luôn đo nguồn trước khi sửa mã (R)." ||| Example: "Four of us built a line-following car; in the last week it kept freezing (S). I owned the motors (T). I measured with an oscilloscope, saw the supply dip whenever a motor started, tried a capacitor, then gave the microcontroller its own supply, measuring after each change (A). It ran 20 laps without a fault; since then I always measure the supply before changing code (R)."
+## Những câu nên có sẵn chuyện ||| Have a story ready for these
+- Vì sao bạn muốn việc này, ở đây? ||| Why do you want this job, here?
+- Một vấn đề khó bạn đã giải quyết; con bọ khó nhất từng gặp. ||| A tough problem you solved; the hardest bug you met.
+- Thử thách lớn nhất ở dự án X; bạn học được gì; làm lại thì đổi gì? ||| The biggest challenge in project X; what you learned; what you would do differently.
+- Điều bạn thích nhất ở dự án X. ||| What you enjoyed most in project X.
+- Bản thiết kế hay nhất và dở nhất bạn từng thấy. ||| The best and worst designs you have seen.
+- Bạn sẽ cải tiến sản phẩm nào của chúng tôi, thế nào? ||| Which existing product would you improve, and how?
+- Bạn làm việc tốt nhất khi nào: một mình, trong nhóm? ||| How do you work best: alone, in a team?
+- Kỹ năng nào của bạn có ích cho vị trí này? ||| Which of your skills would help in this role?
+- Một lần bất đồng với đồng đội; một lần thất bại. ||| A disagreement with a teammate; a failure.
+! Kể thất bại thì chọn thất bại thật và phần bạn đã sửa. "Tôi quá cầu toàn" làm người nghe mất tin. ||| For a failure pick a real one and what you changed. "I am too much of a perfectionist" loses trust.
+## Câu bạn nên hỏi lại ||| Questions to ask them
+- Nhóm bao nhiêu người, đang làm gì? Một tuần bình thường ra sao? ||| How large is the team and what is it building? What does a normal week look like?
+- Từ lúc viết xong tới lúc chạy thật mất bao lâu? Kiểm thử và xem mã thế nào? ||| How long from finished code to production? How do you test and review?
+- Quyết định kỹ thuật được đưa ra thế nào? Có hay phải chạy gấp không? ||| How are technical decisions made? Are rushed deadlines common?
+- Bao nhiêu cuộc họp mỗi tuần? Chỗ làm có giúp tập trung không? ||| How many meetings a week? Does the workplace help you concentrate?
+- Anh chị thích gì nhất ở đây, và muốn đổi điều gì? ||| What do you like most here, and what would you change?
+- Người mới được kèm thế nào trong ba tháng đầu? ||| How are newcomers supported in the first three months?
+. Đừng trả lời "em không có câu nào". Đây cũng là lúc bạn đánh giá họ. ||| Never say "no questions". This is also your chance to evaluate them.
+## Sau khi được nhận ||| Once you have the job
+- Tháng đầu: hỏi nhiều, ghi lại, sửa tài liệu chỗ nào mình vấp. Người mới nhìn thấy điều người cũ quên. ||| First month: ask, take notes, fix the documents where you stumbled. Newcomers see what others stopped noticing.
+- Đọc mã trước khi chê; tìm hiểu vì sao nó như vậy. ||| Read code before criticizing it; find out why it is that way.
+- Thay đổi nhỏ, dễ xem, có bài thử. ||| Make small, reviewable, tested changes.
+- Bí quá 30 – 60 phút thì hỏi, kèm những gì đã thử. ||| Stuck for 30–60 minutes? Ask, and say what you tried.
+- Vẫn dành vài giờ mỗi tuần để học. Nghề này không có lúc học xong. ||| Keep a few hours a week for learning. In this work you are never done.
+> pv_quy_trinh pv_cv pv_hoc
+? Phần nào của câu chuyện STAR nên dài nhất? ||| Which part of a STAR story should be longest?
++ Action: bạn đã làm gì và vì sao ||| Action: what you did and why
+~ Situation: bối cảnh ||| Situation: the setting
+~ Result: kết quả ||| Result: the outcome
+= Người nghe đang đánh giá cách bạn hành động. ||| The listener is judging how you act.
+? Họ hỏi "bạn có câu hỏi nào không?" và bạn đã biết hết từ trang web. Nên? ||| They ask "any questions?" and the website already answered yours. You should?
++ Vẫn hỏi để nghe góc nhìn của chính người đó ||| Still ask, to hear that person's own view
+~ Nói không ||| Say no
+~ Hỏi ngay về lương ở vòng kỹ thuật ||| Ask about pay in the technical round
+= Cùng một câu, mỗi người trong nhóm có thể trả lời khác nhau. ||| Different team members may answer the same question differently.

@@ -75,3 +75,19 @@
     if (e.key === "/" && !dangGo && !e.ctrlKey && !e.metaKey && !e.altKey || e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); o.focus(); o.select(); }
   });
 })();
+
+// Ô nền của lựa chọn trượt từ chỗ cũ (tu: khung của nút cũ) sang nút mới, ở mọi nhóm ô chọn
+globalThis.truotO = (nut, tu) => {
+  const den = nut.getBoundingClientRect();
+  if (den.width && !matchMedia("(prefers-reduced-motion: reduce)").matches) nut.animate([{ transform: `translate(${tu.left - den.left}px, ${tu.top - den.top}px) scaleX(${tu.width / den.width})` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)", pseudoElement: "::before" });
+};
+(() => {
+  const truoc = new WeakMap();                                 // nhóm -> nhãn đang chọn
+  addEventListener("change", (e) => {
+    const nhan = e.target.closest?.(".toc-do label");
+    if (!nhan) return;
+    const nhom = nhan.parentNode, cu = truoc.get(nhom) ?? [...nhom.children].find((l) => l.querySelector("input")?.defaultChecked);
+    truoc.set(nhom, nhan);
+    if (cu && cu !== nhan) truotO(nhan, cu.getBoundingClientRect());
+  }, true);
+})();

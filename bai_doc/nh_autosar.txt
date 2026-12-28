@@ -1,0 +1,200 @@
+# nh_autosar | AUTOSAR: kiến trúc phần mềm ô tô | AUTOSAR: car software architecture | autosar_cp | b220 b223 b227 b312
+. Một xe có từ vài chục tới hơn trăm bộ điều khiển (ECU) của nhiều hãng. AUTOSAR là chuẩn chung để phần mềm ứng dụng chạy được trên ECU của hãng nào cũng được. **Classic Platform** cho vi điều khiển, thời gian thực, cấu hình cố định; **Adaptive Platform** cho máy tính mạnh chạy POSIX, viết bằng C++, cập nhật được. ||| A car has from dozens to over a hundred control units (ECUs) from many suppliers. AUTOSAR is a common standard so that application software can run on anyone's ECU. The **Classic Platform** is for microcontrollers, real time, fixed configuration; the **Adaptive Platform** is for powerful POSIX computers, written in C++, updatable.
+| Tầng (Classic) | Việc ||| Layer (Classic) | Job
+| Ứng dụng (SWC) | Chức năng: phanh, đèn, cửa ||| Application (SWC) | Functions: braking, lights, doors
+| RTE | Dây nối giữa các SWC và với phần dưới; mã được sinh tự động ||| RTE | Wiring between SWCs and the layers below; generated code
+| Dịch vụ | OS, chẩn đoán, NvM, COM, watchdog ||| Services | OS, diagnostics, NvM, COM, watchdog
+| Trừu tượng ECU | Giấu việc cảm biến gắn trong hay ngoài chip ||| ECU abstraction | Hides whether a device is inside or outside the chip
+| MCAL | Driver chạm thanh ghi, do hãng chip viết ||| MCAL | Register-level drivers from the chip vendor
+| CDD | Đường tắt cho thứ quá đặc thù hoặc quá gấp ||| CDD | A shortcut for special or very time-critical devices
+. Ứng dụng không bao giờ gọi thanh ghi, cũng không gọi thẳng SWC khác: chỉ gọi hàm `Rte_…`. Nhờ vậy dời một SWC sang ECU khác, tín hiệu đi qua CAN mà mã ứng dụng không đổi. ||| Applications never touch registers nor call another SWC directly, only `Rte_…` functions. So moving an SWC to another ECU sends the signal over CAN without changing application code.
+## Quy trình ||| Workflow
+- Mô tả hệ thống bằng tệp **ARXML**: ECU nào, tín hiệu nào, SWC nào. ||| Describe the system in **ARXML** files: which ECUs, signals and SWCs.
+- Trích phần của từng ECU, cấu hình các mô-đun BSW bằng công cụ (Vector DaVinci, EB tresos, ETAS). ||| Extract each ECU's part and configure BSW modules with a tool (Vector DaVinci, EB tresos, ETAS).
+- Sinh mã RTE và cấu hình, viết phần ứng dụng, build, kiểm trên bàn thử với CANoe. ||| Generate RTE and configuration code, write the application, build, and test on a bench with CANoe.
+| Thuật ngữ | Nghĩa ||| Term | Meaning
+| Runnable | Một hàm của SWC, gắn vào tác vụ OS, chạy theo chu kỳ hoặc sự kiện ||| Runnable | A function of an SWC, mapped to an OS task, run periodically or on events
+| Port, interface | Cổng gửi–nhận dữ liệu, hoặc khách–chủ gọi hàm ||| Port, interface | Sender–receiver for data, or client–server for calls
+| Composition | Nhóm nhiều SWC thành một ||| Composition | Several SWCs grouped as one
+| PDU = PCI + SDU | Gói của một tầng = phần đầu + nội dung từ tầng trên ||| PDU = PCI + SDU | A layer's packet = its header + the payload from above
+| Compu method | Đổi số thô sang đơn vị thật: `0,1 × x − 40 °C` ||| Compu method | Raw to physical: `0.1 × x − 40 °C`
+| Integrator | Người ghép mọi phần thành một ECU chạy được ||| Integrator | The person who assembles all parts into a working ECU
+| OSEK/VDX | Chuẩn OS ô tô đời trước, nền của AUTOSAR OS ||| OSEK/VDX | The earlier automotive OS standard beneath AUTOSAR OS
+? SWC cần đọc tốc độ xe. Nó gọi gì? ||| An SWC needs the vehicle speed. What does it call?
++ `Rte_Read_...` ||| `Rte_Read_...`
+~ `Can_Read()` của MCAL ||| `Can_Read()` from the MCAL
+~ Đọc thanh ghi CAN ||| The CAN registers
+= Nó không được biết tốc độ tới từ CAN hay từ cảm biến gắn tại chỗ. ||| It must not know whether the speed came over CAN or from a local sensor.
+> nh_can
+
+# nh_autosar_bsw | MCAL, SWC, RTE và cách cấu hình | MCAL, SWCs, the RTE and configuration | autosar_cp | b226 b228 b229 b230 b264 b310 b318
+| Loại SWC | Việc ||| SWC type | Job
+| Application | Thuật toán, không biết phần cứng ||| Application | Algorithms, hardware-independent
+| Sensor/Actuator | Đổi tín hiệu của một cảm biến hay cơ cấu cụ thể ||| Sensor/Actuator | Converts signals of a specific device
+| Parameter | Chỉ chứa hằng số hiệu chỉnh ||| Parameter | Holds calibration constants only
+| Service, Service Proxy | Cửa vào các dịch vụ chung ||| Service, Service Proxy | Access to shared services
+| NvBlock | Bản sao trong RAM của dữ liệu lưu lâu dài ||| NvBlock | RAM mirror of non-volatile data
+| ECU Abstraction, Complex Driver | Nối SWC xuống phần cứng ||| ECU Abstraction, Complex Driver | Connect SWCs to hardware
+## Ba thời điểm cấu hình ||| Three configuration times
+| Lớp | Chốt khi | Đổi thì phải ||| Class | Fixed at | To change it
+| Pre-compile | Biên dịch, bằng `#define` | Biên dịch lại; mã nhỏ và nhanh nhất ||| Pre-compile | Compilation, with `#define` | Recompile; smallest and fastest
+| Link-time | Liên kết, bằng `const` ở tệp riêng | Liên kết lại, giao được mô-đun dạng `.o` ||| Link-time | Linking, with `const` in a separate file | Relink; modules can ship as `.o`
+| Post-build | Sau khi build, ở vùng Flash riêng | Nạp lại riêng vùng đó ||| Post-build | After the build, in its own Flash area | Reflash that area only
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* The MCAL pattern: generic driver code + a constant configuration table made by a tool */
+typedef enum { DIO_IN, DIO_OUT } Dio_Direction;
+typedef struct { uint8_t port, pin; Dio_Direction dir; uint8_t start; } Dio_Channel;
+typedef struct { const Dio_Channel *channel; uint8_t count; } Dio_Config;
+
+/* generated file: Dio_Cfg.c */
+enum { DIO_HEAD_LAMP, DIO_DOOR_SWITCH, DIO_CHANNELS };
+static const Dio_Channel channels[DIO_CHANNELS] = {[DIO_HEAD_LAMP] = {0, 5, DIO_OUT, 0}, [DIO_DOOR_SWITCH] = {2, 13, DIO_IN, 0}};
+static const Dio_Config Dio_ConfigSet = {channels, DIO_CHANNELS};
+
+/* static driver code: never edited */
+#define E_OK 0u
+#define E_NOT_OK 1u
+static uint32_t odr[4];
+static const Dio_Config *active;
+static void Dio_Init(const Dio_Config *c) { active = c; }
+static uint8_t Dio_WriteChannel(uint8_t id, uint8_t level) {
+    if (!active || id >= active->count || active->channel[id].dir != DIO_OUT) return E_NOT_OK;   /* DET error */
+    const Dio_Channel *c = &active->channel[id];
+    odr[c->port] = level ? odr[c->port] | 1u << c->pin : odr[c->port] & ~(1u << c->pin);
+    return E_OK;
+}
+
+int main(void) {
+    printf("before init: %u\n", Dio_WriteChannel(DIO_HEAD_LAMP, 1));
+    Dio_Init(&Dio_ConfigSet);
+    uint8_t r = Dio_WriteChannel(DIO_HEAD_LAMP, 1);
+    printf("lamp: %u, port A = %04X\n", r, (unsigned)odr[0]);
+    printf("writing an input: %u\n", Dio_WriteChannel(DIO_DOOR_SWITCH, 1));
+    return 0;
+}
+```
+```ra
+before init: 1
+lamp: 0, port A = 0020
+writing an input: 1
+```
+## MemMap ||| MemMap
+. Mỗi mô-đun bọc biến và hàm giữa hai dòng `#define CAN_START_SEC_VAR_INIT_8` + `#include "CanMemMap.h"` và cặp `STOP`. Tệp MemMap đổi chúng thành `#pragma` của trình biên dịch đang dùng. Nhờ vậy người ghép quyết định cái gì vào RAM nhanh, và gom biến 8 bit lại để không phí byte căn lề. ||| Each module wraps its variables and functions between `#define CAN_START_SEC_VAR_INIT_8` + `#include "CanMemMap.h"` and the matching `STOP`. The MemMap file turns these into the current compiler's `#pragma`. The integrator thus decides what goes into fast RAM and groups 8-bit variables so no padding is wasted.
+. RTE sinh ra các tệp `Rte_<SWC>.h` (hàm cho SWC đó), `Rte_Type.h` (kiểu chung), `Rte.c` (thân hàm, tác vụ). `Std_Types.h` định nghĩa `Std_ReturnType`, `E_OK`. ||| The RTE generator writes `Rte_<SWC>.h` (functions for that SWC), `Rte_Type.h` (shared types) and `Rte.c` (bodies and tasks). `Std_Types.h` defines `Std_ReturnType` and `E_OK`.
+! Sửa tay vào mã được sinh: lần sinh sau mất hết. Sửa cấu hình, hoặc viết trong vùng công cụ cho phép. ||| Editing generated code by hand: the next generation erases it. Change the configuration, or write only inside the regions the tool preserves.
+? Muốn cùng một tệp chương trình dùng cho hai mẫu xe khác tham số CAN, chọn lớp cấu hình nào? ||| One binary for two car models with different CAN parameters: which class?
++ Post-build ||| Post-build
+~ Pre-compile ||| Pre-compile
+~ Link-time ||| Link-time
+= Chỉ cần nạp bộ tham số khác vào vùng riêng. ||| Just flash a different parameter set into its own area.
+> nh_c_tien_xu_ly nh_lien_ket
+
+# nh_autosar_com | ComStack và MemStack | ComStack and MemStack | autosar_cp | b311 b312 b317
+## Gửi một tín hiệu ||| Sending a signal
+- SWC gọi `Rte_Write(speed)` → **COM** đóng tín hiệu vào đúng bit của I-PDU. ||| The SWC calls `Rte_Write(speed)` → **COM** packs the signal into its bits of the I-PDU.
+- **PduR** chọn đường: CAN, LIN, FlexRay hay Ethernet; dài hơn một khung thì qua **CanTp** để cắt. ||| **PduR** routes it to CAN, LIN, FlexRay or Ethernet; if longer than a frame it goes through **CanTp** to be split.
+- **CanIf** gắn mã CAN và chọn hộp thư, **Can** ghi thanh ghi. Bên nhận đi ngược lại. ||| **CanIf** attaches the CAN ID and picks a mailbox, **Can** writes the registers. The receiver goes the other way.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* COM packs signals of any width at any bit position (Intel byte order) */
+static void put(uint8_t *pdu, unsigned start, unsigned len, uint32_t v) {
+    for (unsigned i = 0; i < len; i++) {
+        unsigned b = start + i;
+        pdu[b / 8] = (uint8_t)((pdu[b / 8] & ~(1u << b % 8)) | ((v >> i & 1u) << b % 8));
+    }
+}
+static uint32_t get(const uint8_t *pdu, unsigned start, unsigned len) {
+    uint32_t v = 0;
+    for (unsigned i = 0; i < len; i++) v |= (uint32_t)(pdu[(start + i) / 8] >> (start + i) % 8 & 1u) << i;
+    return v;
+}
+int main(void) {
+    uint8_t pdu[8] = {0};
+    double speed = 87.5, coolant = 92;
+    put(pdu, 0, 12, (uint32_t)(speed / 0.1 + 0.5));            /* factor 0.1 km/h */
+    put(pdu, 12, 1, 1);                                        /* brake pressed */
+    put(pdu, 13, 8, (uint32_t)(coolant + 40));                 /* offset -40 C */
+    for (int i = 0; i < 8; i++) printf("%02X ", pdu[i]);
+    printf("\nspeed %.1f brake %u coolant %d\n", get(pdu, 0, 12) * 0.1, (unsigned)get(pdu, 12, 1), (int)get(pdu, 13, 8) - 40);
+    return 0;
+}
+```
+```ra
+6B 93 10 00 00 00 00 00 
+speed 87.5 brake 1 coolant 92
+```
+## Lưu dữ liệu khi tắt máy ||| Keeping data across power-off
+. SWC → **NvM** (hàng đợi việc, bản sao RAM, CRC, bản dự phòng) → **MemIf** → **Fee** (giả EEPROM trên Flash) hoặc **Ea** (EEPROM ngoài) → **Fls** hoặc **Eep**. NvM làm bất đồng bộ: gọi `NvM_WriteBlock` xong phải chờ báo hoàn tất. ||| SWC → **NvM** (job queue, RAM mirror, CRC, redundant copy) → **MemIf** → **Fee** (EEPROM emulation on Flash) or **Ea** (external EEPROM) → **Fls** or **Eep**. NvM is asynchronous: after `NvM_WriteBlock` you must wait for completion.
+| Chồng | Gồm | Dùng cho ||| Stack | Contains | For
+| Communication | COM, PduR, CanIf, Can, CanTp, LinIf, SoAd | Tín hiệu giữa ECU ||| Communication | COM, PduR, CanIf, Can, CanTp, LinIf, SoAd | Signals between ECUs
+| Memory | NvM, MemIf, Fee/Ea, Fls/Eep | Lưu lâu dài ||| Memory | NvM, MemIf, Fee/Ea, Fls/Eep | Non-volatile data
+| Diagnostic | Dcm (nói chuyện với máy chẩn đoán, UDS), Dem (nhớ mã lỗi) | Sửa chữa ở xưởng ||| Diagnostic | Dcm (talks UDS to the tester), Dem (remembers fault codes) | Workshop repair
+| Crypto | Csm, CryIf, Crypto driver | Khoá, xác thực bản tin ||| Crypto | Csm, CryIf, Crypto driver | Keys, message authentication
+? Bản tin chẩn đoán 200 byte đi qua CAN thường (8 byte mỗi khung). Ai cắt nó ra? ||| A 200-byte diagnostic message crosses classic CAN (8 bytes per frame). Who splits it?
++ CanTp ||| CanTp
+~ NvM ||| NvM
+~ SWC ||| The SWC
+= Theo ISO 15765-2: khung đầu, khung điều khiển luồng, các khung nối tiếp. ||| Following ISO 15765-2: first frame, flow control, consecutive frames.
+> nh_can hk_bam nh_stm_flash
+
+# nh_an_toan | An toàn chức năng và watchdog | Functional safety and watchdogs | iec_fs iso_26262 cs_st_rm | b292 b293 b294 emb:embedded
+. **An toàn chức năng** không hỏi "có hỏng không" mà hỏi "**khi hỏng thì có gây hại không**". Mọi hệ thống sẽ có lúc hỏng; hệ an toàn phát hiện được và đưa về trạng thái an toàn kịp thời. ||| **Functional safety** does not ask "will it fail" but "**does it cause harm when it fails**". Everything fails eventually; a safe system detects it and reaches a safe state in time.
+| Chuẩn | Lĩnh vực | Mức ||| Standard | Field | Levels
+| IEC 61508 | Gốc, mọi ngành | SIL 1–4 ||| IEC 61508 | Generic parent | SIL 1–4
+| ISO 26262 | Ô tô | ASIL A–D ||| ISO 26262 | Road vehicles | ASIL A–D
+| DO-178C | Phần mềm máy bay | DAL E–A ||| DO-178C | Airborne software | DAL E–A
+| IEC 62304 | Phần mềm y tế | Lớp A–C ||| IEC 62304 | Medical software | Class A–C
+| IEC 60730 | Đồ gia dụng | Lớp A–C ||| IEC 60730 | Household appliances | Class A–C
+- **Dự phòng**: hai cảm biến, hai lõi khoá bước, hoặc biểu quyết 2 trên 3. ||| **Redundancy**: two sensors, two lockstep cores, or 2-out-of-3 voting.
+- **Tự kiểm**: thử RAM và Flash (ECC, CRC), kiểm xung nhịp và điện áp lúc khởi động và trong khi chạy. ||| **Self-test**: check RAM and Flash (ECC, CRC), clock and supply at start-up and during operation.
+- **Trạng thái an toàn**: nghĩ trước xem tắt là an toàn (máy cắt) hay **không** (trợ lực lái đang chạy). ||| **Safe state**: decide in advance whether switching off is safe (a cutter) or **not** (steering assist while driving).
+- **Cách ly**: MPU, cách ly quang, nguồn riêng, để lỗi không lan. ||| **Isolation**: MPU, optocouplers, separate supplies, so faults do not spread.
+- **Chống nhiễu và nhiệt**: lọc nguồn, chống tĩnh điện, giảm công suất khi nóng. ||| **EMC and heat**: supply filtering, ESD protection, derating when hot.
+- **Quy trình**: phân tích nguy cơ, truy vết từ yêu cầu tới bài kiểm, MISRA, đo độ phủ. ||| **Process**: hazard analysis, tracing requirements to tests, MISRA, coverage.
+## Watchdog ||| Watchdogs
+. Bộ đếm chạy độc lập với chương trình. Chương trình khoẻ thì "cho ăn" đều; nếu treo, bộ đếm hết và reset chip. ||| A counter that runs independently of the program. A healthy program feeds it regularly; if it hangs, the counter expires and resets the chip.
+| Kiểu | Bắt được ||| Kind | Catches
+| Hết giờ (IWDG trên STM32, xung LSI riêng) | Treo, chết xung nhịp chính ||| Timeout (STM32 IWDG, its own LSI clock) | Hangs, main clock failure
+| Cửa sổ (WWDG) | Cả cho ăn **quá sớm**: vòng lặp chạy lung tung ||| Window (WWDG) | Also feeding **too early**: a runaway loop
+| Hỏi đáp (chip nguồn an toàn) | Lõi tính sai, vì phải trả lời đúng câu hỏi ||| Question and answer (safety power chips) | A core that computes wrongly, since answers must be right
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* Feed only when EVERY task has reported in. One hung task is enough to reset. */
+enum { SENSOR = 1, NETWORK = 2, MOTOR = 4, ALL = 7 };
+static uint32_t alive, counter = 1000, resets;
+static void check_in(uint32_t task) { alive |= task; }
+static void supervisor(void) { if (alive == ALL) { counter = 1000; alive = 0; } }
+static void tick_100ms(void) { if (counter <= 100) { resets++; counter = 1000; printf("  watchdog reset!\n"); } else counter -= 100; }
+
+int main(void) {
+    double lsi = 32000, prescaler = 64;
+    printf("IWDG reload for 1 s: %.0f\n", lsi / prescaler * 1.0 - 1);
+    for (int t = 0; t < 30; t++) {
+        check_in(SENSOR); check_in(MOTOR);
+        if (t < 12) check_in(NETWORK);                       /* the network task hangs at 1.2 s */
+        supervisor(); tick_100ms();
+        if (resets) { printf("  at %.1f s\n", (t + 1) / 10.0); break; }
+    }
+    return 0;
+}
+```
+```ra
+IWDG reload for 1 s: 499
+  watchdog reset!
+  at 2.1 s
+```
+. Đọc thanh ghi nguyên nhân reset (`RCC->CSR`) lúc khởi động và ghi log: "reset do watchdog" là manh mối quý nhất khi máy lỗi ở nhà khách. ||| Read the reset-cause register (`RCC->CSR`) at boot and log it: "watchdog reset" is the best clue when a device fails at a customer's site.
+! Cho watchdog ăn trong ngắt timer: chương trình chính treo mà ngắt vẫn chạy, watchdog vô dụng. ||| Feeding the watchdog in a timer interrupt: the main program hangs, the interrupt keeps running, and the watchdog is useless.
+? Bản chất của watchdog cửa sổ? ||| What is special about a window watchdog?
++ Cho ăn sớm quá cũng bị reset ||| Feeding too early also resets
+~ Nó có màn hình ||| It has a display
+~ Nó không bao giờ reset ||| It never resets
+= Nó bắt được cả vòng lặp chạy nhanh bất thường. ||| It also catches a loop running abnormally fast.
+> nh_c_an_toan nh_kiem_thu

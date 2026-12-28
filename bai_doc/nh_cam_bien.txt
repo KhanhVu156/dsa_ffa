@@ -1,0 +1,430 @@
+# nh_adc_cam_bien | Từ cảm biến tới con số: LM35 và ADC | From sensor to number: LM35 and the ADC | ti_lm35 st_adc_an | b200 b197 b193
+. Cảm biến **tương tự** cho điện áp thay đổi liên tục, đọc bằng ADC. Cảm biến **số** tự đổi sẵn rồi gửi qua một chân 0/1, 1-Wire, I2C hoặc SPI. ||| An **analog** sensor outputs a continuously varying voltage read by an ADC. A **digital** sensor converts internally and sends the result over a 0/1 pin, 1-Wire, I2C or SPI.
+. ADC n bit chia điện áp tham chiếu thành 2^{n} mức: V = số_đọc × V_{ref} / (2^{n} − 1). LM35 cho 10 mV mỗi °C, 0 V ở 0 °C, nên 250 mV là 25 °C. ||| An n-bit ADC splits the reference into 2^{n} levels: V = reading × V_{ref} / (2^{n} − 1). The LM35 outputs 10 mV per °C and 0 V at 0 °C, so 250 mV is 25 °C.
+```c chay
+#include <stdio.h>
+#include <stdint.h>
+
+#define VREF_MV 3300u
+#define ADC_MAX 4095u
+
+/* Tenths of a degree, rounded, without floating point */
+static uint32_t lm35_tenths(uint32_t raw) { return (raw * VREF_MV + ADC_MAX / 2) / ADC_MAX; }
+
+static int32_t map_range(int32_t x, int32_t in_lo, int32_t in_hi, int32_t out_lo, int32_t out_hi) {
+    return (int32_t)((int64_t)(x - in_lo) * (out_hi - out_lo) / (in_hi - in_lo)) + out_lo;
+}
+static int32_t clamp(int32_t x, int32_t lo, int32_t hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+int main(void) {
+    uint32_t raw[] = {310, 372, 1241};
+    for (int i = 0; i < 3; i++) {
+        uint32_t t = lm35_tenths(raw[i]);
+        int32_t fan = clamp(map_range((int32_t)t, 250, 400, 0, 100), 0, 100);
+        printf("raw %4u -> %u.%u C, fan %d%%\n", (unsigned)raw[i], (unsigned)(t / 10), (unsigned)(t % 10), (int)fan);
+    }
+    return 0;
+}
+```
+```ra
+raw  310 -> 25.0 C, fan 0%
+raw  372 -> 30.0 C, fan 33%
+raw 1241 -> 100.0 C, fan 100%
+```
+. Hàm đổi khoảng và hàm chặn hai đầu là hai công cụ dùng ở khắp nơi trong firmware. Đổi khoảng bằng số nguyên phải **nhân trước chia sau** và dùng kiểu 64 bit ở giữa để không tràn. ||| Range mapping and clamping appear everywhere in firmware. With integers, **multiply before dividing** and use a 64-bit intermediate so nothing overflows.
+## Đọc cho ổn định ||| Getting stable readings
+- Lấy 16 mẫu rồi chia trung bình; giá trị nhảy loạn thì dùng trung vị. ||| Average 16 samples; use the median when there are spikes.
+- Nguồn tham chiếu trôi thì mọi số đo trôi theo. Đo thêm điện áp tham chiếu nội của chip để hiệu chỉnh. ||| If the reference drifts, every reading drifts. Measure the chip's internal reference to correct for it.
+- LM35 chỉ dùng 0–1 V của thang 3,3 V, tức là bỏ phí hai phần ba độ phân giải. Khuếch đại hoặc giảm V_{ref} nếu cần chính xác hơn. ||| The LM35 uses only 0–1 V of a 3.3 V range, wasting two thirds of the resolution. Amplify it or lower V_{ref} for more precision.
+! LM35 cần nguồn từ 4 V, không chạy đúng ở 3,3 V. Đo dưới 0 °C còn cần kéo đầu ra xuống nguồn âm. ||| The LM35 needs at least 4 V and is out of spec at 3.3 V. Below 0 °C it also needs its output pulled to a negative supply.
+? ADC 12 bit, V_{ref} = 3,3 V. Mỗi nấc khoảng bao nhiêu? ||| A 12-bit ADC with V_{ref} = 3.3 V: how big is one step?
++ 0,8 mV ||| 0.8 mV
+~ 3,2 mV ||| 3.2 mV
+~ 12 mV ||| 12 mV
+= 3300 mV / 4095 ≈ 0,81 mV. ||| 3300 mV / 4095 ≈ 0.81 mV.
+
+# nh_nhiet_dien_tro | Nhiệt điện trở NTC và phương trình Steinhart–Hart | NTC thermistors and the Steinhart–Hart equation | ti_ntc vishay_ntc | b280 pdf:nhiet
+. Nhiệt điện trở đổi điện trở theo nhiệt độ. **NTC** giảm khi nóng lên, dùng để đo; **PTC** tăng khi nóng lên, loại chuyển mạch tăng vọt ở một ngưỡng nên hay dùng làm cầu chì tự phục hồi. ||| A thermistor changes resistance with temperature. **NTC** drops when heated and is used for measuring; **PTC** rises, and the switching kind jumps at a threshold, so it works as a resettable fuse.
+. Vi điều khiển không đo được điện trở, chỉ đo điện áp. Mắc NTC nối tiếp điện trở cố định R_{s} rồi đọc điểm giữa. Khi NTC ở phía GND: R_{th} = R_{s} × N / (N_{max} − N). Tỉ số này không còn V_{ref}, nên nguồn trôi cũng không ảnh hưởng nếu cầu chia áp và ADC dùng chung nguồn. ||| An MCU cannot measure resistance, only voltage. Put the NTC in series with a fixed R_{s} and read the midpoint. With the NTC on the GND side: R_{th} = R_{s} × N / (N_{max} − N). V_{ref} cancels out, so supply drift does not matter when the divider and the ADC share the supply.
+. Steinhart–Hart: 1/T = A + B·ln R + C·(ln R)^{3}, T tính bằng kelvin. Bản rút gọn chỉ cần hệ số β ghi trên linh kiện: 1/T = 1/T_{0} + ln(R/R_{0})/β, với T_{0} = 298,15 K. ||| Steinhart–Hart: 1/T = A + B·ln R + C·(ln R)^{3}, with T in kelvin. The short form needs only the β printed on the part: 1/T = 1/T_{0} + ln(R/R_{0})/β, with T_{0} = 298.15 K.
+```c chay
+#include <math.h>
+#include <stdio.h>
+
+static double resistance(int adc, double rs) { return rs * adc / (4095.0 - adc); }
+
+static double beta_model(double r) { return 1.0 / (1.0 / 298.15 + log(r / 10000.0) / 3950.0) - 273.15; }
+
+static double steinhart(double r) {
+    const double A = 0.001129148, B = 0.000234125, C = 8.76741e-8;
+    double l = log(r);
+    return 1.0 / (A + B * l + C * l * l * l) - 273.15;
+}
+
+int main(void) {
+    int adc[] = {3112, 2048, 1000, 0, 4095};
+    for (int i = 0; i < 5; i++) {
+        if (adc[i] < 20 || adc[i] > 4075) { printf("adc %4d: sensor %s\n", adc[i], adc[i] < 20 ? "shorted" : "disconnected"); continue; }
+        double r = resistance(adc[i], 10000.0);
+        printf("adc %4d: %6.0f ohm, beta %5.1f C, steinhart %5.1f C\n", adc[i], r, beta_model(r), steinhart(r));
+    }
+    return 0;
+}
+```
+```ra
+adc 3112:  31658 ohm, beta   1.1 C, steinhart   0.6 C
+adc 2048:  10005 ohm, beta  25.0 C, steinhart  25.0 C
+adc 1000:   3231 ohm, beta  52.8 C, steinhart  52.9 C
+adc    0: sensor shorted
+adc 4095: sensor disconnected
+```
+. Dòng kiểm tra đầu và cuối thang bắt lỗi đứt dây hoặc chập dây. Thiếu nó, máy sưởi sẽ thấy "rất lạnh" khi đứt cảm biến và nung mãi. ||| The checks at both ends of the scale catch a broken or shorted wire. Without them a heater sees "very cold" when the sensor breaks and keeps heating.
+- Vi điều khiển yếu: tính sẵn bảng tra rồi nội suy thẳng, khỏi gọi `log`. ||| On a weak MCU, precompute a table and interpolate instead of calling `log`.
+- Chọn R_{s} bằng giá trị NTC ở giữa khoảng cần đo để độ nhạy cao nhất ở đó. ||| Choose R_{s} equal to the NTC's value at the middle of the range you care about; sensitivity peaks there.
+? NTC ở phía GND bị đứt dây. ADC đọc gì? ||| The NTC on the GND side breaks open. What does the ADC read?
++ Gần giá trị lớn nhất ||| Close to full scale
+~ 0 ||| 0
+~ Đúng giữa thang ||| Exactly mid-scale
+= Không còn đường xuống GND nên điểm giữa bị kéo lên nguồn. ||| With no path to GND the midpoint is pulled up to the supply.
+
+# nh_cam_bien_so | DHT11, DS18B20, Si7020: cảm biến nói giao thức gì | DHT11, DS18B20, Si7020: what each sensor speaks | ds18b20 si7020 dht11 sht4x | b195 b204 b208
+| | DHT11 | DS18B20 | Si7020
+| Đo | Nhiệt độ, độ ẩm | Nhiệt độ | Nhiệt độ, độ ẩm ||| Measures | Temperature, humidity | Temperature | Temperature, humidity
+| Giao tiếp | Một dây, kiểu riêng | 1-Wire chuẩn, mỗi chip một mã 64 bit | I2C ||| Interface | One wire, its own format | True 1-Wire, unique 64-bit ID | I2C
+| Khoảng và sai số | 0–50 °C, ±2 °C | −55–125 °C, ±0,5 °C trong −10–85 °C | −10–85 °C, ±0,4 °C ||| Range and accuracy | 0–50 °C, ±2 °C | −55–125 °C, ±0.5 °C within −10–85 °C | −10–85 °C, ±0.4 °C
+| Nhịp đọc | 1 lần mỗi giây | Tới 750 ms cho 12 bit | Vài mili giây ||| Read rate | Once per second | Up to 750 ms at 12 bits | A few milliseconds
+! Gọi DHT11 là "1-Wire". Nó chỉ dùng một dây dữ liệu; không có mã nhận dạng, không có lệnh, không nối nhiều con trên một dây được như DS18B20. ||| Calling the DHT11 "1-Wire". It only uses one data wire; it has no ID, no commands and cannot share a wire like the DS18B20.
+## Đọc khung 40 bit của DHT11 ||| Decoding the DHT11's 40-bit frame
+. Vi điều khiển kéo dây xuống ít nhất 18 ms rồi thả. Cảm biến trả lời bằng 40 bit: mỗi bit mở đầu 50 µs mức thấp, sau đó mức cao khoảng 26–28 µs là 0, khoảng 70 µs là 1. Thứ tự: độ ẩm nguyên, độ ẩm lẻ, nhiệt độ nguyên, nhiệt độ lẻ, tổng kiểm. ||| The MCU pulls the line low for at least 18 ms and releases it. The sensor answers with 40 bits: each starts with 50 µs low, then about 26–28 µs high means 0 and about 70 µs means 1. Order: humidity integer, humidity decimal, temperature integer, temperature decimal, checksum.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* high_us[i] is how long the line stayed high for bit i */
+static int dht_decode(const uint8_t high_us[40], uint8_t out[5]) {
+    for (int i = 0; i < 5; i++) out[i] = 0;
+    for (int i = 0; i < 40; i++) out[i / 8] = (uint8_t)(out[i / 8] << 1 | (high_us[i] > 45));
+    return (uint8_t)(out[0] + out[1] + out[2] + out[3]) == out[4];
+}
+
+int main(void) {
+    const uint8_t frame[5] = {55, 0, 27, 0, 82};
+    uint8_t high[40], d[5];
+    for (int i = 0; i < 40; i++) high[i] = frame[i / 8] >> (7 - i % 8) & 1 ? 70 : 27;
+    int ok = dht_decode(high, d);
+    printf("ok=%d humidity=%u temperature=%u\n", ok, (unsigned)d[0], (unsigned)d[2]);
+    high[16] = 70;                       /* one bit disturbed on the wire */
+    printf("ok=%d\n", dht_decode(high, d));
+    return 0;
+}
+```
+```ra
+ok=1 humidity=55 temperature=27
+ok=0
+```
+## Số có dấu của DS18B20 ||| The DS18B20's signed number
+. Gửi lệnh đổi `0x44`, chờ, rồi đọc bộ nhớ nháp bằng `0xBE`. Hai byte đầu là số 16 bit bù hai, mỗi đơn vị 1/16 °C ở chế độ 12 bit. Đọc thành `int16_t` rồi chia 16 là xong, kể cả nhiệt độ âm. ||| Send convert `0x44`, wait, then read the scratchpad with `0xBE`. The first two bytes are a 16-bit two's complement number, 1/16 °C per unit in 12-bit mode. Read it as `int16_t` and divide by 16; negatives just work.
+```py chay
+def ds18b20(lsb, msb):
+    raw = int.from_bytes(bytes([lsb, msb]), "little", signed=True)
+    return raw / 16
+
+def si7020(raw):
+    return 175.72 * raw / 65536 - 46.85
+
+for pair in ((0x91, 0x01), (0x5E, 0xFF), (0x50, 0x05)):
+    print(pair, ds18b20(*pair))
+print(round(si7020(0x6694), 2))
+```
+```ra
+(145, 1) 25.0625
+(94, 255) -10.125
+(80, 5) 85.0
+23.56
+```
+. Đọc ra đúng 85,0 °C thường là giá trị mặc định lúc mới có điện: bạn đọc trước khi cảm biến đổi xong. DS18B20 có thể lấy điện qua chính dây dữ liệu, nhưng lúc đổi nó cần dòng mạnh hơn điện trở kéo lên cho được, nên phải thêm MOSFET kéo mạnh hoặc cấp nguồn riêng. ||| A reading of exactly 85.0 °C is usually the power-on default: you read before the conversion finished. The DS18B20 can take power from the data wire, but conversion needs more current than the pull-up gives, so add a strong pull-up MOSFET or a separate supply.
+. Thiết kế mới nên xem dòng cảm biến I2C còn được bán lâu dài như SHT4x thay cho DHT11. Si7020 dùng cùng cách đọc: gửi lệnh, nhận hai byte, áp công thức trong datasheet. ||| For new designs, look at I2C parts with long-term supply such as the SHT4x instead of the DHT11. The Si7020 works the same way: send a command, read two bytes, apply the datasheet formula.
+? DS18B20 luôn trả 85,0 °C. Nghi gì trước? ||| A DS18B20 always returns 85.0 °C. What do you suspect first?
++ Chưa chờ đổi xong, hoặc thiếu dòng khi lấy điện qua dây dữ liệu ||| The conversion was not awaited, or parasitic power is too weak
+~ Phòng quá nóng ||| The room is too hot
+~ Sai tốc độ UART ||| The UART baud rate is wrong
+= 85 °C là giá trị mặc định khi có điện. ||| 85 °C is the power-on reset value.
+
+# nh_khoang_cach | Đo khoảng cách, ánh sáng, vật cản | Measuring distance, light and obstacles | hcsr04 tcrt5000 pir_murata | b205 b206 b209 pdf:hall
+## Siêu âm HC-SR04 ||| HC-SR04 ultrasound
+. Phát xung 10 µs vào chân Trig; mô-đun bắn tám xung 40 kHz rồi giữ chân Echo ở mức cao **đúng bằng thời gian âm đi và về**. Khoảng cách = thời gian × 343 m/s / 2. ||| Send a 10 µs pulse on Trig; the module emits eight 40 kHz cycles, then holds Echo high **for the round-trip time**. Distance = time × 343 m/s / 2.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* Speed of sound in mm/s: 331300 + 606 per degree Celsius */
+static int32_t distance_mm(uint32_t echo_us, int32_t celsius) {
+    if (echo_us == 0 || echo_us > 25000) return -1;              /* nothing within about 4 m */
+    return (int32_t)((uint64_t)echo_us * (uint32_t)(331300 + 606 * celsius) / 2000000u);
+}
+
+int main(void) {
+    printf("%ld mm\n", (long)distance_mm(1000, 20));
+    printf("%ld mm\n", (long)distance_mm(1000, 40));
+    printf("%ld\n", (long)distance_mm(38000, 20));
+    return 0;
+}
+```
+```ra
+171 mm
+177 mm
+-1
+```
+- Chân Echo ra 5 V: qua cầu chia áp trước khi vào chip 3,3 V. ||| Echo outputs 5 V: divide it before a 3.3 V chip.
+- Đo bằng timer bắt sườn (input capture), không chờ bằng vòng lặp. Cách hai lần đo ít nhất 60 ms để tiếng vọng cũ tắt hẳn. ||| Measure with timer input capture, not a busy loop. Leave at least 60 ms between shots so old echoes die out.
+- Vải, mút xốp hút âm; mặt nghiêng hắt âm đi chỗ khác. ||| Cloth and foam absorb sound; slanted surfaces reflect it elsewhere.
+## Phản xạ hồng ngoại TCRT5000 ||| TCRT5000 infrared reflection
+. Một LED hồng ngoại chiếu ra và một **transistor quang** đo phần dội về. Khoảng cách tốt nhất chỉ khoảng 2,5 mm. Mô-đun thường có thêm bộ so sánh LM393: A0 là điện áp thô, D0 là kết quả so với ngưỡng vặn bằng biến trở. Hợp để dò vạch và đếm vật, không hợp để đo khoảng cách vì màu vật làm đổi kết quả. ||| An infrared LED shines out and a **phototransistor** measures what returns. The best distance is only about 2.5 mm. Modules add an LM393 comparator: A0 is the raw voltage, D0 the comparison with a trimmer threshold. Good for line following and counting, poor for distance because object colour changes the reading.
+## Quang trở LDR ||| The LDR
+. Điện trở giảm khi sáng, từ cỡ MΩ trong tối xuống vài trăm Ω. Đọc bằng cầu chia áp như NTC. Đường cong không thẳng (gần thẳng trên thang log), đáp ứng chậm hàng chục mili giây, và loại CdS có cadmi nên bị hạn chế theo RoHS. Cần số lux thật thì dùng cảm biến ánh sáng số. ||| Its resistance falls with light, from about a MΩ in the dark to a few hundred Ω. Read it with a divider like an NTC. The curve is not linear (roughly straight on a log scale), response takes tens of milliseconds, and CdS types contain cadmium, restricted under RoHS. For true lux use a digital light sensor.
+. **Trễ hai ngưỡng**: bật đèn khi tối dưới 300, chỉ tắt khi sáng trên 400. Dùng một ngưỡng thì đèn nhấp nháy lúc chạng vạng. ||| **Hysteresis**: switch the lamp on below 300 and off only above 400. With a single threshold it flickers at dusk.
+## Hall và PIR ||| Hall and PIR
+. Cảm biến Hall phát xung mỗi khi nam châm đi qua: tốc độ quay = 60 × số_xung / (xung_mỗi_vòng × giây). PIR nhận thay đổi bức xạ nhiệt của người di chuyển qua thấu kính Fresnel; người đứng yên thì nó không thấy. ||| A Hall sensor pulses each time a magnet passes: rpm = 60 × pulses / (pulses_per_turn × seconds). A PIR detects changes in heat radiation from someone moving across its Fresnel lens; it does not see a person standing still.
+? Echo ở mức cao 2000 µs, âm thanh 343 m/s. Vật cách bao xa? ||| Echo is high for 2000 µs, sound travels 343 m/s. How far is the object?
++ 34,3 cm ||| 34.3 cm
+~ 68,6 cm ||| 68.6 cm
+~ 17,2 cm ||| 17.2 cm
+= 0,002 s × 343 m/s = 0,686 m là cả đi lẫn về, chia đôi còn 34,3 cm. ||| 0.002 s × 343 m/s = 0.686 m is the round trip; half is 34.3 cm.
+
+# nh_imu | Gia tốc và con quay: MPU6050 | Accelerometer and gyroscope: MPU6050 | mpu6050 madgwick | b211
+. MPU6050 gồm gia tốc kế ba trục, con quay ba trục và một cảm biến nhiệt, mỗi kênh có ADC 16 bit, đọc qua I2C. Địa chỉ 7 bit là `0x68` khi AD0 = 0 và `0x69` khi AD0 = 1. Số `0xD0` hay thấy chính là `0x68` dịch trái một bit kèm bit ghi. ||| The MPU6050 holds a three-axis accelerometer, a three-axis gyroscope and a temperature sensor, each with a 16-bit ADC, read over I2C. The 7-bit address is `0x68` with AD0 = 0 and `0x69` with AD0 = 1. The often-seen `0xD0` is `0x68` shifted left with the write bit.
+| Đại lượng | Đổi từ số thô (thang mặc định) ||| Quantity | From raw (default range)
+| Gia tốc | số thô / 16384, đơn vị g, thang ±2 g ||| Acceleration | raw / 16384 in g, range ±2 g
+| Tốc độ góc | số thô / 131, đơn vị °/s, thang ±250 °/s ||| Angular rate | raw / 131 in °/s, range ±250 °/s
+| Nhiệt độ | số thô / 340 + 36,53 °C ||| Temperature | raw / 340 + 36.53 °C
+. Con quay đo **tốc độ góc**, không đo góc. Cộng dồn theo thời gian mới ra góc, và sai số cũng cộng dồn nên góc trôi. Gia tốc kế không trôi nhưng rung là nhiễu. Bộ lọc bù lấy phần nhanh của con quay và phần chậm của gia tốc kế. ||| A gyroscope measures **angular rate**, not angle. Integrating gives angle, and the error integrates too, so it drifts. The accelerometer does not drift but is noisy under vibration. A complementary filter takes the fast part from the gyro and the slow part from the accelerometer.
+```py chay
+import math, random
+
+random.seed(1)
+dt, gyro_bias = 0.01, 1.5
+gyro_only = fused = 0.0
+for step in range(1, 3001):
+    t = step * dt
+    true = 20 * math.sin(0.5 * t)
+    rate = 10 * math.cos(0.5 * t) + gyro_bias + random.gauss(0, 0.5)
+    accel = true + random.gauss(0, 4)
+    gyro_only += rate * dt
+    fused = 0.98 * (fused + rate * dt) + 0.02 * accel
+    if step % 1000 == 0:
+        print(f"t={t:4.0f}s true={true:6.1f} accel={accel:6.1f} gyro={gyro_only:6.1f} fused={fused:6.1f}")
+```
+```ra
+t=  10s true= -19.2 accel= -19.8 gyro=  -4.2 fused= -18.1
+t=  20s true= -10.9 accel= -11.8 gyro=  19.2 fused=  -9.9
+t=  30s true=  13.0 accel=  20.6 gyro=  57.9 fused=  14.3
+```
+. Hiệu chỉnh trước khi dùng: để yên vài giây, lấy trung bình con quay rồi trừ đi. Khi mới có điện, MPU6050 ở chế độ ngủ; phải ghi 0 vào thanh ghi `PWR_MGMT_1` (0x6B) rồi mới đọc được. ||| Calibrate first: keep it still for a few seconds, average the gyro and subtract. At power-up the MPU6050 sleeps; write 0 to register `PWR_MGMT_1` (0x6B) before reading.
+! Không thể có hướng la bàn từ sáu trục: trọng lực không cho biết hướng xoay quanh trục đứng, nên góc xoay ngang luôn trôi nếu thiếu từ kế. ||| Six axes cannot give a compass heading: gravity says nothing about rotation around the vertical, so yaw always drifts without a magnetometer.
+? Đặt cảm biến nằm yên trên bàn phẳng, trục Z đọc bao nhiêu? ||| The sensor rests on a flat table. What does the Z axis read?
++ 1 g ||| 1 g
+~ 0 g ||| 0 g
+~ 9,8 g ||| 9.8 g
+= Gia tốc kế đo lực đỡ của mặt bàn chống lại trọng lực, tức 1 g. ||| An accelerometer measures the table's support force against gravity: 1 g.
+
+# nh_dong_co | Động cơ một chiều, cầu H, encoder và động cơ bước | DC motors, H-bridges, encoders and steppers | ti_drv ti_l298 st_encoder | b210 b214 pdf:dc pdf:buoc
+. Động cơ một chiều có **stato** (nam châm đứng yên), **rôto** (cuộn dây quay), **chổi than** và **cổ góp** đảo dòng đúng lúc để lực luôn cùng chiều. Tốc độ gần như tỉ lệ với điện áp, mô-men tỉ lệ với dòng: ω = (U − I·R) / (k·Φ). ||| A DC motor has a **stator** (fixed magnets), a **rotor** (turning coils), and **brushes** with a **commutator** that reverse the current at the right moment so torque keeps its direction. Speed is roughly proportional to voltage, torque to current: ω = (U − I·R) / (k·Φ).
+. Lúc mới bật, động cơ chưa quay nên không có sức điện động ngược; dòng khởi động bằng U/R, gấp nhiều lần dòng chạy. Mạch lái phải chịu được dòng này. ||| At start-up the motor is still, there is no back-EMF, and the inrush current is U/R, many times the running current. The driver must survive it.
+## Cầu H đảo chiều ||| Reversing with an H-bridge
+| S1 | S2 | S3 | S4 | Kết quả ||| S1 | S2 | S3 | S4 | Result
+| đóng | mở | mở | đóng | Quay thuận ||| closed | open | open | closed | Forward
+| mở | đóng | đóng | mở | Quay ngược ||| open | closed | closed | open | Reverse
+| mở | đóng | mở | đóng | Phanh: hai đầu động cơ chập nhau ||| open | closed | open | closed | Brake: both motor ends shorted together
+| đóng | đóng | – | – | **Ngắn mạch nguồn**, cấm ||| closed | closed | – | – | **Shorts the supply**, forbidden
+. S1, S2 là nửa cầu trái (trên, dưới); S3, S4 là nửa cầu phải (trên, dưới). Transistor tắt chậm hơn bật một chút, nên khi đổi chiều phải chèn **thời gian chết** vài trăm nano giây để hai khoá cùng nhánh không dẫn chung. ||| S1, S2 are the left half (high, low); S3, S4 the right half. Transistors turn off slightly slower than they turn on, so when switching insert a **dead time** of a few hundred nanoseconds so both switches of one leg never conduct together.
+. L298N dùng transistor lưỡng cực nên mất tới 2–3 V và rất nóng. Mạch mới nên dùng IC cầu H MOSFET như dòng DRV88xx. ||| The L298N uses bipolar transistors, loses 2–3 V and runs hot. New designs should use MOSFET bridge ICs such as the DRV88xx family.
+## Đo tốc độ bằng encoder ||| Measuring speed with an encoder
+. Encoder hai kênh A, B lệch nhau 90°. Kênh nào lên trước cho biết chiều quay. Đếm cả bốn sườn cho độ phân giải gấp bốn. ||| A two-channel encoder has A and B 90° apart. Which one leads tells the direction. Counting all four edges quadruples the resolution.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+/* index = previous AB << 2 | current AB */
+static const int8_t STEP[16] = {0, 1, -1, 0, -1, 0, 0, 1, 1, 0, 0, -1, 0, -1, 1, 0};
+
+static int32_t count(const uint8_t *ab, int n) {
+    int32_t position = 0;
+    for (int i = 1; i < n; i++) position += STEP[ab[i - 1] << 2 | ab[i]];
+    return position;
+}
+
+int main(void) {
+    const uint8_t forward[] = {0, 1, 3, 2, 0, 1, 3, 2, 0};
+    const uint8_t back[] = {0, 2, 3, 1, 0};
+    const uint8_t bounce[] = {0, 1, 0, 1, 0, 1};
+    printf("%ld %ld %ld\n", (long)count(forward, 9), (long)count(back, 5), (long)count(bounce, 6));
+    printf("rpm = %d\n", 60 * 200 / (4 * 25) * 10);   /* 200 edges in 0.1 s, 25 lines per turn */
+    return 0;
+}
+```
+```ra
+8 -4 1
+rpm = 1200
+```
+## Động cơ bước ||| Stepper motors
+. Động cơ bước quay từng nấc khi cấp điện lần lượt cho các cuộn; loại phổ biến 200 bước mỗi vòng. Nó giữ được vị trí mà không cần cảm biến, miễn là không bị trượt bước do tải nặng hoặc tăng tốc quá gấp, nên phải tăng giảm tốc từ từ. ||| A stepper turns one notch as its coils are energised in sequence; 200 steps per turn is common. It holds position without a sensor as long as it does not lose steps from heavy load or abrupt acceleration, so ramp the speed.
+- Một cuộn mỗi lúc: nhẹ điện, yếu. Hai cuộn: khoẻ hơn. Xen kẽ (nửa bước): mịn gấp đôi. ||| One coil at a time: low power, weak. Two coils: stronger. Alternating (half step): twice as smooth.
+! Đứng yên động cơ bước vẫn ăn dòng và nóng. Khi không cần giữ lực thì giảm hoặc cắt dòng. ||| A stationary stepper still draws current and heats up. Reduce or cut the current when holding torque is not needed.
+? Vì sao cần thời gian chết khi điều khiển cầu H? ||| Why does an H-bridge need dead time?
++ Để hai khoá trên cùng một nhánh không cùng dẫn trong lúc chuyển ||| So both switches of one leg never conduct during the transition
+~ Để động cơ kịp nguội ||| To let the motor cool
+~ Để giảm tần số PWM ||| To lower the PWM frequency
+= Transistor cần thời gian để tắt hẳn. ||| Transistors need time to turn fully off.
+
+# nh_hong_ngoai | Điều khiển hồng ngoại: từ nút bấm tới byte | Infrared remotes: from button to byte | sbprojects_ir tsop48 vishay_ir | b285 b286 b287 b290 b367 pdf:ir
+. Ánh nắng và bóng đèn cũng phát hồng ngoại. Để phân biệt, điều khiển nháy LED ở **tần số mang 30–60 kHz, phổ biến nhất 38 kHz**. Mắt thu lọc đúng tần số đó rồi trả ra tín hiệu số, và **đảo mức**: đang nhận xung thì chân ra ở mức thấp. ||| Sunlight and lamps also emit infrared. To stand out, a remote flashes its LED at a **carrier of 30–60 kHz, most often 38 kHz**. The receiver filters that frequency and outputs a digital signal, **inverted**: the pin is low while a burst arrives.
+| Giao thức | Sóng mang | Mã hoá bit | Khung ||| Protocol | Carrier | Bit coding | Frame
+| NEC | 38 kHz | Khoảng cách xung: 562 µs xung rồi nghỉ 562 µs (0) hoặc 1687 µs (1) | 9 ms, nghỉ 4,5 ms, địa chỉ, đảo, lệnh, đảo ||| NEC | 38 kHz | Pulse distance: 562 µs burst then 562 µs (0) or 1687 µs (1) space | 9 ms, 4.5 ms space, address, inverse, command, inverse
+| Sharp | 38 kHz | Khoảng cách xung: 320 µs | 5 bit địa chỉ, 8 bit lệnh ||| Sharp | 38 kHz | Pulse distance: 320 µs | 5 address bits, 8 command bits
+| Sony SIRC | 40 kHz | Độ rộng xung: 0,6 ms (0), 1,2 ms (1) | 12, 15 hoặc 20 bit ||| Sony SIRC | 40 kHz | Pulse width: 0.6 ms (0), 1.2 ms (1) | 12, 15 or 20 bits
+| Philips RC-5 | 36 kHz | Manchester, 1,778 ms mỗi bit | 5 bit địa chỉ, 6 bit lệnh, bit lật ||| Philips RC-5 | 36 kHz | Manchester, 1.778 ms per bit | 5 address bits, 6 command bits, toggle bit
+| Philips RC-6 | 36 kHz | Manchester ngược cực với RC-5 | Có xung dẫn đầu và bit chế độ ||| Philips RC-6 | 36 kHz | Manchester, opposite polarity to RC-5 | Leader pulse and mode bits
+. Giữ phím: NEC không gửi lại cả khung mà cứ 108 ms gửi một mã lặp ngắn. RC-5 gửi lại cả khung với bit lật giữ nguyên; bấm lần mới thì bit lật đổi. ||| Holding a key: NEC does not resend the frame but sends a short repeat code every 108 ms. RC-5 resends the frame with the same toggle bit; a new press flips it.
+## Giải mã NEC bằng ngắt và timer ||| Decoding NEC with an interrupt and a timer
+. Mỗi sườn xuống của mắt thu gây một ngắt; đọc timer để biết khoảng cách với sườn trước. 13,5 ms là đầu khung, 1,125 ms là bit 0, 2,25 ms là bit 1, 11,25 ms là mã lặp. Hàm dưới nhận đúng dãy khoảng cách đó, nên thử được trên máy tính trước khi nạp chip. ||| Each falling edge from the receiver triggers an interrupt; read the timer for the gap since the previous edge. 13.5 ms starts a frame, 1.125 ms is a 0, 2.25 ms a 1, 11.25 ms a repeat. The function below takes those gaps, so you can test it on a PC before flashing.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct { uint32_t bits; int count; } Nec;
+enum { NEC_WAIT, NEC_DONE, NEC_REPEAT, NEC_ERROR };
+
+static int near(uint32_t us, uint32_t want) { return us > want - want / 8 && us < want + want / 8; }
+
+int nec_edge(Nec *s, uint32_t gap_us) {
+    if (near(gap_us, 13500)) { s->bits = 0; s->count = 0; return NEC_WAIT; }
+    if (near(gap_us, 11250)) return NEC_REPEAT;
+    if (s->count < 0) return NEC_WAIT;
+    if (!near(gap_us, 1125) && !near(gap_us, 2250)) { s->count = -1; return NEC_ERROR; }
+    s->bits |= (uint32_t)near(gap_us, 2250) << s->count;          /* least significant bit first */
+    if (++s->count < 32) return NEC_WAIT;
+    s->count = -1;
+    uint8_t cmd = (uint8_t)(s->bits >> 16), inv = (uint8_t)(s->bits >> 24);
+    return (uint8_t)(cmd ^ inv) == 0xFF ? NEC_DONE : NEC_ERROR;
+}
+
+int main(void) {
+    Nec s = {0, -1};
+    uint32_t frame = 0x00u | 0xFFu << 8 | 0x45u << 16 | 0xBAu << 24;
+    int r = nec_edge(&s, 13400);
+    for (int i = 0; i < 32; i++) r = nec_edge(&s, frame >> i & 1 ? 2300 : 1100);
+    printf("result %d address %02X command %02X\n", r, (unsigned)(s.bits & 0xFF), (unsigned)(s.bits >> 16 & 0xFF));
+    printf("held key: %d\n", nec_edge(&s, 11250));
+    return 0;
+}
+```
+```ra
+result 1 address 00 command 45
+held key: 2
+```
+. Gặp điều khiển lạ thì ghi lại dãy độ rộng thô rồi so với bảng trên. Điều khiển máy lạnh thường gửi **toàn bộ trạng thái** (nhiệt độ, chế độ, quạt) trong một khung dài hơn 100 bit, không phải một mã phím. ||| For an unknown remote, record the raw widths and compare with the table. Air-conditioner remotes usually send the **entire state** (temperature, mode, fan) in one frame of over 100 bits, not a key code.
+. Phía phát: timer tạo 38 kHz với độ rộng khoảng 1/3 để tiết kiệm pin, qua transistor vì LED cần xung 100 mA trở lên. ||| On the transmit side, a timer generates 38 kHz at about 1/3 duty to save battery, through a transistor because the LED needs pulses of 100 mA or more.
+! Ghi sóng mang là 38 MHz. Sai một nghìn lần, và mắt thu sẽ không thấy gì. ||| Writing the carrier as 38 MHz. That is off by a thousand, and the receiver would see nothing.
+? Mắt thu TSOP4838 đang nhận xung 38 kHz. Chân ra ở mức nào? ||| A TSOP4838 is receiving a 38 kHz burst. What level is its output?
++ Thấp ||| Low
+~ Cao ||| High
+~ Dao động 38 kHz ||| Oscillating at 38 kHz
+= Mắt thu đã tách sóng mang và ra mức thấp khi có xung. ||| It demodulates the carrier and drives low during a burst.
+
+# nh_lcd | Màn hình ký tự LCD 16×2 (HD44780) | The 16×2 character LCD (HD44780) | hd44780 | b353
+. LCD 16×2 có sẵn chip điều khiển HD44780 (hoặc tương thích). Bạn gửi mã ký tự; chip tự tra hình 5×8 điểm trong ROM và quét màn hình. ||| A 16×2 LCD has an HD44780-compatible controller. You send character codes; it looks up the 5×8 dot pattern in ROM and refreshes the panel.
+| Chân | Việc ||| Pin | Job
+| RS | 0 là lệnh, 1 là dữ liệu ||| RS | 0 for a command, 1 for data
+| R/W | 0 là ghi, 1 là đọc; thường nối GND ||| R/W | 0 to write, 1 to read; usually tied to GND
+| E | Dữ liệu được chốt ở sườn xuống ||| E | Data is latched on the falling edge
+| D4–D7 | Đủ dùng ở chế độ 4 bit: gửi nửa cao trước, nửa thấp sau ||| D4–D7 | Enough in 4-bit mode: high nibble first, then low
+| V0 | Độ tương phản, nối biến trở 10 kΩ ||| V0 | Contrast, from a 10 kΩ trimmer
+. Dòng một bắt đầu ở địa chỉ `0x00`, dòng hai ở `0x40`; lệnh đặt con trỏ là `0x80 | địa_chỉ`. CGRAM cho tự vẽ tám ký tự, ví dụ dấu độ hay biểu tượng pin. ||| Line one starts at address `0x00`, line two at `0x40`; the cursor command is `0x80 | address`. CGRAM lets you draw eight characters of your own, such as a battery icon.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+
+static void nibble(int rs, uint8_t n) { printf("%c%X ", rs ? 'd' : 'c', (unsigned)n); }
+static void send(int rs, uint8_t b) { nibble(rs, b >> 4); nibble(rs, b & 15); }
+
+static void lcd_goto(int row, int col) { send(0, (uint8_t)(0x80 | (row ? 0x40 : 0) | col)); }
+
+int main(void) {
+    nibble(0, 3); nibble(0, 3); nibble(0, 3); nibble(0, 2);   /* wake up, then switch to 4-bit */
+    send(0, 0x28); send(0, 0x0C); send(0, 0x06); send(0, 0x01);
+    puts("<- init");
+    lcd_goto(1, 5);
+    for (const char *p = "Hi"; *p; p++) send(1, (uint8_t)*p);
+    puts("<- row 1 col 5");
+    return 0;
+}
+```
+```ra
+c3 c3 c3 c2 c2 c8 c0 cC c0 c6 c0 c1 <- init
+cC c5 d4 d8 d6 d9 <- row 1 col 5
+```
+- Chờ hơn 40 ms sau khi có điện rồi mới khởi tạo. ||| Wait more than 40 ms after power-up before initialising.
+- Lệnh thường mất khoảng 37 µs; xoá màn hình và về đầu mất 1,52 ms. Đọc cờ bận hoặc chờ đủ. ||| Ordinary commands take about 37 µs; clear and home take 1.52 ms. Poll the busy flag or wait long enough.
+- Hiện toàn ô vuông: chưa khởi tạo được. Trắng trơn: vặn lại tương phản. ||| Solid blocks: initialisation failed. Blank: adjust the contrast.
+- Thiếu chân thì gắn thêm mạch PCF8574 để lái bằng I2C. ||| Short of pins? A PCF8574 backpack drives it over I2C.
+! Xoá màn hình rồi viết lại trong mỗi vòng lặp: chữ sẽ nháy. Chỉ ghi đè những ô đã đổi. ||| Clearing and rewriting on every loop: the text flickers. Overwrite only the cells that changed.
+? Lệnh nào đặt con trỏ về đầu dòng hai? ||| Which command moves the cursor to the start of line two?
++ `0xC0`
+~ `0x40`
+~ `0x02`
+= `0x80 | 0x40` = `0xC0`. ||| `0x80 | 0x40` = `0xC0`.
+
+# nh_eeprom | EEPROM và Flash ngoài | External EEPROM and Flash | at24c512 w25q | b291 pdf:bo_nho
+| | EEPROM (AT24C512) | Flash NOR (W25Q) | Thẻ SD, eMMC (NAND) ||| | EEPROM (AT24C512) | NOR Flash (W25Q) | SD card, eMMC (NAND)
+| Ghi từng byte | Được | Chỉ đổi bit 1 thành 0; muốn về 1 phải xoá cả khối 4 KB | Theo khối 512 byte, bộ điều khiển trong thẻ tự lo ||| Byte writes | Yes | Can only clear bits; setting them back needs a 4 KB erase | 512-byte blocks, managed by the card's controller
+| Tuổi thọ | Cỡ một triệu lần mỗi ô | Cỡ 100 nghìn lần xoá mỗi khối | Vài trăm tới vài nghìn lần, có san đều hao mòn ||| Endurance | About a million cycles per cell | About 100 thousand erases per sector | Hundreds to thousands, with wear levelling
+| Hợp với | Cấu hình, bộ đếm | Firmware dự phòng, hình ảnh, phông chữ | Nhật ký dài, dữ liệu lớn ||| Good for | Settings, counters | Backup firmware, images, fonts | Long logs, bulk data
+## Ghi EEPROM I2C cho đúng ||| Writing an I2C EEPROM correctly
+. AT24C512 có 64 KB, trang 128 byte. Một lần ghi gồm: START, địa chỉ thiết bị `1010 A2 A1 A0 0`, hai byte địa chỉ ô, dữ liệu, STOP. Sau STOP chip bận tối đa 5 ms và không trả ACK; hỏi lại liên tục tới khi có ACK là biết đã xong. ||| The AT24C512 has 64 KB in 128-byte pages. One write is: START, device address `1010 A2 A1 A0 0`, two address bytes, data, STOP. After STOP the chip is busy for up to 5 ms and does not ACK; polling until it ACKs tells you it is done.
+. Ghi quá cuối trang thì địa chỉ **quay về đầu trang** và đè dữ liệu cũ. Phải cắt dữ liệu theo ranh giới trang. ||| Writing past the end of a page **wraps to its start** and overwrites old data. Split the data at page boundaries.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#define PAGE 128u
+static uint8_t chip[65536];
+
+/* What the real chip does: the low 7 address bits wrap inside the page */
+static void page_write(uint16_t addr, const uint8_t *data, unsigned n) {
+    for (unsigned i = 0; i < n; i++) chip[(addr & ~(PAGE - 1)) | ((addr + i) & (PAGE - 1))] = data[i];
+}
+static void eeprom_write(uint16_t addr, const uint8_t *data, unsigned n) {
+    while (n) {
+        unsigned room = PAGE - (addr & (PAGE - 1)), part = n < room ? n : room;
+        page_write(addr, data, part);
+        printf("write %u bytes at %u\n", part, (unsigned)addr);
+        addr = (uint16_t)(addr + part); data += part; n -= part;
+    }
+}
+
+int main(void) {
+    uint8_t text[] = "HELLO EEPROM";
+    page_write(122, text, 12);
+    printf("naive: %.6s then %.6s\n", chip + 122, chip + 0);
+    memset(chip, 0, sizeof chip);
+    eeprom_write(122, text, 12);
+    printf("split: %.12s\n", chip + 122);
+    return 0;
+}
+```
+```ra
+naive: HELLO  then EEPROM
+write 6 bytes at 122
+write 6 bytes at 128
+split: HELLO EEPROM
+```
+- Lưu kèm số thứ tự và CRC, ghi luân phiên hai bản. Mất điện giữa chừng thì bản kia vẫn còn. ||| Store a sequence number and a CRC, alternating between two copies. If power fails mid-write the other copy survives.
+- Đừng ghi khi giá trị không đổi. ||| Do not write when the value has not changed.
+- Chân WP kéo lên để chống ghi nhầm khi nguồn chập chờn. ||| Pull WP high to block stray writes when power is unstable.
+! Tin rằng EEPROM ghi "nhanh". Mỗi trang mất tới 5 ms, tức chỉ khoảng 25 KB mỗi giây. ||| Believing EEPROM writes are "fast". Each page takes up to 5 ms, about 25 KB per second at best.
+? Trang 128 byte, ghi 10 byte từ địa chỉ 124 bằng một lệnh. Chuyện gì xảy ra? ||| With 128-byte pages you write 10 bytes from address 124 in one command. What happens?
++ Sáu byte cuối đè lên đầu trang, địa chỉ 0 tới 5 ||| The last six bytes overwrite the start of the page, addresses 0 to 5
+~ Sáu byte cuối vào trang sau ||| The last six bytes go to the next page
+~ Chip báo lỗi và không ghi gì ||| The chip reports an error and writes nothing
+= Bộ đếm địa chỉ chỉ tăng trong phạm vi một trang. ||| The address counter only advances within one page.

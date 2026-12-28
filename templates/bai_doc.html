@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  {% set e = 1 if lang == 'en' else 0 %}
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t(bai.ten) }} · {{ ten_trang }}</title>
+    <meta name="description" content="{{ t(bai.ten) }}. {% for loai, k in bai.khoi if loai == 'p' %}{% if loop.first %}{{ k[e]|replace('`', '')|replace('**', '')|truncate(180) }}{% endif %}{% endfor %}" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <div class="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      {% include "_danh_muc.html" %}
+      <main class="min-w-0 space-y-6">
+        <article class="card p-6 sm:p-8">
+          <p class="mb-2"><span class="chip">{{ t(ten_chuong) }}</span></p>
+          <h1 class="text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(bai.ten) }}</h1>
+          <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t("Bài") }} {{ so_bai }}/{{ tong_bai }}</p>
+          <div class="bai-doc">
+            {% for loai, k in bai.khoi %}
+            {% if loai == 'h' %}<h2>{{ k[e]|van }}</h2>
+            {% elif loai == 'p' %}<p>{{ k[e]|van }}</p>
+            {% elif loai == 'ds' %}<ul>{% for c in k %}<li>{{ c[e]|van }}</li>{% endfor %}</ul>
+            {% elif loai == 'sai' %}<p class="bd-sai"><b>{{ t("Hay nhầm") }}.</b> {{ k[e]|van }}</p>
+            {% elif loai == 'bang' %}<div class="bd-bang" tabindex="0"><table><thead><tr>{% for c in k[0][e] %}<th>{{ c|van }}</th>{% endfor %}</tr></thead><tbody>{% for h in k[1:] %}<tr>{% for c in h[e] %}<td>{{ c|van }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+            {% elif k.chay %}<div class="bd-ma" data-nn="{{ k.nn }}"><textarea class="field" rows="{{ [k.ma.count('\n') + 1, 26]|min }}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="{{ t('Mã của bạn') }}">{{ '\n' ~ k.ma }}</textarea>
+              <div class="bd-hang"><button type="button" class="btn-control btn-primary min-h-9 px-5 py-1.5" data-chay>{{ t("Chạy") }}</button><button type="button" class="btn-control min-h-9 px-4 py-1.5" data-lai>{{ t("Trả lại mã gốc") }}</button><span class="bd-tt" role="status"></span></div>
+              <pre class="ma-khoi" tabindex="0">{{ k.ra or '' }}</pre></div>
+            {% else %}<pre class="ma-khoi" tabindex="0" data-nn="{{ k.nn }}">{{ k.ma }}</pre>{% if k.ra is not none %}<pre class="ma-khoi bd-ra" tabindex="0">{{ k.ra }}</pre>{% endif %}
+            {% endif %}
+            {% endfor %}
+          </div>
+        </article>
+
+        {% if bo_phan %}
+        <section id="mo-hinh" class="card p-6 sm:p-8">
+          <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Mô hình 2D của bộ phận") }}: {{ t(cac_bo_phan[bo_phan][0]) }}</h2>
+            <a href="{{ url_for('mo_hinh_may_tinh', mo=bo_phan) }}" class="btn-control">{{ t("Xem các bộ phận khác") }}</a>
+          </div>
+          <div id="may-tinh"></div>
+        </section>
+        {% endif %}
+
+        {% if mach %}
+        <section id="mo-phong-mach" class="card p-6 sm:p-8">
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Mô phỏng mạch") }}</h2>
+          <p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ mach.nhin[e]|van }}</p>
+          <p class="mt-1 max-w-[72ch] text-sm text-slate-600 dark:text-slate-300">{{ t("Mạch này sửa được: kéo linh kiện, đổi mã rồi chạy lại. Bản gốc trong bài không bị thay đổi.") }}</p>
+          <button type="button" id="mo-mach" class="btn-control btn-primary mt-4 px-8">{{ t("Mở mạch và mã") }}</button>
+          <div id="dung-mach" class="mach dm mt-6" hidden></div>
+        </section>
+        {% endif %}
+
+        {% if bai.hoi %}
+        <section id="kiem-tra" class="card p-6 sm:p-8">
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Kiểm tra nhanh") }}</h2>
+          {% for c in bai.hoi %}
+          <fieldset class="bd-hoi mt-5"><legend class="font-medium text-slate-900 dark:text-white">{{ loop.index }}. {{ c.hoi[e]|van }}</legend>
+            <div class="mt-2 grid gap-2">{% for dung, d in tron(c.dap, khoa ~ loop.index) %}<button type="button" class="quiz-option w-full text-left" data-dung="{{ dung|int }}">{{ d[e]|van }}</button>{% endfor %}</div>
+            <p class="bd-giai mt-2 text-sm text-slate-600 dark:text-slate-300" role="status" hidden>{% if c.giai %}{{ c.giai[e]|van }}{% endif %}</p>
+          </fieldset>
+          {% endfor %}
+        </section>
+        {% endif %}
+
+        <section class="card p-6 sm:p-8">
+          {% if bai.lien_quan %}
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Học tiếp") }}</h2>
+          <ul class="mt-2 mb-6 grid gap-x-8 sm:grid-cols-2">{% for k in bai.lien_quan %}{% set ten, _, url = muc_hoc(k) %}<li><a class="inline-block py-1 font-medium text-brand-700 hover:underline dark:text-brand-300" href="{{ url }}">{{ t(ten) }}</a></li>{% endfor %}</ul>
+          {% endif %}
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Nguồn để kiểm chứng") }}</h2>
+          <ul class="mt-2 space-y-1 text-sm">{% for n in bai.nguon %}{% set ten, url = nguon[n] %}<li><a class="inline-block py-0.5 text-slate-700 underline decoration-slate-300 underline-offset-4 hover:decoration-current dark:text-slate-300 dark:decoration-slate-600" href="{{ url }}" rel="noopener" target="_blank">{{ ten }}</a></li>{% endfor %}</ul>
+        </section>
+
+        <div class="text-center"><button type="button" id="nut-da-hoc" class="btn-control"><span data-chua="{{ khoa }}">{{ t("Đánh dấu đã học") }}</span><span data-xong="{{ khoa }}" hidden>✓ {{ t("Đã học") }} · {{ t("Bỏ đánh dấu") }}</span></button></div>
+        {% if co_tai_khoan %}<p class="text-center"><a class="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('hoi_dap', bai=khoa) }}">{{ t("Hỏi về bài này") }}</a></p>{% endif %}
+        <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
+          {% if bai_truoc %}<a href="{{ muc_hoc(bai_truoc)[2] }}" class="btn-control">← {{ t(muc_hoc(bai_truoc)[0]) }}</a>{% endif %}
+          {% if bai_sau %}<a href="{{ muc_hoc(bai_sau)[2] }}" class="btn-control btn-primary ml-auto">{{ t(muc_hoc(bai_sau)[0]) }} →</a>{% endif %}
+        </nav>
+      </main>
+    </div>
+    {% include "_chan_trang.html" %}
+    {% for tep in ('tien_trinh', 'to_mau', 'cham_bai', 'bai_doc') + (('bo_mach', 'mach', 'mach_ve', 'ma_mach', 'dung_mach', 'chon') if mach else ()) + (('may_tinh',) if bo_phan else ()) %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% endfor %}
+    <script nonce="{{ g.nonce }}">
+      trangBaiDoc({ khoa: {{ khoa|tojson }}, chu: {{ chu_chay|tojson }}, dung: {{ t("Đúng.")|tojson }}, sai: {{ t("Chưa đúng, thử lại.")|tojson }},
+        urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }} });
+      {% if bo_phan %}mayTinh.dung(document.getElementById("may-tinh"), {{ bo_phan|tojson }});{% endif %}
+      {% if mach %}document.getElementById("mo-mach").addEventListener("click", ({ currentTarget: nut }) => {
+        const o = document.getElementById("dung-mach");
+        nut.hidden = true; o.hidden = false;
+        dungMach.dung(o, {
+          urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
+          tep: [{% for tep in ('bo_mach', 'mach', 'chay_mach') %}{{ url_for('static', filename='js/' ~ tep ~ '.js')|tojson }}{{ ', ' if not loop.last }}{% endfor %}],
+          mau: {{ {'mach': mach.mach, 'nn': 'ino', 'giay': mach.giay, 'ma': mach.ma}|tojson }},
+        });
+        o.querySelectorAll("select.field").forEach(tuVeChon);
+      });{% endif %}
+    </script>
+  </body>
+</html>

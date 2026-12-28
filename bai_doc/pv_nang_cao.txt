@@ -1,0 +1,1475 @@
+# pv_cay | Duyệt cây và mọi thao tác trên cây tìm kiếm | Tree traversals and every BST operation | ciu algs4 mit6006 | ciu:tree_traversal ciu:bst ciu:n_ary
+. Cây là nút gốc cùng các cây con. Cây nhị phân có tối đa hai con; cây N phân có tối đa N con (hệ số phân nhánh). Gần như mọi câu hỏi về cây đều là đệ quy: giải cho con trái, con phải, rồi ghép lại. ||| A tree is a root plus subtrees. A binary tree has at most two children; an N-ary tree at most N (the branching factor). Almost every tree question is recursive: solve left, solve right, combine.
+| Cách duyệt | Thứ tự | Hay dùng để ||| Traversal | Order | Typical use
+| trước (preorder) | nút, trái, phải | sao chép, ghi cây ra tệp ||| preorder | node, left, right | copy or serialize a tree
+| giữa (inorder) | trái, nút, phải | in cây tìm kiếm theo thứ tự tăng ||| inorder | left, node, right | print a search tree in order
+| sau (postorder) | trái, phải, nút | xoá cây, tính biểu thức ||| postorder | left, right, node | delete a tree, evaluate an expression
+| theo mức (BFS) | từng tầng, bằng hàng đợi | đường ngắn nhất, in từng tầng ||| level order (BFS) | layer by layer, with a queue | shortest path, print by level
+. Cả bốn đều O(n) thời gian. Bộ nhớ thì khác: duyệt sâu cần bằng chiều cao cây (O(log n) khi cân bằng, O(n) khi lệch hẳn), duyệt rộng cần bằng tầng rộng nhất (tới khoảng n/2). ||| All four take O(n) time. Memory differs: depth-first needs the tree height (O(log n) when balanced, O(n) when degenerate), breadth-first needs the widest layer (up to about n/2).
+```py chay
+from collections import deque
+class Node:
+    def __init__(self, key): self.key, self.left, self.right = key, None, None
+def insert(t, key):
+    if t is None: return Node(key)
+    if key < t.key: t.left = insert(t.left, key)
+    elif key > t.key: t.right = insert(t.right, key)
+    return t
+def pre(t): return [t.key] + pre(t.left) + pre(t.right) if t else []
+def ino(t): return ino(t.left) + [t.key] + ino(t.right) if t else []
+def post(t): return post(t.left) + post(t.right) + [t.key] if t else []
+def levels(t):
+    out, q = [], deque([t] if t else [])
+    while q:
+        out.append([n.key for n in q])
+        for _ in range(len(q)):
+            n = q.popleft(); q.extend(c for c in (n.left, n.right) if c)
+    return out
+def inorder_loop(t):                                  # no recursion: our own stack
+    stack, out = [], []
+    while stack or t:
+        while t: stack.append(t); t = t.left
+        t = stack.pop(); out.append(t.key); t = t.right
+    return out
+
+def count(t): return 1 + count(t.left) + count(t.right) if t else 0
+def height(t): return 1 + max(height(t.left), height(t.right)) if t else 0
+def contains(t, key):
+    while t and t.key != key: t = t.left if key < t.key else t.right
+    return t is not None
+def minimum(t):
+    while t.left: t = t.left
+    return t.key
+def successor(t, key):                                # smallest key greater than key
+    best = None
+    while t:
+        if key < t.key: best, t = t.key, t.left
+        else: t = t.right
+    return best
+def valid(t, lo=float("-inf"), hi=float("inf")):       # every node inside its allowed range
+    return t is None or lo < t.key < hi and valid(t.left, lo, t.key) and valid(t.right, t.key, hi)
+def delete(t, key):
+    if t is None: return None
+    if key < t.key: t.left = delete(t.left, key)
+    elif key > t.key: t.right = delete(t.right, key)
+    elif t.left and t.right:                           # two children: borrow the successor
+        t.key = minimum(t.right); t.right = delete(t.right, t.key)
+    else: t = t.left or t.right                        # zero or one child
+    return t
+
+root = None
+for k in (50, 30, 70, 20, 40, 60, 80, 65): root = insert(root, k)
+print("pre  ", pre(root)); print("in   ", ino(root)); print("post ", post(root)); print("level", levels(root))
+print("loop is the same:", inorder_loop(root) == ino(root))
+print("count", count(root), "height", height(root), "has 65", contains(root, 65), "after 50:", successor(root, 50), "after 80:", successor(root, 80))
+for k in (20, 70, 50): root = delete(root, k)
+print("left ", levels(root), valid(root))
+```
+```ra
+pre   [50, 30, 20, 40, 70, 60, 65, 80]
+in    [20, 30, 40, 50, 60, 65, 70, 80]
+post  [20, 40, 30, 65, 60, 80, 70, 50]
+level [[50], [30, 70], [20, 40, 60, 80], [65]]
+loop is the same: True
+count 8 height 4 has 65 True after 50: 60 after 80: None
+left  [[60], [30, 80], [40, 65]] True
+```
+! Kiểm tra cây tìm kiếm chỉ bằng "con trái nhỏ hơn, con phải lớn hơn" là sai: một cháu có thể vi phạm nút ông. Phải mang theo khoảng cho phép như `valid`. ||| Checking a BST only with "left child smaller, right child larger" is wrong: a grandchild may violate its grandparent. Carry the allowed range down, as `valid` does.
+! Xoá cả cây trong C phải theo thứ tự sau: giải phóng nút trước khi xoá con là mất địa chỉ của con. ||| Freeing a whole tree in C must use postorder: freeing a node before its children loses the children's addresses.
+> bst duyet khoi_phuc_cay avl pv_do_den
+? Chèn 1, 2, 3, …, n theo thứ tự vào cây tìm kiếm thường. Tìm một khoá xấu nhất tốn? ||| Insert 1, 2, 3, …, n in order into a plain BST. The worst search costs?
++ O(n)
+~ O(log n)
+~ O(1)
+= Cây thành một chuỗi dài về bên phải; đó là lý do cần cây tự cân bằng. ||| The tree becomes one long chain to the right; hence self-balancing trees.
+? Muốn in cây từng tầng thì dùng cấu trúc nào? ||| Which structure prints a tree layer by layer?
++ Hàng đợi ||| A queue
+~ Ngăn xếp ||| A stack
+~ Bảng băm ||| A hash table
+= Nút gặp trước phải xử lý trước. ||| The node met first must be handled first.
+
+# pv_heap | Heap và hàng đợi ưu tiên: đủ thao tác | Heaps and priority queues: every operation | ciu algs4 py_heapq | ciu:heap ciu:priority_queue
+. Max-heap là cây nhị phân đầy đủ mà mỗi nút không nhỏ hơn con. Nó nằm gọn trong mảng: con của i là 2i + 1 và 2i + 2, cha là (i − 1) // 2, không cần con trỏ. ||| A max-heap is a complete binary tree in which no node is smaller than its children. It fits in an array: the children of i are 2i + 1 and 2i + 2, the parent is (i − 1) // 2, no pointers needed.
+```py chay
+class MaxHeap:
+    def __init__(self, items=()):                     # heapify: O(n), not O(n log n)
+        self.a = list(items)
+        for i in reversed(range(len(self.a) // 2)): self._down(i)
+    def _up(self, i):
+        a = self.a
+        while i and a[(i - 1) // 2] < a[i]:
+            a[i], a[(i - 1) // 2] = a[(i - 1) // 2], a[i]; i = (i - 1) // 2
+    def _down(self, i, n=None):
+        a, n = self.a, len(self.a) if n is None else n
+        while (c := 2 * i + 1) < n:
+            if c + 1 < n and a[c + 1] > a[c]: c += 1
+            if a[i] >= a[c]: return
+            a[i], a[c] = a[c], a[i]; i = c
+    def insert(self, x): self.a.append(x); self._up(len(self.a) - 1)
+    def get_max(self): return self.a[0]
+    def size(self): return len(self.a)
+    def remove(self, i):                              # any index, not only the root
+        x, last = self.a[i], self.a.pop()
+        if i < len(self.a): self.a[i] = last; self._up(i); self._down(i)
+        return x
+    def extract_max(self): return self.remove(0)
+def heap_sort(a):                                     # in place
+    h = MaxHeap(a); a = h.a
+    for end in range(len(a) - 1, 0, -1): a[0], a[end] = a[end], a[0]; h._down(0, end)
+    return a
+
+h = MaxHeap([4, 10, 3, 5, 1]); h.insert(8)
+print(h.a, "max", h.get_max(), "size", h.size())
+print("remove index 1 ->", h.remove(1), h.a)
+print([h.extract_max() for _ in range(h.size())], heap_sort([5, 2, 9, 1, 5, 6]))
+```
+```ra
+[10, 5, 8, 4, 1, 3] max 10 size 6
+remove index 1 -> 5 [10, 4, 8, 3, 1]
+[10, 8, 4, 3, 1] [1, 2, 5, 5, 6, 9]
+```
+. Vì sao `heapify` chỉ O(n)? Một nửa số nút là lá, không phải làm gì; một phần tư chỉ rơi một tầng; … tổng n·(1/4 + 2/8 + 3/16 + …) ≤ n. ||| Why is `heapify` only O(n)? Half the nodes are leaves and do nothing; a quarter sink one level; … the total n·(1/4 + 2/8 + 3/16 + …) ≤ n.
+## Hai bài hay gặp ||| Two common questions
+```py chay
+import heapq
+class RunningMedian:                                  # max-heap of the low half, min-heap of the high half
+    def __init__(self): self.low, self.high = [], []
+    def add(self, x):
+        heapq.heappush(self.high, -heapq.heappushpop(self.low, -x))
+        if len(self.high) > len(self.low): heapq.heappush(self.low, -heapq.heappop(self.high))
+    def median(self):
+        return -self.low[0] if len(self.low) > len(self.high) else (self.high[0] - self.low[0]) / 2
+m, out = RunningMedian(), []
+for x in (5, 15, 1, 3, 8): m.add(x); out.append(m.median())
+print("medians:", out)
+def k_largest(stream, k):                             # O(n log k) time, O(k) memory
+    h = []
+    for x in stream: heapq.heappush(h, x) if len(h) < k else heapq.heappushpop(h, x)
+    return sorted(h, reverse=True)
+print("top 3:", k_largest([7, 2, 9, 4, 11, 5], 3))
+```
+```ra
+medians: [5, 10.0, 5, 4.0, 5]
+top 3: [11, 9, 7]
+```
+! Heap không phải danh sách đã sắp. Chỉ phần tử đầu là chắc chắn lớn nhất; tìm một giá trị bất kỳ vẫn O(n). ||| A heap is not a sorted list. Only the first element is guaranteed to be the largest; finding an arbitrary value is still O(n).
+> dong top_k sap_xep_tron dijkstra
+? Cần 100 số lớn nhất của một tỉ số đọc lần lượt. Giữ gì trong bộ nhớ? ||| You need the 100 largest of a billion streamed numbers. What do you keep in memory?
++ Một min-heap 100 phần tử ||| A min-heap of 100 elements
+~ Một max-heap chứa cả tỉ số ||| A max-heap with all billion numbers
+~ Danh sách đã sắp của mọi số ||| A sorted list of all numbers
+= Phần tử nhỏ nhất trong 100 số là ngưỡng: số mới lớn hơn thì thay nó. ||| The smallest of the 100 is the threshold: a larger newcomer replaces it.
+? Tạo heap từ mảng n phần tử có sẵn tốn bao nhiêu? ||| Building a heap from an existing array of n elements costs?
++ O(n)
+~ O(n log n)
+~ O(log n)
+= Chèn lần lượt mới là O(n log n). ||| Inserting one by one is what costs O(n log n).
+
+# pv_trie | Trie: cây tiền tố | Tries: prefix trees | ciu algs4 nist_dads | ciu:tries
+. Trie đặt mỗi chữ cái lên một cạnh; các từ có chung phần đầu đi chung đường. Tìm một từ dài L tốn O(L), không phụ thuộc trong từ điển có bao nhiêu từ, và làm được việc bảng băm không làm được: liệt kê mọi từ bắt đầu bằng một tiền tố. ||| A trie puts a letter on each edge; words with a common beginning share a path. Looking up a word of length L costs O(L) no matter how many words exist, and it does what a hash table cannot: list every word starting with a prefix.
+```py chay
+class Trie:
+    def __init__(self): self.next, self.end = {}, False
+    def add(self, word):
+        t = self
+        for c in word: t = t.next.setdefault(c, Trie())
+        t.end = True
+    def _walk(self, s):
+        t = self
+        for c in s:
+            t = t.next.get(c)
+            if t is None: return None
+        return t
+    def has(self, word): t = self._walk(word); return bool(t and t.end)
+    def words(self, prefix=""):
+        t = self._walk(prefix)
+        if t is None: return
+        if t.end: yield prefix
+        for c in sorted(t.next): yield from self.words(prefix + c)
+    def longest_prefix(self, s):                      # how routers match addresses
+        t, best = self, ""
+        for i, c in enumerate(s):
+            t = t.next.get(c)
+            if t is None: break
+            if t.end: best = s[:i + 1]
+        return best
+t = Trie()
+for w in "car card care cat dog do".split(): t.add(w)
+print(t.has("car"), t.has("ca"), list(t.words("car")), list(t.words()), t.longest_prefix("cards"))
+```
+```ra
+True False ['car', 'card', 'care'] ['car', 'card', 'care', 'cat', 'do', 'dog'] card
+```
+## Các loại trie ||| Kinds of trie
+| Loại | Mỗi nút giữ | Đánh đổi ||| Kind | Each node holds | Trade-off
+| R nhánh | mảng R con trỏ (26 hoặc 256 ô) | nhanh nhất, rất tốn chỗ ||| R-way | an array of R pointers (26 or 256 slots) | fastest, very memory-hungry
+| bảng băm mỗi nút | chỉ các con có thật | cân bằng, như mã trên ||| hash map per node | only the children that exist | balanced, as in the code above
+| ba nhánh (TST) | một chữ và ba con trỏ: nhỏ hơn, bằng, lớn hơn | gọn, tìm khoảng L + ln n bước ||| ternary (TST) | one letter and three pointers: less, equal, greater | compact, about L + ln n steps
+| nén (radix, Patricia) | cả một đoạn chữ trên cạnh | ít nút, chèn phải tách cạnh ||| compressed (radix, Patricia) | a whole string on an edge | few nodes; inserting splits edges
+| theo bit | bit 0 hoặc 1 | bảng định tuyến IP, tìm XOR lớn nhất ||| bitwise | bit 0 or 1 | IP routing tables, maximum XOR
+```c chay
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+typedef struct T { char c; bool end; struct T *lo, *eq, *hi; } T;      /* ternary search trie */
+
+static T *add(T *t, const char *s) {
+    if (!t) { t = calloc(1, sizeof *t); if (!t) exit(1); t->c = *s; }
+    if (*s < t->c) t->lo = add(t->lo, s);
+    else if (*s > t->c) t->hi = add(t->hi, s);
+    else if (s[1]) t->eq = add(t->eq, s + 1);
+    else t->end = true;
+    return t;
+}
+static bool has(const T *t, const char *s) {
+    while (t) {
+        if (*s < t->c) t = t->lo;
+        else if (*s > t->c) t = t->hi;
+        else if (!s[1]) return t->end;
+        else { t = t->eq; s++; }
+    }
+    return false;
+}
+static int nodes(const T *t) { return t ? 1 + nodes(t->lo) + nodes(t->eq) + nodes(t->hi) : 0; }
+static void drop(T *t) { if (t) { drop(t->lo); drop(t->eq); drop(t->hi); free(t); } }
+
+int main(void) {
+    const char *w[] = {"shell", "she", "sea", "shore", "by", "the"};
+    T *t = NULL;
+    for (int i = 0; i < 6; i++) t = add(t, w[i]);
+    printf("she %d, sh %d, shore %d, tea %d\n", has(t, "she"), has(t, "sh"), has(t, "shore"), has(t, "tea"));
+    int n = nodes(t);
+    printf("%d nodes: TST %zu bytes, 256-way %zu bytes\n", n, n * sizeof(T), n * (256 * sizeof(void *) + 8));
+    drop(t);
+}
+```
+```ra
+she 1, sh 0, shore 1, tea 0
+15 nodes: TST 480 bytes, 256-way 30840 bytes
+```
+. Số byte trên là của máy 64 bit; khi chạy trong trang, con trỏ chỉ 4 byte nên số nhỏ hơn. ||| The byte counts above are for a 64-bit machine; when run in this page, pointers are 4 bytes, so the numbers are smaller.
+. Dùng ở đâu: gợi ý khi gõ, kiểm tra chính tả, trò chơi ô chữ, định tuyến IP theo tiền tố dài nhất. ||| Where it is used: typing suggestions, spell checking, word games, longest-prefix IP routing.
+> pv_xau bam hk_goi_ip
+? Vì sao `has("ca")` là sai dù đi được tới nút đó? ||| Why is `has("ca")` false even though the walk reaches that node?
++ Nút đó không được đánh dấu là hết từ ||| That node is not marked as the end of a word
+~ Vì có hai nhánh con ||| Because it has two children
+~ Vì từ quá ngắn ||| Because the word is too short
+= Phải phân biệt "là một từ" với "chỉ là tiền tố". ||| You must tell "is a word" from "is only a prefix".
+? Khi nào nên dùng bảng băm thay vì trie? ||| When is a hash table better than a trie?
++ Chỉ cần hỏi đúng cả từ, không cần tiền tố ||| When you only look up whole words, never prefixes
+~ Khi các từ có chung phần đầu ||| When words share beginnings
+~ Khi cần in theo thứ tự ||| When you need sorted output
+= Bảng băm gọn hơn và ít nhảy con trỏ hơn. ||| A hash table is more compact and follows fewer pointers.
+
+# pv_do_den | Cây 2-3, 2-3-4 và đỏ đen | 2-3, 2-3-4 and red-black trees | ciu algs4 mit6006 kernel_rbtree | ciu:red_black ciu:tree_23 ciu:tree_234
+. Cây 2-3 cho phép nút giữ 1 hoặc 2 khoá, và mọi lá luôn cùng độ sâu. Chèn làm nút đầy thì tách đôi, đẩy khoá giữa lên cha; cây chỉ cao thêm ở gốc. Nó dễ hiểu nhưng khó viết vì có nhiều loại nút. ||| A 2-3 tree lets a node hold 1 or 2 keys, and every leaf is always at the same depth. An overfull node splits and pushes its middle key up; the tree only grows at the root. Easy to understand, awkward to code because of the different node types.
+. **Cây đỏ đen** là cách viết cây 2-3 (hoặc 2-3-4) bằng cây nhị phân thường: cạnh đỏ dán hai khoá thuộc cùng một nút to. Vì vậy tách nút thành đổi màu, và sắp lại nút thành phép xoay. ||| A **red-black tree** writes a 2-3 (or 2-3-4) tree as an ordinary binary tree: a red link glues two keys of one fat node. Splitting a node becomes a colour flip, and rearranging it becomes a rotation.
+| Cây 2-3-4 | Cây đỏ đen ||| 2-3-4 tree | Red-black tree
+| nút 1 khoá | nút đen ||| node with 1 key | a black node
+| nút 2 khoá | nút đen với một con đỏ ||| node with 2 keys | a black node with one red child
+| nút 3 khoá | nút đen với hai con đỏ ||| node with 3 keys | a black node with two red children
+| tách nút đầy | đổi màu ||| splitting a full node | colour flip
+## Các luật ||| The rules
+- Gốc màu đen; không có hai nút đỏ liền nhau. ||| The root is black; no two red nodes in a row.
+- Mọi đường từ một nút xuống chỗ trống có cùng số nút đen. ||| Every path from a node down to an empty spot has the same number of black nodes.
+. Hai luật này buộc đường dài nhất không quá gấp đôi đường ngắn nhất, nên chiều cao ≤ 2·log_{2}(n + 1). ||| These two rules keep the longest path at most twice the shortest, so the height is ≤ 2·log_{2}(n + 1).
+. Bản dưới là cây đỏ đen **lệch trái** của Sedgewick: cạnh đỏ chỉ được nghiêng trái, nên phần chèn ngắn hẳn. ||| Below is Sedgewick's **left-leaning** red-black tree: red links may only lean left, which makes insertion short.
+```py chay
+import math
+class Node:
+    def __init__(self, key): self.key, self.left, self.right, self.red = key, None, None, True
+def red(n): return n is not None and n.red
+def rotate_left(h):
+    x = h.right; h.right, x.left = x.left, h; x.red, h.red = h.red, True
+    return x
+def rotate_right(h):
+    x = h.left; h.left, x.right = x.right, h; x.red, h.red = h.red, True
+    return x
+def insert(h, key):
+    if h is None: return Node(key)
+    if key < h.key: h.left = insert(h.left, key)
+    elif key > h.key: h.right = insert(h.right, key)
+    if red(h.right) and not red(h.left): h = rotate_left(h)       # must lean left
+    if red(h.left) and red(h.left.left): h = rotate_right(h)      # two reds in a row
+    if red(h.left) and red(h.right): h.red = True; h.left.red = h.right.red = False   # split
+    return h
+def build(keys):
+    root = None
+    for k in keys: root = insert(root, k); root.red = False
+    return root
+def show(n): return "." if n is None else f"({show(n.left)} {n.key}{'r' if n.red else 'b'} {show(n.right)})"
+def height(n): return 1 + max(height(n.left), height(n.right)) if n else 0
+def black_height(n):                                  # raises if the tree breaks a rule
+    if n is None: return 0
+    a, b = black_height(n.left), black_height(n.right)
+    assert a == b and not (red(n) and (red(n.left) or red(n.right)))
+    return a + (not n.red)
+print(show(build([1, 2, 3, 4, 5])))
+for n in (100, 1000, 10000):
+    t = build(range(n))                               # sorted input: the worst case for a plain BST
+    print(f"n={n:5}: height {height(t):2}, black height {black_height(t)}, limit {2 * math.log2(n + 1):.1f}")
+```
+```ra
+(((. 1b .) 2r (. 3b .)) 4b (. 5b .))
+n=  100: height  7, black height 6, limit 13.3
+n= 1000: height 10, black height 9, limit 19.9
+n=10000: height 14, black height 13, limit 26.6
+```
+| Cây | Ưu điểm | Thường thấy ở ||| Tree | Strength | Often seen in
+| AVL | thấp hơn, tìm nhanh hơn một chút | dữ liệu dựng một lần rồi đọc nhiều ||| AVL | shorter, slightly faster lookups | data built once and read often
+| đỏ đen | ít phép xoay khi chèn và xoá | `std::map` trong các thư viện phổ biến, `TreeMap` của Java, nhân Linux ||| red-black | fewer rotations on insert and delete | `std::map` in common libraries, Java's `TreeMap`, the Linux kernel
+| 2-3, 2-3-4 | dễ chứng minh | chủ yếu để học ||| 2-3, 2-3-4 | easy to reason about | mostly teaching
+. Bộ lập lịch của Linux (trước là CFS, nay là EEVDF) giữ các tiến trình trong cây đỏ đen. `HashMap` của Java từ bản 8 đổi một ô có quá nhiều va chạm thành cây đỏ đen. ||| The Linux scheduler (formerly CFS, now EEVDF) keeps tasks in a red-black tree. Since version 8, Java's `HashMap` turns a slot with too many collisions into a red-black tree.
+! Trong phỏng vấn hiếm khi bị bắt viết cây đỏ đen. Cần nói được các luật, vì sao cao O(log n), và phép xoay làm gì. ||| Interviews rarely ask you to code a red-black tree. Be able to state the rules, why the height is O(log n), and what a rotation does.
+> avl pv_cay pv_b_cay hdh_eevdf
+? Phép xoay giữ nguyên điều gì? ||| What does a rotation preserve?
++ Thứ tự duyệt giữa của các khoá ||| The inorder sequence of keys
+~ Chiều cao của cây ||| The height of the tree
+~ Màu của mọi nút ||| The colour of every node
+= Nhờ vậy sau khi xoay cây vẫn là cây tìm kiếm đúng. ||| So the tree is still a valid search tree afterwards.
+? Đổi màu khi hai con đều đỏ ứng với việc gì ở cây 2-3-4? ||| A colour flip with two red children corresponds to what in a 2-3-4 tree?
++ Tách một nút đầy và đẩy khoá giữa lên cha ||| Splitting a full node and pushing the middle key up
+~ Xoá một khoá ||| Deleting a key
+~ Đổi chỗ hai lá ||| Swapping two leaves
+= Nút to 3 khoá thành hai nút 1 khoá. ||| A fat node of 3 keys becomes two nodes of 1 key.
+
+# pv_splay_treap | Splay, treap và skip list | Splay trees, treaps and skip lists | ciu mit6851 algs4 redis_zset | ciu:splay ciu:treap ciu:skip_list
+. Ba cách đạt O(log n) mà không cần luật cân bằng chặt: một cách dựa vào **thói quen truy cập**, hai cách dựa vào **may rủi**. ||| Three ways to reach O(log n) without strict balance rules: one relies on **access habits**, two rely on **chance**.
+## Splay: đưa khoá vừa dùng lên gốc ||| Splay: move the last used key to the root
+. Mỗi lần tìm, chèn hay xoá đều kéo nút đó lên gốc bằng các cặp phép xoay. Khoá dùng nhiều nằm gần gốc, như một bộ đệm tự động. Từng thao tác có thể O(n), nhưng trung bình trên cả dãy là O(log n) phân bổ. ||| Every search, insert or delete pulls the node to the root with pairs of rotations. Hot keys stay near the root, like an automatic cache. One operation may cost O(n), but over a sequence it is O(log n) amortized.
+```py chay
+class Node:
+    def __init__(self, key, left=None, right=None): self.key, self.left, self.right = key, left, right
+def right(t): x = t.left; t.left, x.right = x.right, t; return x
+def left(t): x = t.right; t.right, x.left = x.left, t; return x
+def splay(t, key):                                    # brings key, or the last node on its path, to the root
+    if t is None or t.key == key: return t
+    if key < t.key:
+        if t.left is None: return t
+        if key < t.left.key: t.left.left = splay(t.left.left, key); t = right(t)              # zig-zig
+        elif key > t.left.key:                                                                # zig-zag
+            t.left.right = splay(t.left.right, key)
+            if t.left.right: t.left = left(t.left)
+        return right(t) if t.left else t
+    if t.right is None: return t
+    if key > t.right.key: t.right.right = splay(t.right.right, key); t = left(t)
+    elif key < t.right.key:
+        t.right.left = splay(t.right.left, key)
+        if t.right.left: t.right = right(t.right)
+    return left(t) if t.right else t
+def insert(t, key):
+    t = splay(t, key)
+    if t is None: return Node(key)
+    if t.key == key: return t
+    if key < t.key: n = Node(key, t.left, t); t.left = None
+    else: n = Node(key, t, t.right); t.right = None
+    return n
+def delete(t, key):
+    t = splay(t, key)
+    if t is None or t.key != key: return t
+    if t.left is None: return t.right
+    root = splay(t.left, key); root.right = t.right     # largest of the left part has no right child
+    return root
+def depth(t, key):
+    d = 0
+    while t.key != key: t = t.left if key < t.key else t.right; d += 1
+    return d
+def keys(t): return keys(t.left) + [t.key] + keys(t.right) if t else []
+t = None
+for k in range(1, 101): t = insert(t, k)
+print("depth of 1 after sorted inserts:", depth(t, 1))
+t = splay(t, 1); print("after one access:", depth(t, 1), " depth of 2:", depth(t, 2), " depth of 50:", depth(t, 50))
+t = delete(t, 50); print(len(keys(t)), 50 in keys(t), keys(t) == sorted(keys(t)))
+```
+```ra
+depth of 1 after sorted inserts: 99
+after one access: 0  depth of 2: 50  depth of 50: 27
+99 False True
+```
+## Treap: cây tìm kiếm cộng heap ||| Treap: search tree plus heap
+. Mỗi nút có khoá và một độ ưu tiên ngẫu nhiên. Theo khoá nó là cây tìm kiếm, theo độ ưu tiên nó là heap. Hình dạng y như khi chèn các khoá theo thứ tự ngẫu nhiên, nên chiều cao kỳ vọng O(log n). Hai phép `split` và `merge` làm được mọi thứ, kể cả hợp và giao hai tập. ||| Each node has a key and a random priority. By key it is a search tree, by priority a heap. Its shape is that of inserting the keys in random order, so the expected height is O(log n). Two operations, `split` and `merge`, do everything, including set union and intersection.
+```py chay
+import random
+random.seed(5)
+def node(k): return [k, random.random(), None, None]             # key, priority, left, right
+def split(t, k):                                                 # keys < k, keys >= k
+    if t is None: return None, None
+    if t[0] < k: a, b = split(t[3], k); t[3] = a; return t, b
+    a, b = split(t[2], k); t[2] = b; return a, t
+def merge(a, b):                                                 # every key in a < every key in b
+    if a is None or b is None: return a or b
+    if a[1] > b[1]: a[3] = merge(a[3], b); return a
+    b[2] = merge(a, b[2]); return b
+def insert(t, k): a, b = split(t, k); return merge(merge(a, node(k)), b)
+def erase(t, k): a, b = split(t, k); _, c = split(b, k + 1); return merge(a, c)
+def keys(t): return keys(t[2]) + [t[0]] + keys(t[3]) if t else []
+def height(t): return 1 + max(height(t[2]), height(t[3])) if t else 0
+t = None
+for k in range(1000): t = insert(t, k)
+print("height of 1000 sorted inserts:", height(t))
+for k in range(0, 1000, 2): t = erase(t, k)
+low, high = split(t, 21); print(keys(low), len(keys(high)))
+```
+```ra
+height of 1000 sorted inserts: 26
+[1, 3, 5, 7, 9, 11, 13, 15, 17, 19] 490
+```
+## Skip list: danh sách có làn cao tốc ||| Skip lists: a list with express lanes
+. Danh sách đã sắp thêm vài tầng phía trên; mỗi nút lên tầng kế với xác suất 1/2. Tìm kiếm chạy ở tầng cao nhất, sắp vượt quá thì xuống một tầng. ||| A sorted linked list with extra levels above; each node is promoted with probability 1/2. A search runs on the top lane and drops a level when it would overshoot.
+```py chay
+import random
+random.seed(2)
+class SkipList:
+    def __init__(self, levels=12): self.head = [None, [None] * levels]          # [key, next pointers]
+    def _before(self, key):                                                    # last node < key on each level
+        n, path, steps = self.head, [None] * len(self.head[1]), 0
+        for lv in reversed(range(len(self.head[1]))):
+            while n[1][lv] and n[1][lv][0] < key: n = n[1][lv]; steps += 1
+            path[lv] = n
+        return path, steps
+    def add(self, key):
+        h = 1
+        while h < len(self.head[1]) and random.random() < 0.5: h += 1
+        path, _ = self._before(key); n = [key, [None] * h]
+        for lv in range(h): n[1][lv], path[lv][1][lv] = path[lv][1][lv], n
+    def has(self, key):
+        path, steps = self._before(key); n = path[0][1][0]
+        return n is not None and n[0] == key, steps
+    def remove(self, key):
+        path, _ = self._before(key); n = path[0][1][0]
+        if n and n[0] == key:
+            for lv in range(len(n[1])): path[lv][1][lv] = n[1][lv]
+s = SkipList()
+for k in random.sample(range(4000), 2000): s.add(k)
+s.add(5000); print(s.has(5000), s.has(4999)); s.remove(5000); print(s.has(5000)[0])
+print("average steps:", sum(s.has(random.randrange(4000))[1] for _ in range(1000)) / 1000, "for 2000 keys")
+```
+```ra
+(True, 6) (False, 6)
+False
+average steps: 10.462 for 2000 keys
+```
+. Skip list dễ viết, dễ làm bản nhiều luồng không khoá. Redis dùng nó cho tập có điểm số (sorted set). ||| Skip lists are easy to write and to make lock-free. Redis uses one for its sorted sets.
+! Cây splay thay đổi cả khi chỉ đọc, nên hai luồng cùng đọc cũng phải khoá. ||| A splay tree changes even when only read, so two reading threads still need a lock.
+> avl pv_do_den cache
+? Vì sao treap không sợ dữ liệu vào đã sắp sẵn? ||| Why does a treap not mind sorted input?
++ Hình dạng do độ ưu tiên ngẫu nhiên quyết định, không do thứ tự chèn ||| Its shape depends on random priorities, not on insertion order
+~ Nó sắp lại dữ liệu trước ||| It shuffles the data first
+~ Nó dùng luật đỏ đen ||| It uses red-black rules
+= Kẻ xấu biết trước dãy khoá cũng không đoán được độ ưu tiên. ||| Even an attacker who picks the keys cannot guess the priorities.
+? Khi nào cây splay có lợi nhất? ||| When does a splay tree shine?
++ Một số ít khoá được hỏi lặp đi lặp lại ||| A few keys are requested again and again
+~ Mọi khoá được hỏi đều nhau ||| All keys are requested equally often
+~ Nhiều luồng chỉ đọc ||| Many read-only threads
+= Truy cập đều nhau thì cây đỏ đen có hằng số tốt hơn. ||| With uniform access a red-black tree has better constants.
+
+# pv_b_cay | B-cây: cây cho ổ đĩa | B-trees: trees for disks | ciu algs4 sqlite_format pg_btree | ciu:b_tree
+. Đọc một khối từ SSD tốn khoảng 100 µs, đủ để CPU làm hàng trăm nghìn phép tính. Vậy hãy làm cây **thấp và rộng**: mỗi nút vừa một khối đĩa và chứa hàng trăm khoá. ||| Reading one block from an SSD takes about 100 µs, time for a CPU to do hundreds of thousands of operations. So make the tree **short and wide**: each node fills one disk block and holds hundreds of keys.
+. Một tỉ khoá, mỗi nút 500 con: log_{500} 10^{9} ≈ 3,3, nên bốn lần đọc là tới, và các tầng trên thường đã nằm sẵn trong RAM. Cây nhị phân cần khoảng 30 lần nhảy. ||| A billion keys with 500 children per node: log_{500} 10^{9} ≈ 3.3, so four reads suffice, and the top levels are usually already in RAM. A binary tree needs about 30 hops.
+## Luật với bậc t ||| The rules for minimum degree t
+- Mỗi nút trừ gốc có từ t − 1 tới 2t − 1 khoá; nút trong có k khoá thì có k + 1 con. ||| Every node except the root has t − 1 to 2t − 1 keys; an inner node with k keys has k + 1 children.
+- Mọi lá cùng độ sâu. Nút đầy thì tách đôi, khoá giữa đi lên. ||| All leaves are at the same depth. A full node splits in two and its middle key moves up.
+```py chay
+from bisect import bisect_left, insort
+class BTree:
+    def __init__(self, t): self.t, self.root = t, ([], [])            # node = (keys, children)
+    def _split(self, parent, i):
+        t, (keys, kids) = self.t, parent[1][i]
+        parent[0].insert(i, keys[t - 1])
+        parent[1][i:i + 1] = [(keys[:t - 1], kids[:t]), (keys[t:], kids[t:])]
+    def insert(self, key):
+        full = 2 * self.t - 1
+        if len(self.root[0]) == full:
+            self.root = ([], [self.root]); self._split(self.root, 0)  # the only way to grow taller
+        n = self.root
+        while n[1]:
+            i = bisect_left(n[0], key)
+            if len(n[1][i][0]) == full: self._split(n, i); i += key > n[0][i]
+            n = n[1][i]
+        insort(n[0], key)
+    def find(self, key):
+        n, reads = self.root, 1
+        while True:
+            i = bisect_left(n[0], key)
+            if i < len(n[0]) and n[0][i] == key: return True, reads
+            if not n[1]: return False, reads
+            n, reads = n[1][i], reads + 1
+small = BTree(2)
+for k in range(1, 11): small.insert(k)
+def show(n): return n[0] if not n[1] else [n[0], *map(show, n[1])]
+print(show(small.root))
+for t in (2, 10, 100):
+    b = BTree(t)
+    for k in range(50_000): b.insert(k)
+    print(f"t={t:3}: worst reads {max(b.find(k)[1] for k in range(0, 50_000, 7))}")
+```
+```ra
+[[4], [[2], [1], [3]], [[6, 8], [5], [7], [9, 10]]]
+t=  2: worst reads 15
+t= 10: worst reads 5
+t=100: worst reads 3
+```
+. Cơ sở dữ liệu hầu như luôn dùng **B+ cây**: dữ liệu chỉ nằm ở lá, các lá nối với nhau thành danh sách. Nhờ vậy truy vấn theo khoảng chỉ cần tìm đầu khoảng rồi đi ngang. SQLite, PostgreSQL, InnoDB và nhiều hệ tệp dùng biến thể của nó. ||| Databases almost always use the **B+ tree**: data lives only in the leaves, and the leaves are linked in a list. A range query finds the start and walks sideways. SQLite, PostgreSQL, InnoDB and many filesystems use a variant.
+. Cách khác là **LSM-tree**: ghi vào bộ nhớ trước, đổ ra tệp đã sắp, rồi trộn nền. Ghi nhanh hơn, đọc phải xem nhiều tệp nên cần bộ lọc Bloom. ||| The alternative is an **LSM-tree**: write to memory first, flush sorted files, merge in the background. Writes are faster; reads may check several files, hence Bloom filters.
+> sql_chi_muc kt_cache pv_do_den pv_ngau_nhien
+? Vì sao B-cây hợp với ổ đĩa hơn cây đỏ đen? ||| Why do B-trees suit disks better than red-black trees?
++ Mỗi lần đọc khối lấy được hàng trăm khoá, nên cần ít lần đọc ||| Each block read brings in hundreds of keys, so fewer reads are needed
+~ Nó dùng ít khoá hơn ||| It stores fewer keys
+~ Nó không cần cân bằng ||| It needs no balancing
+= Số lần đọc bằng chiều cao, và chiều cao giảm khi nút rộng ra. ||| The number of reads is the height, which shrinks as nodes get wider.
+? B-cây cao thêm khi nào? ||| When does a B-tree get taller?
++ Khi gốc đầy và bị tách ||| When the root is full and splits
+~ Khi một lá đầy ||| When a leaf is full
+~ Khi chèn khoá lớn nhất ||| When the largest key is inserted
+= Vì chỉ cao lên ở gốc nên mọi lá luôn cùng độ sâu. ||| Because it only grows at the root, all leaves stay at the same depth.
+
+# pv_kd | k-D tree và tập điểm trong không gian | k-D trees and points in space | ciu mit6851 cp_algo | ciu:kd_tree
+. Cây tìm kiếm cho điểm nhiều chiều: tầng này chia theo x, tầng sau chia theo y, rồi lặp lại. Dùng để hỏi "các quán ăn trong khung này" hay "điểm gần nhất". ||| A search tree for points in several dimensions: one level splits on x, the next on y, and so on. It answers "which cafes are in this rectangle" and "what is the nearest point".
+```py chay
+import math, random
+random.seed(4)
+def build(pts, axis=0):
+    if not pts: return None
+    pts = sorted(pts, key=lambda p: p[axis]); m = len(pts) // 2
+    return pts[m], axis, build(pts[:m], 1 - axis), build(pts[m + 1:], 1 - axis)
+def nearest(t, q, best=None):
+    global visited
+    if t is None: return best
+    visited += 1
+    p, ax, lo, hi = t
+    if best is None or math.dist(p, q) < math.dist(best, q): best = p
+    near, far = (lo, hi) if q[ax] < p[ax] else (hi, lo)
+    best = nearest(near, q, best)
+    if abs(q[ax] - p[ax]) < math.dist(best, q): best = nearest(far, q, best)   # the circle crosses the line
+    return best
+def in_box(t, x0, x1, y0, y1):
+    if t is None: return []
+    p, ax, lo, hi = t; low, high = ((x0, x1), (y0, y1))[ax]
+    out = [p] if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 else []
+    if low <= p[ax]: out += in_box(lo, x0, x1, y0, y1)
+    if p[ax] <= high: out += in_box(hi, x0, x1, y0, y1)
+    return out
+pts = [(random.randrange(1000), random.randrange(1000)) for _ in range(5000)]
+tree, total = build(pts), 0
+for _ in range(200):
+    q = (random.randrange(1000), random.randrange(1000)); visited = 0
+    assert math.dist(nearest(tree, q), q) == min(math.dist(p, q) for p in pts)
+    total += visited
+print("nodes visited per nearest query:", total / 200, "of", len(pts))
+print("in a 50x50 box:", len(in_box(tree, 100, 150, 100, 150)))
+```
+```ra
+nodes visited per nearest query: 18.13 of 5000
+in a 50x50 box: 13
+```
+. Mấu chốt là dòng cắt nhánh: chỉ sang nửa bên kia khi khoảng cách tới đường chia nhỏ hơn kỷ lục hiện tại. ||| The key is the pruning line: visit the other half only when the distance to the splitting line beats the current best.
+! Khi số chiều lớn (vài chục trở lên), mọi điểm gần như cách đều nhau và k-D tree chậm như quét hết. Khi đó dùng tìm gần đúng: LSH hoặc đồ thị láng giềng (HNSW). ||| In high dimensions (dozens or more) all points are nearly equidistant and a k-D tree is as slow as scanning. Use approximate search instead: LSH or neighbour graphs (HNSW).
+> knn pv_ngau_nhien pv_bao_loi
+? Khi nào được bỏ qua nhánh bên kia? ||| When may the other branch be skipped?
++ Khi đường chia xa hơn điểm tốt nhất đã tìm thấy ||| When the splitting line is farther than the best point found
+~ Khi nhánh đó có ít điểm hơn ||| When that branch has fewer points
+~ Luôn luôn ||| Always
+= Mọi điểm bên kia cách ít nhất bằng khoảng cách tới đường chia. ||| Every point on the other side is at least as far as the line.
+? Vì sao chọn điểm giữa (trung vị) để chia? ||| Why split at the median?
++ Để cây cân bằng, cao O(log n) ||| To keep the tree balanced, height O(log n)
+~ Vì điểm giữa luôn gần câu hỏi nhất ||| The median is always nearest to the query
+~ Để không cần sắp xếp ||| To avoid sorting
+= Hai nửa có số điểm bằng nhau. ||| The halves have equal numbers of points.
+
+# pv_cay_them | Cây mang thêm thông tin và cây van Emde Boas | Augmented trees and van Emde Boas trees | ciu mit6046 mit6851 | ciu:augmented ciu:veb
+. Đa số cấu trúc "mới" chỉ là cây quen thuộc cộng một trường ở mỗi nút. Điều kiện: trường đó tính lại được từ hai con, để phép xoay vẫn sửa trong O(1). ||| Most "new" structures are a familiar tree plus one field per node. The condition: the field can be recomputed from the two children, so a rotation still fixes it in O(1).
+| Thêm vào nút | Trả lời được ||| Add to each node | Answers
+| số nút trong cây con | phần tử nhỏ thứ k; có bao nhiêu khoá nhỏ hơn x ||| subtree size | k-th smallest; how many keys are below x
+| điểm cuối lớn nhất trong cây con | có đoạn nào chồng lên [a, b] không (cây đoạn thẳng) ||| largest endpoint in the subtree | does any interval overlap [a, b] (interval tree)
+| tổng, nhỏ nhất, lớn nhất | tổng hay cực trị trên một khoảng khoá ||| sum, minimum, maximum | sum or extreme over a key range
+```py chay
+import random
+random.seed(1)
+class Node:                                                      # treap node with size and max endpoint
+    def __init__(self, lo, hi): self.lo, self.hi, self.pri, self.l, self.r = lo, hi, random.random(), None, None; self.pull()
+    def pull(self):
+        kids = [c for c in (self.l, self.r) if c]
+        self.size = 1 + sum(c.size for c in kids); self.far = max([self.hi] + [c.far for c in kids])
+        return self
+def split(t, k):
+    if t is None: return None, None
+    if t.lo < k: t.r, b = split(t.r, k); return t.pull(), b
+    a, t.l = split(t.l, k); return a, t.pull()
+def merge(a, b):
+    if a is None or b is None: return a or b
+    if a.pri > b.pri: a.r = merge(a.r, b); return a.pull()
+    b.l = merge(a, b.l); return b.pull()
+def insert(t, lo, hi): a, b = split(t, lo); return merge(merge(a, Node(lo, hi)), b)
+def kth(t, k):                                                   # k starts at 0
+    left = t.l.size if t.l else 0
+    return kth(t.l, k) if k < left else t.lo if k == left else kth(t.r, k - left - 1)
+def rank(t, x): return 0 if t is None else rank(t.l, x) if x <= t.lo else 1 + (t.l.size if t.l else 0) + rank(t.r, x)
+def overlap(t, a, b):
+    while t and not (t.lo <= b and a <= t.hi): t = t.l if t.l and t.l.far >= a else t.r
+    return t and (t.lo, t.hi)
+t = None
+for iv in [(15, 20), (10, 30), (17, 19), (5, 7), (12, 13), (30, 40)]: t = insert(t, *iv)
+print("3rd smallest start:", kth(t, 2), "| starts below 16:", rank(t, 16))
+print("overlaps [8, 9]:", overlap(t, 8, 9), "| [41, 50]:", overlap(t, 41, 50), "| [35, 36]:", overlap(t, 35, 36))
+```
+```ra
+3rd smallest start: 12 | starts below 16: 4
+overlaps [8, 9]: None | [41, 50]: None | [35, 36]: (30, 40)
+```
+## Van Emde Boas: O(log log U) ||| Van Emde Boas: O(log log U)
+. Khi khoá là số nguyên trong 0 … U − 1, có thể nhanh hơn O(log n). Chia mỗi số thành nửa cao (cụm) và nửa thấp (chỗ trong cụm); mỗi cụm lại là một cây như vậy, cộng một cây tóm tắt cho biết cụm nào không rỗng. Độ sâu giảm theo căn bậc hai: U → √U → … nên chỉ log log U tầng. ||| When keys are integers in 0 … U − 1, you can beat O(log n). Split each number into a high half (cluster) and a low half (place in the cluster); each cluster is again such a tree, plus a summary tree telling which clusters are non-empty. The size shrinks by square roots, U → √U → …, so there are only log log U levels.
+```py chay
+class VEB:                                                       # universe of 2**bits integers
+    def __init__(self, bits): self.bits, self.low, self.min, self.max, self.cl, self.sum = bits, bits // 2, None, None, {}, None
+    def insert(self, x):
+        if self.min is None: self.min = self.max = x; return
+        if x < self.min: x, self.min = self.min, x                # the minimum is stored only here
+        if x == self.min: return
+        if x > self.max: self.max = x
+        if self.bits == 1: return
+        h, l = x >> self.low, x & (1 << self.low) - 1
+        if h not in self.cl:
+            self.cl[h] = VEB(self.low)
+            self.sum = self.sum or VEB(self.bits - self.low); self.sum.insert(h)
+        self.cl[h].insert(l)                                      # O(1) when the cluster was empty
+    def next(self, x):                                            # smallest stored value > x
+        VEB.calls += 1
+        if self.min is None: return None
+        if x < self.min: return self.min
+        if self.bits == 1: return self.max if x < self.max else None
+        h, l = x >> self.low, x & (1 << self.low) - 1
+        if h in self.cl and l < self.cl[h].max: return h << self.low | self.cl[h].next(l)
+        h = self.sum.next(h) if self.sum else None
+        return None if h is None else h << self.low | self.cl[h].min
+v = VEB(32)
+for x in (7, 1000, 70_000, 3_000_000_000): v.insert(x)
+for x in (0, 7, 5000, 70_000, 3_000_000_000): VEB.calls = 0; print(f"next({x}) = {v.next(x)}  in {VEB.calls} calls")
+```
+```ra
+next(0) = 7  in 1 calls
+next(7) = 1000  in 2 calls
+next(5000) = 70000  in 3 calls
+next(70000) = 3000000000  in 4 calls
+next(3000000000) = None  in 4 calls
+```
+. Trên thực tế nó ít dùng vì hằng số lớn và tốn bộ nhớ, nhưng ý "chia đôi số bit rồi đệ quy" rất đáng nhớ. ||| It is rarely used in practice because of large constants and memory, but the idea "halve the bits and recurse" is worth remembering.
+> pv_splay_treap fenwick pv_cay
+? Vì sao trường thêm phải tính được từ hai con? ||| Why must the extra field be computable from the two children?
++ Để sau mỗi phép xoay chỉ cần sửa vài nút ||| So each rotation only needs to fix a few nodes
+~ Để tiết kiệm bộ nhớ ||| To save memory
+~ Để cây luôn cân bằng ||| To keep the tree balanced
+= Nếu phải xem cả cây con thì mỗi phép xoay tốn O(n). ||| If you had to look at the whole subtree, each rotation would cost O(n).
+? Với khoá 32 bit, cây vEB sâu tối đa khoảng mấy tầng? ||| With 32-bit keys, how deep is a vEB tree at most?
++ 5 (32 → 16 → 8 → 4 → 2 → 1)
+~ 32
+~ 16
+= log_{2} 32 = 5, tức log log U. ||| log_{2} 32 = 5, that is, log log U.
+
+# pv_do_thi | Đồ thị: bốn cách lưu và các câu hỏi cơ bản | Graphs: four representations and the basic questions | ciu algs4 mit6006 | ciu:graph_repr ciu:dfs ciu:bfs ciu:components ciu:bipartite ciu:cycle
+. Đồ thị là đỉnh và cạnh. Có hướng hoặc vô hướng, có trọng số hoặc không. Gặp bài mới, hãy thử hỏi: "đỉnh là gì, cạnh là gì?". Rất nhiều bài về mê cung, lịch học, mạng bạn bè hay biến đổi từ là bài đồ thị. ||| A graph is vertices and edges, directed or not, weighted or not. With a new problem, first ask "what are the vertices, what are the edges?" Many questions about mazes, timetables, friend networks or word ladders are graph questions.
+| Cách lưu | Bộ nhớ | Hỏi "u nối v?" | Duyệt láng giềng của u ||| Representation | Memory | Ask "u–v?" | List neighbours of u
+| đối tượng và con trỏ | O(V + E) | O(bậc) | O(bậc) ||| objects and pointers | O(V + E) | O(degree) | O(degree)
+| ma trận kề | O(V²) | O(1) | O(V) ||| adjacency matrix | O(V²) | O(1) | O(V)
+| danh sách kề | O(V + E) | O(bậc) | O(bậc) ||| adjacency list | O(V + E) | O(degree) | O(degree)
+| bảng băm kề | O(V + E) | O(1) trung bình | O(bậc) ||| adjacency map | O(V + E) | O(1) average | O(degree)
+. Đa số đồ thị thật là **thưa**, nên danh sách kề là lựa chọn mặc định. Ma trận hợp khi dày hoặc V nhỏ. ||| Most real graphs are **sparse**, so adjacency lists are the default. A matrix suits dense graphs or small V.
+. Duyệt sâu (DFS) và duyệt rộng (BFS) tốn O(V + E) với danh sách kề, O(V²) với ma trận. BFS cho đường ít cạnh nhất; DFS hợp để tìm vòng, sắp tô pô, tìm thành phần. ||| DFS and BFS take O(V + E) with adjacency lists, O(V²) with a matrix. BFS finds the path with the fewest edges; DFS suits cycles, topological order and components.
+```py chay
+from collections import deque
+edges = [("a", "b"), ("a", "c"), ("b", "d"), ("c", "d"), ("d", "e"), ("x", "y")]
+names = sorted({v for e in edges for v in e}); ix = {v: i for i, v in enumerate(names)}
+adj = {v: [] for v in names}; mat = [[0] * len(names) for _ in names]
+for u, v in edges:
+    adj[u].append(v); adj[v].append(u); mat[ix[u]][ix[v]] = mat[ix[v]][ix[u]] = 1
+
+def dfs_list(u, seen):
+    seen.append(u)
+    for v in adj[u]:
+        if v not in seen: dfs_list(v, seen)
+    return seen
+def dfs_list_stack(s):
+    seen, stack = [], [s]
+    while stack:
+        u = stack.pop()
+        if u in seen: continue
+        seen.append(u); stack.extend(reversed(adj[u]))      # reversed: same order as recursion
+    return seen
+def dfs_matrix(i, seen):
+    seen.append(names[i])
+    for j, e in enumerate(mat[i]):
+        if e and names[j] not in seen: dfs_matrix(j, seen)
+    return seen
+def dfs_matrix_stack(i):
+    seen, stack = [], [i]
+    while stack:
+        i = stack.pop()
+        if names[i] not in seen: seen.append(names[i]); stack.extend(j for j in reversed(range(len(names))) if mat[i][j])
+    return seen
+def bfs(s, neighbours):
+    dist, q = {s: 0}, deque([s])
+    while q:
+        u = q.popleft()
+        for v in neighbours(u):
+            if v not in dist: dist[v] = dist[u] + 1; q.append(v)
+    return dist
+print(dfs_list("a", []), dfs_list("a", []) == dfs_list_stack("a") == dfs_matrix(0, []) == dfs_matrix_stack(0))
+row = lambda u: [names[j] for j, e in enumerate(mat[ix[u]]) if e]
+print(bfs("a", adj.get), bfs("a", row) == bfs("a", adj.get))
+
+def components():
+    seen, out = set(), []
+    for v in names:
+        if v not in seen: c = bfs(v, adj.get); seen |= c.keys(); out.append(sorted(c))
+    return out
+def bipartite(g):                                            # two colours, no edge inside one colour
+    colour = {}
+    for s in g:
+        if s in colour: continue
+        colour[s], q = 0, deque([s])
+        while q:
+            u = q.popleft()
+            for v in g[u]:
+                if v not in colour: colour[v] = 1 - colour[u]; q.append(v)
+                elif colour[v] == colour[u]: return False
+    return True
+def directed_cycle(g):                                       # grey = still on the recursion path
+    state = {}
+    def visit(u):
+        state[u] = "grey"
+        for v in g.get(u, []):
+            if state.get(v) == "grey" or v not in state and visit(v): return True
+        state[u] = "black"; return False
+    return any(u not in state and visit(u) for u in g)
+print(components(), bipartite(adj), bipartite({1: [2, 3], 2: [1, 3], 3: [1, 2]}))
+print(directed_cycle({1: [2, 3], 2: [4], 3: [4]}), directed_cycle({1: [2], 2: [3], 3: [1]}))
+```
+```ra
+['a', 'b', 'd', 'c', 'e'] True
+{'a': 0, 'b': 1, 'c': 1, 'd': 2, 'e': 3} True
+[['a', 'b', 'c', 'd', 'e'], ['x', 'y']] True False
+False True
+```
+! `v not in seen` với `seen` là danh sách tốn O(n). Mã trên làm vậy để in được thứ tự; đồ thị lớn thì thêm một `set`. ||| `v not in seen` costs O(n) when `seen` is a list. The code does it to print the order; for large graphs add a `set`.
+! Trong đồ thị có hướng, gặp lại một đỉnh đã thăm chưa phải là có vòng. Chỉ khi đỉnh đó còn nằm trên đường đang đi (màu xám) mới là vòng. ||| In a directed graph, meeting a visited vertex is not a cycle. Only a vertex still on the current path (grey) closes one.
+> bieu_dien duyet topo dijkstra cay_khung pv_scc
+? Tìm số lần đổi ít nhất từ `cold` thành `warm`, mỗi lần đổi một chữ và phải ra từ có nghĩa. Dùng gì? ||| Fewest single-letter changes from `cold` to `warm`, each step a real word. What do you use?
++ BFS, mỗi từ là một đỉnh ||| BFS, each word is a vertex
+~ DFS, dừng ở đường đầu tiên ||| DFS, stopping at the first path
+~ Sắp xếp các từ ||| Sorting the words
+= DFS tìm ra một đường, không chắc ngắn nhất. ||| DFS finds a path, not necessarily the shortest.
+? Đồ thị 1 triệu đỉnh, mỗi đỉnh khoảng 10 cạnh. Ma trận kề tốn bao nhiêu ô? ||| 1 million vertices, about 10 edges each. How many cells in an adjacency matrix?
++ 10^{12}
+~ 10^{7}
+~ 2·10^{6}
+= Danh sách kề chỉ cần cỡ 10^{7} phần tử. ||| Adjacency lists need only about 10^{7} entries.
+
+# pv_scc | Thành phần liên thông mạnh và đường ngắn nhất mọi cặp | Strongly connected components and all-pairs shortest paths | ciu algs4 mit6046 cp_algo | ciu:scc ciu:all_pairs ciu:distributed_graph
+. Trong đồ thị có hướng, một **thành phần liên thông mạnh** là nhóm lớn nhất mà đi từ đỉnh nào tới đỉnh nào cũng được. Gộp mỗi nhóm thành một đỉnh thì phần còn lại không có vòng, nên sắp tô pô được. ||| In a directed graph a **strongly connected component** is a largest group in which every vertex reaches every other. Collapse each group to one vertex and what remains has no cycles, so it can be topologically sorted.
+. Dùng ở đâu: gói phần mềm phụ thuộc vòng tròn, nhóm trang web liên kết chặt, bài 2-SAT. ||| Uses: circular package dependencies, tightly linked groups of web pages, 2-SAT.
+```py chay
+def scc(g):                                       # Tarjan: one DFS, O(V + E)
+    index, low, stack, on, out = {}, {}, [], set(), []
+    def visit(u):
+        index[u] = low[u] = len(index); stack.append(u); on.add(u)
+        for v in g[u]:
+            if v not in index: visit(v); low[u] = min(low[u], low[v])
+            elif v in on: low[u] = min(low[u], index[v])
+        if low[u] == index[u]:                    # u is the first vertex of its component
+            group = []
+            while True:
+                v = stack.pop(); on.discard(v); group.append(v)
+                if v == u: break
+            out.append(sorted(group))
+    for u in g:
+        if u not in index: visit(u)
+    return out
+imports = {"app": ["models", "views"], "models": ["db"], "views": ["models", "forms"], "forms": ["views"], "db": ["models"]}
+groups = scc(imports)
+print(groups)
+print("circular imports:", [g for g in groups if len(g) > 1])
+```
+```ra
+[['db', 'models'], ['forms', 'views'], ['app']]
+circular imports: [['db', 'models'], ['forms', 'views']]
+```
+. Các nhóm ra theo thứ tự ngược của thứ tự tô pô: nhóm không phụ thuộc ai ra trước. Đúng thứ tự cần để dựng gói. ||| Groups come out in reverse topological order: a group that depends on nothing comes first, which is the order you need for building packages.
+## Mọi cặp đỉnh: Floyd–Warshall ||| All pairs: Floyd–Warshall
+. Quy hoạch động ba vòng lặp: cho phép đi qua đỉnh k, từng k một. O(V³), chịu được cạnh âm; ô chéo âm nghĩa là có vòng âm. Đồ thị thưa thì chạy Dijkstra từ mỗi đỉnh sẽ nhanh hơn. ||| Dynamic programming in three loops: allow passing through vertex k, one k at a time. O(V³), handles negative edges; a negative diagonal entry means a negative cycle. For sparse graphs, running Dijkstra from each vertex is faster.
+```py chay
+INF = float("inf")
+def floyd(n, edges):
+    d = [[0 if i == j else INF for j in range(n)] for i in range(n)]
+    for u, v, w in edges: d[u][v] = min(d[u][v], w)
+    for k in range(n):                            # k must be the outer loop
+        for i in range(n):
+            for j in range(n): d[i][j] = min(d[i][j], d[i][k] + d[k][j])
+    return d
+for row in floyd(4, [(0, 1, 3), (0, 2, 8), (1, 2, 2), (2, 3, 1), (3, 0, 4), (1, 3, 7)]): print(row)
+print("negative cycle:", any(r[i] < 0 for i, r in enumerate(floyd(2, [(0, 1, 1), (1, 0, -3)]))))
+```
+```ra
+[0, 3, 5, 6]
+[7, 0, 2, 3]
+[5, 8, 0, 1]
+[4, 7, 9, 0]
+negative cycle: True
+```
+## Khi mỗi đỉnh là một máy ||| When every vertex is a computer
+. Trong mạng thật, không máy nào thấy cả đồ thị. Mỗi máy chỉ nói với láng giềng theo từng vòng: "tôi cách đích bao xa". Đó là Bellman–Ford phân tán, nền của các giao thức định tuyến véc-tơ khoảng cách. Chọn **một** máy trưởng để phá đối xứng cũng là bài toán cơ bản: nếu mọi máy giống hệt nhau và không có mã số hay may rủi thì không thể chọn được. ||| In a real network no machine sees the whole graph. Each one only tells its neighbours, round by round, "this is how far I am from the target". That is distributed Bellman–Ford, the basis of distance-vector routing. Electing **one** leader to break symmetry is also fundamental: if all machines are identical, with no IDs and no randomness, it is impossible.
+```py chay
+g = {"A": {"B": 1, "C": 5}, "B": {"A": 1, "C": 1}, "C": {"A": 5, "B": 1, "D": 1}, "D": {"C": 1}}
+dist = {v: 0 if v == "A" else float("inf") for v in g}
+rounds = messages = 0
+while True:
+    inbox = {v: [dist[u] + w for u, w in g[v].items()] for v in g}       # everyone sends at once
+    messages += sum(map(len, inbox.values())); rounds += 1
+    new = {v: min([dist[v]] + inbox[v]) for v in g}
+    if new == dist: break
+    dist = new
+    print("round", rounds, dist)
+print("messages:", messages)
+ring = [17, 4, 23, 9, 12]                                                # leader election on a ring
+best, r = ring[:], 0
+while len(set(best)) > 1: best = [max(best[i], best[i - 1]) for i in range(len(best))]; r += 1
+print("leader", best[0], "after", r, "rounds")
+```
+```ra
+round 1 {'A': 0, 'B': 1, 'C': 5, 'D': inf}
+round 2 {'A': 0, 'B': 1, 'C': 2, 'D': 6}
+round 3 {'A': 0, 'B': 1, 'C': 2, 'D': 3}
+messages: 32
+leader 23 after 4 rounds
+```
+> topo dijkstra bellman hk_goi_ip pv_do_thi
+? Nếu một nhóm có 3 gói phụ thuộc vòng tròn thì sắp tô pô ra sao? ||| If 3 packages depend on each other in a circle, what about a topological order?
++ Không có, cho tới khi gộp cả nhóm thành một ||| There is none until the group is collapsed into one
+~ Có đúng 3 thứ tự ||| There are exactly 3
+~ Xếp theo tên ||| Sort them by name
+= Sắp tô pô chỉ tồn tại khi không có vòng. ||| A topological order exists only without cycles.
+? Trong Floyd–Warshall, `d[1][1]` = −2 nói lên điều gì? ||| In Floyd–Warshall, what does `d[1][1]` = −2 mean?
++ Đỉnh 1 nằm trên một vòng âm ||| Vertex 1 lies on a negative cycle
+~ Có lỗi tràn số ||| An overflow bug
+~ Đỉnh 1 không tới được ||| Vertex 1 is unreachable
+= Đi một vòng về chỗ cũ mà lại "rẻ" hơn đứng yên. ||| Walking around and returning is "cheaper" than staying.
+
+# pv_union_find | Hợp và tìm (union-find) | Union-find (disjoint sets) | ciu algs4 cp_algo | ciu:union_find
+. Hai câu hỏi: "hai phần tử này cùng nhóm không?" và "gộp hai nhóm lại". Mỗi nhóm là một cây, gốc là đại diện của nhóm. ||| Two questions: "are these two in the same group?" and "merge the two groups". Each group is a tree whose root represents it.
+| Bản | find | union ||| Version | find | union
+| ghi nhãn nhóm cho từng phần tử | O(1) | O(n) ||| store a label per element | O(1) | O(n)
+| cây, không để ý chiều cao | O(n) | O(n) ||| trees, height ignored | O(n) | O(n)
+| gộp cây thấp vào cây cao (theo hạng) | O(log n) | O(log n) ||| attach the shorter tree (by rank) | O(log n) | O(log n)
+| thêm nén đường đi | gần như O(1) phân bổ | gần như O(1) phân bổ ||| plus path compression | almost O(1) amortized | almost O(1) amortized
+. "Gần như" là α(n), nghịch đảo của hàm Ackermann: không quá 4 với mọi n có thể gặp ngoài đời. ||| "Almost" is α(n), the inverse Ackermann function: at most 4 for any n you will ever meet.
+```py chay
+class Sets:
+    def __init__(self, n, rank=True, compress=True):
+        self.p, self.r, self.rank, self.compress, self.steps = list(range(n)), [0] * n, rank, compress, 0
+    def find(self, x):
+        root = x
+        while self.p[root] != root: root = self.p[root]; self.steps += 1
+        if self.compress:
+            while self.p[x] != root: self.p[x], x = root, self.p[x]
+        return root
+    def union(self, a, b):
+        a, b = self.find(a), self.find(b)
+        if a == b: return False
+        if self.rank and self.r[a] > self.r[b]: a, b = b, a
+        self.p[a] = b                                  # hang a under b
+        self.r[b] += self.r[a] == self.r[b]
+        return True
+n = 3000
+for rank, compress in ((False, False), (True, False), (False, True), (True, True)):
+    s = Sets(n, rank, compress)
+    for i in range(1, n): s.union(0, i)                # bad for naive trees
+    for i in range(n): s.find(i)
+    print(f"rank={rank!s:5} compress={compress!s:5} steps={s.steps:>9,}")
+
+def kruskal(n, edges):                                 # minimum spanning tree
+    s = Sets(n); return [(u, v, w) for w, u, v in sorted((w, u, v) for u, v, w in edges) if s.union(u, v)]
+print(kruskal(4, [(0, 1, 10), (0, 2, 6), (0, 3, 5), (1, 3, 15), (2, 3, 4)]))
+```
+```ra
+rank=False compress=False steps=8,994,001
+rank=True  compress=False steps=    5,997
+rank=False compress=True  steps=   11,992
+rank=True  compress=True  steps=    5,997
+[(2, 3, 4), (0, 3, 5), (0, 1, 10)]
+```
+. Dùng ở đâu: Kruskal, đếm số đảo trên lưới, gộp tài khoản có chung email, phát hiện cạnh thừa tạo vòng. ||| Uses: Kruskal, counting islands on a grid, merging accounts that share an email, finding the extra edge that makes a cycle.
+! Union-find không tách nhóm được. Cần xoá cạnh thì thử xử lý ngược thời gian: bắt đầu từ cuối và thêm cạnh lại. ||| Union-find cannot split groups. If edges are deleted, try going backwards in time: start from the end and add edges back.
+> cay_khung pv_bao_loi pv_do_thi
+? Vì sao nén đường đi không làm sai câu trả lời? ||| Why does path compression not break the answers?
++ Gốc của mỗi phần tử không đổi, chỉ đường tới gốc ngắn lại ||| Each element's root stays the same; only the path gets shorter
+~ Vì cây được cân bằng lại ||| Because the tree is rebalanced
+~ Vì số nhóm giảm đi ||| Because there are fewer groups
+= Câu hỏi chỉ xem hai phần tử có chung gốc không. ||| The question only asks whether two elements share a root.
+? Hai đỉnh của một cạnh mới đã chung gốc. Nghĩa là gì? ||| The two ends of a new edge already share a root. What does it mean?
++ Cạnh này tạo thành một vòng ||| The edge closes a cycle
+~ Đồ thị không liên thông ||| The graph is disconnected
+~ Cạnh này nằm trong cây khung ||| The edge belongs to the spanning tree
+= Kruskal bỏ qua chính những cạnh như vậy. ||| Those are exactly the edges Kruskal skips.
+
+# pv_qhd | Nhận ra bài quy hoạch động | Recognizing dynamic programming | ciu mit6006 mit6046 cp_algo | ciu:dp ciu:dp_text ciu:dp_blackjack ciu:dp_paren ciu:dp_guitar ciu:dp_rna ciu:alignment
+. Quy hoạch động là đệ quy cộng trí nhớ. Dấu hiệu: đề hỏi **tốt nhất**, **bao nhiêu cách** hoặc **có được không**; lời giải gồm một chuỗi lựa chọn; và cùng một bài con bị giải nhiều lần. ||| Dynamic programming is recursion plus memory. Signs: the question asks for the **best**, **how many ways** or **is it possible**; the solution is a chain of choices; and the same subproblem is solved many times.
+## Năm bước ||| Five steps
+- **Bài con** là gì? Thường là một đoạn đầu, một đoạn cuối hay một đoạn giữa của dãy. ||| What is the **subproblem**? Usually a prefix, a suffix or a middle piece of the sequence.
+- **Đoán**: lựa chọn cuối cùng là gì? ||| **Guess**: what was the last choice?
+- **Công thức** nối bài con với các bài nhỏ hơn. ||| The **recurrence** linking a subproblem to smaller ones.
+- **Thứ tự** tính, hoặc cứ đệ quy có nhớ. ||| The **order** of evaluation, or just recurse with memory.
+- **Đáp án** nằm ở đâu, và truy ngược ra lời giải. ||| Where the **answer** is, and tracing back the solution.
+. Độ phức tạp = số bài con × thời gian mỗi bài. ||| Complexity = number of subproblems × time per subproblem.
+```py chay
+from functools import cache
+def wrap(words, width):                                # text justification, as TeX does it
+    @cache
+    def best(i):                                       # cheapest layout of words[i:]
+        if i == len(words): return 0, ()
+        options, length = [], -1
+        for j in range(i, len(words)):
+            length += len(words[j]) + 1
+            if length > width: break
+            cost, cuts = best(j + 1)
+            options.append((cost + (0 if j == len(words) - 1 else (width - length) ** 3), (j + 1, *cuts)))
+        return min(options)
+    cost, cuts = best(0); return cost, [" ".join(words[a:b]) for a, b in zip((0, *cuts), cuts)]
+words = "aaa bb cc ddddd".split()
+greedy = [["aaa", "bb"], ["cc"], ["ddddd"]]
+print("greedy:", sum((6 - len(" ".join(l))) ** 3 for l in greedy[:-1]), " dp:", *wrap(words, 6))
+
+def parens(dims):                                      # cheapest order to multiply matrices
+    @cache
+    def best(i, j):
+        if j == i + 1: return 0, f"M{i}"
+        return min((best(i, k)[0] + best(k, j)[0] + dims[i] * dims[k] * dims[j], f"({best(i, k)[1]}{best(k, j)[1]})") for k in range(i + 1, j))
+    return best(0, len(dims) - 1)
+print(parens([10, 30, 5, 60]))
+
+def fingering(notes, fingers=5):                       # the last choice is part of the subproblem
+    cost = lambda n1, f1, n2, f2: abs((n2 - n1) - (f2 - f1)) + (3 if f1 == f2 and n1 != n2 else 0)
+    @cache
+    def best(i, f): return (0, (f,)) if i == len(notes) - 1 else min((cost(notes[i], f, notes[i + 1], g) + best(i + 1, g)[0], (f, *best(i + 1, g)[1])) for g in range(1, fingers + 1))
+    return min(best(0, f) for f in range(1, fingers + 1))
+print(fingering([1, 2, 3, 4, 5, 6, 7, 8]))
+```
+```ra
+greedy: 64  dp: 28 ['aaa', 'bb cc', 'ddddd']
+(4500, '((M0M1)M2)')
+(3, (1, 2, 3, 1, 2, 3, 4, 5))
+```
+. Bài bấm đàn dạy một mẹo quan trọng: nếu chi phí phụ thuộc cả lựa chọn trước đó thì đưa lựa chọn ấy vào trạng thái. Tetris hay Super Mario cũng vậy, chỉ là trạng thái lớn hơn. ||| The fingering problem teaches a key trick: when cost depends on the previous choice, put that choice into the state. Tetris and Super Mario work the same way, with a bigger state.
+## Biết trước cả bộ bài: blackjack ||| Knowing the whole deck: blackjack
+. Nếu biết thứ tự các lá thì mỗi ván chỉ là một lựa chọn "rút thêm mấy lá", và kết quả của ván quyết định ván sau bắt đầu từ lá nào. Vậy bài con là "từ lá i trở đi thắng tối đa bao nhiêu". ||| If the order of cards is known, each hand is just the choice "how many extra cards", and it decides where the next hand starts. So the subproblem is "most won from card i on".
+```py chay
+from functools import cache
+def value(cards):
+    s, aces = sum(cards), cards.count(1)
+    return s + 10 if aces and s + 10 <= 21 else s
+def blackjack(deck):
+    @cache
+    def best(i):
+        if len(deck) - i < 4: return 0, ()
+        me, dealer, results = deck[i:i + 4:2], deck[i + 1:i + 4:2], [(0, ())]
+        for hits in range(len(deck) - i - 3):
+            hand, d, p = me + deck[i + 4:i + 4 + hits], dealer, i + 4 + hits
+            if value(hand) > 21: r = -1
+            else:
+                while value(d) < 17 and p < len(deck): d += deck[p:p + 1]; p += 1
+                if value(d) < 17: break
+                r = 1 if value(d) > 21 else (value(hand) > value(d)) - (value(hand) < value(d))
+            rest = best(p); results.append((r + rest[0], (hits, *rest[1])))
+            if value(hand) > 21: break
+        return max(results)
+    return best(0)
+print(blackjack((3, 7, 5, 7, 10, 10, 10, 9, 10, 5, 10, 3, 7, 1, 6, 6, 8, 4, 10, 3)))
+```
+```ra
+(3, (1, 0, 2))
+```
+## Chuỗi gen: căn hàng và gấp RNA ||| Genes: alignment and RNA folding
+```py chay
+from functools import cache
+def align(a, b, local, match=2, miss=-1, gap=-2):       # global: Needleman-Wunsch, local: Smith-Waterman
+    n, m = len(a), len(b)
+    s = [[0 if local else gap * (i + j) for j in range(m + 1)] for i in range(n + 1)]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            s[i][j] = max(s[i-1][j-1] + (match if a[i-1] == b[j-1] else miss), s[i-1][j] + gap, s[i][j-1] + gap, *([0] if local else []))
+    i, j = max(((i, j) for i in range(n + 1) for j in range(m + 1)), key=lambda p: s[p[0]][p[1]]) if local else (n, m)
+    top, x, y = s[i][j], "", ""
+    while (i or j) and not (local and s[i][j] == 0):
+        if i and j and s[i][j] == s[i-1][j-1] + (match if a[i-1] == b[j-1] else miss): i -= 1; j -= 1; x += a[i]; y += b[j]
+        elif i and s[i][j] == s[i-1][j] + gap: i -= 1; x += a[i]; y += "-"
+        else: j -= 1; x += "-"; y += b[j]
+    return top, x[::-1], y[::-1]
+print("global", align("GATTACA", "GCATGCA", False))
+print("local ", align("TTTGATTACATT", "CCGATTTCACC", True))
+
+def fold(rna, hairpin=4):                               # most base pairs without crossings (Nussinov)
+    pair = {"AU", "UA", "GC", "CG"}
+    @cache
+    def best(i, j):
+        if j - i <= hairpin: return 0
+        return max([best(i, j - 1)] + [best(i, t - 1) + 1 + best(t + 1, j - 1) for t in range(i, j - hairpin) if rna[t] + rna[j] in pair])
+    return best(0, len(rna) - 1)
+print("pairs:", fold("ACAUGAUGGCCAUGU"))
+```
+```ra
+global (5, 'GATTACA', 'GCATGCA')
+local  (11, 'GATTACA', 'GATTTCA')
+pairs: 5
+```
+. Trong bản gấp RNA, luật "đầu kẹp tóc" cấm hai chữ quá gần nhau bắt cặp. Đây là quy hoạch động trên **đoạn**: O(n²) bài con, mỗi bài O(n). ||| In RNA folding, the hairpin rule forbids pairing letters that are too close. This is DP over **intervals**: O(n²) subproblems, O(n) each.
+! Tham lam (nhét đầy từng dòng) cho 64 điểm xấu, quy hoạch động chỉ 28. Nếu định dùng tham lam, phải chứng minh hoặc tìm phản ví dụ trước. ||| Greedy (fill each line) scores a badness of 64, DP only 28. Before using greedy, prove it or look for a counterexample.
+> fibonacci lcs edit cai_tui_qhd nhan_ma_tran lis viterbi
+? Dấu hiệu nào cho thấy đệ quy có nhớ sẽ giúp rất nhiều? ||| Which sign says that remembering results will help a lot?
++ Cùng một lời gọi với cùng tham số lặp lại nhiều lần ||| The same call with the same arguments recurs many times
+~ Hàm gọi chính nó đúng một lần ||| The function calls itself exactly once
+~ Dữ liệu đã sắp xếp ||| The data is sorted
+= Không có bài con trùng nhau thì trí nhớ không tiết kiệm được gì, ví dụ merge sort. ||| Without overlapping subproblems memory saves nothing, as in merge sort.
+? 1000 trạng thái, mỗi trạng thái thử 50 lựa chọn. Tổng công việc? ||| 1000 states, 50 choices each. Total work?
++ 50 000 bước ||| 50,000 steps
+~ 50^{1000} bước ||| 50^{1000} steps
+~ 1050 bước ||| 1050 steps
+= Mỗi trạng thái chỉ được tính một lần. ||| Each state is computed only once.
+
+# pv_de_quy | Đệ quy, đệ quy đuôi và khuôn quay lui | Recursion, tail recursion and the backtracking template | ciu mit6006 py_lib | ciu:recursion ciu:backtracking ciu:tail_recursion
+. Dùng đệ quy khi dữ liệu tự nó lồng nhau (cây, thư mục, JSON, biểu thức) hoặc bài toán chia thành các bài giống hệt nhưng nhỏ hơn. Dùng vòng lặp khi chỉ đi thẳng một hàng. ||| Use recursion when the data is itself nested (trees, folders, JSON, expressions) or the problem splits into identical smaller ones. Use a loop when you just walk along a line.
+- Luôn có **điều kiện dừng**, và mỗi lời gọi phải tới gần nó hơn. ||| Always have a **base case**, and every call must get closer to it.
+- Mỗi lời gọi chiếm một khung trên ngăn xếp, nên độ sâu O(n) là O(n) bộ nhớ. ||| Each call takes a stack frame, so depth O(n) means O(n) memory.
+## Đệ quy đuôi ||| Tail recursion
+. Lời gọi đệ quy là việc **cuối cùng** của hàm thì khung cũ không còn cần nữa; trình biên dịch có thể dùng lại nó và biến đệ quy thành vòng lặp. C và C++ thường làm vậy khi bật tối ưu nhưng không hứa; Python và Java không làm. ||| When the recursive call is the function's **last** action, the old frame is no longer needed; a compiler may reuse it and turn the recursion into a loop. C and C++ compilers usually do so with optimization on, but do not promise it; Python and Java do not.
+```py chay
+import sys
+def total(n): return 0 if n == 0 else n + total(n - 1)              # work left after the call
+def total_tail(n, acc=0): return acc if n == 0 else total_tail(n - 1, acc + n)   # nothing left
+def total_loop(n):
+    acc = 0
+    while n: n, acc = n - 1, acc + n                                 # what a tail call becomes
+    return acc
+print(total(100), total_tail(100), total_loop(100))
+sys.setrecursionlimit(1000)
+for f in (total_tail, total_loop):
+    try: print(f.__name__, f(50_000))
+    except RecursionError: print(f.__name__, "-> RecursionError")
+```
+```ra
+5050 5050 5050
+total_tail -> RecursionError
+total_loop 1250025000
+```
+## Khuôn quay lui ||| The backtracking template
+. Chọn, đi sâu, bỏ chọn. Ba bài kinh điển dưới đây chỉ khác nhau ở danh sách lựa chọn và chỗ cắt nhánh. ||| Choose, explore, un-choose. The three classics below differ only in the list of choices and where branches are cut.
+```py chay
+def subsets(a):
+    out, path = [], []
+    def go(i):
+        out.append(path[:])
+        for j in range(i, len(a)):
+            path.append(a[j]); go(j + 1); path.pop()
+    go(0); return out
+def permutations(a):
+    out, path, used = [], [], set()
+    def go():
+        if len(path) == len(a): out.append("".join(path)); return
+        for c in a:
+            if c in used: continue
+            used.add(c); path.append(c); go(); path.pop(); used.remove(c)
+    go(); return out
+def combination_sum(coins, target):                                  # coins may repeat
+    out, path = [], []
+    def go(i, left):
+        if left == 0: out.append(path[:]); return
+        for j in range(i, len(coins)):
+            if coins[j] > left: break                                # sorted, so prune
+            path.append(coins[j]); go(j, left - coins[j]); path.pop()
+    coins = sorted(coins); go(0, target); return out
+print(subsets([1, 2, 3])); print(permutations("abc")); print(combination_sum([2, 3, 5], 8))
+```
+```ra
+[[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]
+['abc', 'acb', 'bac', 'bca', 'cab', 'cba']
+[[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+```
+! Quên `path[:]` là lỗi hay gặp nhất: mọi kết quả cùng trỏ tới một danh sách và cuối cùng đều rỗng. ||| Forgetting `path[:]` is the most common bug: every result refers to the same list, which ends up empty.
+> ha_noi tap_con hoan_vi hau sudoku ngoac
+? `return n * fact(n - 1)` có phải đệ quy đuôi không? ||| Is `return n * fact(n - 1)` a tail call?
++ Không, còn phép nhân phải làm sau khi lời gọi trả về ||| No, a multiplication remains after the call returns
+~ Có, vì nó nằm ở dòng cuối ||| Yes, because it is on the last line
+~ Có, nếu n nhỏ ||| Yes, if n is small
+= Thêm tham số tích luỹ thì mới thành đệ quy đuôi. ||| An accumulator parameter makes it a tail call.
+? Vì sao phải `pop()` sau khi gọi đệ quy trong quay lui? ||| Why `pop()` after the recursive call in backtracking?
++ Trả đường đi về như trước để thử lựa chọn kế ||| To restore the path before trying the next choice
+~ Để giải phóng bộ nhớ của lời gọi ||| To free the call's memory
+~ Để kết quả không trùng nhau ||| To avoid duplicate results
+= Trạng thái chung phải được hoàn tác đúng thứ tự. ||| Shared state must be undone in order.
+
+# pv_np | P, NP, NP-đầy đủ và thuật toán gần đúng | P, NP, NP-complete and approximation | ciu mit6046 mit6006 nist_dads | ciu:np ciu:reductions ciu:approximation ciu:fpt ciu:tsp
+| Lớp | Nghĩa ||| Class | Meaning
+| P | giải được trong thời gian đa thức ||| P | solvable in polynomial time
+| NP | cho sẵn lời giải thì **kiểm tra** được trong thời gian đa thức ||| NP | a given solution can be **checked** in polynomial time
+| NP-khó | ít nhất cũng khó bằng mọi bài trong NP ||| NP-hard | at least as hard as everything in NP
+| NP-đầy đủ | vừa NP-khó vừa nằm trong NP ||| NP-complete | both NP-hard and in NP
+! NP không có nghĩa là "không đa thức". Mọi bài trong P đều nằm trong NP. Chưa ai biết P có bằng NP hay không. ||| NP does not mean "not polynomial". Everything in P is in NP. Nobody knows whether P equals NP.
+## Quy dẫn ||| Reductions
+. Muốn chứng minh bài B khó: lấy bài A đã biết là khó, đổi mọi đầu vào của A thành đầu vào của B trong thời gian đa thức. Nếu B dễ thì A cũng dễ, mâu thuẫn với điều người ta tin. Bài khó đầu tiên là SAT (định lý Cook–Levin); từ đó suy ra 3-SAT, tập độc lập, phủ đỉnh, Hamilton, người bán hàng, cái túi, tô màu. ||| To show problem B is hard: take a known hard problem A and turn every input of A into an input of B in polynomial time. If B were easy, A would be too. The first hard problem is SAT (the Cook–Levin theorem); from it follow 3-SAT, independent set, vertex cover, Hamiltonian cycle, travelling salesman, knapsack, colouring.
+```py chay
+from itertools import combinations, product
+clauses = [(1, 2, 3), (-1, -2, 3), (1, -3, -2)]                      # (x1 or x2 or x3) and ...
+def sat(clauses, n):
+    return next((v for v in product([True, False], repeat=n) if all(any(v[abs(l) - 1] == (l > 0) for l in c) for c in clauses)), None)
+# reduction: one vertex per literal, edges inside a clause and between x and not-x
+nodes = [(i, l) for i, c in enumerate(clauses) for l in c]
+edges = {(a, b) for a, b in combinations(nodes, 2) if a[0] == b[0] or a[1] == -b[1]}
+independent = next((s for s in combinations(nodes, len(clauses)) if not any(p in edges for p in combinations(s, 2))), None)
+print("satisfying assignment:", sat(clauses, 3))
+print("independent set of size", len(clauses), ":", independent)
+```
+```ra
+satisfying assignment: (True, True, True)
+independent set of size 3 : ((0, 1), (1, -2), (2, 1))
+```
+. Chọn được 3 đỉnh không kề nhau nghĩa là mỗi mệnh đề có một chữ đúng và không chữ nào mâu thuẫn. ||| Three pairwise non-adjacent vertices mean one true literal per clause with no contradiction.
+## Gặp bài NP-khó thì làm gì? ||| What to do with an NP-hard problem?
+- **Đầu vào nhỏ**: duyệt có cắt nhánh, quy hoạch động theo tập con. ||| **Small input**: search with pruning, DP over subsets.
+- **Trường hợp riêng**: 2-SAT, tô 2 màu, cái túi với trọng lượng nhỏ (giả đa thức) đều dễ. ||| **Special cases**: 2-SAT, 2-colouring and knapsack with small weights (pseudo-polynomial) are easy.
+- **Tham số nhỏ (FPT)**: phủ đỉnh cỡ k tốn khoảng 2^{k}·n, nhanh khi k nhỏ dù n lớn. ||| **Small parameter (FPT)**: a vertex cover of size k takes about 2^{k}·n, fast for small k even if n is large.
+- **Gần đúng có bảo đảm**, hoặc tìm kiếm cục bộ không bảo đảm nhưng thường tốt. ||| **Approximation with a guarantee**, or local search with no guarantee that usually works well.
+```py chay
+import math, random
+from itertools import permutations
+def cover_fpt(edges, k):                               # vertex cover of size <= k, or None
+    if not edges: return set()
+    if k == 0: return None
+    u, v = edges[0]
+    for w in (u, v):                                   # one end of this edge must be chosen
+        rest = cover_fpt([e for e in edges if w not in e], k - 1)
+        if rest is not None: return rest | {w}
+def cover_2approx(edges):                              # take both ends: at most twice the optimum
+    c = set()
+    for u, v in edges:
+        if u not in c and v not in c: c |= {u, v}
+    return c
+star = [(0, i) for i in range(1, 6)] + [(6, 7)]
+print("exact", next(c for k in range(9) if (c := cover_fpt(star, k)) is not None), " approx", cover_2approx(star))
+
+random.seed(18)
+P = [(random.random(), random.random()) for _ in range(9)]
+length = lambda t: sum(math.dist(P[t[i - 1]], P[t[i]]) for i in range(len(t)))
+def nearest():
+    t, left = [0], set(range(1, len(P)))
+    while left: c = min(left, key=lambda j: math.dist(P[t[-1]], P[j])); t.append(c); left.remove(c)
+    return t
+def two_opt(t):                                        # reverse a piece whenever it helps
+    better = True
+    while better:
+        better = False
+        for i in range(1, len(t)):
+            for j in range(i + 1, len(t) + 1):
+                new = t[:i] + t[i:j][::-1] + t[j:]
+                if length(new) < length(t) - 1e-12: t, better = new, True
+    return t
+best = min(length([0, *p]) for p in permutations(range(1, 9)))
+print(f"optimal {best:.3f}, nearest neighbour {length(nearest()):.3f}, plus 2-opt {length(two_opt(nearest())):.3f}")
+```
+```ra
+exact {0, 6}  approx {0, 1, 6, 7}
+optimal 2.550, nearest neighbour 2.834, plus 2-opt 2.553
+```
+. Trong phỏng vấn, nhận ra bài "đội lốt" là đủ: xếp lịch thi, chia đội cân bằng, chọn ít máy chủ phủ hết khách. Nói "bài này NP-khó, nên tôi sẽ …" rồi chọn một trong bốn cách trên. ||| In an interview, spotting the disguise is enough: exam timetabling, balanced teams, fewest servers covering all clients. Say "this is NP-hard, so I will …" and pick one of the four ways above.
+> tsp cai_tui to_mau lich_thi a_sao
+? Bạn đổi được bài của mình thành bài người bán hàng. Suy ra bài của mình NP-khó? ||| You can turn your problem into travelling salesman. Is your problem NP-hard?
++ Không, chiều quy dẫn bị ngược ||| No, the reduction goes the wrong way
+~ Có ||| Yes
+~ Có, nếu phép đổi là đa thức ||| Yes, if the conversion is polynomial
+= Phải đổi bài **đã biết là khó** thành bài của mình. ||| You must turn the **known hard** problem into yours.
+? Cái túi giải được bằng bảng O(n·W). Vì sao vẫn là NP-khó? ||| Knapsack has an O(n·W) table. Why is it still NP-hard?
++ W viết bằng log W chữ số, nên O(n·W) là hàm mũ theo độ dài đầu vào ||| W is written with log W digits, so O(n·W) is exponential in the input length
+~ Vì bảng tốn bộ nhớ ||| Because the table uses memory
+~ Vì chưa ai chứng minh ||| Because nobody proved it
+= Đó là thuật toán giả đa thức. ||| It is a pseudo-polynomial algorithm.
+
+# pv_quy_hoach_tt | Quy hoạch tuyến tính và luồng cực đại | Linear programming and maximum flow | ciu mit6046 cp_algo | ciu:linear_programming ciu:network_flow
+. Tối đa hoá một biểu thức bậc nhất khi các ràng buộc cũng bậc nhất. Miền cho phép là một đa giác (nhiều chiều thì là đa diện), và nếu có lời giải tốt nhất thì có một lời giải nằm ở **đỉnh**. ||| Maximize a linear expression subject to linear constraints. The allowed region is a polygon (a polytope in more dimensions), and if a best solution exists, one lies at a **corner**.
+. Ví dụ: bàn lãi 30, ghế lãi 20. Bàn cần 2 giờ mộc và 1 giờ sơn, ghế cần 1 giờ mộc và 1 giờ sơn. Có 100 giờ mộc, 80 giờ sơn. ||| Example: a table earns 30, a chair 20. A table needs 2 hours of carpentry and 1 of painting, a chair 1 and 1. There are 100 hours of carpentry and 80 of painting.
+. **Đơn hình** đi từ đỉnh này sang đỉnh kề tốt hơn cho tới khi hết đường. Xấu nhất là hàm mũ, thực tế rất nhanh; phương pháp điểm trong thì đa thức. ||| The **simplex** method walks from corner to better corner until none is left. Exponential in the worst case, very fast in practice; interior-point methods are polynomial.
+```py chay
+from fractions import Fraction as F
+def simplex(A, b, c):                                  # maximize c.x with A x <= b, x >= 0, b >= 0
+    m, n = len(A), len(c)
+    T = [[F(v) for v in A[i]] + [F(i == j) for j in range(m)] + [F(b[i])] for i in range(m)]
+    T.append([F(-v) for v in c] + [F(0)] * (m + 1))
+    basis = list(range(n, n + m))
+    while True:
+        col = next((j for j in range(n + m) if T[-1][j] < 0), None)          # Bland's rule: no cycling
+        if col is None: break
+        rows = [(T[i][-1] / T[i][col], basis[i], i) for i in range(m) if T[i][col] > 0]
+        if not rows: raise ValueError("unbounded")
+        r = min(rows)[2]; basis[r] = col
+        T[r] = [v / T[r][col] for v in T[r]]
+        for i in range(m + 1):
+            if i != r and T[i][col]: T[i] = [v - T[i][col] * w for v, w in zip(T[i], T[r])]
+        x = [next((T[i][-1] for i in range(m) if basis[i] == j), F(0)) for j in range(n)]
+        print("corner", [str(v) for v in x], "profit", T[-1][-1])
+    return x
+simplex([[2, 1], [1, 1]], [100, 80], [30, 20])
+```
+```ra
+corner ['50', '0'] profit 1500
+corner ['20', '60'] profit 1800
+```
+. Muốn **nhỏ nhất** thì lấy lớn nhất của biểu thức đổi dấu. Mọi bài đều có bài **đối ngẫu**, và hai đáp số bằng nhau; giá trị đối ngẫu cho biết thêm một giờ mộc đáng giá bao nhiêu. ||| To **minimize**, maximize the negated expression. Every problem has a **dual** with the same optimal value; the dual values tell how much one more hour of carpentry is worth.
+! Bắt các biến phải là số nguyên thì bài thành NP-khó. Làm tròn lời giải thực có thể vi phạm ràng buộc hoặc xa tối ưu. ||| Requiring integer variables makes it NP-hard. Rounding the real solution may break constraints or land far from the optimum.
+## Luồng cực đại là một trường hợp riêng ||| Maximum flow is a special case
+. Ford–Fulkerson: tìm đường còn chỗ từ nguồn tới đích, đẩy thêm luồng, và thêm **cạnh ngược** để sau này rút lại được. Khi hết đường, luồng lớn nhất đúng bằng lát cắt nhỏ nhất. Bản Edmonds–Karp tìm đường bằng BFS, O(V·E²). ||| Ford–Fulkerson: find a path with spare capacity, push more flow, and add **reverse edges** so it can be undone later. When no path remains, the maximum flow equals the minimum cut. Edmonds–Karp finds paths with BFS, O(V·E²).
+```py chay
+from collections import deque, defaultdict
+def max_flow(edges, s, t):
+    cap = defaultdict(lambda: defaultdict(int))
+    for u, v, c in edges: cap[u][v] += c; cap[v][u] += 0
+    flow = 0
+    while True:
+        prev, q = {s: None}, deque([s])
+        while q and t not in prev:
+            u = q.popleft()
+            for v in list(cap[u]):
+                if cap[u][v] and v not in prev: prev[v] = u; q.append(v)
+        if t not in prev: return flow, sorted(prev)            # prev = source side of the minimum cut
+        path, v = [], t
+        while prev[v] is not None: path.append((prev[v], v)); v = prev[v]
+        push = min(cap[u][v] for u, v in path); flow += push
+        for u, v in path: cap[u][v] -= push; cap[v][u] += push
+print(max_flow([("s", "a", 10), ("s", "b", 5), ("a", "b", 15), ("a", "t", 5), ("b", "t", 10)], "s", "t"))
+likes = {"An": ["db", "web"], "Binh": ["db"], "Chi": ["web", "ops"]}       # matching people to jobs
+e = [("s", p, 1) for p in likes] + [(p, j, 1) for p in likes for j in likes[p]] + [(j, "t", 1) for j in ("db", "web", "ops")]
+print("people placed:", max_flow(e, "s", "t")[0])
+```
+```ra
+(15, ['s'])
+people placed: 3
+```
+> luong he_tuyen_tinh pv_np
+? Vì sao chỉ cần xét các đỉnh của miền? ||| Why is it enough to look at the corners?
++ Hàm bậc nhất trên đa giác đạt cực trị ở một đỉnh ||| A linear function on a polygon reaches its extreme at a corner
+~ Vì mọi lời giải đều là số nguyên ||| Because all solutions are integers
+~ Vì bên trong miền không hợp lệ ||| Because the interior is not allowed
+= Trượt đường mức theo hướng tăng, điểm chạm cuối cùng là một đỉnh hoặc cả một cạnh. ||| Slide the level line in the increasing direction; the last contact is a corner or a whole edge.
+? Cạnh ngược trong Ford–Fulkerson để làm gì? ||| What are the reverse edges in Ford–Fulkerson for?
++ Cho phép bỏ một phần luồng đã đẩy sai đường ||| To allow undoing flow that was sent the wrong way
+~ Vì đồ thị là vô hướng ||| Because the graph is undirected
+~ Để BFS chạy nhanh hơn ||| To speed up BFS
+= Thiếu nó, thuật toán có thể dừng ở luồng chưa lớn nhất. ||| Without them the algorithm may stop below the maximum.
+
+# pv_bao_loi | Hình học: bao lồi | Geometry: convex hulls | ciu mit6046 cp_algo | ciu:convex_hull ciu:median_finding
+. Bao lồi là sợi dây thun căng quanh các điểm. Mọi thuật toán đều dựa trên một phép tính: **tích chéo** cho biết từ a → b → c là rẽ trái (dương), rẽ phải (âm) hay thẳng hàng (0). ||| The convex hull is a rubber band around the points. Every algorithm rests on one computation: the **cross product** says whether a → b → c turns left (positive), right (negative) or goes straight (0).
+```py chay
+import random
+def cross(a, b, c): return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+def chain(pts):                                        # Graham's idea, sorted by x: O(n log n)
+    pts = sorted(set(pts))
+    def half(ps):
+        h = []
+        for p in ps:
+            while len(h) > 1 and cross(h[-2], h[-1], p) <= 0: h.pop()       # not a left turn
+            h.append(p)
+        return h[:-1]
+    return half(pts) + half(pts[::-1])
+def jarvis(pts):                                       # gift wrapping: O(n * h)
+    pts = sorted(set(pts)); hull, p = [], pts[0]
+    while True:
+        hull.append(p); q = pts[0] if pts[0] != p else pts[1]
+        for r in pts:
+            d = cross(p, q, r)
+            if d < 0 or d == 0 and abs(r[0] - p[0]) + abs(r[1] - p[1]) > abs(q[0] - p[0]) + abs(q[1] - p[1]): q = r
+        p = q
+        if p == hull[0]: return hull
+pts = [(0, 0), (4, 0), (4, 3), (0, 3), (2, 1), (1, 2), (2, 0)]
+print(chain(pts), jarvis(pts) == chain(pts))
+random.seed(8)
+many = [(random.randrange(500), random.randrange(500)) for _ in range(2000)]
+h = chain(many)
+print(len(h), "hull points of", len(many), "| same as Jarvis:", h == jarvis(many))
+print("area:", sum(h[i - 1][0] * h[i][1] - h[i][0] * h[i - 1][1] for i in range(len(h))) / 2)
+```
+```ra
+[(0, 0), (4, 0), (4, 3), (0, 3)] True
+11 hull points of 2000 | same as Jarvis: True
+area: 247768.5
+```
+| Thuật toán | Thời gian | Hợp khi ||| Algorithm | Time | Good when
+| Graham, chuỗi đơn điệu | O(n log n) | mặc định ||| Graham, monotone chain | O(n log n) | default
+| Jarvis (gói quà) | O(n·h) | h điểm trên bao rất ít ||| Jarvis (gift wrapping) | O(n·h) | very few hull points h
+| chia để trị | O(n log n) | dạy cách ghép hai bao bằng hai tiếp tuyến ||| divide and conquer | O(n log n) | teaches merging two hulls with two tangents
+## Tìm trung vị trong O(n) ||| Finding the median in O(n)
+. Cùng bài giảng ấy có một viên ngọc của chia để trị: **trung vị của các trung vị**. Chia nhóm 5, lấy trung vị mỗi nhóm, lấy trung vị của chúng làm chốt: chốt này luôn loại được khoảng 30% phần tử, nên O(n) cả khi xấu nhất. ||| The same lecture has a gem of divide and conquer: the **median of medians**. Split into groups of 5, take each median, use the median of those as pivot: it always discards about 30% of the elements, so O(n) even in the worst case.
+```py chay
+def select(a, k):                                      # k-th smallest, k from 0
+    if len(a) <= 5: return sorted(a)[k]
+    medians = [sorted(a[i:i + 5])[len(a[i:i + 5]) // 2] for i in range(0, len(a), 5)]
+    pivot = select(medians, len(medians) // 2)
+    low, same = [x for x in a if x < pivot], a.count(pivot)
+    if k < len(low): return select(low, k)
+    if k < len(low) + same: return pivot
+    return select([x for x in a if x > pivot], k - len(low) - same)
+data = [x * 7919 % 10007 for x in range(10007)]
+print(select(data, 5003), sorted(data)[5003])
+```
+```ra
+5003 5003
+```
+! Dùng số thực trong tích chéo có thể ra dấu sai khi ba điểm gần thẳng hàng. Dùng số nguyên khi có thể. ||| Floating-point cross products can have the wrong sign when points are nearly collinear. Use integers when you can.
+> pv_kd nhanh nhi_phan
+? `cross(a, b, c)` bằng 0 nghĩa là gì? ||| What does `cross(a, b, c)` = 0 mean?
++ Ba điểm thẳng hàng ||| The three points are collinear
+~ Hai đoạn vuông góc ||| The two segments are perpendicular
+~ Ba điểm trùng nhau ||| The three points coincide
+= Diện tích tam giác bằng 0. Vuông góc là khi tích vô hướng bằng 0. ||| The triangle has zero area. Perpendicular is when the dot product is 0.
+? Mọi điểm nằm trên một đường tròn. Nên tránh thuật toán nào? ||| All points lie on a circle. Which algorithm should you avoid?
++ Jarvis, vì h = n nên O(n²) ||| Jarvis, since h = n makes it O(n²)
+~ Graham
+~ Chia để trị ||| Divide and conquer
+= Hai cách kia vẫn O(n log n). ||| The other two stay O(n log n).
+
+# pv_so_hoc | Số học nhanh: Karatsuba và định lý số dư Trung Hoa | Fast arithmetic: Karatsuba and the Chinese remainder theorem | ciu mit6006 cp_algo | ciu:karatsuba ciu:crt
+. Nhân hai số n chữ số theo cách ở trường tốn n² phép nhân. Karatsuba (1960) thấy rằng chỉ cần **3** phép nhân nửa cỡ thay vì 4: ||| School multiplication of two n-digit numbers takes n² digit products. Karatsuba (1960) saw that **3** half-size products are enough instead of 4:
+. (a·B + b)(c·B + d) = ac·B² + ((a + b)(c + d) − ac − bd)·B + bd. Vậy T(n) = 3T(n/2) + O(n) = O(n^{1.585}). ||| (a·B + b)(c·B + d) = ac·B² + ((a + b)(c + d) − ac − bd)·B + bd. So T(n) = 3T(n/2) + O(n) = O(n^{1.585}).
+```py chay
+def karatsuba(x, y):
+    global products
+    if x < 2**16 or y < 2**16: products += 1; return x * y
+    k = max(x.bit_length(), y.bit_length()) // 2
+    a, b, c, d = x >> k, x & (1 << k) - 1, y >> k, y & (1 << k) - 1
+    hi, lo = karatsuba(a, c), karatsuba(b, d)
+    return (hi << 2 * k) + (karatsuba(a + b, c + d) - hi - lo << k) + lo
+for bits in (64, 256, 1024, 4096):
+    x, y, products = 3 ** int(bits / 1.585), 7 ** int(bits / 2.8074), 0
+    assert karatsuba(x, y) == x * y
+    print(f"{bits:5} bits: {products:6} small products, school method {(bits // 16) ** 2:6}")
+```
+```ra
+   64 bits:     11 small products, school method     16
+  256 bits:    113 small products, school method    256
+ 1024 bits:   1013 small products, school method   4096
+ 4096 bits:   9915 small products, school method  65536
+```
+. Python tự dùng Karatsuba khi số đủ lớn; các thư viện như GMP chuyển sang phép nhân dựa trên FFT khi số rất lớn. ||| Python itself uses Karatsuba for large enough integers; libraries such as GMP switch to FFT-based multiplication for huge ones.
+## Định lý số dư Trung Hoa ||| The Chinese remainder theorem
+. Biết x chia 3 dư 2, chia 5 dư 3, chia 7 dư 2. Vì 3, 5, 7 đôi một không có ước chung, chỉ có một x như vậy trong 0 … 104. Nói cách khác, có thể tính trên các số dư nhỏ rồi ghép lại. ||| x leaves remainder 2 mod 3, 3 mod 5 and 2 mod 7. Because 3, 5, 7 are pairwise coprime, exactly one such x exists in 0 … 104. In other words, you can compute on small remainders and combine.
+```py chay
+from math import prod, gcd
+def crt(remainders, moduli):
+    assert all(gcd(a, b) == 1 for i, a in enumerate(moduli) for b in moduli[:i])
+    M = prod(moduli)
+    return sum(r * (M // m) * pow(M // m, -1, m) for r, m in zip(remainders, moduli)) % M
+print(crt([2, 3, 2], [3, 5, 7]))
+p, q, e = 61, 53, 17                                    # toy RSA, never use numbers this small
+n, d = p * q, pow(e, -1, (p - 1) * (q - 1))
+c = pow(65, e, n)
+fast = crt([pow(c, d % (p - 1), p), pow(c, d % (q - 1), q)], [p, q])
+print("cipher", c, "| plain", pow(c, d, n), "| with CRT", fast)
+```
+```ra
+23
+cipher 2790 | plain 65 | with CRT 65
+```
+. Khoá riêng RSA dùng đúng mẹo này: hai phép luỹ thừa với số dài bằng một nửa nhanh hơn khoảng 4 lần (mỗi phép nhanh hơn 8 lần, nhưng có hai phép). ||| RSA private-key operations use exactly this: two exponentiations with half-length numbers are about 4 times faster (each is 8 times faster, but there are two).
+> luy_thua_mod fft euclid hk_rsa kt_nhan
+? Vì sao Karatsuba nhanh hơn dù phải cộng trừ nhiều hơn? ||| Why is Karatsuba faster despite more additions?
++ Cộng chỉ O(n), còn mỗi tầng bớt được một phép nhân nửa cỡ ||| Additions cost only O(n), while each level saves one half-size product
+~ Vì cộng miễn phí ||| Because additions are free
+~ Vì nó bỏ qua các chữ số thấp ||| Because it ignores the low digits
+= Bớt một phần tư công việc ở mọi tầng đệ quy. ||| A quarter of the work disappears at every level.
+? Định lý số dư Trung Hoa cần điều kiện gì? ||| What does the Chinese remainder theorem require?
++ Các số chia đôi một nguyên tố cùng nhau ||| Pairwise coprime moduli
+~ Các số chia đều là số nguyên tố ||| All moduli are prime
+~ Các số dư khác nhau ||| All remainders differ
+= 4, 9, 25 không nguyên tố nhưng vẫn dùng được. ||| 4, 9, 25 are not prime but work.
+
+# pv_ngau_nhien | Bộ lọc Bloom, HyperLogLog và LSH | Bloom filters, HyperLogLog and LSH | ciu mmds hll_paper redis_hll | ciu:bloom ciu:hyperloglog ciu:lsh ciu:duplicates ciu:approx_query
+. Với hàng tỉ phần tử, câu trả lời đúng tuyệt đối có thể không vừa bộ nhớ. Ba cấu trúc này chấp nhận sai **một chút, có kiểm soát** để dùng rất ít chỗ. ||| With billions of elements an exact answer may not fit in memory. These three structures accept a **small, controlled** error in exchange for very little space.
+## Bộ lọc Bloom: "đã thấy chưa?" ||| Bloom filter: "seen it before?"
+. Một dãy m bit và k hàm băm. Thêm: bật k bit. Hỏi: cả k bit đều bật thì "có lẽ có", thiếu một bit thì "chắc chắn không". Thêm và hỏi đều O(k). Với n phần tử, chọn k = (m/n)·ln 2 thì tỉ lệ báo nhầm khoảng 0,6185^{m/n}: 10 bit mỗi phần tử cho dưới 1%. ||| An array of m bits and k hash functions. Add: set k bits. Ask: all k bits set means "probably", one missing means "definitely not". Both cost O(k). For n elements, k = (m/n)·ln 2 gives a false-positive rate of about 0.6185^{m/n}: 10 bits per element give under 1%.
+```py chay
+import hashlib, math
+class Bloom:
+    def __init__(self, n, bits_per_item=10):
+        self.m, self.k, self.bits = n * bits_per_item, round(bits_per_item * math.log(2)), 0
+    def _spots(self, x):                                 # k positions from two hashes
+        d = hashlib.sha256(x.encode()).digest(); a, b = int.from_bytes(d[:8]), int.from_bytes(d[8:16]) | 1
+        return [(a + i * b) % self.m for i in range(self.k)]
+    def add(self, x):
+        for s in self._spots(x): self.bits |= 1 << s
+    def __contains__(self, x): return all(self.bits >> s & 1 for s in self._spots(x))
+f = Bloom(2000)
+for i in range(2000): f.add(f"seen{i}")
+print("k =", f.k, "| missed:", sum(f"seen{i}" not in f for i in range(2000)))
+print("false positives:", sum(f"new{i}" in f for i in range(10_000)) / 10_000, "| formula:", round(0.6185 ** 10, 4))
+```
+```ra
+k = 7 | missed: 0
+false positives: 0.009 | formula: 0.0082
+```
+! Không xoá được khỏi bộ lọc Bloom thường: tắt một bit có thể làm mất phần tử khác. ||| You cannot delete from a plain Bloom filter: clearing a bit may remove another element.
+## HyperLogLog: "có bao nhiêu phần tử khác nhau?" ||| HyperLogLog: "how many distinct elements?"
+. Băm mỗi phần tử. Gặp giá trị băm bắt đầu bằng 20 số 0 nghĩa là chắc đã thấy cỡ 2^{20} phần tử khác nhau. Một lần đo như vậy rất nhiễu, nên chia thành m ngăn rồi lấy trung bình điều hoà; sai số khoảng 1,04/√m. ||| Hash each element. Meeting a hash that starts with 20 zeros suggests about 2^{20} distinct elements were seen. One such estimate is noisy, so split into m buckets and take a harmonic mean; the error is about 1.04/√m.
+```py chay
+import hashlib, math
+def hll(items, p=10):
+    m, reg = 1 << p, [0] * (1 << p)
+    for x in items:
+        h = int.from_bytes(hashlib.sha256(str(x).encode()).digest()[:8])
+        rest = h & (1 << 64 - p) - 1
+        reg[h >> 64 - p] = max(reg[h >> 64 - p], 64 - p - rest.bit_length() + 1)
+    est = 0.7213 / (1 + 1.079 / m) * m * m / sum(2.0 ** -r for r in reg)
+    zeros = reg.count(0)
+    return m * math.log(m / zeros) if est <= 2.5 * m and zeros else est      # small counts
+for n in (100, 5_000, 60_000):
+    e = hll(i % n for i in range(max(n, 60_000)))
+    print(f"true {n:6}  estimate {e:8.0f}  error {abs(e - n) / n:.1%}")
+print("memory: 1024 registers of 6 bits =", 1024 * 6 // 8, "bytes; expected error", f"{1.04 / 32:.1%}")
+```
+```ra
+true    100  estimate      103  error 3.0%
+true   5000  estimate     5067  error 1.3%
+true  60000  estimate    56725  error 5.5%
+memory: 1024 registers of 6 bits = 768 bytes; expected error 3.2%
+```
+. Hai bộ đếm ghép được: lấy giá trị lớn nhất từng ngăn. Vì vậy mỗi máy đếm riêng rồi gộp lại, không cần gửi dữ liệu. ||| Two counters can be merged by taking the maximum of each register. So every machine counts on its own and the results are combined without shipping the data.
+## LSH: "tài liệu nào gần giống nhau?" ||| LSH: "which documents are similar?"
+. Hàm băm thường cố làm hai đầu vào gần giống ra kết quả khác hẳn. **Băm nhạy vị trí** làm ngược lại: giống nhau thì dễ rơi vào cùng ngăn. **SimHash** cho mỗi tài liệu 64 bit; số bit khác nhau càng ít thì càng giống. **MinHash** ước lượng tỉ lệ từ chung. ||| Ordinary hashes send similar inputs to unrelated outputs. **Locality-sensitive hashing** does the opposite: similar items tend to share a bucket. **SimHash** gives each document 64 bits; fewer differing bits mean more similar. **MinHash** estimates the share of common words.
+```py chay
+import hashlib
+def h(s, seed=0): return int.from_bytes(hashlib.sha256(f"{seed}:{s}".encode()).digest()[:8])
+def shingles(t, k=4): return {t[i:i + k] for i in range(len(t) - k + 1)}
+def simhash(t):
+    votes = [0] * 64
+    for s in shingles(t):
+        x = h(s)
+        for i in range(64): votes[i] += 1 if x >> i & 1 else -1
+    return sum(1 << i for i, v in enumerate(votes) if v > 0)
+def minhash(t, n=128): return [min(h(s, seed) for s in shingles(t)) for seed in range(n)]
+a = "the quick brown fox jumps over the lazy dog and runs into the forest"
+b = "the quick brown fox jumped over the lazy dog and ran into the forest"
+c = "linear programming maximizes a linear objective under linear constraints"
+for name, x, y in (("a,b", a, b), ("a,c", a, c)):
+    real = len(shingles(x) & shingles(y)) / len(shingles(x) | shingles(y))
+    est = sum(p == q for p, q in zip(minhash(x), minhash(y))) / 128
+    print(f"{name}: simhash distance {(simhash(x) ^ simhash(y)).bit_count():2}/64, similarity {real:.2f}, minhash {est:.2f}")
+```
+```ra
+a,b: simhash distance 10/64, similarity 0.72, minhash 0.68
+a,c: simhash distance 32/64, similarity 0.00, minhash 0.00
+```
+## Bỏ trùng trong dữ liệu lớn ||| Removing duplicates at scale
+. Vừa RAM: dùng `set`. Không vừa: chia theo `hash(x) mod số tệp` rồi bỏ trùng từng tệp (hai phần tử trùng luôn vào cùng tệp); hoặc sắp xếp ngoài. Dữ liệu chảy liên tục và chấp nhận sót: bộ lọc Bloom. Chỉ cần đếm: HyperLogLog. Chỉ cần số xấp xỉ: lấy mẫu. ||| Fits in RAM: use a `set`. Does not fit: partition by `hash(x) mod files` and deduplicate each file (equal items always land together), or sort externally. A continuous stream that tolerates mistakes: a Bloom filter. Only a count: HyperLogLog. Only a rough number: sampling.
+> bam pv_bang_bam pv_kd knn
+? Bộ lọc Bloom nói "không có". Có thể sai không? ||| A Bloom filter says "not present". Can it be wrong?
++ Không, chỉ câu "có" mới có thể sai ||| No, only "present" can be wrong
+~ Có, khoảng 1% ||| Yes, about 1%
+~ Có, nếu bộ lọc đầy ||| Yes, if the filter is full
+= Phần tử đã thêm luôn có đủ k bit bật. ||| An added element always has all its k bits set.
+? Muốn sai số HyperLogLog giảm một nửa thì phải? ||| To halve HyperLogLog's error you must?
++ Dùng gấp bốn số ngăn ||| Use four times the registers
+~ Dùng gấp đôi số ngăn ||| Use twice the registers
+~ Đếm hai lần ||| Count twice
+= Sai số tỉ lệ với 1/√m. ||| The error goes as 1/√m.

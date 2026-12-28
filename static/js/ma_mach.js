@@ -6,16 +6,18 @@ const maMach = (() => {
     ino: (c) => `const int LED = ${c};\n\nvoid setup() {\n    Serial.begin(115200);\n    pinMode(LED, OUTPUT);\n}\n\nvoid loop() {\n    digitalWrite(LED, HIGH);\n    Serial.println("LED on");\n    delay(500);\n    digitalWrite(LED, LOW);\n    Serial.println("LED off");\n    delay(500);\n}\n`,
   };
   const CHAN = { uno: "13", bluepill: "PC13", s3: "4", c3: "4", c5: "4" }, NGON = { py: "MicroPython", ino: "Arduino C++" };
-  const doc = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, ghi = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
   // urlWorker: {py, c}; tep: địa chỉ các tệp máy giải mạch cho worker; vanBan(), bo(): mạch và bo đang có trên lưới; xong(vet): giao kết quả
-  function dung({ urlWorker, tep, vanBan, bo, link, xong }) {
+  function dung({ urlWorker, tep, vanBan, bo, link, xong, mau }) {
+    const luaGiay = mau && !GIAY.some(([v]) => v === mau.giay) ? [...GIAY, [mau.giay, mach.gon(mau.giay, "s")]].sort((a, b) => a[0] - b[0]) : GIAY;
+    const nhap = {};                                             // mạch nhúng trong bài học: bản nháp chỉ sống trong trang
+    const doc = (k) => { if (mau) return nhap[k] ?? null; try { return localStorage.getItem(k); } catch { return null; } }, ghi = (k, v) => { if (mau) nhap[k] = v; else try { localStorage.setItem(k, v); } catch {} };
     const the = (ten, tt = {}, ...con) => { const e = Object.assign(document.createElement(ten), tt); e.append(...con); return e; };
     const nut = (chu, ham, lop = "btn-control") => { const b = the("button", { type: "button", className: lop, textContent: chu }); b.addEventListener("click", ham); return b; };
     const o = the("section", { className: "card dm-ma" });
     let nn = "", boCu, giay = 5, may = null, loaiMay = "", dungLai = null, dangChay = false;
     const oNgon = the("div", { className: "mach-chon" }), oGiay = the("div", { className: "mach-chon" });
-    const nhomNut = (o_, ten, ds, hienTai, dat) => { o_.replaceChildren(the("span", { textContent: ten }), the("span", { className: "mach-o" }, ...ds.map(([v, s]) => { const b = nut(s, () => { dat(v); nhomNut(o_, ten, ds, hienTai, dat); }, ""); b.setAttribute("aria-pressed", v === hienTai()); return b; }))); };
+    const nhomNut = (o_, ten, ds, hienTai, dat) => { o_.replaceChildren(the("span", { textContent: ten }), the("span", { className: "mach-o" }, ...ds.map(([v, s]) => { const b = nut(s, () => { const tu = o_.querySelector("[aria-pressed=true]")?.getBoundingClientRect(); dat(v); nhomNut(o_, ten, ds, hienTai, dat); const moi = o_.querySelector("[aria-pressed=true]"); if (tu && moi) truotO(moi, tu); moi?.focus(); }, ""); b.setAttribute("aria-pressed", v === hienTai()); return b; }))); };
     const nhanMa = the("label", { className: "label", htmlFor: "dm-ma", textContent: T("Mã của bạn", "Your code") });
     const oMa = the("textarea", { id: "dm-ma", className: "field", rows: 18, spellcheck: false, autocomplete: "off" });
     oMa.setAttribute("autocapitalize", "off");
@@ -34,8 +36,8 @@ const maMach = (() => {
     oMa.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!dangChay) chay(); } });
     function datNgon(moi, ma) { nn = moi; ghi(KHOA + "ngon", nn); oMa.value = ma ?? doc(KHOA + bo() + nn) ?? MAU[nn](CHAN[bo()]); if (ma !== undefined) ghi(KHOA + bo() + nn, ma); veMau(); }
     const veNgon = () => nhomNut(oNgon, T("Ngôn ngữ", "Language"), boMach.BO[bo()].ngon.map((k) => [k, NGON[k]]), () => nn, (v) => datNgon(v));
-    const veGiay = () => nhomNut(oGiay, T("Chạy trong", "Run for"), GIAY, () => giay, (v) => { giay = v; });
-    function mo({ nn: n, ma, giay: g }) { giay = GIAY.some(([v]) => v === g) ? g : giay; boCu = bo(); if (!boCu || !boMach.BO[boCu].ngon.includes(n)) return; trong.hidden = true; than.hidden = false; datNgon(n, ma); veNgon(); veGiay(); nutBo.hidden = true; tt.textContent = T("Bấm Chạy mã để xem chương trình điều khiển mạch.", "Press Run code to see the program drive the circuit."); ra.textContent = ""; loi.hidden = true; }
+    const veGiay = () => nhomNut(oGiay, T("Chạy trong", "Run for"), luaGiay, () => giay, (v) => { giay = v; });
+    function mo({ nn: n, ma, giay: g }) { giay = luaGiay.some(([v]) => v === g) ? g : giay; boCu = bo(); if (!boCu || !boMach.BO[boCu].ngon.includes(n)) return; trong.hidden = true; than.hidden = false; datNgon(n, ma); veNgon(); veGiay(); nutBo.hidden = true; tt.textContent = T("Bấm Chạy mã để xem chương trình điều khiển mạch.", "Press Run code to see the program drive the circuit."); ra.textContent = ""; loi.hidden = true; }
     function doiBo() {
       const b = bo();
       if (nutBo.hidden === false && !dangChay) { nutBo.hidden = true; tt.textContent = T("Mạch vừa đổi, hãy chạy lại mã.", "The circuit changed. Run the code again."); }

@@ -96,6 +96,7 @@ function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
     loaiMay = loaiCan();
     const m = may = new Worker(urlWorker[loaiMay], loaiMay === "c" ? { type: "module" } : {}), loi = loaiMay === "c" ? chu.hongTaiC : chu.hongTai;
     san = new Promise((xong, hongTai) => {
+      huy = () => { tat(); hongTai(hong(chu.daDung)); };             // bấm dừng khi còn đang tải
       m.onmessage = ({ data }) => data.san ? xong() : hongTai(hong(loi));
       m.onerror = () => hongTai(hong(loi));
     }).catch((e) => { tat(); throw e; });

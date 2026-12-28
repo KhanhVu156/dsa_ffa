@@ -1,0 +1,287 @@
+# cb_may_tinh | Máy tính làm gì khi chạy một chương trình? | What does a computer do when it runs a program? | py_doc c_ref | cb:may_tinh
+. Máy tính chỉ biết làm những việc rất nhỏ: cộng hai số, so sánh hai số, chép một số từ chỗ này sang chỗ kia. Nó làm được việc lớn vì làm hàng tỉ việc nhỏ mỗi giây, đúng theo thứ tự bạn viết. ||| A computer only knows very small jobs: add two numbers, compare two numbers, copy a number from one place to another. It achieves big things by doing billions of small ones per second, in exactly the order you wrote.
+## Bốn bộ phận bạn cần biết tên ||| Four parts whose names you need
+| Bộ phận | Việc của nó | Giống như ||| Part | Its job | Like
+| CPU (bộ xử lý) | thực hiện từng lệnh | người đầu bếp ||| CPU (processor) | carries out each instruction | the cook
+| RAM (bộ nhớ) | giữ dữ liệu và chương trình **đang dùng**; mất khi tắt máy | mặt bàn bếp ||| RAM (memory) | holds the data and programs **in use**; lost at power-off | the kitchen counter
+| Ổ lưu trữ (SSD, ổ cứng) | giữ tệp lâu dài, cả khi tắt máy; chậm hơn RAM nhiều | tủ lạnh ||| Storage (SSD, hard disk) | keeps files even with the power off; much slower than RAM | the fridge
+| Vào và ra | bàn phím, chuột, màn hình, mạng | cửa nhận đơn và cửa trả món ||| Input and output | keyboard, mouse, screen, network | the order window and the serving window
+## Mở một chương trình thì chuyện gì xảy ra? ||| What happens when you open a program?
+- Chương trình nằm trong một **tệp** trên ổ lưu trữ. ||| The program sits in a **file** on storage.
+- Hệ điều hành (Windows, macOS, Linux…) nạp nó vào RAM. ||| The operating system (Windows, macOS, Linux…) loads it into RAM.
+- CPU lấy một lệnh từ RAM, hiểu lệnh đó, làm, rồi lấy lệnh kế tiếp. Vòng này lặp lại cho tới khi chương trình kết thúc. ||| The CPU fetches one instruction from RAM, decodes it, executes it, then fetches the next. This loop continues until the program ends.
+## Mọi thứ đều là số ||| Everything is a number
+. Bên trong máy chỉ có **bit**, mỗi bit là 0 hoặc 1. Tám bit gọi là một **byte**. Chữ, ảnh, âm thanh đều được quy ước thành số. Chữ `A` là số 65; điểm ảnh là ba số cho đỏ, lục, lam. ||| Inside the machine there are only **bits**, each 0 or 1. Eight bits make a **byte**. Letters, pictures and sound are all agreed to be numbers. The letter `A` is 65; a pixel is three numbers for red, green and blue.
+. Bấm **Chạy** để thấy điều đó. Chưa cần hiểu từng dòng; các bài sau sẽ giải thích. ||| Press **Run** to see it. You need not understand each line yet; later lessons explain them.
+```py chay
+print(ord("A"), ord("B"), ord("a"))     # the number behind each letter
+print(bin(65))                          # 65 written with 0s and 1s
+print(chr(72) + chr(105))               # from numbers back to letters
+```
+```ra
+65 66 97
+0b1000001
+Hi
+```
+! Máy tính không đoán ý bạn. Bạn viết sai thứ tự hoặc sai một dấu, nó vẫn làm đúng cái sai đó, hoặc dừng lại và báo lỗi. ||| A computer does not guess what you meant. If you write the wrong order or the wrong symbol, it faithfully does the wrong thing, or stops with an error.
+> cb_lap_trinh kt_bu_hai
+? Bạn đang gõ một bài văn chưa lưu thì mất điện. Vì sao mất bài? ||| You are typing an unsaved essay and the power fails. Why is it lost?
++ Nó mới chỉ nằm trong RAM ||| It was only in RAM
+~ CPU bị quá tải ||| The CPU was overloaded
+~ Ổ lưu trữ bị xoá ||| The storage was erased
+= Bấm lưu nghĩa là chép từ RAM sang ổ lưu trữ. ||| Saving means copying from RAM to storage.
+? Một byte gồm mấy bit? ||| How many bits are in a byte?
++ 8 ||| 8
+~ 2 ||| 2
+~ 10 ||| 10
+~ 1000 ||| 1000
+= Một byte ghi được 2^{8} = 256 giá trị khác nhau. ||| One byte can hold 2^{8} = 256 different values.
+
+# cb_lap_trinh | Lập trình là gì? Ngôn ngữ, trình biên dịch và trình thông dịch | What is programming? Languages, compilers and interpreters | py_doc c_ref | cb:lap_trinh
+. **Lập trình** là viết ra các bước để máy tính giải một việc. Dãy bước rõ ràng, có điểm dừng, gọi là **thuật toán**. Bản viết bằng một **ngôn ngữ lập trình** gọi là **mã nguồn**. ||| **Programming** is writing down steps for a computer to solve a task. A clear sequence of steps that ends is an **algorithm**. Written in a **programming language**, it is **source code**.
+## Thuật toán trước, ngôn ngữ sau ||| Algorithm first, language second
+. Tìm số lớn nhất trong một xấp thẻ: ||| Find the largest number in a stack of cards:
+- Cầm thẻ đầu tiên, coi nó là lớn nhất. ||| Take the first card and call it the largest.
+- Lật từng thẻ còn lại. Thẻ nào lớn hơn thì cầm thẻ đó thay. ||| Turn over the others one by one. If one is larger, hold that one instead.
+- Hết thẻ thì thẻ trên tay là đáp án. ||| When no cards are left, the card in your hand is the answer.
+. Bạn làm được bằng tay thì mới viết được thành mã. Đây là chính ba bước đó bằng Python: ||| You can only code what you can do by hand. Here are the same three steps in Python:
+```py chay
+cards = [12, 45, 7, 88, 31]
+largest = cards[0]                # hold the first card
+for card in cards:                # look at every card
+    if card > largest:            # a bigger one?
+        largest = card            # hold it instead
+print(largest)
+```
+```ra
+88
+```
+## Từ mã nguồn tới CPU ||| From source code to the CPU
+. CPU không hiểu Python hay C. Phải có một chương trình dịch. ||| The CPU does not understand Python or C. Another program must translate.
+| Cách | Làm gì | Ngôn ngữ thường gặp ||| Way | What it does | Typical languages
+| **Biên dịch** (compile) | dịch cả chương trình thành tệp chạy, rồi mới chạy tệp đó | C, C++, Rust ||| **Compile** | translate the whole program into an executable file, then run that file | C, C++, Rust
+| **Thông dịch** (interpret) | một chương trình khác đọc và thực hiện mã của bạn | Python ||| **Interpret** | another program reads and carries out your code | Python
+. Ranh giới này không tuyệt đối. Python thật ra dịch mã của bạn sang một dạng trung gian gọi là **bytecode** rồi mới chạy; Java và JavaScript vừa thông dịch vừa biên dịch trong lúc chạy. Nên nói "cách chạy phổ biến của ngôn ngữ này" thì đúng hơn "bản chất của ngôn ngữ này". ||| The line is not absolute. Python actually translates your code into an intermediate form called **bytecode** before running it; Java and JavaScript both interpret and compile while running. It is more accurate to say "the usual way this language runs" than "the nature of this language".
+## Nên học ngôn ngữ nào trước? ||| Which language first?
+. Ở đây dùng **Python** cho hầu hết ví dụ vì ít ký hiệu, và đặt **C** bên cạnh khi C cho thấy điều Python giấu đi. Biến, rẽ nhánh, vòng lặp, hàm có trong gần như mọi ngôn ngữ, nên ngôn ngữ thứ hai sẽ dễ hơn nhiều. ||| Here most examples use **Python**, which has few symbols, with **C** beside it where C shows what Python hides. Variables, branches, loops and functions exist in almost every language, so the second one is much easier.
+! Đừng học ba ngôn ngữ cùng lúc. Chọn một, làm được chương trình nhỏ hoàn chỉnh rồi hãy đổi. ||| Do not learn three languages at once. Pick one and finish a small complete program before changing.
+> cb_hello cb_chia_nho
+? Thuật toán khác mã nguồn ở điểm nào? ||| How does an algorithm differ from source code?
++ Thuật toán là các bước giải; mã nguồn là các bước đó viết bằng một ngôn ngữ cụ thể ||| The algorithm is the steps; source code writes them in a specific language
+~ Thuật toán chỉ có trong Python ||| Algorithms exist only in Python
+~ Hai từ cùng nghĩa ||| The two words mean the same
+= Cùng một thuật toán viết được bằng nhiều ngôn ngữ. ||| One algorithm can be written in many languages.
+? Trình biên dịch C cho ra thứ gì? ||| What does a C compiler produce?
++ Một tệp chạy mà CPU hiểu được ||| An executable file the CPU understands
+~ Một tệp Python ||| A Python file
+~ Bản mã nguồn đã sửa hết lỗi ||| The source code with every bug fixed
+= Trình biên dịch chỉ bắt được lỗi viết sai luật, không bắt được mọi lỗi suy nghĩ. ||| A compiler catches broken language rules, not every mistake in your thinking.
+
+# cb_hello | Chương trình đầu tiên: Hello, world! | Your first program: Hello, world! | py_intro py_interp c_main | cb:hello
+. Theo lệ có từ sách dạy C của Kernighan và Ritchie, chương trình đầu tiên chỉ in ra một câu chào. Chạy được nó nghĩa là mọi công cụ đã sẵn sàng. ||| By a custom that comes from Kernighan and Ritchie's C book, the first program just prints a greeting. If it runs, all your tools are ready.
+## Python ||| Python
+```py chay
+print("Hello, world!")
+```
+```ra
+Hello, world!
+```
+- `print` là tên một **hàm** có sẵn: in ra màn hình. ||| `print` is the name of a built-in **function**: it writes to the screen.
+- Cặp ngoặc tròn chứa thứ bạn đưa cho hàm. ||| The round brackets hold what you give the function.
+- Cặp ngoặc kép cho biết đây là **chữ**, không phải tên lệnh. Dấu ngoặc kép không được in ra. ||| The double quotes say this is **text**, not a command name. The quotes are not printed.
+. Hãy thử ngay ở khung trên: đổi câu chào thành tên bạn; thêm một dòng `print` nữa; rồi xoá một dấu ngoặc kép để xem máy báo lỗi ra sao. Nút **Trả lại mã gốc** đưa mọi thứ về như cũ. ||| Try it above: change the greeting to your name; add a second `print` line; then delete one quote and see what error appears. **Restore the original code** brings everything back.
+## Cùng chương trình đó bằng C ||| The same program in C
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    printf("Hello, world!\n");
+    return 0;
+}
+```
+```ra
+Hello, world!
+```
+| Phần | Nghĩa ||| Part | Meaning
+| `#include <stdio.h>` | cho biết có các hàm vào ra chuẩn, trong đó có `printf` ||| `#include <stdio.h>` | declares the standard input and output functions, including `printf`
+| `int main(void)` | hàm `main`, nơi chương trình của bạn bắt đầu ||| `int main(void)` | the function `main`, where your program starts
+| `{ }` | mở và đóng phần thân của hàm ||| `{ }` | open and close the body of the function
+| `\n` | ký tự xuống dòng; `printf` không tự xuống dòng như `print` ||| `\n` | the newline character; unlike `print`, `printf` does not add one
+| `;` | kết thúc một lệnh ||| `;` | ends a statement
+| `return 0;` | báo cho hệ điều hành là mọi việc ổn ||| `return 0;` | tells the operating system that all went well
+## Chạy trên máy của bạn ||| Running it on your own computer
+. Lưu mã vào tệp `hello.py` hoặc `hello.c`, mở cửa sổ dòng lệnh ở đúng thư mục đó rồi gõ: ||| Save the code as `hello.py` or `hello.c`, open a terminal in that folder and type:
+```sh
+python3 hello.py          # Python; on Windows: py hello.py
+gcc hello.c -o hello      # C: compile...
+./hello                   # ...then run; on Windows: hello.exe
+```
+! Phân biệt chữ hoa và chữ thường: `Print` khác `print`. Dùng dấu ngoặc thẳng `"`, không dùng ngoặc cong mà trình soạn văn bản tự đổi. ||| Upper and lower case differ: `Print` is not `print`. Use straight quotes `"`, not the curly ones word processors insert.
+> cb_cau_truc cb_cai_dat c_printf
+? `print("2 + 3")` in ra gì? ||| What does `print("2 + 3")` print?
++ 2 + 3 ||| 2 + 3
+~ 5 ||| 5
+~ "2 + 3" ||| "2 + 3"
+= Có ngoặc kép nên đó là chữ, máy in nguyên văn. Viết `print(2 + 3)` mới ra 5. ||| The quotes make it text, printed as is. `print(2 + 3)` gives 5.
+? Trong C, bỏ `\n` thì sao? ||| In C, what if you leave out `\n`?
++ Vẫn chạy, nhưng chữ in sau đó nằm liền trên cùng dòng ||| It still runs, but the next text continues on the same line
+~ Không biên dịch được ||| It does not compile
+~ Không in gì ||| It prints nothing
+= `printf` chỉ in đúng những gì bạn viết. ||| `printf` prints exactly what you write.
+
+# cb_cau_truc | Cấu trúc của một chương trình | The structure of a program | py_intro py_flow py_modules c_main pep8 | cb:cau_truc
+. Dù dài một dòng hay một triệu dòng, chương trình đều ghép từ vài loại mảnh. ||| Whether one line or a million lines long, a program is built from a few kinds of pieces.
+| Mảnh | Là gì | Ví dụ trong Python ||| Piece | What it is | Python example
+| Biểu thức | thứ tính ra một giá trị | `price * 2` ||| Expression | something that produces a value | `price * 2`
+| Câu lệnh | một việc để làm | `total = price * 2` ||| Statement | one thing to do | `total = price * 2`
+| Khối lệnh | nhóm câu lệnh đi cùng nhau | các dòng thụt vào sau dấu `:` ||| Block | statements that belong together | the indented lines after `:`
+| Hàm | khối lệnh có tên, gọi lại được | `def area(w, h):` ||| Function | a named block you can call again | `def area(w, h):`
+| Chú thích | lời cho người đọc, máy bỏ qua | `# metres` ||| Comment | words for people, ignored by the machine | `# metres`
+| Nạp thư viện | dùng mã người khác đã viết | `import math` ||| Import | use code someone else wrote | `import math`
+## Một chương trình đủ các mảnh ||| A program with every piece
+```py chay
+"""Compute how much paint a wall needs."""     # what this file is for
+import math                                    # 1. libraries
+
+COVERAGE = 10                                  # 2. constants: m2 per litre
+
+
+def litres(width, height):                     # 3. functions
+    area = width * height
+    return math.ceil(area / COVERAGE)          # round up: you cannot buy half a can
+
+
+def main():                                    # 4. the main story
+    print("Litres needed:", litres(5, 2.7))
+
+
+if __name__ == "__main__":                     # 5. start here when the file is run
+    main()
+```
+```ra
+Litres needed: 2
+```
+. Máy đọc tệp từ trên xuống. Gặp `def`, nó chỉ **ghi nhớ** hàm chứ chưa chạy thân hàm. Tới dòng cuối nó mới gọi `main`, `main` gọi `litres`. ||| The machine reads the file from top to bottom. At `def` it only **remembers** the function; the body does not run yet. The last line calls `main`, and `main` calls `litres`.
+. `if __name__ == "__main__":` nghĩa là "chỉ làm khi tệp này được chạy trực tiếp, không làm khi tệp khác `import` nó". Chương trình vài dòng thì chưa cần. ||| `if __name__ == "__main__":` means "only when this file is run directly, not when another file imports it". A few-line program does not need it.
+## Thụt dòng là luật, không phải trang trí ||| Indentation is a rule, not decoration
+. Python dùng khoảng thụt để biết dòng nào thuộc khối nào; hướng dẫn chính thức khuyên 4 dấu cách. C dùng `{ }` và `;`, nên C bỏ qua khoảng trắng, nhưng người đọc thì không: vẫn hãy thụt dòng. ||| Python uses indentation to know which lines belong to a block; the official guide recommends 4 spaces. C uses `{ }` and `;`, so C ignores the spacing, but readers do not: indent anyway.
+```py chay
+if 2 > 5:
+    print("inside the block")      # skipped: the condition is false
+print("outside the block")         # always runs
+```
+```ra
+outside the block
+```
+! Chú thích nên nói **vì sao**, không kể lại **cái gì**. `x = x + 1  # add 1 to x` chỉ làm rối. ||| A comment should say **why**, not repeat **what**. `x = x + 1  # add 1 to x` only adds noise.
+> cb_loi cb_ham cb_module
+? Một tệp chỉ có hàm `def hello(): print("hi")` và không có gì khác. Chạy tệp thì in gì? ||| A file contains only `def hello(): print("hi")`. What does running it print?
++ Không in gì, vì hàm chưa được gọi ||| Nothing, because the function is never called
+~ hi ||| hi
+~ Báo lỗi ||| An error
+= `def` chỉ định nghĩa. Muốn chạy phải viết `hello()`. ||| `def` only defines. To run it, write `hello()`.
+? Trong Python, điều gì quyết định một dòng có thuộc thân `if` hay không? ||| In Python, what decides whether a line belongs to the `if` body?
++ Khoảng thụt đầu dòng ||| Its indentation
+~ Dấu chấm phẩy ||| A semicolon
+~ Độ dài của dòng ||| The length of the line
+= Thụt sai một dòng có thể đổi hẳn ý nghĩa mà không báo lỗi. ||| One wrongly indented line can change the meaning without any error.
+
+# cb_cai_dat | Cài Python và chạy từ dòng lệnh | Installing Python and using the command line | py_dl py_interp py_venv git_book | cb:cai_dat
+. Trên trang này bạn học được ngay trong trình duyệt. Khi muốn làm chương trình của riêng mình, hãy cài Python lên máy. ||| On this site you can learn right in the browser. When you want programs of your own, install Python.
+## Cài ||| Install
+- Tải bản ổn định mới nhất ở python.org. Cuối năm 2026 đó là dòng **3.15**. Mã trong phần nhập môn này chạy được trên mọi bản Python 3 còn được hỗ trợ. ||| Get the latest stable release from python.org. At the end of 2026 that is the **3.15** series. The code in this beginner section works on every supported Python 3.
+- Đừng học theo tài liệu Python 2: nhánh đó đã ngừng hỗ trợ từ đầu năm 2020. Dấu hiệu nhận ra là `print "hello"` không có ngoặc. ||| Do not follow Python 2 material: that branch has been unsupported since the start of 2020. You can recognise it by `print "hello"` without brackets.
+- Cài thêm một trình soạn mã, ví dụ VS Code hoặc Thonny (Thonny làm riêng cho người mới). ||| Add a code editor such as VS Code, or Thonny, which is made for beginners.
+. Hướng dẫn từng hệ điều hành nằm ở trang **Cài đặt** của web này. ||| Steps for each operating system are on this site's **Setup** page.
+## Dòng lệnh trong năm phút ||| The command line in five minutes
+. **Dòng lệnh** (terminal) là nơi gõ lệnh thay vì bấm chuột. Lúc nào bạn cũng đang "đứng" trong một thư mục. ||| The **command line** (terminal) is where you type commands instead of clicking. You are always "standing" in some folder.
+| Muốn | Linux, macOS | Windows PowerShell ||| Goal | Linux, macOS | Windows PowerShell
+| biết đang ở đâu | `pwd` | `pwd` ||| see where you are | `pwd` | `pwd`
+| xem có tệp gì | `ls` | `ls` ||| list files | `ls` | `ls`
+| vào thư mục `code` | `cd code` | `cd code` ||| enter the folder `code` | `cd code` | `cd code`
+| lên thư mục cha | `cd ..` | `cd ..` ||| go up to the parent | `cd ..` | `cd ..`
+| tạo thư mục | `mkdir code` | `mkdir code` ||| make a folder | `mkdir code` | `mkdir code`
+| chạy tệp Python | `python3 hello.py` | `py hello.py` ||| run a Python file | `python3 hello.py` | `py hello.py`
+| dừng chương trình đang chạy | Ctrl + C | Ctrl + C ||| stop a running program | Ctrl + C | Ctrl + C
+```bash
+mkdir code && cd code
+echo 'print("I ran from a file")' > first.py
+ls
+python3 first.py
+```
+```ra
+first.py
+I ran from a file
+```
+## Hỏi đáp trực tiếp với Python ||| Talking to Python directly
+. Gõ `python3` không kèm tên tệp sẽ mở **chế độ tương tác**: dấu nhắc `>>>` hiện ra, bạn gõ từng dòng và thấy kết quả ngay. Gõ `quit()` để thoát. Chỗ này tiện để thử, còn chương trình thật thì lưu vào tệp. ||| Typing `python3` with no file name opens **interactive mode**: the `>>>` prompt appears, you type a line and see the result at once. Type `quit()` to leave. It is handy for trying things; keep real programs in files.
+! "command not found" hoặc "is not recognized" nghĩa là hệ điều hành không tìm thấy chương trình đó, chưa phải lỗi trong mã của bạn. "No such file or directory" thường là do bạn đang đứng sai thư mục: gõ `ls` để kiểm tra. ||| "command not found" or "is not recognized" means the operating system cannot find that program; your code is not at fault. "No such file or directory" usually means you are in the wrong folder: check with `ls`.
+> cb_hello cb_module git_ba_vung
+? Bạn gõ `>>>` cùng với lệnh khi chép ví dụ và bị lỗi. Vì sao? ||| You typed `>>>` together with a command from an example and got an error. Why?
++ `>>>` là dấu nhắc do Python in ra, không phải mã ||| `>>>` is the prompt Python prints, not code
+~ Thiếu một dấu `>` ||| One `>` is missing
+~ Máy chưa cài Python ||| Python is not installed
+= Chỉ chép phần đứng sau dấu nhắc. ||| Copy only what follows the prompt.
+? Lệnh nào cho biết trong thư mục hiện tại có `hello.py` hay không? ||| Which command shows whether `hello.py` is in the current folder?
++ `ls` ||| `ls`
+~ `cd ..` ||| `cd ..`
+~ `python3` ||| `python3`
+= `ls` liệt kê tệp ở nơi bạn đang đứng. ||| `ls` lists the files where you are standing.
+
+# cb_loi | Đọc thông báo lỗi và ba loại lỗi | Reading error messages and the three kinds of bugs | py_errors py_whatsnew315 | cb:loi
+. Lập trình viên lâu năm vẫn gặp lỗi mỗi ngày. Khác biệt là họ **đọc** thông báo lỗi. Thông báo đó chỉ cho bạn chỗ cần nhìn. ||| Experienced programmers still see errors every day. The difference is that they **read** the message. It tells you where to look.
+| Loại lỗi | Xảy ra khi | Ví dụ ||| Kind | When it happens | Example
+| Cú pháp (syntax) | mã sai luật ngôn ngữ, chưa chạy được dòng nào | thiếu dấu ngoặc, thiếu `:` ||| Syntax | the code breaks the language rules; nothing runs | missing bracket, missing `:`
+| Khi chạy (runtime) | mã đúng luật nhưng gặp việc không làm được | chia cho 0, mở tệp không có ||| Runtime | valid code meets something impossible | dividing by 0, opening a missing file
+| Suy nghĩ (logic) | chạy xong, không báo gì, nhưng kết quả sai | quên chia trung bình, sai công thức ||| Logic | it finishes silently with a wrong result | forgot to divide for the mean, wrong formula
+. Loại thứ ba nguy hiểm nhất vì máy im lặng. Cách bắt: luôn thử với một ví dụ mà bạn **tính tay được đáp án**. ||| The third is the most dangerous because the machine is silent. To catch it, always test with an example whose **answer you worked out by hand**.
+## Đọc một traceback của Python ||| Reading a Python traceback
+```
+Traceback (most recent call last):
+  File "shop.py", line 5, in <module>
+    print(average([]))
+          ^^^^^^^^^^^
+  File "shop.py", line 2, in average
+    return sum(marks) / len(marks)
+           ~~~~~~~~~~~^~~~~~~~~~~~
+ZeroDivisionError: division by zero
+```
+- Đọc **dòng cuối trước**: tên lỗi và lý do. ||| Read the **last line first**: the name of the error and the reason.
+- Nhìn lên một chút: tệp nào, dòng số mấy. ||| Look just above: which file, which line number.
+- Các đoạn phía trên kể đường đi: dòng 5 gọi `average`, và hỏng ở dòng 2. ||| The parts above tell the path: line 5 called `average`, which failed at line 2.
+. Ở đây dòng 2 không sai công thức. Nguyên nhân là dòng 5 đưa vào danh sách rỗng. Chỗ **hỏng** và chỗ **gây hỏng** có thể khác nhau. ||| Here the formula on line 2 is fine. The cause is line 5, which passed an empty list. Where it **breaks** and what **caused** it may differ.
+## Vài lỗi gặp hằng ngày ||| Everyday errors
+| Tên | Thường do ||| Name | Usually because
+| `SyntaxError` | thiếu ngoặc, dấu nháy, `:`; đôi khi lỗi thật ở **dòng ngay trước** ||| `SyntaxError` | a missing bracket, quote or `:`; sometimes the real mistake is on the **line before**
+| `IndentationError` | thụt dòng không đều ||| `IndentationError` | uneven indentation
+| `NameError` | gõ sai tên, hoặc dùng trước khi tạo ||| `NameError` | a misspelled name, or used before it was created
+| `TypeError` | sai kiểu, ví dụ cộng chữ với số ||| `TypeError` | wrong type, such as adding text to a number
+| `ValueError` | đúng kiểu nhưng giá trị không hợp, ví dụ `int("abc")` ||| `ValueError` | right type, unusable value, such as `int("abc")`
+| `IndexError`, `KeyError` | hỏi phần tử không có ||| `IndexError`, `KeyError` | asking for an element that does not exist
+. Khung dưới cố ý gây lỗi rồi bắt lại để in tên và lý do. Ba mục trong danh sách là ba đoạn mã nhỏ. ||| The block below causes errors on purpose, then catches them to print the name and the reason. The list holds small pieces of code.
+```py chay
+for code in ('1 / 0', 'pritn("hi")', '"age: " + 18', 'int("abc")', '[1, 2][5]'):
+    try:
+        eval(code)                             # run the text as code, only for this demo
+    except Exception as e:
+        print(f"{code:14}", type(e).__name__)
+```
+```ra
+1 / 0          ZeroDivisionError
+pritn("hi")    NameError
+"age: " + 18   TypeError
+int("abc")     ValueError
+[1, 2][5]      IndexError
+```
+! Đừng sửa bừa cho tới khi hết báo lỗi. Hãy nói được thành câu "lỗi này xảy ra vì…" rồi mới sửa. ||| Do not change things at random until the error disappears. Be able to say "this happens because…" before you fix it.
+> cb_go_loi cb_ngoai_le
+? Chương trình tính trung bình của 4 và 6 in ra 7.0 và không báo lỗi. Đây là lỗi gì? ||| A program averaging 4 and 6 prints 7.0 with no message. Which kind of bug?
++ Lỗi suy nghĩ ||| Logic
+~ Cú pháp ||| Syntax
+~ Khi chạy ||| Runtime
+= Có thể viết `4 + 6 / 2`: phép chia làm trước nên ra 7. Cần `(4 + 6) / 2`. ||| Perhaps it says `4 + 6 / 2`: division goes first and gives 7. It needs `(4 + 6) / 2`.
+? Đọc traceback của Python nên bắt đầu từ đâu? ||| Where do you start reading a Python traceback?
++ Dòng cuối cùng ||| The last line
+~ Dòng đầu tiên ||| The first line
+~ Không cần đọc ||| No need to read it
+= Dòng cuối có tên lỗi và lý do. ||| The last line has the error name and the reason.

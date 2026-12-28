@@ -48,6 +48,12 @@
         {% elif ma == 'an-ninh-mang' %}
         <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ so_ctf }} {{ t("thử thách bảo mật chạy ngay trên trình duyệt: đọc nhật ký, giải mã, tìm lỗ hổng trong ứng dụng giả lập rồi tự vá.") }}</p>
         <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('danh_sach_ctf') }}" class="btn-control btn-primary px-6">{{ t("Thử thách CTF") }}</a>{% if co_tai_khoan %}<a href="{{ url_for('bang_xep_hang') }}" class="btn-control">{{ t("Bảng xếp hạng CTF") }}</a>{% endif %}</p>
+        {% elif ma == 'lap-trinh-nhung' %}
+        <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ t("Mỗi bài có một mạch kèm mã Arduino chạy ngay trên trang. Muốn tự dựng mạch thì mở khung dựng mạch.") }}</p>
+        <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('dung_mach') }}" class="btn-control btn-primary px-6">{{ t("Dựng mạch điện") }}</a><a href="{{ url_for('trinh_bien_dich') }}" class="btn-control">{{ t("Trình biên dịch") }}</a><a href="{{ url_for('trang_mon', ma='electrical-engineering') }}#luyen-tap" class="btn-control">{{ t("Bài tập mạch điện") }}</a></p>
+        {% elif ma == 'tinyml' %}
+        <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ t("Mã Python và C trong bài sửa và chạy được ngay. Muốn viết từ trang trắng thì mở trình biên dịch.") }}</p>
+        <p class="mt-4"><a href="{{ url_for('trinh_bien_dich') }}" class="btn-control btn-primary px-6">{{ t("Trình biên dịch") }}</a></p>
         {% else %}
         <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ bai_tap_ic|length }} {{ t("bài tính toán. Mỗi lần mở là một bộ số mới, máy chấm và chỉ ra lỗi sai dấu hay sai bậc của đơn vị.") }}</p>
         <p class="mt-4"><a href="{{ url_for('dung_mach') }}" class="btn-control">{{ t("Dựng mạch điện") }}</a></p>

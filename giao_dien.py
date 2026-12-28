@@ -2,6 +2,12 @@
 from thuat_toan.dich import dich, them_nhieu
 
 them_nhieu(
+    ("Học lập trình từ con số 0, thuật toán, an ninh mạng, mạch điện, lập trình nhúng và TinyML miễn phí, có mã chạy ngay và mô phỏng trên trang.", "Learn programming from zero, algorithms, cybersecurity, circuits, embedded programming and TinyML for free, with code and simulations that run on the page."),
+    ("Nền tảng, phỏng vấn, lập trình nhúng và TinyML", "Foundations, interviews, embedded programming and TinyML"), ("nguồn kiểm chứng", "sources to check against"),
+    ("Các tài liệu dưới đây cho biết cần dạy những gì. Lời giảng được viết lại, chỗ sai hoặc đã cũ được sửa theo tài liệu chính thức. Nguồn để kiểm chứng nằm cuối từng bài.",
+     "The works below decided what to cover. The explanations are our own, and wrong or outdated points were corrected against official documentation. Sources to check are at the end of each lesson."),
+    ("John Washam · giấy phép CC BY-SA 4.0", "John Washam · CC BY-SA 4.0 licence"), ("Các bài viết về điện tử và lập trình nhúng", "Articles on electronics and embedded programming"),
+    ("Bộ câu hỏi phỏng vấn kĩ sư nhúng", "Interview questions for embedded engineers"), ("Markus Nagel và cộng sự · Qualcomm AI Research", "Markus Nagel et al. · Qualcomm AI Research"),
     # đầu trang
     ("Môn học", "Subjects"), ("Công cụ", "Tools"), ("Tra cứu", "Reference"), ("Menu", "Menu"),
     ("Lập trình, thuật toán, SQL, Git, Docker, hệ điều hành", "Programming, algorithms, SQL, Git, Docker, operating systems"),
@@ -26,6 +32,34 @@ them_nhieu(
     ("Chưa học mạch điện bao giờ. Đi từ định luật Ohm tới bộ nguồn chỉnh lưu và transistor đóng cắt.", "You have never studied circuits. Go from Ohm's law to rectifier supplies and switching transistors."),
     ("Điện áp, dòng điện, điện trở", "Voltage, current, resistance"), ("Giải mạch có nhiều nhánh", "Solving circuits with several branches"), ("Mạch tương đương và đo đạc", "Equivalent circuits and measurement"),
     ("Tụ điện và cuộn cảm", "Capacitors and inductors"), ("Dòng xoay chiều", "Alternating current"), ("Diode và transistor", "Diodes and transistors"),
+    # bài đọc
+    ("Chưa từng lập trình. Đi từ câu hỏi máy tính là gì, qua biến, vòng lặp, hàm, tới dự án nhỏ và những thuật toán đầu tiên.", "Never programmed before. Start from what a computer is, then variables, loops and functions, a small project and your first algorithms."),
+    ("Xem Python chạy từng bước", "Watch Python run step by step"), ("Cách học và cách giải", "How to study and solve"), ("Kiến thức hệ thống hay bị hỏi", "Systems knowledge often asked"),
+    ("Thiết kế hệ thống lớn", "Designing large systems"), ("Hồ sơ và buổi phỏng vấn", "CV and interview day"),
+    # mô hình 2D các bộ phận máy tính
+    ("Bên trong máy tính", "Inside a computer"), ("Mô hình 2D chạy từng bước của bo mạch chủ, CPU, ALU, RAM, cache, đường ống lệnh, ổ đĩa, ngắt và DMA.", "Step-by-step 2D models of the motherboard, CPU, ALU, RAM, cache, instruction pipeline, disks, interrupts and DMA."),
+    ("Chọn một bộ phận, bấm Chạy và xem dữ liệu đi tới đâu. Mỗi mô hình đổi được dữ liệu và đi từng bước.", "Choose a part, press Play and watch where the data goes. You can change the data of every model and go step by step."),
+    ("Bộ phận", "Part"), ("Học sâu hơn", "Learn more"), ("Mô hình 2D của bộ phận", "2D model of the part"), ("Mô hình bộ phận", "Part model"), ("Xem các bộ phận khác", "See the other parts"),
+    ("CPU, RAM, cache, ổ đĩa chạy từng bước", "CPU, RAM, cache and disks, step by step"), ("Xem CPU, RAM, cache, ổ đĩa và bo mạch chủ làm việc từng bước.", "Watch the CPU, RAM, cache, disks and motherboard work step by step."),
+    # bản đồ kiến thức
+    ("Bản đồ kiến thức", "Knowledge map"), ("Toàn bộ bài học trên một hình", "Every lesson in one picture"), ("Mở toàn bộ", "Expand all"), ("Thu gọn", "Collapse all"),
+    ("Bấm vào một nhánh để mở ra. Trong mỗi nhánh, bài đứng trước nên học trước. Kéo để di chuyển.", "Click a branch to open it. Inside a branch, earlier items come first. Drag to move around."),
+    ("Toàn bộ kiến thức của trang trên một sơ đồ nhánh: môn, nhóm, chương và từng bài.", "Everything on this site as one branching diagram: subjects, groups, chapters and lessons."),
+    ("Nên bắt đầu từ đâu?", "Where should I start?"), ("Chưa biết gì về lập trình", "Never programmed"), ("Thích mạch điện và thiết bị", "Interested in circuits and devices"), ("Muốn đi làm lập trình viên", "Want a programming job"), ("Muốn làm bảo mật", "Want to work in security"),
+    ("Bắt đầu từ con số 0", "Start from zero"), ("C, thanh ghi, RTOS, bootloader, Linux nhúng", "C, registers, RTOS, bootloaders, embedded Linux"), ("Mạng nơ-ron trên vi điều khiển", "Neural networks on microcontrollers"),
+    ("Mỗi bài có một mạch kèm mã Arduino chạy ngay trên trang. Muốn tự dựng mạch thì mở khung dựng mạch.", "Every lesson has a circuit with Arduino code that runs on the page. To design your own, open the circuit builder."),
+    ("Mã Python và C trong bài sửa và chạy được ngay. Muốn viết từ trang trắng thì mở trình biên dịch.", "The Python and C code in the lessons can be edited and run at once. To write from scratch, open the compiler."),
+    ("Bắt đầu từ bài đầu tiên", "Start with lesson one"),
+    ("Kiểm tra nhanh", "Quick check"), ("Học tiếp", "Go further"), ("Nguồn để kiểm chứng", "Sources to check"), ("Trả lại mã gốc", "Restore the original code"), ("Đúng.", "Correct."), ("Chưa đúng, thử lại.", "Not quite, try again."),
+    ("Mã của bạn", "Your code"), ("Đang chờ khối mã trước…", "Waiting for the previous code block…"), ("Hay nhầm", "Common mistake"),
+    ("Trình duyệt này không có giọng đọc tiếng Anh. Hãy thử Chrome hoặc Edge.", "This browser has no English voice. Try Chrome or Edge."),
+    ("Mô phỏng mạch", "Circuit simulation"), ("Mở mạch và mã", "Open the circuit and code"),
+    ("Mạch này sửa được: kéo linh kiện, đổi mã rồi chạy lại. Bản gốc trong bài không bị thay đổi.", "You can edit this circuit: move parts, change the code and run it again. The original in the lesson stays unchanged."),
+    ("Đã biết cơ bản về lập trình. Đi từ một chiếc LED tới RTOS, bootloader và Linux nhúng.", "You know basic programming. Go from one LED to an RTOS, a bootloader and embedded Linux."),
+    ("Bắt đầu và điện tử", "First steps and electronics"), ("C cho nhúng", "C for embedded"), ("Vi điều khiển và ngoại vi", "Microcontrollers and peripherals"), ("Cảm biến và giao tiếp", "Sensors and communication"),
+    ("Dựng, nạp và gỡ lỗi", "Build, flash and debug"), ("RTOS và sản phẩm thật", "RTOS and real products"),
+    ("Đã biết Python và một chút C. Đưa một mạng nơ-ron từ máy tính xuống vi điều khiển.", "You know Python and a little C. Take a neural network from a computer down to a microcontroller."),
+    ("Hiểu mô hình", "Understand the model"), ("Bốn dự án", "Four projects"), ("Lượng tử hoá", "Quantization"), ("Nhanh hơn, nhỏ hơn", "Faster and smaller"), ("Nhiều thiết bị và quyền riêng tư", "Many devices and privacy"),
     # tìm kiếm
     ("Tìm bài học, bài tập…", "Search lessons and exercises…"), ("Không tìm thấy bài nào.", "Nothing found."), ("Xem tất cả {n} kết quả", "See all {n} results"),
     ("Tìm trên trang", "Search"), ("Kết quả cho", "Results for"), ("kết quả", "results"),
@@ -72,7 +106,7 @@ def chu_chay(lang):
     """Chữ mà các trang chạy mã đưa cho JavaScript."""
     return {k: dich(v, lang) for k, v in {
         "chuaCoMa": "Hãy viết mã trước khi chạy.", "dangTai": "Đang tải Python, lần đầu có thể mất nửa phút…", "dangTaiC": "Đang tải trình biên dịch C/C++, lần đầu có thể mất một phút…",
-        "dangChay": "Đang chạy…", "hongTai": "Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại.", "hongTaiC": "Không tải được trình biên dịch C/C++. Hãy kiểm tra kết nối mạng rồi thử lại.",
+        "dangChay": "Đang chạy…", "dangCho": "Đang chờ khối mã trước…", "hongTai": "Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại.", "hongTaiC": "Không tải được trình biên dịch C/C++. Hãy kiểm tra kết nối mạng rồi thử lại.",
         "quaLau": "Chạy quá lâu nên đã bị dừng. Hãy xem lại các vòng lặp.", "dichLau": "Dịch quá 60 giây nên đã bị dừng.", "daDung": "Đã dừng theo yêu cầu.", "loiDich": "Lỗi biên dịch:",
         "coLoi": "Chương trình bị lỗi:", "chayXong": "Đã chạy xong trong", "buocChinh": "Bước {i}/{n}, dòng {d}", "buoc": "Bước {i}/{n}, dòng {d}, hàm {h}", "long": " (lời gọi lồng mức {m})",
         "traVe": "Trả về", "cat": "Chỉ ghi {n} bước đầu", "lai": "Chạy lại từ đầu", "phat": "Chạy mô phỏng", "tamDung": "Tạm dừng", "daGhi": "Đã ghi {n} bước.", "loiDong": "Lỗi ở dòng {d}:",

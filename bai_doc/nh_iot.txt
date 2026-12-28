@@ -1,0 +1,162 @@
+# nh_iot_kien_truc | Kiến trúc một hệ thống IoT | The architecture of an IoT system | nist_iot aws_iot | b151 b152 b153 b154 b155 b156 b157 b158 b166 b167 b231 b375 b162 b163 b164 b165
+. Điều hoà thường chỉ có remote và bo điều khiển. Điều hoà IoT thêm Wi-Fi, máy chủ và ứng dụng: bật từ xa, hẹn giờ, báo lọc bẩn. Vi điều khiển chỉ là **một phần tư** của hệ thống. ||| An ordinary air conditioner has a remote and a control board. An IoT one adds Wi-Fi, a server and an app: switch it on remotely, schedule it, get filter alerts. The microcontroller is only **a quarter** of the system.
+| Tầng | Gồm | Câu hỏi phải trả lời ||| Layer | Contains | Questions to answer
+| Thiết bị | Cảm biến, cơ cấu, vi điều khiển, pin | Chạy được bao lâu? Mất mạng thì làm gì? ||| Device | Sensors, actuators, MCU, battery | How long does it run? What if the network is down?
+| Kết nối | Wi-Fi, BLE, Zigbee, LoRa, NB-IoT, gateway, MQTT | Xa bao nhiêu, bao nhiêu byte? ||| Connectivity | Wi-Fi, BLE, Zigbee, LoRa, NB-IoT, gateways, MQTT | How far, how many bytes?
+| Xử lý | Máy chủ nhận tin, cơ sở dữ liệu chuỗi thời gian, luật cảnh báo | Lưu gì, bao lâu? ||| Processing | Message broker, time-series database, alert rules | What to store, for how long?
+| Ứng dụng | App, web, bảng điều khiển | Ai được làm gì? ||| Application | Apps, web, dashboards | Who may do what?
+| Kết nối | Tầm | Tốc độ | Pin ||| Link | Range | Speed | Battery
+| Wi-Fi | 50 m | Mbit/s | Kém ||| Wi-Fi | 50 m | Mbit/s | Poor
+| BLE | 10–100 m | 1–2 Mbit/s | Tốt ||| BLE | 10–100 m | 1–2 Mbit/s | Good
+| Zigbee, Thread | 10–100 m mỗi chặng, mạng lưới | 250 kbit/s | Tốt ||| Zigbee, Thread | 10–100 m per hop, mesh | 250 kbit/s | Good
+| LoRaWAN | 2–15 km | 0,3–50 kbit/s | Rất tốt ||| LoRaWAN | 2–15 km | 0.3–50 kbit/s | Excellent
+| NB-IoT, LTE-M | Phủ sóng di động | 60 kbit/s – 1 Mbit/s | Tốt ||| NB-IoT, LTE-M | Cellular coverage | 60 kbit/s – 1 Mbit/s | Good
+## Ba ví dụ ||| Three examples
+- **Bể nước thông minh**: đo mức bằng siêu âm → bật bơm qua relay; luật an toàn (cạn bể nguồn thì tắt bơm) phải chạy **trên thiết bị**, không trên mây. ||| **Smart water tank**: ultrasonic level → pump relay; the safety rule (stop when the source is empty) must run **on the device**, not in the cloud.
+- **Thùng rác báo đầy**: đo vài lần mỗi giờ, ngủ sâu, gửi bằng LoRa hoặc NB-IoT; máy chủ vẽ đường xe thu gom. ||| **Smart waste bins**: measure a few times an hour, deep sleep, send over LoRa or NB-IoT; the server plans the truck route.
+- **Nhà thông minh**: cảm biến cửa dùng nam châm và Hall, cảm biến sáng, relay đèn; bấm công tắc tường vẫn phải chạy khi mất mạng. ||| **Smart home**: door sensors with a magnet and Hall switch, light sensors, lamp relays; the wall switch must still work without a network.
+```py chay
+def battery_days(mah, sleep_ua, active_ma, active_s, every_s):
+    average_ma = (active_ma * active_s + sleep_ua / 1000 * (every_s - active_s)) / every_s
+    return average_ma, mah * 0.8 / average_ma / 24          # keep 20 % for ageing and cold
+
+for name, args in {"Wi-Fi every minute": (2500, 10, 120, 3, 60),
+                   "Wi-Fi every 30 min": (2500, 10, 120, 3, 1800),
+                   "LoRa every 30 min": (2500, 2, 40, 0.1, 1800)}.items():
+    average, days = battery_days(*args)
+    print(f"{name}: {average:.4f} mA average, {days:,.0f} days")
+```
+```ra
+Wi-Fi every minute: 6.0095 mA average, 14 days
+Wi-Fi every 30 min: 0.2100 mA average, 397 days
+LoRa every 30 min: 0.0042 mA average, 19,737 days
+```
+. Con số cuối vượt quá tuổi thọ của viên pin: lúc đó pin tự xả mới là giới hạn. ||| The last figure exceeds the life of the battery itself; self-discharge becomes the limit.
+## Nền tảng ||| Platforms
+- Mã mở, tự dựng: Mosquitto hoặc EMQX (broker), Node-RED (nối luồng), InfluxDB, Grafana, ThingsBoard, Home Assistant. ||| Open source, self-hosted: Mosquitto or EMQX (broker), Node-RED (flows), InfluxDB, Grafana, ThingsBoard, Home Assistant.
+- Doanh nghiệp: AWS IoT Core, Azure IoT Hub. Google Cloud IoT Core đã đóng từ tháng 8/2023: nhớ tính đường rút khi phụ thuộc một nền tảng. ||| Enterprise: AWS IoT Core, Azure IoT Hub. Google Cloud IoT Core shut down in August 2023: plan an exit when you depend on one platform.
+- Phần cứng học: bo ESP32, cảm biến nhiệt, khoảng cách, Hall, relay có cách ly, nguồn riêng cho tải. ||| Hardware to learn on: an ESP32 board, temperature, distance and Hall sensors, an isolated relay, a separate load supply.
+! Mật khẩu mặc định giống nhau cho mọi thiết bị: đó là cách mạng botnet Mirai lớn lên. Mỗi thiết bị một khoá riêng. ||| The same default password on every device is how the Mirai botnet grew. Give each device its own key.
+? Mất Internet thì phần nào của nhà thông minh phải tiếp tục chạy? ||| When the Internet is down, which part of a smart home must keep working?
++ Công tắc và luật an toàn tại chỗ ||| Local switches and safety rules
+~ Biểu đồ trên điện thoại ||| Charts on the phone
+~ Không phần nào ||| None
+= Mây để tiện, thiết bị phải tự đủ an toàn. ||| The cloud is for convenience; the device must be safe on its own.
+> nh_esp_mpy nh_khoang_cach
+
+# nh_iot_mqtt | MQTT: phát và đăng ký | MQTT: publish and subscribe | mqtt_spec esp_mqtt | b170 b171 b172 b232 b233 b234
+. Thiết bị không nói thẳng với nhau mà gửi tin có **chủ đề** tới một máy chủ gọi là **broker**; ai đăng ký chủ đề đó thì nhận. Người gửi không cần biết ai nghe. Gói nhỏ nhất chỉ 2 byte, chạy trên TCP cổng 1883, hoặc 8883 khi có TLS. ||| Devices do not talk directly; they send messages with a **topic** to a server called a **broker**, and whoever subscribed receives them. Senders need not know the listeners. The smallest packet is 2 bytes; it runs over TCP port 1883, or 8883 with TLS.
+```py chay
+def matches(pattern, topic):
+    p, t = pattern.split("/"), topic.split("/")
+    if topic.startswith("$") and p[0] in "+#":
+        return False
+    for i, part in enumerate(p):
+        if part == "#":
+            return True
+        if i >= len(t) or part not in ("+", t[i]):
+            return False
+    return len(p) == len(t)
+
+class Broker:
+    def __init__(self):
+        self.subs, self.kept = [], {}
+    def subscribe(self, who, pattern):
+        self.subs.append((who, pattern))
+        for topic, text in self.kept.items():
+            if matches(pattern, topic):
+                print(f"  {who} <- {topic} = {text} (retained)")
+    def publish(self, topic, text, retain=False):
+        if retain:
+            self.kept[topic] = text
+        for who, pattern in self.subs:
+            if matches(pattern, topic):
+                print(f"  {who} <- {topic} = {text}")
+
+b = Broker()
+b.publish("home/kitchen/lamp/state", "on", retain=True)
+b.subscribe("phone", "home/+/lamp/state")
+b.subscribe("logger", "home/#")
+b.publish("home/kitchen/temp", "25.4")
+b.publish("home/bedroom/lamp/state", "off", retain=True)
+print(matches("home/+", "home/kitchen/temp"), matches("home/#", "home"))
+```
+```ra
+  phone <- home/kitchen/lamp/state = on (retained)
+  logger <- home/kitchen/lamp/state = on (retained)
+  logger <- home/kitchen/temp = 25.4
+  phone <- home/bedroom/lamp/state = off
+  logger <- home/bedroom/lamp/state = off
+False True
+```
+| QoS | Bảo đảm | Dùng ||| QoS | Guarantee | Use
+| 0 | Gửi một lần, có thể mất | Nhiệt độ mỗi 10 giây ||| 0 | Sent once, may be lost | A temperature every 10 s
+| 1 | Ít nhất một lần, **có thể trùng** | Lệnh bật tắt: viết sao cho nhận hai lần cũng không sao ||| 1 | At least once, **may repeat** | On/off commands: make receiving twice harmless
+| 2 | Đúng một lần, bốn gói qua lại | Hiếm khi cần ||| 2 | Exactly once, four packets | Rarely needed
+- **Retain**: broker giữ tin cuối, người mới đăng ký biết ngay trạng thái. ||| **Retain**: the broker keeps the last message, so a new subscriber knows the state at once.
+- **Di chúc** (last will): thiết bị dặn trước "nếu tôi mất kết nối, báo `offline`". ||| **Last will**: the device leaves a note, "if I drop off, publish `offline`".
+- **Keep alive**: không gửi gì trong 1,5 lần khoảng này thì broker coi là đã mất. ||| **Keep alive**: silence for 1.5 times this interval means the client is gone.
+```c
+/* ESP-IDF: subscribe on connect, act on data */
+static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
+    esp_mqtt_event_handle_t e = data;
+    if (id == MQTT_EVENT_CONNECTED) {
+        esp_mqtt_client_subscribe(e->client, "home/lab/lamp/set", 1);
+        esp_mqtt_client_publish(e->client, "home/lab/status", "online", 0, 1, 1);
+    } else if (id == MQTT_EVENT_DATA) {
+        gpio_set_level(LAMP, e->data_len == 2 && !memcmp(e->data, "on", 2));   /* data is NOT zero-terminated */
+    }
+}
+```
+. Thử tay: `mosquitto_sub -h localhost -t 'home/#' -v` và `mosquitto_pub -h localhost -t home/lab/lamp/set -m on`, hoặc ứng dụng MQTTX (MQTT.fx bản miễn phí đã ngừng). ||| Try by hand: `mosquitto_sub -h localhost -t 'home/#' -v` and `mosquitto_pub -h localhost -t home/lab/lamp/set -m on`, or the MQTTX app (the free MQTT.fx is discontinued).
+| Giao thức khác | Khi nào ||| Other protocols | When
+| HTTP | Gửi thưa, cần tương thích web ||| HTTP | Infrequent uploads, web compatibility
+| CoAP | Trên UDP, thiết bị cực nhỏ ||| CoAP | Over UDP, tiny devices
+| WebSocket | Trang web cần cập nhật tức thì ||| WebSocket | Web pages needing live updates
+! Hai thiết bị cùng **client ID**: broker đá nhau ra liên tục, cả hai cứ kết nối lại. ||| Two devices with the same **client ID**: the broker keeps kicking one out and both reconnect endlessly.
+! Dùng broker công cộng cho nhà thật: ai cũng đọc và gửi được. Luôn có tài khoản, TLS và phân quyền theo chủ đề. ||| A public broker for a real home: anyone can read and publish. Always use accounts, TLS and per-topic permissions.
+? Lệnh "đảo trạng thái đèn" gửi bằng QoS 1 có vấn đề gì? ||| What is wrong with a "toggle lamp" command at QoS 1?
++ Tin trùng làm đèn đảo hai lần ||| A duplicate toggles the lamp twice
+~ QoS 1 không gửi được chữ ||| QoS 1 cannot send text
+~ Không có vấn đề ||| Nothing
+= Gửi trạng thái muốn có (`on`, `off`) thì nhận mấy lần cũng như nhau. ||| Send the desired state (`on`, `off`) and repeats do no harm.
+> hk_tcp nh_iot_kien_truc
+
+# nh_iot_osi | Mô hình OSI qua một bản tin nhiệt độ | The OSI model through one temperature message | rfc_osi mqtt_spec | b374 b170
+. ESP32 gửi `{"t":25.4}`. Mỗi tầng chỉ lo một việc và bọc thêm phần đầu của mình; bên nhận bóc ngược lại. Nhờ chia tầng, đổi Wi-Fi sang cáp mạng mà mã MQTT không đổi. ||| An ESP32 sends `{"t":25.4}`. Each layer does one job and adds its header; the receiver peels them off. Thanks to layers, switching from Wi-Fi to cable leaves the MQTT code untouched.
+| Tầng OSI | Ở đây | Thêm ||| OSI layer | Here | Adds
+| 7 Ứng dụng | MQTT PUBLISH | Chủ đề, cờ, độ dài ||| 7 Application | MQTT PUBLISH | Topic, flags, length
+| 6 Trình bày | JSON; TLS thường được xếp ở đây | Mã hoá ||| 6 Presentation | JSON; TLS is often placed here | Encryption
+| 5 Phiên | Phiên MQTT, keep alive | ||| 5 Session | MQTT session, keep alive |
+| 4 Giao vận | TCP cổng 1883 | 20 byte: cổng, số thứ tự ||| 4 Transport | TCP port 1883 | 20 bytes: ports, sequence number
+| 3 Mạng | IP | 20 byte: địa chỉ nguồn, đích ||| 3 Network | IP | 20 bytes: source, destination
+| 2 Liên kết | Wi-Fi hoặc Ethernet | Địa chỉ MAC, mã kiểm ||| 2 Data link | Wi-Fi or Ethernet | MAC addresses, checksum
+| 1 Vật lý | Sóng vô tuyến 2,4 GHz | ||| 1 Physical | 2.4 GHz radio |
+```py chay
+topic, payload = b"home/lab/temp", b'{"t":25.4}'
+body = len(topic).to_bytes(2, "big") + topic + payload
+mqtt = bytes([0x30, len(body)]) + body                      # PUBLISH, QoS 0
+sizes = [("payload", len(payload)), ("MQTT", len(mqtt)), ("TCP", len(mqtt) + 20), ("IP", len(mqtt) + 40), ("Ethernet", len(mqtt) + 58)]
+for name, size in sizes:
+    print(f"{name:9}{size:4} bytes")
+print("useful share:", f"{len(payload) / sizes[-1][1]:.0%}")
+print(mqtt.hex(" "))
+```
+```ra
+payload    10 bytes
+MQTT       27 bytes
+TCP        47 bytes
+IP         67 bytes
+Ethernet   85 bytes
+useful share: 12%
+30 19 00 0d 68 6f 6d 65 2f 6c 61 62 2f 74 65 6d 70 7b 22 74 22 3a 32 35 2e 34 7d
+```
+. 10 byte có ích trong 85 byte trên dây. Vì thế thiết bị chạy pin nên gom nhiều số đo vào một lần gửi. ||| Ten useful bytes in 85 on the wire. That is why battery devices should batch several readings per transmission.
+. Chiều ngược lại: app gửi `led:1` lên máy chủ bằng HTTPS, máy chủ phát MQTT, broker đẩy xuống kết nối TCP mà ESP32 **đã mở sẵn**. Thiết bị trong nhà nằm sau NAT nên không ai gọi vào được; nó phải chủ động nối ra. ||| The other way: the app sends `led:1` over HTTPS, the server publishes over MQTT, and the broker pushes it down the TCP connection the ESP32 **already opened**. Home devices sit behind NAT and cannot be called; they must connect out.
+. OSI là bản đồ để suy nghĩ; Internet thật dùng TCP/IP với ranh giới mờ hơn, nên TLS nằm tầng 5 hay 6 là chuyện tranh cãi. ||| OSI is a thinking map; the real Internet uses TCP/IP with blurrier borders, so whether TLS is layer 5 or 6 is debatable.
+? Vì sao điện thoại ở quán cà phê vẫn bật được đèn ở nhà mà không cần mở cổng router? ||| Why can a phone in a cafe switch a lamp at home without opening a router port?
++ Thiết bị đã giữ sẵn một kết nối đi ra tới broker ||| The device keeps an outgoing connection to the broker
+~ Router cho mọi kết nối vào ||| The router accepts all incoming connections
+~ Điện thoại dò ra địa chỉ IP của đèn ||| The phone finds the lamp's IP address
+= Tin đi xuống theo chính kết nối đó. ||| Messages come down that same connection.
+> hk_tcp nh_iot_mqtt

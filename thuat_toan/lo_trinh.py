@@ -2,12 +2,13 @@
 
 # mã -> (tên, dành cho ai, [(tên chặng, khoá các mục theo thứ tự học)])
 LO_TRINH = {
-    "nguoi-moi": ("Người mới", "Chưa từng lập trình. Đi từ dòng Python đầu tiên tới các thuật toán tìm kiếm và sắp xếp.", [
-        ("Những dòng lệnh đầu tiên", "py_bieu_thuc py_bien py_chuoi py_khuon py_nhap bt1 bt18"),
-        ("Rẽ nhánh và lặp", "py_logic py_if py_lap fizzbuzz bt6 bt4 bt22 bt24"),
-        ("Hàm và dữ liệu", "py_ham py_danh_sach py_tu_dien mang_co_ban bt66 bt74 bt127"),
-        ("Tệp, lỗi và kiểm thử", "py_tep py_ngoai_le py_kiem_thu py_lop"),
-        ("Thuật toán đầu tiên", "euclid tt_cat_vuong nguyen_to tim_kiem tt_dem_x lua_chon chen noi_bot tt_so_lan_doi"),
+    "nguoi-moi": ("Người mới", "Chưa từng lập trình. Đi từ câu hỏi máy tính là gì, qua biến, vòng lặp, hàm, tới dự án nhỏ và những thuật toán đầu tiên.", [
+        ("Máy tính và chương trình đầu tiên", "cb_may_tinh cb_lap_trinh cb_hello cb_cau_truc cb_cai_dat cb_loi"),
+        ("Biến, phép tính và rẽ nhánh", "cb_bien cb_kieu cb_phep_tinh bt1 cb_chuoi cb_vao_ra bt18 cb_so_sanh cb_if bt6"),
+        ("Vòng lặp, hàm và dữ liệu", "cb_while cb_for fizzbuzz bt4 bt22 cb_ham cb_pham_vi bt24 cb_danh_sach bt66 bt74 cb_tu_dien bt127 cb_doi_tuong cb_ngoai_le"),
+        ("Làm việc như một lập trình viên", "cb_chia_nho cb_go_loi cb_module cb_phong_cach cb_hoc_tiep cb_du_an"),
+        ("Xem Python chạy từng bước", "py_bieu_thuc py_bien py_chuoi py_khuon py_nhap py_logic py_if py_lap py_ham py_danh_sach py_tu_dien py_tep py_ngoai_le py_lop"),
+        ("Thuật toán đầu tiên", "mang_co_ban euclid tt_cat_vuong nguyen_to tim_kiem tt_dem_x lua_chon chen noi_bot tt_so_lan_doi"),
     ]),
     "int1306": ("Thi cuối kỳ INT1306", "Đã biết lập trình và cần ôn đủ các chương của giáo trình trước kỳ thi.", [
         ("Độ phức tạp và thuật toán cơ bản", "euclid nguyen_to doan_con fibonacci dem_cap tt_doan_max tt_cap_tong"),
@@ -19,6 +20,7 @@ LO_TRINH = {
         ("Cây", "bst khoi_phuc_cay chieu_cao avl tt_la_bst tt_duyet_sau"),
     ]),
     "phong-van": ("Phỏng vấn", "Nắm cơ bản và muốn luyện các dạng bài hay gặp khi phỏng vấn lập trình.", [
+        ("Cách học và cách giải", "pv_hoc pv_giai pv_big_o"),
         ("Mảng và bảng băm", "dem_cap bam doan_con tt_cap_tong tt_bo_ba tt_doan_vong dao_chu tt_nhom_dao_chu"),
         ("Tìm kiếm nhị phân và sắp xếp", "tim_kiem nhanh dong top_k tt_hay_gap tt_xoay tt_cho_hang tt_gop_doan tt_thu_k"),
         ("Ngăn xếp, danh sách, cửa sổ trượt", "ngoac_ngan_xep dslk cua_so tt_ngoac_dai tt_ngay_am_hon tt_max_cua_so tt_bang_quang_cao tt_dao_nhom"),
@@ -26,6 +28,9 @@ LO_TRINH = {
         ("Quay lui", "tap_con ngoac tt_sinh_ngoac tt_hoan_vi_k tt_dem_tap_con"),
         ("Quy hoạch động", "fibonacci doi_tien lis edit tt_bac_hong tt_it_xu tt_dem_cach_doi tt_tang_dai tt_sua_chinh_ta tt_chia_deu"),
         ("Thiết kế và độ phức tạp thực tế", "cache da_luong kt_cache tt_ngan_xep_min tt_so_phong"),
+        ("Kiến thức hệ thống hay bị hỏi", "pv_luong pv_http pv_kiem_thu pv_unix pv_solid pv_bao_mat"),
+        ("Thiết kế hệ thống lớn", "pv_thiet_ke pv_mo_rong pv_cap pv_tin_nhan pv_bai_thiet_ke"),
+        ("Hồ sơ và buổi phỏng vấn", "pv_cv pv_quy_trinh pv_hanh_vi"),
     ]),
     "lap-trinh-vien": ("Công cụ của lập trình viên", "Đã viết được chương trình nhỏ, muốn dùng thành thạo SQL, Git, Docker và hiểu hệ điều hành bên dưới.", [
         ("Hỏi dữ liệu bằng SQL", "sql_chon sq_top3 sql_null sq_chua_diem sql_nhom sq_tb_lop sq_xoa_trung sql_noi sq_khong_don sq_tong_khach"),
@@ -43,6 +48,22 @@ LO_TRINH = {
         ("Tấn công nâng cao", "ce_chuoi ce_cvss ce_sql_mu ctf_tim_hang ce_ssrf ctf_ssrf va_ssrf ce_tran ce_giau ctf_anh"),
         ("Phát hiện và ứng phó", "hk_nhat_ky ctf_nhat_ky hk_beacon ctf_beacon hk_toan_ven hk_phap_y ce_yara ce_syn"),
         ("Rủi ro mới 2025–2026", "hm_loi ctf_hong_mo hm_goi ctf_goi_trao hm_mat_khau hm_passkey ctf_phien_trom hm_oauth ctf_oauth hm_tro_ly ctf_tro_ly hm_uy_quyen hm_luong_tu"),
+    ]),
+    "lap-trinh-nhung": ("Lập trình nhúng", "Đã biết cơ bản về lập trình. Đi từ một chiếc LED tới RTOS, bootloader và Linux nhúng.", [
+        ("Bắt đầu và điện tử", "nh_la_gi nh_hoc_the_nao nh_cac_tang nh_linh_kien nh_doc_so_do nh_nguon nh_dong_cat"),
+        ("C cho nhúng", "nh_c_chuong_trinh nh_c_kieu nh_c_bit nh_c_dieu_khien nh_c_con_tro nh_c_struct nh_c_volatile nh_c_fsm nh_ring"),
+        ("Vi điều khiển và ngoại vi", "nh_8051_gpio nh_arm_loi nh_arm_thanh_ghi nh_arm_ngat nh_stm_lo_trinh nh_clock nh_gpio nh_exti nh_stm_adc nh_stm_dma"),
+        ("Cảm biến và giao tiếp", "nh_adc_cam_bien nh_cam_bien_so nh_dong_co nh_truyen_thong nh_uart nh_i2c nh_spi nh_can"),
+        ("Dựng, nạp và gỡ lỗi", "nh_lien_ket nh_khoi_dong nh_make nh_git_nhung nh_debug_cong_cu nh_debug_ky_thuat nh_kiem_thu nh_boot_vi_sao nh_boot_nhay"),
+        ("RTOS và sản phẩm thật", "nh_rtos_la_gi nh_rtos_ngu_canh nh_rtos_dong_bo nh_rtos_dao_uu_tien nh_rtos_hang_doi nh_iot_mqtt nh_an_toan"),
+        ("Linux nhúng", "nh_k_tong_quan nh_k_tien_trinh nh_k_ngat nh_d_module nh_d_ky_tu nh_d_dt nh_y_yocto nh_y_cau_do"),
+    ]),
+    "tinyml": ("TinyML", "Đã biết Python và một chút C. Đưa một mạng nơ-ron từ máy tính xuống vi điều khiển.", [
+        ("Hiểu mô hình", "ml_la_gi ml_quy_trinh ml_no_ron ml_cnn ml_attention ml_bo_chay"),
+        ("Bốn dự án", "ml_hello ml_tu_khoa ml_nguoi ml_dua_phep ml_thiet_ke ml_go_loi ml_trien_khai"),
+        ("Lượng tử hoá", "ml_lt_co_ban ml_lt_so_nguyen ml_lt_ptq ml_lt_qat"),
+        ("Nhanh hơn, nhỏ hơn", "ml_tre ml_nang_luong ml_kich_thuoc ml_nen ml_chung_cat ml_phan_cung"),
+        ("Nhiều thiết bị và quyền riêng tư", "ml_phan_tan ml_lien_ket ml_thi_giac ml_rieng_tu ml_an_toan"),
     ]),
     "mach-dien": ("Nhập môn mạch điện", "Chưa học mạch điện bao giờ. Đi từ định luật Ohm tới bộ nguồn chỉnh lưu và transistor đóng cắt.", [
         ("Điện áp, dòng điện, điện trở", "md_ohm ib_ohm md_noi_tiep ib_chia_ap md_song_song ib_chia_dong md_hon_hop ib_hon_hop"),

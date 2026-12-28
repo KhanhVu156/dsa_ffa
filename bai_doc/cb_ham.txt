@@ -1,0 +1,589 @@
+# cb_while | Vòng lặp while | The while loop | py_flow py_intro c_ref | cb:while
+. Máy tính giỏi nhất là làm lại một việc mà không chán. `while` lặp một khối lệnh **chừng nào** điều kiện còn đúng. ||| What computers do best is repeat without getting bored. `while` repeats a block **as long as** its condition is true.
+```py chay
+money, years = 100, 0
+while money < 200:            # how long until it doubles at 7% a year?
+    money = money * 1.07
+    years = years + 1
+print(years, "years", round(money, 2))
+```
+```ra
+11 years 210.49
+```
+## Ba câu hỏi cho mọi vòng lặp ||| Three questions for every loop
+- **Bắt đầu** từ đâu? Ở trên: `money = 100`, `years = 0`. ||| Where does it **start**? Above: `money = 100`, `years = 0`.
+- Khi nào **dừng**? Khi `money` đạt 200. ||| When does it **stop**? When `money` reaches 200.
+- Mỗi vòng có **tiến gần** tới lúc dừng không? Có, vì `money` tăng. ||| Does every round **move closer** to stopping? Yes, `money` grows.
+. Quên câu thứ ba thì vòng lặp chạy mãi. Trên máy của bạn, bấm Ctrl + C để dừng; ở trang này, trình chạy sẽ tự ngắt sau vài giây. ||| Forget the third and the loop runs forever. On your own computer press Ctrl + C; on this site the runner stops it after a few seconds.
+## Theo dõi bằng bảng ||| Trace it with a table
+. Khi không hiểu một vòng lặp, hãy kẻ bảng giá trị từng vòng. In ra cũng được: ||| When a loop puzzles you, draw a table of values per round. Printing works too:
+```py chay
+n, digits = 5207, 0
+while n > 0:
+    print(f"n={n:<5} digits={digits}")
+    n = n // 10               # drop the last digit
+    digits = digits + 1
+print("answer:", digits)
+```
+```ra
+n=5207  digits=0
+n=520   digits=1
+n=52    digits=2
+n=5     digits=3
+answer: 4
+```
+## break và continue ||| break and continue
+```py chay
+n = 0
+while True:                   # loop until break
+    n = n + 1
+    if n % 2 == 0:
+        continue              # skip the rest of this round
+    if n > 7:
+        break                 # leave the loop
+    print(n, end=" ")
+print()
+```
+```ra
+1 3 5 7 
+```
+## Trong C ||| In C
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    int n = 3;
+    while (n > 0) {
+        printf("%d... ", n);
+        n--;                  // same as n = n - 1
+    }
+    printf("go!\n");
+    return 0;
+}
+```
+```ra
+3... 2... 1... go!
+```
+! Trong Python, `continue` đặt trước dòng tăng biến đếm sẽ tạo vòng lặp vô hạn, vì dòng tăng bị bỏ qua. ||| In Python, a `continue` placed before the line that updates the counter makes an endless loop, because the update is skipped.
+> cb_for c_while py_lap
+? `n = 10` rồi `while n > 0: n = n - 3`. Sau vòng lặp `n` bằng? ||| `n = 10`, then `while n > 0: n = n - 3`. What is `n` afterwards?
++ -2 ||| -2
+~ 0 ||| 0
+~ 1 ||| 1
+= 10, 7, 4, 1, -2: tới -2 điều kiện mới sai. ||| 10, 7, 4, 1, -2: only at -2 is the condition false.
+? Nếu điều kiện sai ngay từ đầu thì thân `while` chạy mấy lần? ||| If the condition is false at the start, how many times does the `while` body run?
++ 0 ||| 0
+~ 1 ||| 1
+~ Vô hạn ||| Forever
+= `while` kiểm tra trước rồi mới làm. ||| `while` checks before it acts.
+
+# cb_for | Vòng lặp for | The for loop | py_flow c_ref | cb:for
+. Biết trước cần đi qua những gì thì dùng `for`: lấy **từng phần tử** của một dãy. Không biết trước số vòng thì dùng `while`. ||| When you know what to go through, use `for`: it takes **each element** of a sequence. When the number of rounds is unknown, use `while`.
+```py chay
+for fruit in ["apple", "mango", "lime"]:
+    print(fruit, len(fruit))
+for i in range(5):                 # 0 1 2 3 4: five numbers, 5 is not included
+    print(i, end=" ")
+print()
+print(list(range(2, 11, 3)))       # start, stop (excluded), step
+```
+```ra
+apple 5
+mango 5
+lime 4
+0 1 2 3 4 
+[2, 5, 8]
+```
+## Bốn mẫu dùng cả đời ||| Four patterns you will use forever
+```py chay
+marks = [7, 9, 4, 10, 6]
+total = 0
+for m in marks:                    # 1. add up
+    total += m                     # same as total = total + m
+count = 0
+for m in marks:                    # 2. count what matches
+    if m >= 5:
+        count += 1
+best = marks[0]
+for m in marks:                    # 3. keep the best so far
+    if m > best:
+        best = m
+found = -1
+for i, m in enumerate(marks):      # 4. search: i is the position
+    if m == 4:
+        found = i
+        break
+print(total, count, best, found)
+```
+```ra
+36 4 10 2
+```
+. Sau khi hiểu, bạn có thể dùng hàm sẵn có: `sum(marks)`, `max(marks)`, `marks.index(4)`. Tự viết trước để biết chúng làm gì bên trong. ||| Once you understand them you can use the built-ins: `sum(marks)`, `max(marks)`, `marks.index(4)`. Write them yourself first to know what they do inside.
+## Vòng lặp trong vòng lặp ||| A loop inside a loop
+```py chay
+for row in range(1, 4):
+    for col in range(1, 5):
+        print(f"{row * col:3}", end="")
+    print()                        # end of one row
+```
+```ra
+  1  2  3  4
+  2  4  6  8
+  3  6  9 12
+```
+. Mỗi vòng ngoài chạy trọn vòng trong: 3 × 4 = 12 lần in. Hai vòng lồng nhau trên 1000 phần tử là một triệu lần; đó là lý do người ta quan tâm tới **độ phức tạp**. ||| Each outer round runs the whole inner loop: 3 × 4 = 12 prints. Two nested loops over 1000 elements mean a million steps, which is why people care about **complexity**.
+## for trong C ||| for in C
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    int sum = 0;
+    for (int i = 1; i <= 100; i++) {   // start; condition; step
+        sum += i;
+    }
+    printf("%d\n", sum);
+    return 0;
+}
+```
+```ra
+5050
+```
+! Lỗi **lệch một**: `range(1, 10)` dừng ở 9. Muốn tính cả 10 thì viết `range(1, 11)`. Trong C, mảng 5 phần tử có chỉ số 0 tới 4: viết `i <= 5` là đọc ra ngoài mảng. ||| The **off-by-one** error: `range(1, 10)` stops at 9. To include 10 write `range(1, 11)`. In C, an array of 5 has positions 0 to 4: `i <= 5` reads outside it.
+! Đừng xoá phần tử của danh sách trong lúc đang `for` trên chính nó: vài phần tử sẽ bị nhảy qua. Hãy tạo danh sách mới. ||| Do not remove elements from a list while looping over that same list: some will be skipped. Build a new list.
+> cb_danh_sach py_lap c_for pv_big_o
+? `range(3, 8)` gồm mấy số? ||| How many numbers are in `range(3, 8)`?
++ 5 ||| 5
+~ 6 ||| 6
+~ 8 ||| 8
+= 3, 4, 5, 6, 7. Số lượng bằng 8 - 3. ||| 3, 4, 5, 6, 7. The count is 8 - 3.
+? Hỏi mật khẩu tới khi người dùng gõ đúng. Nên dùng gì? ||| Ask for a password until it is right. Which loop fits?
++ `while` ||| `while`
+~ `for` với `range(10)` ||| `for` with `range(10)`
+~ Không cần vòng lặp ||| No loop needed
+= Không biết trước người dùng gõ sai bao nhiêu lần. ||| You cannot know in advance how many wrong attempts there will be.
+
+# cb_ham | Hàm là gì? | What is a function? | py_flow py_faq c_ref | cb:ham
+. **Hàm** là một khối lệnh có tên. Viết một lần, gọi nhiều lần. Bạn đã dùng hàm rồi: `print`, `len`, `int`. ||| A **function** is a named block of code. Write it once, call it many times. You have already used some: `print`, `len`, `int`.
+```py chay
+def bill(price, count, ship=20000):       # define: name and parameters
+    """Return the total to pay."""        # one line that says what it does
+    total = price * count + ship
+    return total                          # hand the result back
+
+a = bill(50000, 2)                        # call: arguments go into the parameters
+b = bill(50000, 2, ship=0)                # name an argument to be clear
+print(a, b, bill(1000, 1))
+```
+```ra
+120000 100000 21000
+```
+| Từ | Nghĩa | Ở trên ||| Word | Meaning | Above
+| **Tham số** (parameter) | tên trong định nghĩa | `price`, `count`, `ship` ||| **Parameter** | a name in the definition | `price`, `count`, `ship`
+| **Đối số** (argument) | giá trị đưa vào khi gọi | 50000, 2 ||| **Argument** | a value passed in the call | 50000, 2
+| **Giá trị trả về** | thứ `return` đưa ra ngoài | 120000 ||| **Return value** | what `return` gives back | 120000
+| Giá trị mặc định | dùng khi không đưa đối số | `ship=20000` ||| Default value | used when the argument is missing | `ship=20000`
+## Khi gọi hàm, máy làm gì? ||| What happens in a call?
+- Tạm dừng chỗ đang chạy và nhớ vị trí đó. ||| Pause where it is and remember the place.
+- Gắn đối số vào tham số. ||| Attach the arguments to the parameters.
+- Chạy thân hàm tới `return` hoặc tới hết. ||| Run the body until `return` or the end.
+- Quay lại chỗ đã nhớ; lời gọi được thay bằng giá trị trả về. ||| Go back to the remembered place; the call is replaced by the return value.
+## return khác print ||| return is not print
+```py chay
+def show(x):
+    print(x * 2)          # only displays
+
+def double(x):
+    return x * 2          # gives a value you can keep using
+
+r = show(5)
+print("show returned", r)
+print("double:", double(5) + 1)
+```
+```ra
+10
+show returned None
+double: 11
+```
+. Hàm không có `return` sẽ trả về `None`. `print` cho **người** đọc; `return` cho **chương trình** dùng tiếp. ||| A function without `return` returns `None`. `print` is for **people**; `return` is for the rest of the **program**.
+## Vì sao cần hàm? ||| Why use functions?
+- Không lặp mã: sửa công thức ở một nơi. ||| No repeated code: change a formula in one place.
+- Đặt tên cho ý tưởng: `if is_leap(year)` đọc như một câu. ||| Names for ideas: `if is_leap(year)` reads like a sentence.
+- Kiểm tra được từng phần nhỏ. ||| Small parts can be tested one by one.
+## Trong C, hàm ghi rõ kiểu ||| In C, functions state their types
+```c chay
+#include <stdio.h>
+
+int max2(int a, int b) {          // returns int, takes two ints
+    return a > b ? a : b;         // "condition ? yes : no"
+}
+
+void line(void) {                 // void: nothing comes back
+    printf("--------\n");
+}
+
+int main(void) {
+    line();
+    printf("%d\n", max2(3, 9));
+    line();
+    return 0;
+}
+```
+```ra
+--------
+9
+--------
+```
+! Thiếu cặp ngoặc: `double` là chính cái hàm, `double(5)` mới là **gọi** hàm. ||| Missing brackets: `double` is the function itself, `double(5)` **calls** it.
+> cb_pham_vi py_ham c_ham pv_de_quy
+? `def f(x): x + 1` rồi `print(f(2))` in gì? ||| `def f(x): x + 1`, then `print(f(2))` prints?
++ None ||| None
+~ 3 ||| 3
+~ 2 ||| 2
+= Tính xong nhưng quên `return`. ||| It computes but forgets to `return`.
+? Trong `area(3, 4)`, số 3 và 4 gọi là gì? ||| In `area(3, 4)`, what are 3 and 4 called?
++ Đối số ||| Arguments
+~ Tham số ||| Parameters
+~ Giá trị trả về ||| Return values
+= Tham số là tên trong định nghĩa hàm. ||| Parameters are the names in the definition.
+
+# cb_pham_vi | Biến trong hàm và ngoài hàm | Variables inside and outside a function | py_flow py_faq py_classes c_ref | cb:pham_vi
+. Biến tạo trong hàm là **biến cục bộ**: chỉ sống trong lần gọi đó, bên ngoài không thấy. Nhờ vậy hai hàm cùng dùng tên `i` không phá nhau. ||| A variable created inside a function is **local**: it lives only during that call and cannot be seen outside. So two functions can both use the name `i` safely.
+```py chay
+x = 10                    # global: outside every function
+
+def f():
+    x = 99                # a new local x; the global one is untouched
+    return x
+
+def g():
+    return x + 1          # no local x here, so the global one is read
+
+print(f(), x, g())
+```
+```ra
+99 10 11
+```
+. Đọc biến toàn cục thì được, nhưng hàm nào cũng sửa biến toàn cục thì rất khó biết ai đã đổi nó. Hãy **đưa vào bằng tham số, lấy ra bằng return**. ||| Reading a global is allowed, but if every function changes globals you can never tell who did it. **Pass values in as parameters and out with return**.
+## Hàm có đổi được thứ bạn đưa vào không? ||| Can a function change what you pass in?
+```py chay
+def add_one(n):
+    n = n + 1             # re-attaches the local name only
+
+def add_item(items):
+    items.append("new")   # changes the list itself
+
+count, bag = 5, ["old"]
+add_one(count)
+add_item(bag)
+print(count, bag)
+```
+```ra
+5 ['old', 'new']
+```
+. Tham số là một **nhãn mới dán vào cùng giá trị**. Gán lại nhãn thì bên ngoài không đổi. Sửa ruột của danh sách thì mọi nhãn đang dán vào nó đều thấy. ||| A parameter is a **new label on the same value**. Re-attaching the label changes nothing outside. Editing the inside of a list is seen through every label attached to it.
+```py chay
+a = [1, 2]
+b = a                     # not a copy: two names, one list
+b.append(3)
+print(a)
+c = a.copy()              # a real copy
+c.append(4)
+print(a, c)
+```
+```ra
+[1, 2, 3]
+[1, 2, 3] [1, 2, 3, 4]
+```
+## Trong C, đối số được chép ||| In C, arguments are copied
+```c chay
+#include <stdio.h>
+
+void wrong(int n)  { n = n + 1; }      // changes the copy
+void right(int *n) { *n = *n + 1; }    // gets the address, changes the original
+
+int main(void) {
+    int count = 5;
+    wrong(count); printf("%d\n", count);
+    right(&count); printf("%d\n", count);
+    return 0;
+}
+```
+```ra
+5
+6
+```
+. Dấu `*` và `&` là **con trỏ**, một chủ đề riêng ở phần C. ||| `*` and `&` are about **pointers**, a topic of its own in the C chapter.
+! Đừng viết `def f(items=[])`. Danh sách mặc định chỉ được tạo **một lần** rồi dùng chung cho mọi lần gọi. Dùng `items=None` rồi tạo mới bên trong. ||| Do not write `def f(items=[])`. The default list is created **once** and shared by all calls. Use `items=None` and create a new one inside.
+> cb_danh_sach c_pham_vi c_con_tro
+? `a = [1]`, `b = a`, `b.append(2)`. `a` là gì? ||| `a = [1]`, `b = a`, `b.append(2)`. What is `a`?
++ `[1, 2]` ||| `[1, 2]`
+~ `[1]` ||| `[1]`
+~ `[2]` ||| `[2]`
+= `a` và `b` cùng chỉ tới một danh sách. ||| `a` and `b` refer to the same list.
+? Biến tạo trong hàm còn dùng được sau khi hàm kết thúc không? ||| Can you use a function's local variable after the function ends?
++ Không, phải `return` giá trị ra ||| No, you must `return` its value
+~ Có, ở mọi nơi ||| Yes, anywhere
+= Bên ngoài sẽ gặp `NameError`. ||| Outside you would get a `NameError`.
+
+# cb_danh_sach | Danh sách và mảng | Lists and arrays | py_intro py_ds c_ref | cb:danh_sach
+. Một biến giữ một điểm số thì ổn. Bốn mươi học sinh thì cần một **danh sách**: nhiều giá trị, một tên, đánh số từ 0. ||| One variable for one mark is fine. Forty students need a **list**: many values, one name, numbered from 0.
+```py chay
+marks = [7, 9, 4]
+marks.append(10)               # add at the end
+marks[0] = 8                   # change by position
+print(marks, len(marks))
+print(marks[1], marks[-1], marks[1:3])
+print(9 in marks, sum(marks) / len(marks))
+marks.remove(4)                # remove the first 4 found
+last = marks.pop()             # take out the last one
+print(marks, last)
+```
+```ra
+[8, 9, 4, 10] 4
+9 10 [9, 4]
+True 7.75
+[8, 9] 10
+```
+| Việc | Viết | Lưu ý ||| Job | Write | Note
+| sắp xếp tại chỗ | `marks.sort()` | trả về `None` ||| sort in place | `marks.sort()` | returns `None`
+| bản đã sắp xếp | `sorted(marks)` | danh sách cũ giữ nguyên ||| a sorted copy | `sorted(marks)` | the original is untouched
+| chèn vào giữa | `marks.insert(1, 5)` | phần sau dồn lùi ||| insert in the middle | `marks.insert(1, 5)` | the rest shifts back
+| lọc | `[m for m in marks if m >= 5]` | tạo danh sách mới ||| filter | `[m for m in marks if m >= 5]` | makes a new list
+| nhóm cố định | `point = (3, 4)` | **tuple**, không sửa được ||| fixed group | `point = (3, 4)` | a **tuple**, cannot be changed
+## Bảng là danh sách của danh sách ||| A table is a list of lists
+```py chay
+grid = [[1, 2, 3],
+        [4, 5, 6]]
+print(grid[1][0])                      # row 1, column 0
+for row in grid:
+    print(sum(row), row)
+wrong = [[0] * 2] * 2                  # the same inner list twice!
+wrong[0][0] = 9
+right = [[0] * 2 for _ in range(2)]    # two separate lists
+right[0][0] = 9
+print(wrong, right)
+```
+```ra
+4
+6 [1, 2, 3]
+15 [4, 5, 6]
+[[9, 0], [9, 0]] [[9, 0], [0, 0]]
+```
+## Mảng trong C ||| Arrays in C
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    int marks[4] = {7, 9, 4, 10};           // fixed size, one type
+    int n = sizeof marks / sizeof marks[0], sum = 0;
+    for (int i = 0; i < n; i++) {
+        sum += marks[i];
+    }
+    printf("%d numbers, average %.2f\n", n, (double)sum / n);
+    return 0;
+}
+```
+```ra
+4 numbers, average 7.50
+```
+. Mảng C không tự dài ra và không tự kiểm tra: đọc `marks[4]` ở đây là hành vi không xác định, có thể ra số rác, có thể sập. Python thì báo `IndexError` ngay. ||| A C array does not grow and does not check: reading `marks[4]` here is undefined behaviour; you may get garbage or a crash. Python raises `IndexError` at once.
+! `marks = marks.sort()` làm mất danh sách, vì `sort` trả về `None`. ||| `marks = marks.sort()` loses the list, because `sort` returns `None`.
+> cb_tu_dien py_danh_sach c_mang pv_mang
+? Danh sách có 5 phần tử. Phần tử cuối nằm ở đâu? ||| A list has 5 elements. Where is the last one?
++ Vị trí 4 ||| Position 4
+~ Vị trí 5 ||| Position 5
+~ Vị trí 1 ||| Position 1
+= Đếm từ 0. `[-1]` cũng chỉ tới nó. ||| Counting from 0. `[-1]` reaches it too.
+? Muốn xếp tăng dần nhưng vẫn giữ thứ tự gốc? ||| You want ascending order but also the original order?
++ `sorted(ds)` ||| `sorted(items)`
+~ `ds.sort()` ||| `items.sort()`
+~ `ds.reverse()` ||| `items.reverse()`
+= `sorted` trả về danh sách mới. ||| `sorted` returns a new list.
+
+# cb_tu_dien | Từ điển và tập hợp: tra theo tên | Dictionaries and sets: look things up by name | py_ds py_types | cb:tu_dien
+. Danh sách tra bằng số thứ tự. **Từ điển** (dict) tra bằng **khoá** bạn chọn: tên người ra số điện thoại, mã hàng ra giá. ||| A list is looked up by position. A **dictionary** (dict) is looked up by a **key** you choose: a name gives a phone number, a product code gives a price.
+```py chay
+price = {"tea": 10, "coffee": 25}
+price["juice"] = 30                   # add
+price["tea"] = 12                     # change
+print(price["coffee"], len(price))
+print(price.get("milk", 0))           # a default when the key is missing
+print("milk" in price)
+for name, p in price.items():         # keys come out in the order they were added
+    print(name, p)
+```
+```ra
+25 3
+0
+False
+tea 12
+coffee 25
+juice 30
+```
+## Mẫu quan trọng nhất: đếm ||| The most important pattern: counting
+```py chay
+text = "to be or not to be"
+count = {}
+for word in text.split():
+    count[word] = count.get(word, 0) + 1
+print(count)
+print(max(count, key=count.get))      # the key with the largest count
+```
+```ra
+{'to': 2, 'be': 2, 'or': 1, 'not': 1}
+to
+```
+. Mỗi từ chỉ cần một lần tra. Tra trong từ điển nhanh gần như nhau dù có mười hay mười triệu khoá, nhờ **bảng băm**. ||| Each word needs one lookup. Dictionary lookup takes about the same time for ten keys or ten million, thanks to **hash tables**.
+## Tập hợp: không trùng ||| Sets: no duplicates
+```py chay
+a = {1, 2, 3}
+b = {3, 4}
+print(len({5, 5, 5}), a & b, a | b, a - b)     # both; either; only in a
+empty = set()                                  # {} would be an empty dict
+print(type(empty).__name__, type({}).__name__)
+```
+```ra
+1 {3} {1, 2, 3, 4} {1, 2}
+set dict
+```
+## Dữ liệu có nhiều phần ||| Records with several parts
+```py chay
+students = [
+    {"name": "An", "mark": 8},
+    {"name": "Binh", "mark": 6},
+]
+for s in sorted(students, key=lambda s: s["mark"]):
+    print(s["name"], s["mark"])
+```
+```ra
+Binh 6
+An 8
+```
+. `lambda s: s["mark"]` là một hàm nhỏ không tên: "nhận `s`, trả về điểm của `s`". ||| `lambda s: s["mark"]` is a small function without a name: "take `s`, return its mark".
+| Cần | Chọn ||| You need | Choose
+| giữ thứ tự, cho phép trùng | danh sách ||| order, duplicates allowed | list
+| nhóm nhỏ cố định | tuple ||| a small fixed group | tuple
+| tra theo tên | từ điển ||| look up by name | dictionary
+| kiểm tra có hay không, bỏ trùng | tập hợp ||| membership, remove duplicates | set
+! `price["milk"]` khi không có khoá sẽ báo `KeyError`. Dùng `get` hoặc kiểm tra `in` trước. ||| `price["milk"]` raises `KeyError` when the key is missing. Use `get`, or check `in` first.
+> cb_doi_tuong py_tu_dien pv_bang_bam bam
+? Khoá nào **không** dùng được cho dict? ||| Which cannot be a dictionary key?
++ `[1, 2]` ||| `[1, 2]`
+~ `"an"` ||| `"an"`
+~ `(1, 2)` ||| `(1, 2)`
+~ `7` ||| `7`
+= Khoá phải không đổi được; danh sách thì đổi được. ||| Keys must be unchangeable; a list can change.
+? Cách nhanh để biết một danh sách `ds` có phần tử trùng? ||| A quick way to see whether `items` has duplicates?
++ `len(set(ds)) < len(ds)` ||| `len(set(items)) < len(items)`
+~ `ds.sort()` ||| `items.sort()`
+~ `len(ds) > 1` ||| `len(items) > 1`
+= Tập hợp bỏ phần tử trùng nên ngắn hơn. ||| A set drops duplicates, so it is shorter.
+
+# cb_doi_tuong | Gom dữ liệu và hàm: đối tượng đầu tiên | Bundling data and functions: your first object | py_classes c_ref | cb:doi_tuong
+. Một tài khoản có **dữ liệu** (tên chủ, số dư) và **việc làm được** (nạp, rút). **Lớp** (class) là bản vẽ gom hai thứ đó; mỗi **đối tượng** là một cái cụ thể làm theo bản vẽ. ||| An account has **data** (owner, balance) and **things it can do** (deposit, withdraw). A **class** is a blueprint that bundles both; each **object** is one real thing built from it.
+```py chay
+class Account:
+    def __init__(self, owner):         # runs when an object is created
+        self.owner = owner             # data stored in this object
+        self.balance = 0
+
+    def deposit(self, amount):         # a function inside a class: a method
+        if amount <= 0:
+            raise ValueError("amount must be positive")
+        self.balance += amount
+
+an, binh = Account("An"), Account("Binh")
+an.deposit(100)                        # self is "an" in this call
+an.deposit(50)
+print(an.owner, an.balance, "|", binh.owner, binh.balance)
+```
+```ra
+An 150 | Binh 0
+```
+- `self` là "chính đối tượng này". `an.deposit(100)` thực chất gọi `Account.deposit(an, 100)`. ||| `self` means "this very object". `an.deposit(100)` really calls `Account.deposit(an, 100)`.
+- Hai đối tượng có số dư riêng. ||| The two objects have separate balances.
+- Bạn đã dùng đối tượng từ lâu: `"hi".upper()`, `marks.append(5)` đều là gọi phương thức. ||| You have used objects all along: `"hi".upper()` and `marks.append(5)` are method calls.
+## Trong C: struct và hàm riêng ||| In C: a struct plus separate functions
+```c chay
+#include <stdio.h>
+
+struct account { const char *owner; int balance; };
+
+void deposit(struct account *a, int amount) { a->balance += amount; }
+
+int main(void) {
+    struct account an = {"An", 0};
+    deposit(&an, 100);
+    printf("%s %d\n", an.owner, an.balance);
+    return 0;
+}
+```
+```ra
+An 100
+```
+. Khi nào cần lớp? Khi vài biến luôn đi cùng nhau và có luật chung phải giữ, ví dụ "số nạp phải dương". Chương trình 30 dòng thì hàm và từ điển thường đủ. ||| When do you need a class? When several variables always travel together and share a rule, such as "deposits must be positive". In a 30-line program, functions and dictionaries are usually enough.
+! Quên `self.`: `balance = 0` trong `__init__` chỉ tạo biến cục bộ, xong hàm là mất. ||| Forgetting `self.`: `balance = 0` inside `__init__` makes only a local variable, gone when the function ends.
+> cb_ngoai_le py_lop c_struct pv_solid
+? `Account` và `an` khác nhau thế nào? ||| How do `Account` and `an` differ?
++ `Account` là lớp (bản vẽ), `an` là một đối tượng ||| `Account` is the class (blueprint), `an` is one object
+~ Giống nhau ||| They are the same
+~ `an` là lớp, `Account` là đối tượng ||| `an` is the class, `Account` the object
+= Một lớp tạo được nhiều đối tượng. ||| One class can create many objects.
+
+# cb_ngoai_le | Tệp và xử lý lỗi khi chạy | Files and handling runtime errors | py_io py_errors py_whatsnew315 | cb:tep cb:ngoai_le
+. Biến mất khi chương trình kết thúc. Muốn giữ dữ liệu, hãy ghi ra **tệp**. ||| Variables vanish when a program ends. To keep data, write it to a **file**.
+```py chay
+import os, tempfile
+path = os.path.join(tempfile.mkdtemp(), "notes.txt")
+
+with open(path, "w", encoding="utf-8") as f:      # "w" erases old content
+    f.write("milk\n")
+    f.write("bread\n")
+with open(path, "a", encoding="utf-8") as f:      # "a" adds to the end
+    f.write("eggs\n")
+with open(path, encoding="utf-8") as f:           # default is reading
+    for line in f:
+        print(line.strip())                       # strip removes the \n
+```
+```ra
+milk
+bread
+eggs
+```
+. `with` tự đóng tệp, kể cả khi có lỗi giữa chừng. Ghi rõ `encoding="utf-8"` để chữ có dấu không hỏng trên Python cũ hơn 3.15 ở Windows. ||| `with` closes the file by itself, even if something fails halfway. State `encoding="utf-8"` so accented text survives on Windows with Python older than 3.15.
+## Bắt ngoại lệ ||| Catching exceptions
+. Lỗi khi chạy trong Python gọi là **ngoại lệ**. Không ai bắt thì chương trình dừng. `try` cho phép bạn phản ứng. ||| A runtime error in Python is an **exception**. If nobody catches it the program stops. `try` lets you respond.
+```py chay
+def to_age(text):
+    try:
+        age = int(text)
+    except ValueError:                    # only the error we expect
+        return "please type a number"
+    if not 0 <= age <= 130:
+        return "that age is not possible"
+    return f"age {age}"
+
+for t in ("18", "abc", "-5"):
+    print(repr(t), "->", to_age(t))
+```
+```ra
+'18' -> age 18
+'abc' -> please type a number
+'-5' -> that age is not possible
+```
+- Bắt **đúng loại** lỗi bạn biết cách xử lý. `except:` trống sẽ giấu cả lỗi gõ nhầm tên biến. ||| Catch the **specific** error you know how to handle. A bare `except:` hides even a misspelled variable name.
+- Để ít dòng trong `try` để biết chắc dòng nào gây lỗi. ||| Keep few lines inside `try` so you know which one failed.
+- Dữ liệu từ bên ngoài (người dùng, tệp, mạng) luôn có thể sai: kiểm tra ngay lúc nhận. ||| Data from outside (users, files, networks) may always be wrong: check it on arrival.
+- Tự báo lỗi bằng `raise ValueError("...")` khi ai đó đưa vào thứ vô lý. ||| Report your own with `raise ValueError("...")` when given something senseless.
+! Mở tệp bằng `"w"` xoá nội dung cũ **ngay lúc mở**, trước cả khi bạn ghi gì. ||| Opening with `"w"` erases the old content **at the moment of opening**, before you write anything.
+> cb_chia_nho py_tep py_ngoai_le c_phong_thu
+? Muốn thêm một dòng vào cuối nhật ký có sẵn? ||| You want to add a line to an existing log?
++ `open(path, "a")` ||| `open(path, "a")`
+~ `open(path, "w")` ||| `open(path, "w")`
+~ `open(path)` ||| `open(path)`
+= `"w"` sẽ xoá nhật ký cũ. ||| `"w"` would erase the old log.
+? Vì sao không nên viết `except: pass`? ||| Why avoid `except: pass`?
++ Mọi lỗi bị nuốt, chương trình sai mà không ai biết ||| Every error is swallowed and nobody notices the program is wrong
+~ Vì chạy chậm ||| Because it is slow
+~ Vì Python không cho phép ||| Because Python forbids it
+= Lỗi được báo ra thì mới sửa được. ||| You can only fix errors you can see.

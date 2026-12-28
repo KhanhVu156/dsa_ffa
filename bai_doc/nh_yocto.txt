@@ -1,0 +1,300 @@
+# nh_y_yocto | Yocto: tự dựng một bản Linux cho sản phẩm | Yocto: building your own Linux for a product | yocto_doc yocto_ref | emb:yocto emb:kernel_topics
+. **Yocto Project** không phải một bản phân phối, mà là bộ công cụ để tạo ra bản của riêng bạn: chỉ gồm gói cần dùng, dựng lại được y hệt sau nhiều năm, đổi bo bằng cách đổi một biến. **OpenEmbedded** là bộ công thức gốc (OE-Core), **BitBake** là máy chạy, **Poky** là bản tham chiếu ghép sẵn. ||| The **Yocto Project** is not a distribution but a kit for making yours: only the packages you need, reproducible years later, a new board by changing one variable. **OpenEmbedded** is the core set of recipes (OE-Core), **BitBake** the engine, **Poky** the ready-assembled reference.
+| Công cụ | Hợp với ||| Tool | Good for
+| Buildroot | Hệ nhỏ, một ảnh, học nhanh; đổi cấu hình thường phải dựng lại từ đầu ||| Buildroot | Small systems, one image, quick to learn; config changes often mean a full rebuild
+| Yocto | Nhiều sản phẩm và bo, cần gói, SDK, giấy phép, vá lỗi lâu dài; học lâu, tốn đĩa ||| Yocto | Many products and boards, packages, SDK, licences, long-term patches; steep, disk-hungry
+| Debian/Ubuntu | Cần nhanh, phần cứng khoẻ ||| Debian/Ubuntu | Speed of start, strong hardware
+## Từ vựng ||| Vocabulary
+| Từ | Nghĩa ||| Term | Meaning
+| **Layer** (`meta-…`) | Thư mục công thức cùng chủ đề: BSP, sản phẩm; lớp ưu tiên cao thắng ||| **Layer** (`meta-…`) | A directory of related recipes: BSP, product; higher priority wins
+| **Recipe** (`.bb`) | Cách lấy nguồn, vá, dựng, cài một phần mềm ||| **Recipe** (`.bb`) | How to fetch, patch, build and install one program
+| `.bbappend` | Sửa thêm công thức của lớp khác mà không chép nó ||| `.bbappend` | Adjusts another layer's recipe without copying it
+| **Class** (`.bbclass`) | Phần dùng chung: `inherit cmake`, `systemd` ||| **Class** (`.bbclass`) | Shared logic: `inherit cmake`, `systemd`
+| **Task**, **function** | Bước BitBake lên lịch (`do_fetch`, `do_compile`); function là đoạn mã thường ||| **Task**, **function** | A step BitBake schedules (`do_fetch`, `do_compile`); a function is plain code
+| **MACHINE**, **DISTRO**, **image** | Bo nào; chính sách gì; cài gói nào ||| **MACHINE**, **DISTRO**, **image** | Which board; which policy; which packages
+```c
+# meta-lab/recipes-app/sensor/sensor_1.2.bb      -> PN = sensor, PV = 1.2
+SUMMARY = "Sensor logger"
+LICENSE = "MIT"
+LIC_FILES_CHKSUM = "file://LICENSE;md5=..."
+SRC_URI = "git://github.com/example/sensor.git;protocol=https;branch=main file://fix-baud.patch"
+SRCREV = "0123456789abcdef0123456789abcdef01234567"
+DEPENDS = "libgpiod"                 # needed to BUILD
+RDEPENDS:${PN} = "bash"              # needed to RUN on the board
+inherit cmake systemd
+SYSTEMD_SERVICE:${PN} = "sensor.service"
+do_install:append() {
+    install -Dm0644 ${S}/sensor.service ${D}${systemd_system_unitdir}/sensor.service
+}
+```
+| Biến | Là gì ||| Variable | What
+| `PN`, `PV` | Tên và phiên bản, lấy từ tên tệp: `gstreamer1.0-plugins-good_1.16.3.bb` cho PN = gstreamer1.0-plugins-good, PV = 1.16.3 ||| `PN`, `PV` | Name and version from the file name: `gstreamer1.0-plugins-good_1.16.3.bb` gives PN = gstreamer1.0-plugins-good, PV = 1.16.3
+| `WORKDIR` | Thư mục làm việc của công thức ||| `WORKDIR` | The recipe's working directory
+| `S`, `B`, `D` | Nguồn đã bung; nơi biên dịch; rootfs giả để cài vào ||| `S`, `B`, `D` | Unpacked source; build directory; fake root to install into
+| `SRC_URI`, `FILESEXTRAPATHS` | Nguồn và bản vá; nơi tìm tệp `file://` (cần trong bbappend) ||| `SRC_URI`, `FILESEXTRAPATHS` | Sources and patches; where `file://` is searched (needed in a bbappend)
+| `AUTOREV` | Lấy commit mới nhất mỗi lần: tiện khi phát triển, **đừng** dùng cho bản phát hành ||| `AUTOREV` | The newest commit each time: handy in development, **not** for releases
+## Phép gán ||| Assignments
+```c chay
+#include <stdio.h>
+#include <string.h>
+// a mini BitBake: "=" and "+=" act while parsing; ":append" waits until everything is read; "?=" only if unset; "?" "?=" weakest
+static char value[64], weak[64], later[64]; static int set;
+static void parse(const char *op, const char *v) {
+    if (!strcmp(op, "="))   { strcpy(value, v); set = 1; }
+    if (!strcmp(op, "?=") && !set) { strcpy(value, v); set = 1; }
+    if (!strcmp(op, "?" "?=")) strcpy(weak, v);
+    if (!strcmp(op, "+="))  { if (set) strcat(value, " "); strcat(value, v); set = 1; }
+    if (!strcmp(op, ":append")) strcat(later, v);
+}
+static void result(const char *what) { printf("%-34s -> \"%s%s\"\n", what, set ? value : weak, later); value[0] = weak[0] = later[0] = 0; set = 0; }
+int main(void) {
+    parse("+=", "b"); parse("=", "a");                result("+= b, then = a");
+    parse(":append", " b"); parse("=", "a");          result(":append b, then = a");
+    parse("?=", "x"); parse("?=", "y");               result("?= x, then ?= y");
+    parse("?" "?=", "x"); parse("?" "?=", "y");             result("?" "?= x, then ?" "?= y");
+    return 0;
+}
+```
+```ra
++= b, then = a                     -> "a"
+:append b, then = a                -> "a b"
+?= x, then ?= y                    -> "x"
+??= x, then ??= y                  -> "y"
+```
+. Vì vậy trong `.bbappend` nên dùng `:append` (nhớ dấu cách ở đầu chuỗi). Bản Yocto trước 3.4 viết là `_append`; nay `_append`, `_prepend`, `_remove` không còn được hiểu. ||| So use `:append` in a `.bbappend` (with a leading space). Before Yocto 3.4 it was `_append`; `_append`, `_prepend` and `_remove` are no longer recognised.
+- Chọn phiên bản: `PREFERRED_VERSION_linux-yocto = "6.12%"`; chọn nhà cung cấp: `PREFERRED_PROVIDER_virtual/kernel`. ||| Choose a version: `PREFERRED_VERSION_linux-yocto = "6.12%"`; a provider: `PREFERRED_PROVIDER_virtual/kernel`.
+- **sstate**: kết quả từng task được cất theo mã băm của mọi đầu vào; đầu vào không đổi thì lấy ra dùng lại. Chia thư mục này cho cả nhóm qua mạng, lần dựng sau mất vài phút thay vì vài giờ. ||| **sstate**: each task's output is stored under a hash of all its inputs and reused when nothing changed. Share it with the team and the next build takes minutes instead of hours.
+- **pkg-config** trả lời "cờ biên dịch và liên kết của thư viện X là gì" từ tệp `.pc`; Yocto trỏ nó vào sysroot để không nhầm thư viện của máy build. ||| **pkg-config** answers "which compile and link flags does library X need" from `.pc` files; Yocto points it at the sysroot so host libraries are not picked up.
+```c
+source oe-init-build-env
+bitbake-layers add-layer ../meta-lab
+bitbake core-image-minimal            # an image; -c populate_sdk makes the toolchain for application developers
+bitbake -e sensor | grep ^SRC_URI=    # the final value of a variable
+devtool modify sensor                 # edit the source, build, deploy to the board, then make a patch
+```
+! Sửa thẳng trong `poky/` hoặc trong `tmp/work`. Lần cập nhật hay dựng lại sau sẽ mất. Đặt mọi thay đổi vào lớp của bạn. ||| Editing inside `poky/` or `tmp/work`. The next update or rebuild wipes it. Keep every change in your own layer.
+? Chương trình dựng được, nhưng trên bo báo thiếu lệnh `bash`. Sửa biến nào? ||| A program builds but on the board complains that `bash` is missing. Which variable?
++ `RDEPENDS:${PN}` ||| `RDEPENDS:${PN}`
+~ `DEPENDS` ||| `DEPENDS`
+~ `SRC_URI` ||| `SRC_URI`
+= DEPENDS chỉ có mặt lúc dựng; RDEPENDS được cài vào ảnh. ||| DEPENDS is only present while building; RDEPENDS is installed in the image.
+> nh_make nh_cmake dk_bo_dem
+
+# nh_y_bsp | Dựng bo mới, TrustZone và khởi động an toàn | Board bring-up, TrustZone and secure boot | tfa_doc uboot_fit bootlin | emb:todo_bsp emb:todo_atf emb:todo_hal emb:todo_bootloader emb:todo_debugging_tools
+. **BSP** (board support package) là mọi thứ riêng cho một bo: bootloader, device tree, driver, cấu hình nhân, công cụ nạp. **Porting** là đưa BSP có sẵn sang bo tương tự. ||| A **BSP** (board support package) is everything specific to a board: bootloader, device tree, drivers, kernel configuration, flashing tools. **Porting** moves an existing BSP to a similar board.
+## Trình tự bật một bo lần đầu ||| First power-on, in order
+- Đọc sơ đồ, ghi ra: nguồn nào bật trước, chân boot, cổng nối tiếp gỡ lỗi. So với bo mẫu của hãng, chỉ ghi chỗ khác. ||| Read the schematic and note power order, boot straps and the debug UART. Compare with the vendor's reference board and list only the differences.
+- Chưa cắm nguồn: đo thông mạch từng đường nguồn với GND. Cấp nguồn bằng bộ nguồn **có giới hạn dòng**, đo từng mức áp và thứ tự. ||| Before power: check each rail for shorts to GND. Power from a **current-limited** supply; measure every rail and its order.
+- Đo dao động và chân reset. Nối JTAG/SWD, đọc được ID lõi là chip sống. ||| Check the oscillator and reset. Connect JTAG/SWD; reading the core ID proves the chip is alive.
+- Nháy một chân, rồi in một chữ ra UART từ SRAM. ||| Toggle a pin, then print one character on the UART from SRAM.
+- RAM ngoài: chỉnh thông số, chạy bài kiểm; phần khó nhất. ||| External RAM: tune parameters and run a memory test; the hardest part.
+- U-Boot, rồi nhân với device tree tối thiểu (UART, RAM, lưu trữ), rồi thêm từng ngoại vi, mỗi lần một thứ. ||| U-Boot, then a kernel with a minimal device tree (UART, RAM, storage), then peripherals one at a time.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+// three classic RAM tests; the "board" has address line 3 shorted to ground
+static uint32_t cell[64];
+static int bad = 1;
+static unsigned wire(unsigned a) { return bad ? a & ~8u : a; }
+static void wr(unsigned a, uint32_t v) { cell[wire(a)] = v; }
+static uint32_t rd(unsigned a) { return cell[wire(a)]; }
+static int data_bus(void) { for (uint32_t p = 1; p; p <<= 1) { wr(0, p); if (rd(0) != p) return 0; } return 1; }     // walking 1
+static int address_bus(void) {                                                                                       // power-of-two offsets
+    for (unsigned a = 1; a < 64; a <<= 1) wr(a, 0xAAAAAAAA);
+    wr(0, 0x55555555);
+    for (unsigned a = 1; a < 64; a <<= 1) if (rd(a) != 0xAAAAAAAA) { printf("  address line stuck, offset %u\n", a); return 0; }
+    return 1;
+}
+static int device(void) { for (unsigned a = 0; a < 64; a++) wr(a, a + 1); for (unsigned a = 0; a < 64; a++) if (rd(a) != a + 1) return 0; return 1; }
+int main(void) {
+    for (int b = 1; b >= 0; b--) { bad = b; puts(b ? "faulty board" : "good board"); int d = data_bus(), a = address_bus(), c = device(); printf("  data %d address %d every cell %d\n", d, a, c); }
+    return 0;
+}
+```
+```ra
+faulty board
+  address line stuck, offset 8
+  data 1 address 0 every cell 0
+good board
+  data 1 address 1 every cell 1
+```
+| Dụng cụ | Xem gì ||| Instrument | Shows
+| Máy hiện sóng (DSO) | Hình dạng điện áp: gợn nguồn, sườn, nhiễu ||| Oscilloscope (DSO) | Voltage shape: ripple, edges, noise
+| Máy phân tích logic | Nhiều đường số cùng lúc, giải mã I2C, SPI, UART ||| Logic analyser | Many digital lines at once, decodes I2C, SPI, UART
+| Máy phân tích phổ | Năng lượng theo tần số: phát sóng, nhiễu EMC ||| Spectrum analyser | Energy by frequency: radio output, EMC noise
+| JTAG/SWD, GDB, KGDB | Bên trong CPU ||| JTAG/SWD, GDB, KGDB | Inside the CPU
+| `adb` (Android) | `adb logcat`, `adb shell`, `adb push` qua USB ||| `adb` (Android) | `adb logcat`, `adb shell`, `adb push` over USB
+## TrustZone và Trusted Firmware ||| TrustZone and Trusted Firmware
+. **TrustZone** chia phần cứng thành hai thế giới: **secure** giữ khoá và mã nhỏ đáng tin, **normal** chạy Linux. Bus mang thêm một bit NS, nên Linux dù bị chiếm cũng không đọc được bộ nhớ secure. Chuyển qua lại bằng lệnh `SMC` trên Cortex-A, và bằng hàm cổng (`SG`, NSC) trên Cortex-M33. ||| **TrustZone** splits the hardware into two worlds: **secure** holds keys and a small trusted code base, **normal** runs Linux. The bus carries an extra NS bit, so even a compromised Linux cannot read secure memory. Cortex-A switches with `SMC`, Cortex-M33 through gateway functions (`SG`, NSC).
+| Mức ARM64 | Chạy ||| ARM64 level | Runs
+| EL0 | Ứng dụng ||| EL0 | Applications
+| EL1 | Nhân Linux; phía secure: OP-TEE ||| EL1 | Linux kernel; secure side: OP-TEE
+| EL2 | Hypervisor ||| EL2 | Hypervisor
+| EL3 | **TF-A** BL31: chuyển thế giới, PSCI (bật tắt lõi, ngủ) ||| EL3 | **TF-A** BL31: world switch, PSCI (core on/off, suspend)
+. Chuỗi **TF-A**: BL1 (ROM) → BL2 (bật RAM, nạp phần còn lại) → BL31 (ở lại EL3) → BL32 (OP-TEE, tuỳ chọn) → BL33 (U-Boot). ||| The **TF-A** chain: BL1 (ROM) → BL2 (starts RAM, loads the rest) → BL31 (stays in EL3) → BL32 (OP-TEE, optional) → BL33 (U-Boot).
+. **Khởi động an toàn**: ROM giữ mã băm của khoá công khai trong cầu chì (OTP); mỗi tầng kiểm **chữ ký** của tầng sau trước khi nhảy. Kèm số phiên bản chống lùi (anti-rollback). U-Boot kiểm ảnh **FIT** có ký; rootfs dùng `dm-verity`. Chữ ký chống sửa, không che nội dung: muốn che thì mã hoá thêm. ||| **Secure boot**: fuses (OTP) hold the hash of a public key; each stage verifies the **signature** of the next before jumping, with an anti-rollback version. U-Boot verifies signed **FIT** images; the root uses `dm-verity`. A signature stops changes, it does not hide content: for that, encrypt too.
+! Đốt cầu chì khoá trên bo đầu tiên để thử. Không quay lại được: sai khoá là bo thành cục gạch. Thử bằng chế độ không khoá trước, giữ khoá riêng trong HSM. ||| Burning key fuses on the first board as a test. It is irreversible: a wrong key bricks the board. Test in the open mode first and keep the private key in an HSM.
+? Bo mới: áp nguồn đúng, dòng tiêu thụ 0, JTAG không thấy gì. Kiểm gì tiếp? ||| New board: rails are right, zero current, JTAG sees nothing. What next?
++ Dao động và chân reset ||| The oscillator and the reset pin
+~ Device tree ||| The device tree
+~ Cấu hình nhân ||| The kernel configuration
+= Chưa có lõi nào chạy thì phần mềm chưa liên quan. ||| With no core running, software is not involved yet.
+> nh_k_khoi_dong nh_boot_nhay hk_bam
+
+# nh_y_giao_thuc | Bản đồ giao thức cho người làm thiết bị | A map of protocols for device makers | rfc_editor bt_core nh_wifi | emb:todo_protocols
+. Bạn không cần thuộc từng gói tin, nhưng cần biết giao thức nào giải bài toán nào, và nó dựa trên cái gì. ||| You need not know every packet, but you should know which protocol solves which problem and what it stands on.
+| Nhóm | Giao thức | Một câu ||| Group | Protocol | In one line
+| Mạng | IP, ICMP, IGMP | Địa chỉ và chuyển gói; báo lỗi và ping; xin vào nhóm multicast ||| Network | IP, ICMP, IGMP | Addressing and forwarding; errors and ping; joining multicast groups
+| Vận chuyển | TCP, UDP, SCTP | Luồng byte chắc chắn; gói rời nhanh; nhiều luồng trong một kết nối ||| Transport | TCP, UDP, SCTP | Reliable byte stream; quick datagrams; several streams in one association
+| Định tuyến | RIP, OSPF, BGP | Đếm bước nhảy; bản đồ và đường ngắn nhất trong một tổ chức; giữa các nhà mạng ||| Routing | RIP, OSPF, BGP | Hop counting; map and shortest path inside an organisation; between operators
+| Ứng dụng | DNS, HTTP, WebSocket, SMTP | Tên → địa chỉ; hỏi đáp; hai chiều giữ kết nối; gửi thư ||| Application | DNS, HTTP, WebSocket, SMTP | Names → addresses; request and response; two-way and kept open; sending mail
+| Giờ | SNTP/NTP, PTP | Mili giây qua Internet; dưới micro giây trong mạng nội bộ ||| Time | SNTP/NTP, PTP | Milliseconds over the Internet; under a microsecond on a LAN
+| Chép tệp | TFTP, FTP, SFTP | UDP, không mật khẩu, cho bootloader; cũ, không mã hoá; qua SSH ||| File transfer | TFTP, FTP, SFTP | UDP, no login, for bootloaders; old, unencrypted; over SSH
+| Lưu trữ | NFS, SMB, iSCSI, Fibre Channel | Chia tệp kiểu Unix, kiểu Windows; chia khối qua TCP, qua mạng quang riêng ||| Storage | NFS, SMB, iSCSI, Fibre Channel | Unix file sharing, Windows file sharing; blocks over TCP, over a dedicated optical network
+| Bảo mật | TLS, SSH, IPsec, Kerberos, PGP | Kênh mã hoá cho ứng dụng; đăng nhập từ xa; mã hoá ở tầng IP (VPN); vé đăng nhập một lần; ký và mã hoá thư ||| Security | TLS, SSH, IPsec, Kerberos, PGP | Encrypted channel for applications; remote login; encryption at the IP layer (VPN); single sign-on tickets; signing and encrypting mail
+| Quản lý | SNMP | Đọc số liệu thiết bị mạng; chỉ dùng bản 3 ||| Management | SNMP | Reads network device statistics; use version 3 only
+| Thoại, video | SIP, RTP, H.323 | Gọi và thương lượng; chở tiếng kèm mốc thời gian, chạy trên UDP; bộ chuẩn cũ hơn SIP ||| Voice, video | SIP, RTP, H.323 | Call set-up; carries timed media over UDP; older suite than SIP
+| Màn hình | HDMI, DisplayPort, DVI, VGA, MHL, SDI, HDBaseT, Thunderbolt | HDMI cho TV; DP gói tin, cho máy tính; DVI số không tiếng; VGA tương tự; MHL qua cổng điện thoại (đã cũ); SDI cáp đồng trục trong trường quay; HDBaseT qua cáp mạng tới 100 m; Thunderbolt gộp DP và PCIe ||| Display | HDMI, DisplayPort, DVI, VGA, MHL, SDI, HDBaseT, Thunderbolt | HDMI for TVs; DP is packetised, for computers; DVI digital without sound; VGA analog; MHL over phone ports (obsolete); SDI on studio coax; HDBaseT over network cable up to 100 m; Thunderbolt combines DP and PCIe
+| Màn hình không dây | Miracast, AirPlay, Chromecast | Gửi H.264 qua Wi-Fi Direct; của Apple; TV tự tải luồng từ mạng ||| Wireless display | Miracast, AirPlay, Chromecast | H.264 over Wi-Fi Direct; Apple's; the TV fetches the stream itself
+| Trên xe, trên bo | CAN, LIN, I2C, SPI | Xem chương giao thức truyền thông ||| In vehicles, on boards | CAN, LIN, I2C, SPI | See the communication protocols chapter
+## Chọn sóng vô tuyến ||| Choosing a radio
+| | Tầm | Tốc độ | Pin | Dùng cho ||| | Range | Speed | Battery | For
+| NFC (13,56 MHz) | vài cm | 424 kbit/s | thẻ không cần pin | Chạm để ghép đôi, thanh toán ||| NFC (13.56 MHz) | a few cm | 424 kbit/s | tags need none | Tap to pair, payment
+| Bluetooth LE | 10–100 m | 1–2 Mbit/s | tháng tới năm | Đồng hồ, cảm biến với điện thoại ||| Bluetooth LE | 10–100 m | 1–2 Mbit/s | months to years | Wearables, sensors with phones
+| Zigbee, Thread (802.15.4) | 10–100 m, lưới | 250 kbit/s | năm | Nhà thông minh, nhiều nút (Matter chạy trên Thread và Wi-Fi) ||| Zigbee, Thread (802.15.4) | 10–100 m, mesh | 250 kbit/s | years | Smart homes, many nodes (Matter runs on Thread and Wi-Fi)
+| Wi-Fi | 30–100 m | hàng trăm Mbit/s | giờ tới ngày | Camera, thiết bị cắm điện ||| Wi-Fi | 30–100 m | hundreds of Mbit/s | hours to days | Cameras, mains-powered devices
+| LoRaWAN | km | vài kbit/s | nhiều năm | Nông nghiệp, đồng hồ nước ||| LoRaWAN | km | a few kbit/s | many years | Farming, water meters
+| LTE-M, NB-IoT, 5G | cả nước | kbit tới Gbit/s | tuỳ | Thiết bị di chuyển ||| LTE-M, NB-IoT, 5G | nationwide | kbit to Gbit/s | varies | Mobile devices
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+// parse an RTP header: 12 bytes in front of every media packet
+int main(void) {
+    const uint8_t p[] = { 0x80, 0xE0, 0x12, 0x34, 0x00, 0x01, 0x5F, 0x90, 0xDE, 0xAD, 0xBE, 0xEF };
+    unsigned seq = p[2] << 8 | p[3]; uint32_t ts = (uint32_t)p[4] << 24 | (uint32_t)p[5] << 16 | p[6] << 8 | p[7];
+    printf("version %u, last packet of frame %u, payload type %u\n", p[0] >> 6, p[1] >> 7, p[1] & 127);
+    printf("sequence %u (gaps = lost packets), time %.3f s at 90 kHz\n", seq, ts / 90000.0);
+    return 0;
+}
+```
+```ra
+version 2, last packet of frame 1, payload type 96
+sequence 4660 (gaps = lost packets), time 1.000 s at 90 kHz
+```
+! Chọn giao thức theo tốc độ quảng cáo. Với thiết bị chạy pin, thời gian thức và công suất lúc phát mới quyết định. ||| Choosing by the advertised speed. On battery, awake time and transmit power decide.
+? Bootloader cần tải firmware qua mạng với ít mã nhất. Giao thức nào? ||| A bootloader must fetch firmware over the network with the least code. Which protocol?
++ TFTP ||| TFTP
+~ SFTP ||| SFTP
+~ BGP ||| BGP
+= TFTP chỉ cần UDP và vài loại gói. Nó không bảo vệ gì cả, nên vẫn phải kiểm chữ ký firmware. ||| TFTP needs only UDP and a few packet types. It protects nothing, so still verify the firmware signature.
+> hk_tcp hk_dns nh_iot_osi nh_can
+
+# nh_y_quy_trinh | Quy trình, tài liệu và câu hỏi hành vi | Process, documents and behavioural questions | scrum_guide emb_repo | emb:todo_quality emb:todo_docs emb:todo_poc emb:todo_leadership emb:todo_client emb:todo_devtools emb:generic emb:soft_skills
+| Tài liệu | Trả lời câu hỏi ||| Document | Answers
+| Đặc tả yêu cầu | Phải làm gì, đo được, có mã số ||| Requirements | What must it do, measurable, numbered
+| Thiết kế | Chia khối ra sao, giao diện nào, vì sao chọn thế ||| Design | How is it divided, which interfaces, why
+| Kế hoạch kiểm | Kiểm gì, bằng gì, khi nào đủ ||| Test plan | What is tested, with what, when is it enough
+| Ca kiểm | Bước, đầu vào, kết quả mong đợi, nối về mã yêu cầu ||| Test case | Steps, input, expected result, linked to a requirement
+. **Scrum**: chia việc thành sprint 1–4 tuần; Product Owner xếp thứ tự, cả nhóm cam kết mục tiêu, mỗi ngày gặp ngắn, cuối sprint cho xem sản phẩm và rút kinh nghiệm. Với phần cứng, sprint vẫn dùng được nhưng mạch in có thời gian chờ riêng. **CMMI** là thang trưởng thành của tổ chức (1–5), nói quy trình có được định nghĩa và đo lường không, chứ không nói cách viết mã. ||| **Scrum**: work in 1–4 week sprints; the Product Owner orders it, the team commits to a goal, meets briefly each day, then shows the product and reflects. Sprints work with hardware too, but boards have their own lead times. **CMMI** is an organisational maturity scale (1–5) about whether processes are defined and measured, not about how to code.
+. Công cụ: Jira theo dõi việc, Confluence viết tài liệu, Bitbucket hoặc GitHub giữ mã và duyệt mã, SourceTree là giao diện cho Git; CVS là hệ quản lý phiên bản đời cũ. ||| Tools: Jira tracks work, Confluence holds documents, Bitbucket or GitHub hosts code and reviews, SourceTree is a Git GUI; CVS is an older version control system.
+## PoC: thử ý tưởng cho đáng tiền ||| PoC: testing an idea cheaply
+- Viết trước **một** câu hỏi rủi ro nhất và con số thế nào là đạt, ví dụ "pin sống 1 năm khi gửi mỗi 10 phút". ||| Write down **one** riskiest question and the number that means success, such as "a year on battery sending every 10 minutes".
+- Giới hạn thời gian, dùng bo có sẵn, bỏ mọi thứ không trả lời câu hỏi. ||| Limit the time, use ready-made boards, drop whatever does not answer it.
+- Đo, viết kết quả kể cả khi hỏng; hỏng sớm là thành công của PoC. **Mã PoC không phải mã sản phẩm**. ||| Measure and write it up even if it fails; failing early is a PoC's success. **PoC code is not product code**.
+```c chay
+#include <math.h>
+#include <stdio.h>
+int main(void) {                                        // three-point estimate (PERT), days
+    struct { const char *task; double best, likely, worst; } t[] = { {"schematic", 2, 3, 6}, {"driver", 3, 5, 15}, {"field test", 4, 5, 10} };
+    double sum = 0, var = 0;
+    for (int i = 0; i < 3; i++) {
+        double e = (t[i].best + 4 * t[i].likely + t[i].worst) / 6, s = (t[i].worst - t[i].best) / 6;
+        printf("%-10s expect %.1f +- %.1f\n", t[i].task, e, s); sum += e; var += s * s;
+    }
+    printf("total %.1f days, about 95 %% sure by %.1f (if tasks are independent)\n", sum, sum + 2 * sqrt(var));
+    return 0;
+}
+```
+```ra
+schematic  expect 3.3 +- 0.7
+driver     expect 6.3 +- 2.0
+field test expect 5.7 +- 1.0
+total 15.3 days, about 95 % sure by 20.0 (if tasks are independent)
+```
+## Câu hỏi hành vi: khung STAR ||| Behavioural questions: the STAR frame
+. **Tình huống** (2 câu) → **Nhiệm vụ** của riêng bạn → **Hành động** bạn làm → **Kết quả** có số, và điều rút ra. Chuẩn bị 6–8 câu chuyện thật, mỗi chuyện trả lời được nhiều câu. ||| **Situation** (two sentences) → **your** Task → the Actions **you** took → a **Result** with numbers, plus what you learned. Prepare 6–8 true stories; each serves several questions.
+| Nhóm câu hỏi | Người hỏi muốn thấy ||| Question family | What they look for
+| Thiếu thông tin, chọn giữa nhiều phương án, rủi ro | Nói rõ giả định, tiêu chí so sánh, cách giảm rủi ro ||| Missing information, choosing options, risk | Stated assumptions, comparison criteria, mitigation
+| Phát hiện vấn đề sớm, tối ưu quy trình, dữ liệu lớn | Bạn nhìn số liệu nào, công cụ gì, trước và sau ||| Spotting problems early, optimising, large data | Which numbers, which tools, before and after
+| Yêu cầu đổi liên tục, hạn gấp, đổi vai trò, công cụ mới | Bạn cắt phạm vi, báo sớm, học thế nào ||| Changing requirements, tight deadlines, new roles or tools | How you cut scope, warned early, learned
+| Đồng đội khác kiểu, làm từ xa, khác văn hoá, nhóm không trả lời thư | Bạn hỏi và nghe trước, viết lại điều đã thống nhất, gọi thẳng rồi mới nhờ cấp trên ||| Different teammates, remote work, cultures, ignored emails | You ask and listen first, write agreements down, call directly, then escalate
+| Nhiều việc cùng lúc, một ngày hỏng hết, bài học đau nhất | Cách xếp thứ tự, nhận phần lỗi của mình, việc đã đổi sau đó ||| Too many tasks, a bad day, the most painful lesson | How you prioritise, owning your part, what changed afterwards
+| Kể dự án trong hai phút | Vấn đề, phần của bạn, chỗ khó nhất, kết quả ||| Your project in two minutes | Problem, your part, the hardest bit, the result
+. Với khách hàng: nói tình trạng, ảnh hưởng, bước tiếp theo và ngày cụ thể; báo tin xấu ngay khi biết. ||| With customers: state, impact, next step and a date; give bad news as soon as you know it.
+! Kể "chúng tôi đã làm" suốt câu chuyện. Người hỏi không biết phần nào là của bạn. ||| Saying "we did" throughout. The interviewer cannot tell which part was yours.
+? Ước lượng "2 ngày nếu suôn sẻ, có thể 10 ngày". Nói với quản lý thế nào? ||| "2 days if smooth, maybe 10." What do you tell your manager?
++ Nói cả khoảng, lý do, và việc gì làm khoảng hẹp lại ||| Give the range, the reason, and what would narrow it
+~ "2 ngày" ||| "2 days"
+~ "Không ước lượng được" ||| "Cannot be estimated"
+= Một con số trần trụi giấu rủi ro; khoảng kèm bước giảm rủi ro giúp họ quyết định. ||| A bare number hides the risk; a range with a next step helps them decide.
+> nh_kiem_thu nh_an_toan pv_cv
+
+# nh_y_cau_do | Câu đố logic khi phỏng vấn | Logic puzzles in interviews | emb_repo | emb:logical_puzzles
+. Người hỏi muốn nghe bạn nghĩ thành tiếng: nói giả định, thử trường hợp nhỏ, rồi mới trả lời. Hãy tự làm trước khi đọc cột phải. ||| Interviewers want to hear you think: state assumptions, try a small case, then answer. Try each before reading the right column.
+| Câu đố | Lời giải ||| Puzzle | Solution
+| 8 quả bóng, một quả nhẹ hơn, cân 2 lần | Cân 3 với 3. Lệch: lấy bên nhẹ, cân 1 với 1. Bằng: cân 2 quả còn lại. Mỗi lần cân chia ba khả năng ||| 8 balls, one lighter, 2 weighings | Weigh 3 against 3. Unequal: take the lighter side, weigh 1 against 1. Equal: weigh the other two. Each weighing splits in three
+| Bình 5 l và 3 l, đong 4 l | Đầy 5, rót sang 3 (còn 2), đổ 3 đi, rót 2 sang, đầy 5, rót 1 cho đầy bình 3: còn 4 ||| 5 l and 3 l jugs, make 4 l | Fill 5, pour into 3 (2 left), empty 3, move the 2, fill 5, top up the 3 with 1: 4 remain
+| Bốn người qua cầu 1, 2, 5, 8 phút, một đèn, 15 phút | 1 và 2 sang (2), 1 về (1), 5 và 8 sang (8), 2 về (2), 1 và 2 sang (2) = 15. Hai người chậm phải đi chung ||| Bridge: 1, 2, 5, 8 minutes, one torch, 15 minutes | 1 and 2 cross (2), 1 returns (1), 5 and 8 cross (8), 2 returns (2), 1 and 2 cross (2) = 15. The two slowest go together
+| 4 lốp và 1 lốp dự phòng, mỗi lốp 20 000 km | Tổng 100 000 km lốp chia 4 bánh = 25 000 km, bằng cách đổi lốp đều ||| 4 tyres and a spare, 20,000 km each | 100,000 tyre-km over 4 wheels = 25,000 km, by rotating
+| 15 đồng, mỗi kẹo 1 đồng, 3 vỏ đổi 1 kẹo | 15 + 5 + 1 + 1 = 22 (5 vỏ đổi 1, còn 2, thêm 1 vỏ nữa là 3) ||| 15 rupees, 1 each, 3 wrappers give 1 more | 15 + 5 + 1 + 1 = 22 (5 wrappers give 1, 2 left plus the new one makes 3)
+| Giếng 50 m, ngày trèo 4, đêm tụt 3 | 47 ngày: sau 46 đêm ở mức 46 m, ngày 47 lên tới miệng ||| 50 m well, up 4 by day, down 3 at night | 47 days: after 46 nights he is at 46 m and climbs out on day 47
+| Ba công tắc, một bóng đèn, vào phòng một lần | Bật A vài phút rồi tắt, bật B, vào. Sáng: B. Tắt mà nóng: A. Tắt và nguội: C (bóng sợi đốt) ||| Three switches, one bulb, one visit | A on for minutes, then off; B on; go in. Lit: B. Off but warm: A. Off and cold: C (incandescent bulb)
+| Cắt bánh tròn thành 8 phần bằng 3 nhát | Hai nhát dọc chữ thập, một nhát ngang giữa thân bánh ||| A round cake into 8 with 3 cuts | Two vertical cuts in a cross, one horizontal through the middle
+| 25 ngựa, 5 con mỗi lượt, tìm 3 con nhanh nhất | 7 lượt: 5 lượt vòng loại, 1 lượt năm con nhất, lượt cuối gồm nhì ba của nhóm nhất, nhất nhì của nhóm nhì, nhất của nhóm ba ||| 25 horses, 5 per race, find the fastest 3 | 7 races: 5 heats, 1 of the winners, then a last with 2nd and 3rd of the best heat, 1st and 2nd of the second, 1st of the third
+| Nói đúng thì treo cổ, nói sai thì bắn | "Tôi sẽ bị bắn": không cách nào thi hành mà không mâu thuẫn ||| True statement: hanged; false: shot | "I will be shot": neither sentence is consistent
+| Trừ được 5 từ 35 mấy lần? | Một lần; lần sau là trừ từ 30 ||| How often can you subtract 5 from 35? | Once; after that you subtract from 30
+| Tới chủ nhật, ở ba ngày, đi chủ nhật | Con ngựa tên Chủ Nhật ||| Arrives Sunday, stays three days, leaves Sunday | The horse is called Sunday
+| Lốp xẹp từ đầu mà xe vẫn chạy | Đó là lốp dự phòng ||| A flat tyre from the start, car unaffected | It was the spare
+| Ba hộp dán nhãn sai hết, lấy một viên | Lấy ở hộp ghi "lẫn": vì nhãn sai nên nó một màu, chính là màu viên đó; hai hộp kia suy ra ||| Three boxes all mislabelled, take one marble | Take from the box labelled "mixed": it holds a single colour, the one you drew; the rest follow
+| Hai dây cháy một giờ, không đều, đo 45 phút | Đốt dây 1 hai đầu và dây 2 một đầu; 30 phút dây 1 hết, đốt đầu kia của dây 2: thêm 15 phút ||| Two uneven one-hour ropes, measure 45 minutes | Light rope 1 at both ends and rope 2 at one; when 1 is gone (30 min) light the other end of 2: 15 more
+| Sư tử, dê, cỏ qua sông | Dê sang; về; sư tử sang, đưa dê về; cỏ sang; về; dê sang ||| Lion, goat, grass across a river | Goat over; back; lion over, bring the goat back; grass over; back; goat over
+| 3 1 3 6 = 8 | (3 + 1) / 3 × 6 = 8 ||| 3 1 3 6 = 8 | (3 + 1) / 3 × 6 = 8
+## Biến câu đố thành mã ||| Turning a puzzle into code
+. Nhiều câu là tìm đường ngắn nhất giữa các **trạng thái**: đỉnh là một tình huống, cạnh là một nước đi, BFS cho lời giải ít bước nhất. ||| Many are shortest paths between **states**: a vertex is a situation, an edge a move, and BFS gives the fewest steps.
+```c chay
+#include <stdio.h>
+int main(void) {                                            // jugs of 5 and 3 litres, BFS over (a, b)
+    int from[6][4], q[24][2], h = 0, t = 0;
+    for (int i = 0; i < 6; i++) for (int j = 0; j < 4; j++) from[i][j] = -1;
+    q[t][0] = q[t][1] = 0; t++; from[0][0] = 0;
+    while (h < t) {
+        int a = q[h][0], b = q[h][1]; h++;
+        if (a == 4) {
+            int path[24][2], n = 0;
+            while (a || b) { path[n][0] = a; path[n][1] = b; n++; int f = from[a][b]; a = f / 4; b = f % 4; }
+            printf("%d moves: (0,0)", n); while (n--) printf(" (%d,%d)", path[n][0], path[n][1]); puts("");
+            break;
+        }
+        int ab = a < 3 - b ? a : 3 - b, ba = b < 5 - a ? b : 5 - a;
+        int m[6][2] = { {5, b}, {a, 3}, {0, b}, {a, 0}, {a - ab, b + ab}, {a + ba, b - ba} };
+        for (int i = 0; i < 6; i++) if (from[m[i][0]][m[i][1]] < 0) { from[m[i][0]][m[i][1]] = a * 4 + b; q[t][0] = m[i][0]; q[t][1] = m[i][1]; t++; }
+    }
+    int eaten = 15, wrappers = 15;
+    while (wrappers >= 3) { int more = wrappers / 3; eaten += more; wrappers = wrappers % 3 + more; }
+    printf("chocolates: %d\n", eaten);
+    for (int day = 1, h_ = 0;; day++) { h_ += 4; if (h_ >= 50) { printf("well: day %d\n", day); break; } h_ -= 3; }
+    return 0;
+}
+```
+```ra
+6 moves: (0,0) (5,0) (2,3) (2,0) (0,2) (5,2) (4,3)
+chocolates: 22
+well: day 47
+```
+! Im lặng ba phút rồi nói đáp án. Đúng cũng mất điểm, vì người hỏi không biết bạn nghĩ ra hay nhớ ra. ||| Three silent minutes, then the answer. Even right it loses points: nobody knows whether you reasoned or remembered.
+? 9 quả bóng, một quả nhẹ hơn. Ít nhất mấy lần cân chắc chắn tìm được? ||| 9 balls, one lighter. How many weighings are always enough?
++ 2 ||| 2
+~ 3 ||| 3
+~ 4 ||| 4
+= Mỗi lần cân có ba kết quả nên hai lần phân biệt được 3 × 3 = 9 khả năng. ||| Each weighing has three outcomes, so two distinguish 3 × 3 = 9 cases.
+> duyet a_sao nh_c_hoi

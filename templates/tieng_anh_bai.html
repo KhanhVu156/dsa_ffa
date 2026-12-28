@@ -55,10 +55,23 @@
         const chu = {{ {'diem': t("Đúng {1}/{2} câu."), 'dap': t("Đáp án"), 'dien': t("Điền từ còn thiếu")}|tojson }};
         localStorage.setItem("bai-gan-nhat", location.pathname);
         document.getElementById("nut-da-hoc").addEventListener("click", () => tienTrinh.sua(KHOA, { xong: !tienTrinh.doc()[KHOA]?.xong }));
-        // Giọng đọc có sẵn trong trình duyệt; máy không có thì giấu nút
+        // Giọng đọc có sẵn trong trình duyệt; máy không có thì giấu nút. Nút đang đọc sáng lên, bấm lại thì dừng
+        let dangDoc = null;
+        const thoi = () => { dangDoc?.setAttribute("aria-pressed", false); dangDoc = null; };
+        addEventListener("pagehide", () => window.speechSynthesis?.cancel());
         document.querySelectorAll("[data-doc]").forEach((n) => {
           if (!window.speechSynthesis) { n.hidden = true; return; }
-          n.addEventListener("click", () => { const u = new SpeechSynthesisUtterance(n.dataset.doc); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); });
+          n.setAttribute("aria-pressed", false);
+          n.addEventListener("click", () => {
+            const cu = dangDoc;
+            thoi(); speechSynthesis.cancel();
+            if (cu === n) return;
+            const u = new SpeechSynthesisUtterance(n.dataset.doc), xong = () => { if (dangDoc === n) thoi(); };
+            dangDoc = n; n.setAttribute("aria-pressed", true);
+            u.lang = "en-US"; u.rate = 0.9; u.onend = u.onerror = xong;
+            speechSynthesis.speak(u);
+            setTimeout(() => { if (dangDoc !== n || speechSynthesis.speaking || speechSynthesis.getVoices().length) return; xong(); const b = document.getElementById("khong-giong") ?? Object.assign(document.createElement("p"), { id: "khong-giong", className: "mt-1 text-sm font-medium" }); b.setAttribute("role", "status"); b.textContent = {{ t("Trình duyệt này không có giọng đọc tiếng Anh. Hãy thử Chrome hoặc Edge.")|tojson }}; n.parentElement.append(b); }, 1200);
+          });
         });
         const o = document.querySelector("#kiem-tra ol"), bai = document.querySelector("#kiem-tra form"), diem = bai.querySelector("div [role=status]");
         const tron = (ds) => ds.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);

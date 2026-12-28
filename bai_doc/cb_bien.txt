@@ -1,0 +1,453 @@
+# cb_bien | Biến là gì? | What is a variable? | py_intro py_flow pep8 c_ref | cb:bien
+. **Biến** là một cái tên bạn đặt cho một giá trị để dùng lại sau này. Không có biến, bạn phải viết lại con số ở mọi nơi. ||| A **variable** is a name you give to a value so you can use it later. Without variables you would rewrite the number everywhere.
+```py chay
+price = 15000            # create the name "price"
+quantity = 3
+total = price * quantity # use the names
+print(total)
+price = 20000            # the name now refers to a new value
+print(price, total)      # total did not change by itself
+```
+```ra
+45000
+20000 45000
+```
+## Dấu `=` không phải "bằng nhau" ||| `=` does not mean "equals"
+. Dấu `=` là lệnh **gán**: tính vế phải trước, rồi gắn kết quả vào tên ở vế trái. Vì vậy `count = count + 1` có nghĩa: lấy giá trị cũ, cộng 1, gắn lại vào `count`. Trong toán thì câu đó vô lý. So sánh bằng nhau viết là `==`. ||| `=` is **assignment**: compute the right side first, then attach the result to the name on the left. So `count = count + 1` means: take the old value, add 1, attach it to `count` again. As mathematics it would be nonsense. Comparing for equality is written `==`.
+. Kết quả `total` ở trên vẫn là 45000 sau khi đổi giá, vì nó đã được tính **lúc đó**. Biến không phải công thức trong bảng tính. ||| `total` above is still 45000 after the price changes, because it was computed **at that moment**. A variable is not a spreadsheet formula.
+## Đổi chỗ hai biến ||| Swapping two variables
+```py chay
+a = 1
+b = 2
+a = b            # wrong way: the old a is lost
+b = a
+print(a, b)
+
+a, b = 1, 2
+a, b = b, a      # right side is computed first, then both names are set
+print(a, b)
+```
+```ra
+2 2
+2 1
+```
+## Trong C, biến là một ô nhớ có kiểu ||| In C, a variable is a typed box in memory
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    int age = 18;             // a box that holds a whole number
+    double height = 1.72;     // a box that holds a number with a fraction
+    age = age + 1;            // new value in the same box
+    printf("%d %.2f, int uses %zu bytes\n", age, height, sizeof age);
+    return 0;
+}
+```
+```ra
+19 1.72, int uses 4 bytes
+```
+. C bắt khai báo kiểu và ô đó chỉ chứa đúng kiểu ấy. Trong Python, tên giống nhãn dán: dán vào giá trị nào cũng được, kiểu đi theo **giá trị** chứ không đi theo tên. ||| C makes you declare the type, and the box holds only that type. In Python a name is like a sticky label: it can go on any value, and the type belongs to the **value**, not the name.
+## Đặt tên cho tốt ||| Good names
+- Dùng chữ, số, dấu `_`; không bắt đầu bằng số; không có dấu cách; không trùng từ khoá như `if`, `for`. ||| Use letters, digits and `_`; do not start with a digit; no spaces; not a keyword such as `if` or `for`.
+- `Age` và `age` là hai biến khác nhau. ||| `Age` and `age` are two different variables.
+- Tên nói lên ý nghĩa: `total_price` tốt hơn `tp` hay `x1`. ||| Let the name say what it means: `total_price` beats `tp` or `x1`.
+- Thói quen của Python: `chu_thuong_noi_bang_gach_duoi` cho biến và hàm, `CHU_HOA` cho hằng số. ||| Python custom: `lowercase_with_underscores` for variables and functions, `UPPERCASE` for constants.
+! Đừng đặt tên biến là `print`, `list`, `sum`, `input`… Python cho phép, nhưng sau đó hàm cùng tên bị che mất. ||| Do not name a variable `print`, `list`, `sum`, `input`… Python allows it, but the function with that name is then hidden.
+> cb_kieu py_bien c_kieu
+? Sau `x = 5`, `y = x`, `x = 9` thì `y` bằng? ||| After `x = 5`, `y = x`, `x = 9`, what is `y`?
++ 5 ||| 5
+~ 9 ||| 9
+~ Báo lỗi ||| An error
+= `y` được gắn vào giá trị 5. Gắn lại `x` không ảnh hưởng tới `y`. ||| `y` was attached to the value 5. Re-attaching `x` does not affect `y`.
+? Tên biến nào hợp lệ? ||| Which variable name is valid?
++ `diem_2` ||| `score_2`
+~ `2diem` ||| `2score`
+~ `diem thi` ||| `my score`
+~ `for` ||| `for`
+= Không bắt đầu bằng số, không có dấu cách, không là từ khoá. ||| No leading digit, no space, not a keyword.
+
+# cb_kieu | Kiểu dữ liệu và đổi kiểu | Data types and converting between them | py_intro py_types c_ref | cb:kieu
+. **Kiểu** cho biết giá trị thuộc loại nào, và loại đó làm được gì. Cộng hai số thì ra tổng; cộng hai chuỗi thì nối lại. ||| A **type** says what sort of value something is and what can be done with it. Adding two numbers gives a sum; adding two strings joins them.
+| Kiểu Python | Dùng cho | Ví dụ ||| Python type | Used for | Examples
+| `int` | số nguyên, lớn bao nhiêu cũng được | `7`, `-3`, `10_000` ||| `int` | whole numbers of any size | `7`, `-3`, `10_000`
+| `float` | số có phần lẻ | `3.14`, `2.0`, `1e-3` ||| `float` | numbers with a fraction | `3.14`, `2.0`, `1e-3`
+| `str` | chữ | `"xin chào"`, `'7'` ||| `str` | text | `"hello"`, `'7'`
+| `bool` | đúng hoặc sai | `True`, `False` ||| `bool` | true or false | `True`, `False`
+| `NoneType` | "không có giá trị" | `None` ||| `NoneType` | "no value" | `None`
+```py chay
+print(type(7), type(7.0), type("7"), type(True), type(None))
+print(7 + 7)          # numbers: sum
+print("7" + "7")      # text: joined
+print("7" * 3)        # text repeated
+```
+```ra
+<class 'int'> <class 'float'> <class 'str'> <class 'bool'> <class 'NoneType'>
+14
+77
+777
+```
+. `7`, `7.0` và `"7"` trông giống nhau nhưng là ba kiểu khác nhau. ||| `7`, `7.0` and `"7"` look alike but have three different types.
+## Đổi kiểu ||| Converting
+```py chay
+print(int("42") + 1)        # text -> whole number
+print(float("2.5") * 2)     # text -> number with a fraction
+print("Age: " + str(18))    # number -> text
+print(int(3.99), int(-3.99))# int() cuts the fraction, it does not round
+print(round(3.99), round(2.5), round(3.5))
+print(bool(0), bool(""), bool("0"), bool(5))
+```
+```ra
+43
+5.0
+Age: 18
+3 -3
+4 2 4
+False False True True
+```
+- `round(2.5)` ra 2, không phải 3: Python làm tròn số nằm đúng giữa về **số chẵn** gần nhất. ||| `round(2.5)` gives 2, not 3: Python rounds an exact half to the nearest **even** number.
+- Số 0 và chuỗi rỗng coi là sai; `"0"` là chuỗi có một ký tự nên coi là đúng. ||| Zero and the empty string count as false; `"0"` is a string with one character, so it counts as true.
+## Trong C, kiểu có kích thước và giới hạn ||| In C, types have a size and a limit
+```c chay
+#include <limits.h>
+#include <stdio.h>
+
+int main(void) {
+    printf("int: %d to %d\n", INT_MIN, INT_MAX);
+    unsigned char small = 255;    // one byte: 0 to 255
+    small = small + 1;            // 256 does not fit
+    printf("255 + 1 in one byte = %d\n", small);
+    return 0;
+}
+```
+```ra
+int: -2147483648 to 2147483647
+255 + 1 in one byte = 0
+```
+. Con số giới hạn tuỳ máy; đây là kết quả với `int` 32 bit, loại phổ biến nhất. Kiểu không dấu vượt giới hạn thì quay vòng về 0; `int` có dấu tính tràn là **hành vi không xác định**, C không hứa kết quả nào cả. ||| The exact limits depend on the machine; this is a 32-bit `int`, the most common. Unsigned types wrap around to 0; overflow in signed `int` arithmetic is **undefined behaviour**, and C promises no result at all.
+! Dữ liệu người dùng gõ vào luôn là **chữ**. Muốn tính toán phải đổi sang số trước. ||| What a user types is always **text**. Convert it to a number before calculating.
+> cb_phep_tinh cb_vao_ra c_kieu kt_bu_hai
+? `"5" + "3"` cho kết quả? ||| What does `"5" + "3"` give?
++ `"53"` ||| `"53"`
+~ `8` ||| `8`
+~ `"8"` ||| `"8"`
+~ Báo lỗi ||| An error
+= Hai chuỗi cộng nhau là nối lại. ||| Adding two strings joins them.
+? `int(9.9)` cho kết quả? ||| What does `int(9.9)` give?
++ 9 ||| 9
+~ 10 ||| 10
+~ 9.9 ||| 9.9
+= `int` bỏ phần lẻ. Muốn làm tròn thì dùng `round`. ||| `int` drops the fraction. Use `round` to round.
+
+# cb_phep_tinh | Phép tính, thứ tự ưu tiên và số thực | Operators, precedence and floating-point numbers | py_intro py_float c_ref | cb:phep_tinh
+| Phép | Ký hiệu | `17` với `5` ||| Operation | Symbol | `17` with `5`
+| cộng, trừ, nhân | `+` `-` `*` | 22, 12, 85 ||| add, subtract, multiply | `+` `-` `*` | 22, 12, 85
+| chia | `/` | 3.4 ||| divide | `/` | 3.4
+| chia lấy nguyên | `//` | 3 ||| whole-number division | `//` | 3
+| lấy phần dư | `%` | 2 ||| remainder | `%` | 2
+| luỹ thừa | `**` | 1419857 ||| power | `**` | 1419857
+. Phép `%` dùng nhiều hơn bạn nghĩ: `n % 2 == 0` là số chẵn; `phut % 60` là phút trên đồng hồ; `n % 10` là chữ số cuối. ||| `%` is more useful than it looks: `n % 2 == 0` means even; `minutes % 60` is the minutes on a clock; `n % 10` is the last digit.
+```py chay
+seconds = 7384
+hours = seconds // 3600
+minutes = seconds % 3600 // 60
+print(hours, "h", minutes, "min", seconds % 60, "s")
+print(2 + 3 * 4, (2 + 3) * 4)     # * goes before +
+print(-2 ** 2, (-2) ** 2)         # ** goes before the minus sign
+print(-7 // 2, -7 % 2)            # rounds down, towards minus infinity
+```
+```ra
+2 h 3 min 4 s
+14 20
+-4 4
+-4 1
+```
+. Thứ tự: ngoặc, `**`, dấu âm, rồi `* / // %`, rồi `+ -`; cùng mức thì từ trái sang phải (riêng `**` từ phải sang trái). Không chắc thì thêm ngoặc: người đọc sau cũng cảm ơn bạn. ||| Order: brackets, `**`, minus sign, then `* / // %`, then `+ -`; equal ones go left to right (except `**`, right to left). When unsure add brackets: the next reader will thank you too.
+## Chia trong C khác Python ||| Division in C is different
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    printf("%d %d\n", 7 / 2, 7 % 2);        // two ints: the fraction is dropped
+    printf("%.1f\n", 7 / 2.0);              // one double is enough
+    printf("%d %d\n", -7 / 2, -7 % 2);      // C drops towards zero
+    return 0;
+}
+```
+```ra
+3 1
+3.5
+-3 -1
+```
+## Vì sao 0.1 + 0.2 không bằng 0.3? ||| Why is 0.1 + 0.2 not 0.3?
+```py chay
+import math
+print(0.1 + 0.2)
+print(0.1 + 0.2 == 0.3)
+print(math.isclose(0.1 + 0.2, 0.3))      # compare with a tolerance
+cents = 10 + 20                          # money: count the smallest unit as whole numbers
+print(cents)
+```
+```ra
+0.30000000000000004
+False
+True
+30
+```
+. Máy lưu số thực ở hệ hai với số chữ số có hạn. 1/10 trong hệ hai kéo dài vô hạn, giống 1/3 = 0.333… trong hệ mười, nên bị làm tròn một chút. Đây không phải lỗi của Python: C, Java, JavaScript đều vậy. ||| The machine stores fractions in base two with a limited number of digits. 1/10 in base two never ends, like 1/3 = 0.333… in base ten, so it is rounded slightly. This is not a Python bug: C, Java and JavaScript do the same.
+! Không so sánh hai số thực bằng `==`. Tính tiền thì dùng số nguyên (đồng, xu) hoặc thư viện `decimal`. ||| Do not compare two floats with `==`. For money use whole numbers of the smallest unit, or the `decimal` library.
+> cb_so_sanh py_bieu_thuc c_toan_tu
+? Có 50 cái kẹo chia cho 8 bạn. Mỗi bạn được mấy cái và dư mấy cái? ||| 50 sweets are shared by 8 friends. How many each, and how many left over?
++ `50 // 8` và `50 % 8` ||| `50 // 8` and `50 % 8`
+~ `50 / 8` và `50 * 8` ||| `50 / 8` and `50 * 8`
+~ `50 % 8` và `50 // 8` ||| `50 % 8` and `50 // 8`
+= Mỗi bạn 6 cái, dư 2 cái. ||| Six each, two left over.
+? Trong C, `1 / 2` bằng? ||| In C, what is `1 / 2`?
++ 0 ||| 0
+~ 0.5 ||| 0.5
+~ 1 ||| 1
+= Hai số nguyên chia nhau, phần lẻ bị bỏ. ||| Both are integers, so the fraction is dropped.
+
+# cb_chuoi | Làm việc với chữ | Working with text | py_intro py_str py_unicode | cb:chuoi
+. **Chuỗi** (string) là một dãy ký tự. Mỗi ký tự có số thứ tự, đếm **từ 0**. ||| A **string** is a sequence of characters. Each character has a position, counted **from 0**.
+```py chay
+word = "python"
+print(len(word))              # how many characters
+print(word[0], word[5])       # first and last
+print(word[-1])               # -1 also means the last one
+print(word[0:3], word[3:])    # from 0 up to but not including 3; from 3 to the end
+print(word.upper(), word.replace("p", "j"))
+print(word)                   # the original has not changed
+```
+```ra
+6
+p n
+n
+pyt hon
+PYTHON jython
+python
+```
+. Vì sao đếm từ 0? Hãy coi số đó là "cách đầu chuỗi bao xa": ký tự đầu cách đầu 0 bước. Nhờ quy ước "không lấy mốc cuối", `word[0:3]` có đúng 3 ký tự, và `word[:3] + word[3:]` ghép lại đúng `word`. ||| Why from 0? Read the number as "how far from the start": the first character is 0 steps away. Because the end is excluded, `word[0:3]` has exactly 3 characters, and `word[:3] + word[3:]` is `word` again.
+## Việc hay làm với chuỗi ||| Common string jobs
+| Muốn | Viết | Kết quả ||| Goal | Write | Result
+| bỏ khoảng trắng hai đầu | `"  hi ".strip()` | `"hi"` ||| trim both ends | `"  hi ".strip()` | `"hi"`
+| tách thành danh sách | `"a,b,c".split(",")` | `["a", "b", "c"]` ||| split into a list | `"a,b,c".split(",")` | `["a", "b", "c"]`
+| ghép lại | `"-".join(["a", "b"])` | `"a-b"` ||| join | `"-".join(["a", "b"])` | `"a-b"`
+| có chứa không | `"cat" in "education"` | `True` ||| contains? | `"cat" in "education"` | `True`
+| đếm | `"banana".count("a")` | 3 ||| count | `"banana".count("a")` | 3
+## Ký tự đặc biệt ||| Special characters
+```py chay
+print("line 1\nline 2")            # \n: new line
+print("name\tage")                 # \t: tab
+print('She said "hi"')             # use the other quote outside
+print("C:\\new")                   # \\ is one backslash
+print(r"C:\new")                   # r"..." leaves backslashes alone
+```
+```ra
+line 1
+line 2
+name	age
+She said "hi"
+C:\new
+C:\new
+```
+. Python dùng Unicode nên chữ có dấu, chữ Hán hay biểu tượng cảm xúc đều là ký tự bình thường. Từ bản 3.15, Python cũng mặc định đọc và ghi tệp bằng UTF-8 trên mọi hệ điều hành. ||| Python uses Unicode, so accented letters, Chinese characters and emoji are ordinary characters. Since version 3.15 Python also reads and writes files as UTF-8 by default on every operating system.
+! Chuỗi không sửa tại chỗ được: `word[0] = "J"` báo `TypeError`. Hãy tạo chuỗi mới, ví dụ `word = "J" + word[1:]`. ||| Strings cannot be edited in place: `word[0] = "J"` raises `TypeError`. Build a new one, such as `word = "J" + word[1:]`.
+> cb_vao_ra py_chuoi c_chuoi pv_unicode
+? `"hello"[1]` là gì? ||| What is `"hello"[1]`?
++ `"e"` ||| `"e"`
+~ `"h"` ||| `"h"`
+~ `"hello1"` ||| `"hello1"`
+= Đếm từ 0: h là 0, e là 1. ||| Counting starts at 0: h is 0, e is 1.
+? Sau `s = "abc"` rồi `s.upper()`, `s` là gì? ||| After `s = "abc"` and then `s.upper()`, what is `s`?
++ `"abc"` ||| `"abc"`
+~ `"ABC"` ||| `"ABC"`
+= `upper` trả về chuỗi mới. Muốn giữ thì viết `s = s.upper()`. ||| `upper` returns a new string. To keep it write `s = s.upper()`.
+
+# cb_vao_ra | Nhập, xử lý, xuất | Input, process, output | py_io py_interp c_ref | cb:vao_ra
+. Hầu hết chương trình nhỏ có ba phần: **nhập** dữ liệu, **xử lý**, **xuất** kết quả. Khi chưa biết bắt đầu từ đâu, hãy viết ba dòng chú thích đó trước. ||| Most small programs have three parts: take **input**, **process** it, give **output**. When you do not know where to start, write those three comments first.
+```py
+name = input("Your name: ")          # input: waits until Enter is pressed
+year = int(input("Year of birth: ")) # input() always gives text -> convert
+age = 2027 - year                    # process
+print(f"Hi {name}, you turn {age} in 2027.")   # output
+```
+. Khối trên cần bàn phím nên hãy chép sang trang **Trình biên dịch**, gõ sẵn dữ liệu vào ô nhập, mỗi dòng một giá trị, rồi chạy. ||| The block above needs a keyboard, so copy it to the **Compiler** page, put the data in the input box, one value per line, and run it.
+## In cho đẹp bằng f-string ||| Neat output with f-strings
+. Đặt chữ `f` trước dấu nháy; thứ nằm trong `{ }` được tính rồi chèn vào. ||| Put `f` before the quote; whatever is inside `{ }` is computed and inserted.
+```py chay
+item, price, count = "Coffee", 29500, 3
+print(f"{count} x {item} = {price * count}")
+print(f"{price * count:,}")          # thousands separator
+print(f"{2 / 3:.2f}")                # 2 digits after the point
+print(f"[{item:10}] [{count:>5}]")   # width 10; width 5 aligned right
+print("a", "b", "c", sep="-", end="!\n")
+```
+```ra
+3 x Coffee = 88500
+88,500
+0.67
+[Coffee    ] [    3]
+a-b-c!
+```
+## Trong C ||| In C
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    int a, b;
+    // sscanf reads from text here; scanf("%d %d", &a, &b) reads the keyboard the same way
+    if (sscanf("12 30", "%d %d", &a, &b) != 2) {
+        printf("please type two numbers\n");
+        return 1;
+    }
+    printf("sum = %d, average = %.1f\n", a + b, (a + b) / 2.0);
+    return 0;
+}
+```
+```ra
+sum = 42, average = 21.0
+```
+. `&a` nghĩa là "địa chỉ của `a`", để hàm biết ghi vào đâu. Giá trị trả về là số ô đọc được; bỏ qua nó thì khi người dùng gõ chữ, biến sẽ chứa rác. ||| `&a` means "the address of `a`", so the function knows where to write. It returns how many items were read; ignore that and, when the user types letters, the variables hold garbage.
+! Người dùng sẽ gõ sai. `int("mười")` báo `ValueError`; bài Ngoại lệ chỉ cách xử lý. ||| Users will type wrong things. `int("ten")` raises `ValueError`; the lesson on exceptions shows how to handle it.
+> cb_ngoai_le py_nhap py_khuon c_nhap
+? `x = input()` và người dùng gõ 5. `x * 2` là gì? ||| `x = input()` and the user types 5. What is `x * 2`?
++ `"55"` ||| `"55"`
+~ 10 ||| 10
+~ Báo lỗi ||| An error
+= `input` trả về chuỗi; nhân chuỗi với 2 là lặp lại hai lần. ||| `input` returns a string; multiplying a string by 2 repeats it.
+? Muốn in số tiền với đúng hai chữ số sau dấu chấm? ||| How do you print an amount with exactly two decimals?
++ `f"{x:.2f}"` ||| `f"{x:.2f}"`
+~ `f"{x:2}"` ||| `f"{x:2}"`
+~ `int(x)` ||| `int(x)`
+= `:2` chỉ đặt chiều rộng tối thiểu. ||| `:2` only sets a minimum width.
+
+# cb_so_sanh | So sánh và logic đúng sai | Comparisons and true-or-false logic | py_flow py_types c_ref | cb:logic
+. Muốn chương trình biết chọn, trước hết nó phải trả lời được câu hỏi đúng hay sai. Câu trả lời có kiểu `bool`: `True` hoặc `False`. ||| Before a program can choose, it must answer yes-or-no questions. The answers have type `bool`: `True` or `False`.
+| Câu hỏi | Viết ||| Question | Write
+| bằng nhau, khác nhau | `a == b`, `a != b` ||| equal, not equal | `a == b`, `a != b`
+| bé hơn, lớn hơn | `a < b`, `a > b` ||| less, greater | `a < b`, `a > b`
+| không lớn hơn, không bé hơn | `a <= b`, `a >= b` ||| at most, at least | `a <= b`, `a >= b`
+| có nằm trong | `x in ds` ||| is inside | `x in items`
+## Ghép câu hỏi ||| Combining questions
+| `a` | `b` | `a and b` | `a or b` | `not a` ||| `a` | `b` | `a and b` | `a or b` | `not a`
+| True | True | True | True | False ||| True | True | True | True | False
+| True | False | False | True | False ||| True | False | False | True | False
+| False | True | False | True | True ||| False | True | False | True | True
+| False | False | False | False | True ||| False | False | False | False | True
+```py chay
+age, ticket = 16, True
+print(age >= 13 and ticket)
+print(age < 6 or age > 60)
+print(not ticket)
+print(13 <= age <= 19)                # Python allows this chain
+n = 0
+print(n != 0 and 10 / n > 1)          # stops at the first False: no division by zero
+```
+```ra
+True
+False
+False
+True
+False
+```
+. Dòng cuối dùng **đoản mạch**: `and` gặp sai thì dừng, `or` gặp đúng thì dừng, phần sau không được tính. C cũng làm vậy với `&&` và `||`. ||| The last line relies on **short-circuiting**: `and` stops at the first false, `or` at the first true, and the rest is not evaluated. C does the same with `&&` and `||`.
+```c chay
+#include <stdbool.h>
+#include <stdio.h>
+
+int main(void) {
+    int age = 16;
+    bool teen = age >= 13 && age <= 19;   // write both halves in C
+    printf("%d\n", teen);                 // true prints as 1
+    printf("%d\n", !teen);
+    return 0;
+}
+```
+```ra
+1
+0
+```
+! `if x == 1 or 2:` luôn đúng, vì máy hiểu là `(x == 1) or (2)` và số 2 được coi là đúng. Viết `if x == 1 or x == 2:` hoặc `if x in (1, 2):`. ||| `if x == 1 or 2:` is always true, because it means `(x == 1) or (2)` and 2 counts as true. Write `if x == 1 or x == 2:` or `if x in (1, 2):`.
+! Trong C, `if (x = 5)` là phép **gán** nên luôn đúng; trình biên dịch chỉ cảnh báo khi bạn bật `-Wall`. Trong C, `13 <= age <= 19` cũng biên dịch được nhưng luôn đúng, vì nó so 0 hoặc 1 với 19. ||| In C, `if (x = 5)` is an **assignment** and always true; the compiler warns only with `-Wall`. In C, `13 <= age <= 19` also compiles but is always true, because it compares 0 or 1 with 19.
+> cb_if py_logic
+? `not (a and b)` tương đương với? ||| `not (a and b)` is the same as?
++ `not a or not b` ||| `not a or not b`
+~ `not a and not b` ||| `not a and not b`
+~ `a or b` ||| `a or b`
+= Đây là luật De Morgan: đảo từng vế và đổi `and` thành `or`. ||| This is De Morgan's law: negate each side and turn `and` into `or`.
+? Điều kiện "từ 1 tới 10, tính cả hai đầu"? ||| The condition "from 1 to 10, both included"?
++ `x >= 1 and x <= 10` ||| `x >= 1 and x <= 10`
+~ `x >= 1 or x <= 10` ||| `x >= 1 or x <= 10`
+~ `x > 1 and x < 10` ||| `x > 1 and x < 10`
+= Dùng `or` thì số nào cũng thoả. Hãy thử với 100. ||| With `or` every number qualifies. Try 100.
+
+# cb_if | Rẽ nhánh với if | Branching with if | py_flow c_ref | cb:if
+. `if` cho chương trình chọn làm việc này hay việc kia. ||| `if` lets a program choose between doing one thing or another.
+```py chay
+def grade(score):
+    if score < 0 or score > 10:
+        return "invalid"
+    elif score >= 8:
+        return "good"
+    elif score >= 5:
+        return "pass"
+    else:
+        return "fail"
+
+for s in (9, 8, 6.5, 4.9, 12):
+    print(s, grade(s))
+```
+```ra
+9 good
+8 good
+6.5 pass
+4.9 fail
+12 invalid
+```
+- Máy xét từ **trên xuống** và chỉ làm **nhánh đầu tiên đúng**. ||| Conditions are tried from **top to bottom** and only the **first true branch** runs.
+- Tới `elif score >= 5` thì chắc chắn điểm đã nhỏ hơn 8, nên không cần viết lại. ||| At `elif score >= 5` the score is already known to be below 8, so you need not say it again.
+- `elif` và `else` là tuỳ chọn. ||| `elif` and `else` are optional.
+## Thứ tự quan trọng ||| Order matters
+```py chay
+score = 9
+if score >= 5:
+    print("pass")          # true, so the next branch is never tried
+elif score >= 8:
+    print("good")
+```
+```ra
+pass
+```
+. Đặt điều kiện **chặt hơn lên trước**. Và luôn thử ngay tại biên: 4.9, 5, 8, 10, 10.1. Phần lớn lỗi rẽ nhánh nằm ở biên. ||| Put the **stricter condition first**. And always test at the edges: 4.9, 5, 8, 10, 10.1. Most branching bugs live at the edges.
+## Trong C ||| In C
+```c chay
+#include <stdio.h>
+
+int main(void) {
+    int hour = 14;
+    if (hour < 12) {
+        printf("morning\n");
+    } else if (hour < 18) {
+        printf("afternoon\n");
+    } else {
+        printf("evening\n");
+    }
+    return 0;
+}
+```
+```ra
+afternoon
+```
+. Trong C điều kiện phải nằm trong ngoặc tròn. Hãy luôn viết `{ }`, kể cả khi chỉ có một lệnh: thêm lệnh thứ hai mà quên ngoặc thì lệnh đó luôn chạy. ||| In C the condition needs round brackets. Always write `{ }`, even for one statement: add a second one without braces and it will always run.
+! Lồng `if` ba bốn tầng rất khó đọc. Xử lý trường hợp sai trước rồi `return` luôn, như nhánh "invalid" ở trên, phần còn lại sẽ phẳng. ||| Three or four nested `if`s are hard to read. Handle the bad case first and `return`, as with "invalid" above; the rest stays flat.
+> cb_while py_if c_if c_switch
+? Với `x = 10`, đoạn `if x > 5: print("A")` rồi dòng mới `if x > 8: print("B")` in gì? ||| With `x = 10`, `if x > 5: print("A")` followed by a new line `if x > 8: print("B")` prints?
++ A và B ||| A and B
+~ Chỉ A ||| Only A
+~ Chỉ B ||| Only B
+= Hai `if` độc lập nên cả hai đều được xét. Dùng `elif` thì chỉ một nhánh chạy. ||| Two separate `if`s are both tested. With `elif` only one branch would run.
+? Vé miễn phí cho người dưới 6 tuổi. Nên thử những tuổi nào? ||| Tickets are free under age 6. Which ages should you test?
++ 5, 6 và 7 ||| 5, 6 and 7
+~ Chỉ 3 ||| Only 3
+~ Chỉ 30 ||| Only 30
+= Biên là nơi dễ nhầm `<` với `<=`. ||| The edge is where `<` and `<=` get mixed up.

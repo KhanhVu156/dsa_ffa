@@ -156,10 +156,92 @@
   }
 }
 
-/* Chuyển trang mờ dần thay vì chớp trắng */
+/* ---------- Chuyển cảnh ----------
+   Trang cũ tắt hẳn rồi trang mới mới hiện, nên hai trang không bao giờ chồng bóng lên nhau; đầu trang và danh mục đứng yên. */
+@keyframes canh-ra {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes canh-vao {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
+  }
+  #dau-trang {
+    view-transition-name: dau-trang;
+  }
+  @media (min-width: 64rem) {
+    .danh-muc {
+      view-transition-name: danh-muc;
+    }
+  }
+  ::view-transition-old(root) {
+    animation: canh-ra 0.09s ease-in both;
+  }
+  ::view-transition-new(root) {
+    animation: canh-vao 0.22s 0.09s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  ::view-transition-group(dau-trang),
+  ::view-transition-group(danh-muc),
+  ::view-transition-new(dau-trang),
+  ::view-transition-new(danh-muc) {
+    animation: none;
+  }
+  ::view-transition-old(dau-trang),
+  ::view-transition-old(danh-muc) {
+    display: none;
+  }
+  ::view-transition-group(dau-trang) {
+    z-index: 1;
+  }
+  ::view-transition-old(danh-muc):only-child {
+    display: block;
+    animation: canh-ra 0.09s ease-in both;
+  }
+  ::view-transition-new(danh-muc):only-child {
+    animation: canh-vao 0.22s 0.09s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  /* Đổi sáng tối: bản mới hiện dần trên bản cũ còn nguyên, độ sáng không bị hụt giữa chừng */
+  .doi-mau::view-transition-old(*) {
+    animation: none;
+  }
+  .doi-mau::view-transition-new(*) {
+    animation: cho-hien 0.22s ease-out both;
+  }
+
+  /* Mục gập mở và đóng theo chiều cao thật */
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details:not(.nhom-dt)::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    transition:
+      block-size 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.2s ease-out,
+      content-visibility 0.26s allow-discrete;
+  }
+  details[open]:not(.nhom-dt)::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+  .nhom-dt[open] > ul,
+  .chon > ul:not([hidden]),
+  #ds-tim:not([hidden]) {
+    animation: canh-vao 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  [role="tabpanel"]:not([hidden]),
+  .bd-giai:not([hidden]),
+  #dung-mach.mt-6:not([hidden]) {
+    animation: cho-hien 0.18s ease-out;
   }
 }
 
@@ -294,10 +376,15 @@
     @apply inline-flex min-h-10 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-950;
   }
   .toc-do label {
-    @apply relative inline-flex cursor-pointer items-center rounded-full px-3.5 text-sm font-medium text-slate-600 transition
-           hover:text-slate-900 has-checked:bg-white has-checked:text-slate-900 has-checked:ring-1 has-checked:ring-slate-200
-           has-focus-visible:ring-2 has-focus-visible:ring-brand-500
-           dark:text-slate-400 dark:hover:text-white dark:has-checked:bg-slate-700 dark:has-checked:text-white dark:has-checked:ring-slate-600;
+    @apply relative isolate inline-flex cursor-pointer items-center rounded-full px-3.5 text-sm font-medium text-slate-600 transition-colors duration-200
+           hover:text-slate-900 has-checked:text-slate-900 has-focus-visible:ring-2 has-focus-visible:ring-brand-500
+           dark:text-slate-400 dark:hover:text-white dark:has-checked:text-white;
+  }
+  .toc-do label:has(:checked)::before {
+    @apply pointer-events-none absolute inset-0 -z-10 origin-top-left rounded-full bg-white ring-1 ring-slate-200 content-[''];
+  }
+  .dark .toc-do label:has(:checked)::before {      /* dark: trong quy tắc ::before biên dịch thành :where() rỗng */
+    @apply bg-slate-700 ring-slate-600;
   }
   .tbl .vua-doi td {
     @apply bg-amber-100 font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-100;
@@ -356,6 +443,69 @@
   .ma-khoi {
     @apply overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-4 font-mono text-[13px] leading-relaxed text-slate-800
            dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200;
+  }
+
+  /* Bài đọc (templates/bai_doc.html) */
+  .bai-doc {
+    @apply mt-6 space-y-4 leading-relaxed text-slate-700 dark:text-slate-300;
+  }
+  .bai-doc > :is(p, ul, h2) {
+    @apply max-w-[72ch];
+  }
+  .bai-doc h2 {
+    @apply mt-9 text-xl font-semibold tracking-tight text-slate-900 dark:text-white;
+  }
+  .bai-doc ul {
+    @apply list-disc space-y-2 pl-5;
+  }
+  .bai-doc strong {
+    @apply font-semibold text-slate-900 dark:text-white;
+  }
+  .ma-chu {
+    @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.88em] break-words text-slate-900 dark:bg-slate-800 dark:text-slate-100;
+  }
+  .bd-sai {
+    @apply rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100;
+  }
+  .bd-bang {
+    @apply max-w-4xl overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800;
+  }
+  .bd-bang table {
+    @apply w-full text-left text-sm;
+  }
+  .bd-bang :is(th, td) {
+    @apply border-b border-slate-200 px-4 py-2.5 align-top dark:border-slate-800;
+  }
+  .bd-bang th {
+    @apply bg-slate-50 font-semibold text-slate-900 dark:bg-slate-900 dark:text-white;
+  }
+  .bd-bang tr:last-child td {
+    @apply border-b-0;
+  }
+  .bai-doc > .ma-khoi,
+  .bd-ma {
+    @apply max-w-4xl;
+  }
+  .bai-doc > .bd-ra {
+    @apply mt-2;
+  }
+  .bd-hang {
+    @apply my-2.5 flex flex-wrap items-center gap-3;
+  }
+  .bd-tt {
+    @apply text-sm text-slate-600 dark:text-slate-400;
+  }
+  .bd-ma pre.ma-khoi:empty {
+    @apply hidden;
+  }
+  .bd-hoi .quiz-option {
+    @apply mb-0;
+  }
+  .bd-hoi .dung {
+    @apply border-emerald-600! bg-emerald-50! text-emerald-950 dark:bg-emerald-950! dark:text-emerald-100;
+  }
+  .bd-hoi .sai {
+    @apply border-rose-500! bg-rose-50! text-rose-950 dark:bg-rose-950! dark:text-rose-100;
   }
 
   /* Ô soạn mã có tô màu (static/js/to_mau.js): <pre> nằm dưới, <textarea> chữ trong suốt nằm trên, hai bên phải cùng phông và lề */
@@ -705,6 +855,9 @@
       display: none;
     }
   }
+  [data-doc][aria-pressed="true"] {
+    @apply border-brand-700 bg-brand-100 text-brand-800 dark:border-brand-300 dark:bg-brand-900 dark:text-brand-100;
+  }
   .nghe {
     @apply ml-1 inline-grid size-7 cursor-pointer place-items-center rounded-full border border-slate-200 text-sm text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none
            dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800;
@@ -769,11 +922,198 @@
     @apply flex flex-wrap gap-1.5;
   }
   .mach-o > button {
-    @apply min-h-9 cursor-pointer rounded-lg border border-slate-200 px-3 py-1 font-medium transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none
+    @apply relative isolate min-h-9 cursor-pointer rounded-lg border border-slate-200 px-3 py-1 font-medium transition-colors duration-200 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none
            dark:border-slate-700 dark:hover:bg-slate-800;
   }
   .mach-o > [aria-pressed="true"] {
-    @apply border-slate-900 bg-slate-900 text-white hover:bg-slate-900 dark:border-white dark:bg-white dark:text-slate-900 dark:hover:bg-white;
+    @apply border-transparent text-white hover:bg-transparent dark:border-transparent dark:text-slate-900 dark:hover:bg-transparent;
+  }
+  .mach-o > [aria-pressed="true"]::before {
+    @apply pointer-events-none absolute -inset-px -z-10 origin-top-left rounded-lg bg-slate-900 content-[''];
+  }
+  .dark .mach-o > [aria-pressed="true"]::before {
+    @apply bg-white;
+  }
+  /* ---------- Bản đồ kiến thức ---------- */
+  .ban-do {
+    @apply mt-6 max-h-[80dvh] min-h-96 cursor-grab overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-50 p-4 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none sm:p-6 dark:border-slate-800 dark:bg-slate-900;
+  }
+  .ban-do.keo {
+    @apply cursor-grabbing select-none;
+  }
+  .bd-trong {
+    @apply relative w-max min-w-full max-md:block max-md:w-auto md:flex md:items-center md:gap-14;
+  }
+  .bd-trong > svg {
+    @apply pointer-events-none absolute top-0 left-0 max-md:hidden;
+  }
+  .bd-trong > svg path {
+    @apply fill-none stroke-slate-300 dark:stroke-slate-600;
+    stroke-width: 2;
+  }
+  .bd-goc {
+    @apply relative inline-block max-w-44 rounded-2xl bg-slate-900 px-4 py-3 text-center font-semibold text-white dark:bg-white dark:text-slate-900;
+  }
+  .ban-do ul {
+    @apply space-y-2 max-md:mt-2 max-md:ml-3 max-md:border-l max-md:border-slate-300 max-md:pl-3 dark:max-md:border-slate-700;
+  }
+  .ban-do li {
+    @apply relative md:flex md:items-center md:gap-14;
+  }
+  .ban-do li.dong > ul {
+    @apply hidden;
+  }
+  .ban-do button {
+    @apply flex min-h-10 max-w-72 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-left text-sm font-semibold text-slate-900 transition-colors duration-200 hover:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:hover:border-brand-400;
+  }
+  .ban-do button[aria-expanded="true"] {
+    @apply border-brand-600 dark:border-brand-400;
+  }
+  .ban-do button small {
+    @apply rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-600 dark:bg-slate-800 dark:text-slate-300;
+  }
+  .ban-do .bd-bai {
+    @apply space-y-0;
+  }
+  .bd-bai a {
+    @apply block rounded-md px-2 py-1 text-sm text-slate-700 hover:text-brand-700 hover:underline focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none md:whitespace-nowrap dark:text-slate-300 dark:hover:text-brand-200;
+  }
+
+  /* ---------- Mô hình 2D các bộ phận máy tính ---------- */
+  .mt {
+    @apply space-y-4;
+  }
+  .mt-y {
+    @apply max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300;
+  }
+  .mt-dat {
+    @apply flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium;
+  }
+  .mt-chon {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1.5;
+  }
+  .mt-chon[hidden] {
+    @apply hidden;
+  }
+  .mt-chon .toc-do {
+    @apply flex-wrap rounded-2xl;
+  }
+  .mt-chon .toc-do label {
+    @apply min-h-8;
+  }
+  .mt-chon .field {
+    @apply min-h-10 py-1.5 font-mono;
+  }
+  .mt-so {
+    @apply w-24;
+  }
+  .mt-ds {
+    @apply w-56;
+  }
+  .mt-khung {
+    @apply overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-3 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none dark:border-slate-800 dark:bg-slate-900;
+  }
+  .mt-khung svg {
+    @apply mx-auto block w-full max-w-4xl min-w-160 select-none;
+  }
+  .mt text {
+    @apply fill-slate-900 text-[14px] font-medium dark:fill-slate-100;
+  }
+  .mt text.ten {
+    @apply text-[15px] font-semibold;
+  }
+  .mt text.phu {
+    @apply fill-slate-600 text-[13px] font-normal dark:fill-slate-400;
+  }
+  .mt text.ma,
+  .mt-o text,
+  .mt-goi text {
+    @apply font-mono text-[13px];
+  }
+  .mt-o text,
+  .mt-goi text,
+  .mt text[data-c] {
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .mt-bo {
+    @apply fill-none stroke-slate-300 dark:stroke-slate-700;
+    stroke-dasharray: 5 5;
+  }
+  .mt :is(.mt-hop, .mt-o) > :is(rect, path) {
+    @apply fill-white stroke-slate-300 dark:fill-slate-950 dark:stroke-slate-700;
+    transition: fill 0.25s, stroke 0.25s;
+  }
+  .mt .mt-o > :is(rect, path) {
+    @apply fill-slate-100 stroke-slate-200 dark:fill-slate-800 dark:stroke-slate-700;
+  }
+  .mt .mt-hop.sang > :is(rect, path) {
+    @apply stroke-brand-600 dark:stroke-brand-400;
+    stroke-width: 2.5;
+  }
+  .mt .mt-o:is(.mo, .tang0, .tang1, .tang2, .tang3, .tang4) > :is(rect, path) {
+    @apply fill-brand-100 stroke-brand-300 dark:fill-brand-900 dark:stroke-brand-700;
+  }
+  .mt .mt-o.hong > :is(rect, path) {
+    @apply fill-red-100 stroke-red-300 dark:fill-red-950 dark:stroke-red-800;
+  }
+  .mt .mt-o.sang > :is(rect, path) {
+    @apply fill-amber-200 stroke-amber-500 dark:fill-amber-900 dark:stroke-amber-500;
+  }
+  .mt-day {
+    @apply fill-none stroke-slate-300 dark:stroke-slate-600;
+    stroke-width: 3;
+    transition: stroke 0.25s;
+  }
+  .mt-day.sang {
+    @apply stroke-brand-600 dark:stroke-brand-400;
+  }
+  .mt-goi rect {
+    @apply fill-amber-400;
+  }
+  .mt .mt-goi text {
+    @apply fill-amber-950 font-semibold;
+  }
+  .mt-dia,
+  .mt-tay {
+    transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .mt-truc {
+    @apply fill-slate-300 dark:fill-slate-700;
+  }
+  .mt-tay {
+    @apply fill-slate-700 stroke-slate-700 dark:fill-slate-200 dark:stroke-slate-200;
+  }
+  .mt-tay path {
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+  .mt-loi {
+    @apply min-h-18 max-w-[80ch] leading-relaxed text-slate-900 sm:min-h-12 dark:text-white;
+  }
+  .mt-loi code {
+    @apply rounded bg-slate-100 px-1 font-mono text-[0.92em] dark:bg-slate-800;
+  }
+  .mt-nut {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  .mt-nut > .btn-primary {
+    @apply min-w-32;
+  }
+  .mt-nut > span {
+    @apply font-mono text-sm text-slate-600 tabular-nums dark:text-slate-400;
+  }
+  .mt-phan summary {
+    @apply cursor-pointer py-1 font-semibold;
+  }
+  .mt-phan dl {
+    @apply mt-2 max-w-[80ch] space-y-3;
+  }
+  .mt-phan dt {
+    @apply font-semibold text-slate-900 dark:text-white;
+  }
+  .mt-phan dd {
+    @apply leading-relaxed text-slate-700 dark:text-slate-300;
   }
   .mach-do {
     @apply grid gap-x-8 gap-y-6 xl:grid-cols-2;

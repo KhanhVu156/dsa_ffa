@@ -1,0 +1,391 @@
+# nh_d_module | Module nhân: nạp, gỡ, tham số | Kernel modules: loading, unloading, parameters | lkmpg kernel_kbuild | emb:driver_basics emb:kernel_topics
+. **Driver** là phần mềm dạy nhân nói chuyện với một thiết bị. Nó có thể **dựng sẵn** trong nhân (`=y`, chạy lúc khởi động, không cần nạp) hoặc là **module** `.ko` (`=m`, nạp khi cần, sửa và thử không phải khởi động lại). ||| A **driver** teaches the kernel to talk to a device. It is **built in** (`=y`, runs at boot, never loaded) or a **module** `.ko` (`=m`, loaded on demand, changed without rebooting).
+```c
+#include <linux/init.h>
+#include <linux/module.h>
+
+static int rate = 100;
+module_param(rate, int, 0644);                    /* /sys/module/hello/parameters/rate */
+MODULE_PARM_DESC(rate, "samples per second");
+static int pins[4]; static int npins;
+module_param_array(pins, int, &npins, 0444);      /* insmod hello.ko pins=4,5,6 */
+static char *name = "lab";
+module_param(name, charp, 0444);                  /* a string */
+
+static int __init hello_init(void) { pr_info("Hello World! rate=%d name=%s\n", rate, name); return 0; }
+static void __exit hello_exit(void) { pr_info("Bye Bye world!\n"); }
+module_init(hello_init);
+module_exit(hello_exit);
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("Smallest useful module");
+```
+```c
+# Makefile: the kernel's own build system does the work
+obj-m := hello.o
+all:
+	$(MAKE) -C /lib/modules/$(shell uname -r)/build M=$(CURDIR) modules
+```
+- `__init`: đặt hàm vào đoạn `.init.text`; chạy xong nhân giải phóng, đó là dòng "Freeing unused kernel memory". `__exit`: bỏ hẳn khi driver dựng sẵn. `__initdata` cho dữ liệu. ||| `__init` puts a function in `.init.text`, freed after it runs: the "Freeing unused kernel memory" line. `__exit` is dropped entirely in built-in drivers. `__initdata` does the same for data.
+- `MODULE_LICENSE`: thiếu thì `modpost` báo lỗi khi build; giấy phép không tương thích GPL làm nhân bị "tainted" và không dùng được ký hiệu `EXPORT_SYMBOL_GPL`. ||| Without `MODULE_LICENSE`, `modpost` fails the build; a non-GPL licence "taints" the kernel and hides `EXPORT_SYMBOL_GPL` symbols.
+- Hàm khởi tạo trả số âm thì module không được nạp; phải tự trả lại những gì đã xin, theo thứ tự ngược. ||| If init returns a negative number the module is not loaded; undo what you took, in reverse order.
+| Lệnh | Việc ||| Command | Job
+| `insmod ./x.ko` | Nạp đúng một tệp, không lo phụ thuộc ||| `insmod ./x.ko` | Loads exactly one file, no dependencies
+| `modprobe x` | Tìm trong `/lib/modules/$(uname -r)`, nạp các module cần trước; `modprobe -r x` để gỡ ||| `modprobe x` | Searches `/lib/modules/$(uname -r)`, loads dependencies first; `modprobe -r x` unloads
+| `depmod -a` | Quét ký hiệu các module, ghi `modules.dep` cho modprobe đọc ||| `depmod -a` | Scans module symbols and writes `modules.dep` for modprobe
+| `lsmod`, `/proc/modules` | Module đang nạp và số người dùng ||| `lsmod`, `/proc/modules` | Loaded modules and use counts
+| `modinfo x.ko` | Tác giả, giấy phép, tham số, phụ thuộc, `vermagic`, alias ||| `modinfo x.ko` | Author, licence, parameters, dependencies, `vermagic`, aliases
+| `rmmod x` | Gỡ; "Device or resource busy" nghĩa là số người dùng khác 0: tìm bằng `lsmod`, `lsof`, `fuser` ||| `rmmod x` | Unload; "Device or resource busy" means a non-zero use count: look with `lsmod`, `lsof`, `fuser`
+```c chay
+#include <stdio.h>
+// what insmod and an init function with "goto undo" do
+static int step(const char *what, int ok) { printf("  get %s%s\n", what, ok ? "" : " FAILED"); return ok ? 0 : -12; }
+static int init(int fail_at) {
+    int ret;
+    if ((ret = step("memory", fail_at != 1))) goto out;
+    if ((ret = step("irq", fail_at != 2))) goto free_mem;
+    if ((ret = step("device number", fail_at != 3))) goto free_irq;
+    return 0;
+free_irq: puts("  give back irq");
+free_mem: puts("  give back memory");
+out: return ret;
+}
+int main(void) { for (int f = 3; f >= 0; f -= 3) printf("insmod -> %d\n", init(f)); return 0; }
+```
+```ra
+  get memory
+  get irq
+  get device number FAILED
+  give back irq
+  give back memory
+insmod -> -12
+  get memory
+  get irq
+  get device number
+insmod -> 0
+```
+. Hai module dùng hàm của nhau: bên cho dùng `EXPORT_SYMBOL_GPL(ham)`, bên kia khai báo trong header; modprobe lo thứ tự nạp. ||| To share functions between modules, one uses `EXPORT_SYMBOL_GPL(fn)` and the other includes the header; modprobe handles the order.
+! Build module bằng header của nhân khác bản đang chạy: "Invalid module format", vì `vermagic` lệch. Dựng lại đúng cây nguồn và cấu hình của nhân trên bo. ||| Building against headers of another kernel: "Invalid module format", a `vermagic` mismatch. Build against the exact tree and configuration of the board's kernel.
+? `insmod sensor.ko` báo "Unknown symbol i2c_transfer". Cách gọn nhất? ||| `insmod sensor.ko` says "Unknown symbol i2c_transfer". The simplest fix?
++ Chép vào /lib/modules, `depmod -a`, rồi `modprobe sensor` ||| Copy to /lib/modules, `depmod -a`, then `modprobe sensor`
+~ Biên dịch lại với -O2 ||| Rebuild with -O2
+~ Đổi giấy phép ||| Change the licence
+= modprobe nạp trước module chứa ký hiệu đó (i2c-core). ||| modprobe first loads the module that owns the symbol (i2c-core).
+> nh_k_tong_quan nh_k_khoi_dong
+
+# nh_d_ky_tu | Driver ký tự: từ /dev tới ioctl | Character drivers: from /dev to ioctl | lkmpg kernel_ioctl | emb:driver_basics emb:kernel_internals
+. Ba loại: **ký tự** (luồng byte: UART, cảm biến), **khối** (truy cập theo khối qua cache: thẻ nhớ), **mạng** (không có tệp trong `/dev`, dùng socket). `ls -l /dev` in `c` hoặc `b` ở đầu dòng và hai số thay cho cỡ tệp. ||| Three kinds: **character** (byte stream: UART, sensors), **block** (cached block access: memory cards), **network** (no `/dev` file, uses sockets). `ls -l /dev` starts with `c` or `b` and shows two numbers instead of a size.
+. **Major** cho nhân biết driver nào, **minor** do driver tự hiểu là thiết bị thứ mấy. Ví dụ: 1 = `/dev/null` và họ hàng, 4 = tty, 8 = đĩa SCSI, 10 = misc, 89 = i2c-dev. `dev_t` là số 32 bit: 12 bit major, 20 bit minor. ||| The **major** tells the kernel which driver, the **minor** tells the driver which of its devices. For example 1 = `/dev/null` and friends, 4 = tty, 8 = SCSI disks, 10 = misc, 89 = i2c-dev. `dev_t` is 32 bits: 12 for the major, 20 for the minor.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+#define MINORBITS 20
+#define MKDEV(ma, mi) ((uint32_t)(ma) << MINORBITS | (mi))
+#define MAJOR(d) ((d) >> MINORBITS)
+#define MINOR(d) ((d) & ((1u << MINORBITS) - 1))
+// the ioctl number: direction(2) size(14) type(8) number(8)
+#define IOC(dir, type, nr, size) ((uint32_t)(dir) << 30 | (uint32_t)(size) << 16 | (uint32_t)(type) << 8 | (nr))
+struct range { int32_t lo, hi; };
+int main(void) {
+    uint32_t d = 0x0F800001;
+    printf("0x%08X -> major %u, minor %u, back 0x%08X\n", (unsigned)d, (unsigned)MAJOR(d), (unsigned)MINOR(d), (unsigned)MKDEV(248, 1));
+    uint32_t set = IOC(1, 'k', 1, sizeof(struct range)), get = IOC(2, 'k', 2, sizeof(struct range));
+    printf("_IOW %08X  _IOR %08X  type '%c' size %u\n", (unsigned)set, (unsigned)get, (char)(set >> 8), (unsigned)(set >> 16 & 0x3FFF));
+    return 0;
+}
+```
+```ra
+0x0F800001 -> major 248, minor 1, back 0x0F800001
+_IOW 40086B01  _IOR 80086B02  type 'k' size 8
+```
+## Khung một driver ||| The skeleton
+```c
+static dev_t devno; static struct cdev cdev; static struct class *cls;
+
+static ssize_t my_read(struct file *f, char __user *buf, size_t n, loff_t *pos) {
+    struct priv *p = f->private_data;
+    n = min(n, p->len - (size_t)*pos);             /* nothing left -> 0 = end of file */
+    if (copy_to_user(buf, p->data + *pos, n)) return -EFAULT;
+    *pos += n;  return n;
+}
+static long my_ioctl(struct file *f, unsigned cmd, unsigned long arg) {
+    struct range r;
+    switch (cmd) {
+    case MY_SET_RANGE:                             /* _IOW('k', 1, struct range) */
+        if (copy_from_user(&r, (void __user *)arg, sizeof r)) return -EFAULT;
+        if (r.lo > r.hi) return -EINVAL;
+        return apply(f->private_data, &r);
+    default: return -ENOTTY;
+    }
+}
+static const struct file_operations fops = { .owner = THIS_MODULE, .open = my_open, .read = my_read,
+                                             .unlocked_ioctl = my_ioctl, .poll = my_poll, .mmap = my_mmap };
+static int __init my_init(void) {
+    alloc_chrdev_region(&devno, 0, 1, "my");       /* 1. a number, chosen by the kernel */
+    cdev_init(&cdev, &fops);                       /* 2. tie the functions to it */
+    cdev_add(&cdev, devno, 1);
+    cls = class_create("my");                      /* 3. sysfs entry; udev makes /dev/my0 */
+    device_create(cls, NULL, devno, NULL, "my0");
+    return 0;                                      /* error checks removed to fit the page */
+}
+```
+- `register_chrdev_region` khi tự chọn major cố định (dễ đụng nhau); `alloc_chrdev_region` để nhân chọn. Nhược điểm của số động: không tạo sẵn nút `/dev` được, nhưng **udev** hoặc devtmpfs lo việc đó. ||| `register_chrdev_region` for a fixed major you choose (may clash); `alloc_chrdev_region` lets the kernel choose. Dynamic numbers cannot be pre-created in `/dev`, but **udev** or devtmpfs handles that.
+- `cdev_init` cho struct nằm trong struct của bạn; `cdev_alloc` cấp riêng, `cdev_del` sẽ giải phóng, không có `cdev_free`. ||| `cdev_init` is for a cdev inside your own struct; `cdev_alloc` allocates one that `cdev_del` later frees; there is no `cdev_free`.
+- `inode` là tệp trên đĩa (một), giữ con trỏ tới `cdev`; `file` là một lần mở (nhiều). Trong `open`, `container_of(inode->i_cdev, struct priv, cdev)` cho struct của bạn. ||| `inode` is the file (one) and points to the `cdev`; `file` is one opening (many). In `open`, `container_of(inode->i_cdev, struct priv, cdev)` gives your struct.
+- `class_create` chỉ còn một tham số từ bản 6.4. Thiết bị đơn giản thì `misc_register` gọn hơn nhiều: một major chung là 10. Tạo tay: `mknod /dev/my0 c 248 0`. ||| `class_create` takes one argument since 6.4. For a simple device `misc_register` is much shorter: shared major 10. By hand: `mknod /dev/my0 c 248 0`.
+## Các cách trao đổi với user space ||| Ways to exchange data with user space
+| Cách | Khi nào ||| Way | When
+| `read`/`write` | Luồng dữ liệu ||| `read`/`write` | Data streams
+| `ioctl` | Lệnh điều khiển có cấu trúc; số phép dùng ký tự ma thuật để hai driver khác nhau không hiểu nhầm lệnh ||| `ioctl` | Structured commands; the magic character keeps drivers from mistaking each other's commands
+| sysfs | Một thông số, một tệp ||| sysfs | One setting, one file
+| `mmap` | Khối lớn không chép ||| `mmap` | Large blocks without copying
+| `poll` | Báo có dữ liệu cho `select`, `epoll` ||| `poll` | Readiness for `select`, `epoll`
+| netlink, debugfs, configfs | Sự kiện mạng; gỡ lỗi; tạo đối tượng từ user space ||| netlink, debugfs, configfs | Network events; debugging; creating objects from user space
+. Muốn `ioctl` ngủ chờ ngắt: trong đó gọi `wait_event_interruptible`, trình xử lý ngắt gọi `wake_up_interruptible`; nếu bị tín hiệu cắt ngang thì trả `-ERESTARTSYS`. ||| To let an `ioctl` sleep until an interrupt: call `wait_event_interruptible` in it and `wake_up_interruptible` in the handler; when a signal interrupts, return `-ERESTARTSYS`.
+! `ioctl` trả giá trị `EINVAL` dương, hoặc quên kiểm con trỏ. Lỗi phải là số **âm**; tham số từ user luôn phải kiểm. ||| Returning positive `EINVAL` from an `ioctl`, or not checking the pointer. Errors are **negative**; user arguments are always checked.
+? Hai chương trình cùng mở `/dev/my0`. Có mấy `inode` và mấy `file`? ||| Two programs open `/dev/my0`. How many `inode`s and `file`s?
++ Một inode, hai file ||| One inode, two files
+~ Hai inode, hai file ||| Two inodes, two files
+~ Một inode, một file ||| One inode, one file
+= Vị trí đọc nằm trong `file` nên mỗi chương trình đọc độc lập. ||| The position lives in `file`, so each program reads independently.
+> nh_k_tep nh_k_tien_trinh nh_d_module
+
+# nh_d_platform | Mô hình thiết bị, sysfs và platform driver | The device model, sysfs and platform drivers | kernel_driver_model kernel_platform lkmpg | emb:driver_basics emb:kernel_internals emb:kernel_topics
+. USB và PCI tự xưng tên nên nhân tìm ra được. UART, I2C, GPIO nằm trong SoC thì **không tự khai**: phải có ai mô tả. Đó là **platform device**, nay lấy từ device tree (trước kia viết tay trong tệp board). ||| USB and PCI identify themselves, so the kernel can discover them. UART, I2C and GPIO blocks inside an SoC **cannot**: someone must describe them. Those are **platform devices**, now created from the device tree (formerly hand-written in board files).
+. Nhân giữ hai danh sách trên mỗi **bus**: thiết bị và driver. Khi hai bên khớp (theo `compatible`, bảng ID hoặc tên) nó gọi `probe`; thứ tự nạp không quan trọng. ||| For each **bus** the kernel keeps two lists, devices and drivers. When a pair matches (by `compatible`, ID table or name) it calls `probe`; loading order does not matter.
+```c
+static int my_probe(struct platform_device *pdev) {
+    struct priv *p = devm_kzalloc(&pdev->dev, sizeof *p, GFP_KERNEL);
+    if (!p) return -ENOMEM;
+    p->regs = devm_platform_ioremap_resource(pdev, 0);           /* reg = <...> from the device tree */
+    if (IS_ERR(p->regs)) return PTR_ERR(p->regs);
+    p->clk = devm_clk_get_enabled(&pdev->dev, NULL);
+    if (IS_ERR(p->clk)) return dev_err_probe(&pdev->dev, PTR_ERR(p->clk), "no clock\n");  /* quiet on -EPROBE_DEFER */
+    platform_set_drvdata(pdev, p);                               /* find it again in other callbacks */
+    return 0;
+}
+static const struct of_device_id my_of[] = { { .compatible = "lab,sensor-v2" }, { } };
+MODULE_DEVICE_TABLE(of, my_of);                                  /* lets udev autoload the module */
+static struct platform_driver my_driver = { .probe = my_probe,
+    .driver = { .name = "lab-sensor", .of_match_table = my_of } };
+module_platform_driver(my_driver);                               /* writes module_init and module_exit for you */
+```
+- Hàm `devm_…` buộc tài nguyên vào thiết bị: probe thất bại hoặc driver bị gỡ thì tự trả lại theo thứ tự ngược. Vì vậy driver trên không cần `remove`. Từ 6.11 `remove` của platform driver trả `void`. ||| `devm_…` functions tie resources to the device and release them in reverse order when probe fails or the driver is unbound, so this driver needs no `remove`. Since 6.11 a platform driver's `remove` returns `void`.
+```c chay
+#include <stdio.h>
+#include <string.h>
+struct device { const char *name, *compatible[2]; const char *bound; };
+struct driver { const char *name, *match; int (*probe)(struct device *); };
+static int ok(struct device *d) { printf("  probe(%s) ok\n", d->name); return 0; }
+static struct device devs[] = { {"serial@4000", {"lab,uart-v2", "ns16550a"}, 0}, {"temp@48", {"ti,tmp102", 0}, 0} };
+static struct driver drvs[] = { {"8250", "ns16550a", ok}, {"tmp102", "ti,tmp102", ok}, {"lab-uart", "lab,uart-v2", ok} };
+static void try_bind(struct driver *r) {
+    for (int d = 0; d < 2; d++)
+        for (int c = 0; c < 2 && devs[d].compatible[c]; c++)
+            if (!devs[d].bound && !strcmp(devs[d].compatible[c], r->match)) { devs[d].bound = r->name; r->probe(&devs[d]); }
+}
+int main(void) {
+    for (int i = 0; i < 3; i++) { printf("driver %s registered\n", drvs[i].name); try_bind(&drvs[i]); }
+    for (int d = 0; d < 2; d++) printf("%s -> %s\n", devs[d].name, devs[d].bound);
+    return 0;
+}
+```
+```ra
+driver 8250 registered
+  probe(serial@4000) ok
+driver tmp102 registered
+  probe(temp@48) ok
+driver lab-uart registered
+serial@4000 -> 8250
+temp@48 -> tmp102
+```
+. Chú ý: driver chung `8250` đăng ký trước nên giành mất cổng UART, dù `lab-uart` khớp chính xác hơn. Danh sách `compatible` đi từ cụ thể tới chung chỉ giúp chọn mục đúng **trong một** driver. ||| Note that the generic `8250` driver registered first and took the UART although `lab-uart` matches more exactly. The specific-to-general order of `compatible` only picks the best entry **within one** driver.
+## kobject, kset, ktype và sysfs ||| kobject, kset, ktype and sysfs
+- **kobject**: đếm tham chiếu và một thư mục trong `/sys`; nằm trong `struct device`. **ktype**: cách giải phóng và các thuộc tính của một loại. **kset**: nhóm các kobject. ||| **kobject**: a reference count and a directory in `/sys`, embedded in `struct device`. **ktype**: how a kind is freed and its attributes. **kset**: a group of kobjects.
+```c
+static ssize_t rate_show(struct device *d, struct device_attribute *a, char *buf) { return sysfs_emit(buf, "%d\n", priv(d)->rate); }
+static ssize_t rate_store(struct device *d, struct device_attribute *a, const char *buf, size_t n) {
+    int v, ret = kstrtoint(buf, 0, &v);
+    if (ret) return ret;
+    if (v < 1 || v > 1000) return -EINVAL;
+    priv(d)->rate = v;  return n;
+}
+static DEVICE_ATTR_RW(rate);      /* cat and echo on /sys/devices/.../rate */
+```
+. Khi thiết bị xuất hiện, nhân phát sự kiện **uevent**; `udevd` đọc luật trong `/etc/udev/rules.d`, đặt tên, quyền và nạp module theo alias. `procfs` là cho tiến trình và số liệu tổng (`proc_create`, `remove_proc_entry`); thông số thiết bị đặt vào sysfs. ||| When a device appears the kernel emits a **uevent**; `udevd` applies rules in `/etc/udev/rules.d`, sets names and permissions, and loads modules by alias. `procfs` is for processes and global statistics (`proc_create`, `remove_proc_entry`); device settings belong in sysfs.
+. Truy cập thanh ghi từ user space khi chưa viết driver: **UIO** (ánh xạ thanh ghi và chờ ngắt qua `/dev/uio0`), VFIO, hoặc `i2c-dev`, `spidev`, `libusb` cho bus tương ứng. ||| Reaching registers from user space before a driver exists: **UIO** (maps registers and waits for interrupts through `/dev/uio0`), VFIO, or `i2c-dev`, `spidev`, `libusb` for those buses.
+! Dùng con trỏ từ `ioremap` như con trỏ thường. Phải qua `readl`, `writel` để đúng cỡ, đúng thứ tự và chạy được trên mọi kiến trúc. ||| Dereferencing an `ioremap` pointer directly. Use `readl` and `writel` for the right width, ordering and portability.
+? Module đã nạp mà `probe` không chạy. Kiểm gì trước? ||| The module is loaded but `probe` never runs. What first?
++ Chuỗi `compatible` trong device tree và trong driver có khớp từng ký tự, và nút có `status = "okay"` ||| Whether `compatible` matches character for character and the node has `status = "okay"`
+~ Tốc độ UART ||| The UART speed
+~ Kích thước ngăn xếp nhân ||| The kernel stack size
+= Không khớp thì nhân chẳng có lý do gọi probe, và cũng không báo lỗi. ||| Without a match the kernel has no reason to call probe, and reports nothing.
+> nh_d_dt nh_c_con_tro_ham
+
+# nh_d_dt | Device tree: mô tả phần cứng bằng dữ liệu | Device tree: describing hardware as data | dt_spec kernel_dt | emb:device_tree
+. **Device tree** là cây dữ liệu mô tả phần cứng không tự khai báo được. Nhờ nó, một ảnh nhân chạy trên nhiều bo; nhân dùng nó để nhận ra bo, lấy tham số khởi động và tạo thiết bị. ||| A **device tree** is data describing hardware that cannot announce itself. One kernel image then runs on many boards; the kernel uses it to identify the board, get boot parameters and create devices.
+| Tệp | Là gì ||| File | What
+| `.dtsi` | Phần chung (SoC), được `#include` ||| `.dtsi` | Shared part (the SoC), `#include`d
+| `.dts` | Một bo cụ thể ||| `.dts` | One board
+| `.dtb` | Dạng nhị phân (FDT) đưa cho nhân; nhân bung thành cây trong RAM ||| `.dtb` | Flattened binary (FDT) handed to the kernel, which expands it in RAM
+| `.dtbo` | Lớp phủ (overlay), ghép thêm cho bo mở rộng ||| `.dtbo` | Overlay for add-on boards
+```c
+/dts-v1/;
+/ {                                             /* the root node */
+    compatible = "lab,board-a", "vendor,soc123";
+    #address-cells = <1>;  #size-cells = <1>;
+    cpus { #address-cells = <1>; #size-cells = <0>; cpu@0 { compatible = "arm,cortex-a53"; reg = <0>; device_type = "cpu"; }; };
+    memory@80000000 { device_type = "memory"; reg = <0x80000000 0x20000000>; };   /* 512 MB */
+    soc {
+        compatible = "simple-bus";
+        #address-cells = <1>;  #size-cells = <1>;
+        ranges = <0x0 0x40000000 0x100000>;     /* child 0x0 = parent 0x40000000 */
+        intc: interrupt-controller@1000 { interrupt-controller; #interrupt-cells = <2>; reg = <0x1000 0x100>; };
+        i2c0: i2c@5000 {
+            compatible = "lab,i2c";  reg = <0x5000 0x100>;
+            interrupt-parent = <&intc>;  interrupts = <17 4>;      /* line 17, active high */
+            #address-cells = <1>;  #size-cells = <0>;              /* children have an address, no size */
+            temp@48 { compatible = "ti,tmp102"; reg = <0x48>; };
+        };
+        dev@3000 { compatible = "lab,two-blocks"; reg = <0x3000 0x20 0xFE00 0x100>;
+                   key = [DE AD BE EF];  clock-names = "bus", "core";  status = "disabled"; };
+    };
+};
+&i2c0 { clock-frequency = <400000>; };          /* change a labelled node from another file */
+```
+- `temp@48`: sau `@` là **unit address**, phải trùng `reg` đầu tiên; lấy từ bản đồ bộ nhớ hoặc datasheet. Hai nút anh em được trùng tên nếu khác địa chỉ. ||| `temp@48`: after `@` comes the **unit address**, equal to the first `reg`; from the memory map or datasheet. Siblings may share a name if addresses differ.
+- `compatible` đi từ cụ thể tới chung: nhân thử lần lượt. ||| `compatible` goes from specific to general; the kernel tries each in turn.
+- `#address-cells`, `#size-cells` nói số ô 32 bit cho địa chỉ và độ dài của **các nút con**; không thừa kế từ ông, mỗi cha phải tự ghi. ||| `#address-cells` and `#size-cells` give the 32-bit cells used by **the children**; they are not inherited, each parent states its own.
+- **phandle** là con số để nút này trỏ tới nút kia; bạn viết `&intc`, `dtc` tự điền số. ||| A **phandle** is a number one node uses to point at another; you write `&intc` and `dtc` fills in the number.
+- `interrupts-extended = <&intc 17 4 &gpio 3 1>` khi thiết bị có ngắt ở hai bộ điều khiển. **Nexus** (`interrupt-map`) dịch số ngắt qua cầu, như PCI. ||| `interrupts-extended = <&intc 17 4 &gpio 3 1>` when interrupts go to two controllers. A **nexus** (`interrupt-map`) translates interrupts across a bridge such as PCI.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+// decode reg = <0x3000 0x20 0xFE00 0x100> below a bus with ranges = <0x0 0x40000000 0x100000>
+static uint64_t cells(const uint32_t **p, int n) { uint64_t v = 0; while (n--) v = v << 32 | *(*p)++; return v; }
+int main(void) {
+    const uint32_t reg[] = { 0x3000, 0x20, 0xFE00, 0x100 }, *p = reg, *end = reg + 4;
+    int address_cells = 1, size_cells = 1;
+    uint64_t child = 0, parent = 0x40000000, len = 0x100000;
+    for (int i = 0; p < end; i++) {
+        uint64_t a = cells(&p, address_cells), s = cells(&p, size_cells);
+        if (a - child + s <= len) printf("block %d: bus 0x%llx, %llu bytes -> CPU address 0x%llx\n", i, (unsigned long long)a, (unsigned long long)s, (unsigned long long)(a - child + parent));
+    }
+    const uint32_t reg64[] = { 0x1, 0x80000000, 0, 0x40000000 }; p = reg64;
+    uint64_t a = cells(&p, 2), s = cells(&p, 2);
+    printf("two cells: 0x%llx, size 0x%llx\n", (unsigned long long)a, (unsigned long long)s);
+    return 0;
+}
+```
+```ra
+block 0: bus 0x3000, 32 bytes -> CPU address 0x40003000
+block 1: bus 0xfe00, 256 bytes -> CPU address 0x4000fe00
+two cells: 0x180000000, size 0x40000000
+```
+. Biên dịch và dịch ngược: `dtc -O dtb -o b.dtb b.dts`, `dtc -I dtb -O dts b.dtb`. Xem cây đang chạy ở `/proc/device-tree`. **Binding** là hợp đồng các thuộc tính của một `compatible`, nằm ở `Documentation/devicetree/bindings`, nay viết bằng YAML để `make dt_binding_check` và `dtbs_check` tự kiểm được; bản văn xuôi cũ thì chỉ người đọc. ||| Compile and decompile: `dtc -O dtb -o b.dtb b.dts`, `dtc -I dtb -O dts b.dtb`. The live tree is in `/proc/device-tree`. A **binding** is the contract for a `compatible`, kept in `Documentation/devicetree/bindings`, now in YAML so `make dt_binding_check` and `dtbs_check` can verify it; the old prose could only be read.
+! Ghi cấu hình phần mềm vào device tree (tần số lấy mẫu mong muốn, tên tệp). Nó chỉ mô tả **phần cứng có gì và nối ra sao**. ||| Putting software settings in the device tree (preferred sample rate, file names). It only describes **what hardware exists and how it is wired**.
+? `reg = <0x48>` trong nút con của I2C có một ô. Vì sao không có độ dài? ||| `reg = <0x48>` under an I2C node has one cell. Why no size?
++ Nút I2C đặt `#size-cells = <0>`: địa chỉ I2C không phải vùng nhớ ||| The I2C node sets `#size-cells = <0>`: an I2C address is not a memory region
+~ dtc tự thêm ||| dtc adds it
+~ Mặc định là 0 ở mọi nơi ||| It is 0 everywhere by default
+= Số ô do nút cha quyết định. ||| The parent decides the number of cells.
+> nh_d_platform nh_k_khoi_dong
+
+# nh_d_bus | Driver I2C, SPI, UART, GPIO, IIO | I2C, SPI, UART, GPIO and IIO drivers | kernel_i2c kernel_spi kernel_gpio kernel_iio | emb:spi_i2c_uart emb:iio emb:gpio emb:regulator
+. Trong Linux, một bus chia làm hai driver: driver **bộ điều khiển** (adapter, controller) biết cách phát xung nhịp của SoC, driver **thiết bị** (client) chỉ biết con cảm biến. Đổi SoC thì driver cảm biến giữ nguyên. ||| In Linux a bus has two drivers: the **controller** (adapter) driver knows how this SoC generates the clock, the **client** driver only knows the sensor. Change the SoC and the sensor driver stays.
+```c
+static int tmp_read(struct i2c_client *c, int *mdeg) {
+    int raw = i2c_smbus_read_word_swapped(c, 0x00);  /* START addr+W reg RESTART addr+R two bytes NACK STOP */
+    if (raw < 0) return raw;                         /* -ENXIO: no ACK, -ETIMEDOUT, -EREMOTEIO ... */
+    *mdeg = (s16)raw / 16 * 625 / 10;                /* TMP102: 12 bits, 0.0625 C per step */
+    return 0;
+}
+static struct i2c_driver tmp_drv = { .probe = tmp_probe, .driver = { .name = "tmp102x", .of_match_table = tmp_of } };
+module_i2c_driver(tmp_drv);
+/* SPI: module_spi_driver(), spi_setup() with SPI_MODE_0..3, spi_write_then_read(), or spi_sync() for both ways */
+```
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+static int milli_celsius(uint16_t raw) { return (int16_t)raw / 16 * 625 / 10; }   // sign first, then scale, integers only
+int main(void) {
+    const uint16_t raw[] = { 0x1900, 0x0010, 0xFFF0, 0xE700 };                      // values from the TMP102 table
+    for (int i = 0; i < 4; i++) { int m = milli_celsius(raw[i]); printf("0x%04X -> %d mC\n", raw[i], m); }
+    return 0;
+}
+```
+```ra
+0x1900 -> 25000 mC
+0x0010 -> 62 mC
+0xFFF0 -> -62 mC
+0xE700 -> -25000 mC
+```
+## Hỏi và đáp I2C, SPI ||| I2C and SPI questions
+| Câu hỏi | Trả lời ||| Question | Answer
+| Chọn cái nào? | Ít dây, nhiều thiết bị chậm: I2C. Nhanh, dữ liệu nhiều: SPI ||| Which one? | Few wires, many slow devices: I2C. Fast bulk data: SPI
+| Clock stretching | **Thiết bị** (target) giữ SCL thấp để xin thêm thời gian; bên điều khiển phải chờ ||| Clock stretching | The **target** holds SCL low for more time; the controller waits
+| Repeated start | START mới không qua STOP để không nhường bus giữa ghi số thanh ghi và đọc; trên máy hiện sóng thấy SDA hạ khi SCL cao mà trước đó không có STOP ||| Repeated start | A START without a STOP, keeping the bus between writing the register number and reading; on a scope SDA falls while SCL is high with no STOP before
+| Dummy write | Ghi số thanh ghi mà không kèm dữ liệu, để đặt con trỏ đọc ||| Dummy write | Writing the register number with no data, to set the read pointer
+| Hai bên điều khiển | Phân xử từng bit: bên phát 1 mà thấy 0 thì dừng; xung SCL được đồng bộ vì cùng hở cực máng ||| Two controllers | Bit-wise arbitration: whoever sends 1 and sees 0 stops; SCL synchronises because both are open-drain
+| Hai chip cùng loại | Chân địa chỉ A0–A2, chip khác phiên bản địa chỉ, hoặc bộ chuyển TCA9548A ||| Two identical chips | Address pins A0–A2, an alternate-address version, or a TCA9548A switch
+| Bus kẹt, SDA thấp mãi | Phát tới 9 xung SCL rồi STOP để thiết bị nhả ||| Stuck bus, SDA low | Send up to 9 SCL pulses, then STOP, so the target releases
+| Lỗi mềm hay cứng? | `i2cdetect -y 1`, `i2cget`; xem ACK bằng máy phân tích logic; đo sườn lên và mức thấp bằng máy hiện sóng ||| Software or hardware fault? | `i2cdetect -y 1`, `i2cget`; ACKs on a logic analyser; rise time and low level on a scope
+| Bit-banging | Tự lái hai chân GPIO bằng mã (`i2c-gpio`); chậm, tốn CPU nhưng chạy ở chân bất kỳ ||| Bit-banging | Driving two GPIOs in software (`i2c-gpio`); slow, uses CPU, works on any pins
+| Tốc độ | 100 kHz, 400 kHz, 1 MHz, 3,4 MHz ||| Speeds | 100 kHz, 400 kHz, 1 MHz, 3.4 MHz
+| SPI cần mấy dây, ai giữ nhịp? | SCK, MOSI, MISO và một CS cho mỗi thiết bị; bên điều khiển giữ nhịp; CPOL/CPHA theo datasheet ||| SPI wires, who clocks? | SCK, MOSI, MISO plus one CS per device; the controller clocks; CPOL/CPHA from the datasheet
+## Các khung khác ||| Other frameworks
+- **GPIO**: `devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW)` lấy chân theo tên trong device tree (`reset-gpios`), mức hoạt động thấp tự đảo. Từ user space dùng `libgpiod` (`gpioset`, `gpiomon`), không dùng `/sys/class/gpio` đã cũ. **pinctrl** chọn chức năng của chân. ||| **GPIO**: `devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW)` finds a pin by its device tree name (`reset-gpios`) and handles active-low. From user space use `libgpiod` (`gpioset`, `gpiomon`), not the obsolete `/sys/class/gpio`. **pinctrl** selects pin functions.
+- **UART**: driver đăng ký với `serial_core`, lớp tty lo dòng lệnh và `termios`; thiết bị gắn vào UART (GPS, Bluetooth) dùng `serdev`. ||| **UART**: drivers register with `serial_core`; the tty layer handles line editing and `termios`; devices wired to a UART (GPS, Bluetooth) use `serdev`.
+- **IIO**: ADC, DAC, cảm biến. Đọc từng số ở `/sys/bus/iio/devices/iio:device0/in_voltage0_raw`, hoặc bật kích (trigger) và bộ đệm để lấy mẫu đều qua `/dev/iio:device0`. ||| **IIO**: ADCs, DACs, sensors. Single values at `/sys/bus/iio/devices/iio:device0/in_voltage0_raw`, or a trigger and buffer for steady sampling through `/dev/iio:device0`.
+- **regulator**: driver nguồn khai báo dải áp; driver khác xin `devm_regulator_get(dev, "vdd")`. **watchdog**, **rtc**, **leds**, **input**, **hwmon**: cũng có khung sẵn; hãy dùng chúng thay vì tự chế driver ký tự. ||| **regulator**: supply drivers declare voltage ranges; others ask `devm_regulator_get(dev, "vdd")`. **watchdog**, **rtc**, **leds**, **input**, **hwmon** have frameworks too; use them instead of inventing a character driver.
+! Viết driver ký tự riêng cho cảm biến nhiệt đã có khung IIO hoặc hwmon. Ứng dụng có sẵn sẽ không hiểu nó, và phần lớn cảm biến phổ biến đã có driver trong nhân. ||| Writing a private character driver for a temperature sensor that IIO or hwmon covers. Existing tools will not understand it, and most common sensors already have a driver.
+? `i2cdetect` không thấy thiết bị ở địa chỉ nào. Kiểm gì đầu tiên? ||| `i2cdetect` shows no device at all. What first?
++ Nguồn, GND chung, điện trở kéo lên, SDA/SCL có bị đổi chỗ ||| Power, common GND, pull-ups, swapped SDA/SCL
+~ Driver của cảm biến ||| The sensor driver
+~ Device tree của cảm biến ||| The sensor's device tree node
+= i2cdetect chỉ cần bộ điều khiển; không thấy gì là chuyện của dây và điện. ||| i2cdetect only needs the controller; seeing nothing points at wires and power.
+> nh_i2c nh_spi nh_uart nh_d_platform
+
+# nh_d_usb_mang | Driver USB, mạng, khối và PCI | USB, network, block and PCI drivers | kernel_usb kernel_net kernel_blk usb_nutshell | emb:usb_driver emb:network_driver emb:todo_drivers emb:kernel_topics
+## USB ||| USB
+. Máy chủ (host) hỏi, thiết bị trả lời. Khi cắm, host đọc các **mô tả** (descriptor): thiết bị (VID, PID) → cấu hình → giao diện → điểm cuối (endpoint), cùng các chuỗi tên. Driver khớp theo VID/PID hoặc theo lớp, đăng ký bằng `usb_register`. ||| The host asks, the device answers. On plug-in the host reads **descriptors**: device (VID, PID) → configuration → interface → endpoint, plus strings. Drivers match by VID/PID or class and register with `usb_register`.
+| Kiểu truyền | Bảo đảm | Dùng cho ||| Transfer | Guarantee | For
+| Control | Giao đủ, qua endpoint 0 | Cấu hình ||| Control | Delivered, on endpoint 0 | Configuration
+| Bulk | Giao đủ, không hẹn giờ | Ổ đĩa, máy in ||| Bulk | Delivered, no timing | Storage, printers
+| Interrupt | Trễ tối đa đã hẹn | Bàn phím, chuột ||| Interrupt | Bounded latency | Keyboards, mice
+| Isochronous | Băng thông cố định, **không gửi lại** | Âm thanh, camera ||| Isochronous | Fixed bandwidth, **no retries** | Audio, cameras
+. Một thiết bị có endpoint 0 hai chiều và tối đa 15 IN cộng 15 OUT. Yêu cầu gói trong **URB**: `usb_submit_urb` trả về ngay (không chặn), xong thì gọi hàm báo; `usb_bulk_msg` là bản chặn. ||| A device has bidirectional endpoint 0 plus up to 15 IN and 15 OUT. Requests travel in a **URB**: `usb_submit_urb` returns at once (non-blocking) and calls back when done; `usb_bulk_msg` is the blocking form.
+```c chay
+#include <stdint.h>
+#include <stdio.h>
+int main(void) {
+    static const uint8_t d[] = { 9,2,0x19,0,1,1,0,0x80,50,  9,4,0,0,1,3,1,2,0,  7,5,0x81,3,4,0,10 };  // a mouse
+    const char *kind[] = { "control", "isochronous", "bulk", "interrupt" };
+    for (unsigned i = 0; i < sizeof d && d[i]; i += d[i]) switch (d[i + 1]) {
+        case 2: printf("configuration: %u interface, %u mA\n", d[i + 4], d[i + 8] * 2); break;
+        case 4: printf("interface: class %u (3 = HID), protocol %u (1 = keyboard, 2 = mouse)\n", d[i + 5], d[i + 7]); break;
+        case 5: printf("endpoint %u %s %s, %u bytes every %u ms\n", d[i + 2] & 15, d[i + 2] & 0x80 ? "IN" : "OUT", kind[d[i + 3] & 3], d[i + 4] | d[i + 5] << 8, d[i + 6]); break;
+    }
+    return 0;
+}
+```
+```ra
+configuration: 1 interface, 100 mA
+interface: class 3 (3 = HID), protocol 2 (1 = keyboard, 2 = mouse)
+endpoint 1 IN interrupt, 4 bytes every 10 ms
+```
+## Driver mạng: đường của một gói ||| Network drivers: a packet's journey
+- Đăng ký: `alloc_etherdev`, điền `net_device_ops` (`ndo_open`, `ndo_stop`, `ndo_start_xmit`), `register_netdev`. Không có tệp `/dev`. ||| Register: `alloc_etherdev`, fill `net_device_ops` (`ndo_open`, `ndo_stop`, `ndo_start_xmit`), `register_netdev`. There is no `/dev` file.
+- **Gửi**: `send` → TCP → IP → hàng đợi (qdisc) → `ndo_start_xmit(skb)` → map DMA, ghi vào vòng TX → card đọc và phát → ngắt TX xong → giải phóng skb. Vòng đầy thì `netif_stop_queue`. ||| **Send**: `send` → TCP → IP → queueing (qdisc) → `ndo_start_xmit(skb)` → map for DMA, fill the TX ring → the card reads and transmits → TX-done interrupt → free the skb. When full, `netif_stop_queue`.
+- **Nhận**: card chép gói vào bộ đệm trong vòng RX bằng DMA → ngắt → `napi_schedule` → softirq gọi `poll` → `napi_gro_receive(skb)` → IP → TCP → hàng của socket → đánh thức `recv`. ||| **Receive**: the card DMAs the packet into an RX ring buffer → interrupt → `napi_schedule` → the softirq calls `poll` → `napi_gro_receive(skb)` → IP → TCP → socket queue → `recv` wakes.
+- **MAC** lo khung và địa chỉ, **PHY** lo tín hiệu trên dây; hai chip nói chuyện qua RGMII và cấu hình qua MDIO (`phylib`). Thống kê ở `ip -s link`, đổi số qua `ethtool`. ||| The **MAC** handles frames and addresses, the **PHY** the line signal; they connect by RGMII and are configured over MDIO (`phylib`). Statistics in `ip -s link`, settings with `ethtool`.
+- Wi-Fi thêm lớp `cfg80211`/`mac80211`; Bluetooth có ngăn xếp BlueZ, thường nối qua UART hoặc USB (HCI); NFC có khung riêng `net/nfc`. ||| Wi-Fi adds `cfg80211`/`mac80211`; Bluetooth uses the BlueZ stack, usually over UART or USB (HCI); NFC has its own framework, `net/nfc`.
+## Khối, SCSI, SATA, PCI ||| Block, SCSI, SATA, PCI
+- Driver **khối** nhận yêu cầu (`struct request`) từ hàng đợi blk-mq, chứ không nhận `read` trực tiếp; page cache và bộ lập lịch I/O đứng giữa. SD/eMMC đi qua khung `mmc`; SATA đi qua `libata` rồi lớp SCSI, vì vậy ổ SATA và USB đều tên `sdX`; NVMe có driver riêng. iSCSI gửi lệnh SCSI qua TCP. ||| A **block** driver receives requests (`struct request`) from blk-mq queues, not `read` calls; the page cache and I/O scheduler sit between. SD/eMMC use the `mmc` framework; SATA goes through `libata` and the SCSI layer, which is why SATA and USB disks are both `sdX`; NVMe has its own driver. iSCSI carries SCSI commands over TCP.
+- **PCI/PCIe** tự khai: `pci_register_driver` với bảng vendor/device; trong probe: `pcim_enable_device`, `pcim_iomap_region` (BAR), `pci_set_master` (cho phép DMA), `pci_alloc_irq_vectors` (MSI/MSI-X: ngắt là một lần ghi bộ nhớ, không dùng chung dây). PCIe truyền nối tiếp qua các làn, mạch biến đổi đó gọi là **SerDes**. InfiniBand và Fibre Channel là mạng tốc độ cao của máy chủ. ||| **PCI/PCIe** is self-describing: `pci_register_driver` with a vendor/device table; in probe: `pcim_enable_device`, `pcim_iomap_region` (BARs), `pci_set_master` (allows DMA), `pci_alloc_irq_vectors` (MSI/MSI-X: an interrupt is a memory write, no shared wire). PCIe is serial over lanes; the converting circuit is a **SerDes**. InfiniBand and Fibre Channel are high-speed server networks.
+! Rút USB khi URB còn đang chạy: driver phải huỷ mọi URB trong `disconnect` (`usb_kill_urb`) trước khi giải phóng, nếu không thì dùng bộ nhớ đã trả. ||| Unplugging USB with URBs in flight: `disconnect` must cancel them all (`usb_kill_urb`) before freeing, or memory is used after being freed.
+? Micro USB truyền tiếng nói trực tiếp nên dùng kiểu nào? ||| Which transfer suits a USB microphone streaming speech?
++ Isochronous ||| Isochronous
+~ Bulk ||| Bulk
+~ Control ||| Control
+= Mất một mẫu thì nghe tách một tiếng; gửi lại trễ còn tệ hơn. ||| Losing a sample gives one click; a late retry is worse.
+> hk_tcp nh_truyen_thong nh_k_ngat nh_k_dma

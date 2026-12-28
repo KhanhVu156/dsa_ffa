@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    {% include "_dau_html.html" %}
+    <title>{{ t("Bản đồ kiến thức") }} · {{ ten_trang }}</title>
+    <meta name="description" content="{{ t("Toàn bộ kiến thức của trang trên một sơ đồ nhánh: môn, nhóm, chương và từng bài.") }}" />
+  </head>
+  <body>
+    {% include "_dau_trang.html" %}
+    <main class="mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Bản đồ kiến thức") }}</h1>
+          <p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Bấm vào một nhánh để mở ra. Trong mỗi nhánh, bài đứng trước nên học trước. Kéo để di chuyển.") }}</p>
+        </div>
+        <div class="flex gap-2"><button type="button" class="btn-control" id="bd-mo">{{ t("Mở toàn bộ") }}</button><button type="button" class="btn-control" id="bd-dong">{{ t("Thu gọn") }}</button></div>
+      </div>
+      <p class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm"><b class="font-semibold text-slate-900 dark:text-white">{{ t("Nên bắt đầu từ đâu?") }}</b>
+        {% for chu, ma in [(t("Chưa biết gì về lập trình"), "nguoi-moi"), (t("Thích mạch điện và thiết bị"), "mach-dien"), (t("Muốn đi làm lập trình viên"), "phong-van"), (t("Muốn làm bảo mật"), "an-toan-thong-tin")] %}<a class="py-1 text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('trang_lo_trinh', ma=ma) }}">{{ chu }}</a>{% endfor %}</p>
+      {% macro bai(ds) %}<ul class="bd-bai">{% for k in ds %}{% set ten, _, url = muc_hoc(k) %}<li><a href="{{ url }}">{{ t(ten) }}<span data-xong="{{ k }}" class="ml-1 text-brand-700 dark:text-brand-300" hidden>✓<span class="sr-only"> {{ t("Đã học") }}</span></span></a></li>{% endfor %}</ul>{% endmacro %}
+      {% macro nhanh(ten, ds) %}<button type="button" aria-expanded="true">{{ ten }}<small data-bai="{{ ds|join(' ') }}">{{ ds|length }}</small></button>{% endmacro %}
+      <div id="ban-do" class="ban-do" tabindex="0" role="group" aria-label="{{ t("Bản đồ kiến thức") }}">
+        <div class="bd-trong"><svg aria-hidden="true"></svg>
+        <span class="bd-goc">{{ ten_trang }}</span>
+        <ul>
+          {% for ma, (ten_mon, _, chuong, _) in mon.items() %}
+          <li>{{ nhanh(t(ten_mon), chuong|map(attribute=1)|map('list')|sum(start=[])) }}
+            <ul>{% for ten_nhom, cac_chuong in nhom_chuong[ma] %}
+              <li>{{ nhanh(t(ten_nhom), cac_chuong|map(attribute=1)|map('list')|sum(start=[])) }}
+                <ul>{% for ten_chuong, dm in cac_chuong %}<li>{{ nhanh(ten_ngan(ten_chuong), dm|list) }}{{ bai(dm) }}</li>{% endfor %}</ul></li>{% endfor %}
+            </ul></li>
+          {% endfor %}
+          <li>{{ nhanh(t("Tiếng Anh cho kĩ sư"), khoa_ta|list) }}{{ bai(khoa_ta) }}</li>
+        </ul></div>
+      </div>
+    </main>
+    {% include "_chan_trang.html" %}
+    {% for tep in ('tien_trinh', 'ban_do') %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
+    {% endfor %}
+  </body>
+</html>

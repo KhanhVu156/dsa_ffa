@@ -28,7 +28,7 @@
           </div>
 
           <nav class="flex flex-wrap gap-x-5 gap-y-1 px-6 pt-4 text-sm font-semibold" aria-label="{{ t('Trong bài này') }}">
-            {% for id, ten in [('mo-phong', t('Mô phỏng 2D')), ('ma-gia', t('Mã giả')), ('chay-thu', t('Chạy thử')), ('kiem-tra', t('Kiểm tra tính đúng')), ('luyen-tap', t('Luyện tập'))] %}
+            {% for id, ten in [('mo-phong', t('Mô phỏng 2D')), ('mo-hinh', t('Mô hình bộ phận')), ('ma-gia', t('Mã giả')), ('chay-thu', t('Chạy thử')), ('kiem-tra', t('Kiểm tra tính đúng')), ('luyen-tap', t('Luyện tập'))] if id != 'mo-hinh' or bo_phan %}
             <a href="#{{ id }}" class="py-1 text-brand-700 hover:underline dark:text-brand-300">{{ ten }}</a>
             {% endfor %}
           </nav>
@@ -105,6 +105,16 @@
             </div>
           </div>
         </section>
+
+        {% if bo_phan %}
+        <section id="mo-hinh" class="card p-6">
+          <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Mô hình 2D của bộ phận") }}: {{ t(cac_bo_phan[bo_phan][0]) }}</h2>
+            <a href="{{ url_for('mo_hinh_may_tinh', mo=bo_phan) }}" class="btn-control">{{ t("Xem các bộ phận khác") }}</a>
+          </div>
+          <div id="may-tinh"></div>
+        </section>
+        {% endif %}
 
         <section id="ma-gia" class="card p-6">
           <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ t("Mã giả") }}</h2>
@@ -312,8 +322,8 @@
         {% if co_tai_khoan %}<p class="text-center"><a class="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('hoi_dap', bai=khoa) }}">{{ t("Hỏi về bài này") }}</a></p>{% endif %}
 
         <nav class="flex flex-wrap justify-between gap-3" aria-label="{{ t('Chuyển bài') }}">
-          {% if bai_truoc %}<a href="{{ url_for('thuat_toan_khac', algo=bai_truoc) }}" class="btn-control">← {{ t(danh_muc[bai_truoc][0]) }}</a>{% endif %}
-          {% if bai_sau %}<a href="{{ url_for('thuat_toan_khac', algo=bai_sau) }}" class="btn-control btn-primary ml-auto">{{ t(danh_muc[bai_sau][0]) }} →</a>{% endif %}
+          {% if bai_truoc %}<a href="{{ muc_hoc(bai_truoc)[2] }}" class="btn-control">← {{ t(muc_hoc(bai_truoc)[0]) }}</a>{% endif %}
+          {% if bai_sau %}<a href="{{ muc_hoc(bai_sau)[2] }}" class="btn-control btn-primary ml-auto">{{ t(muc_hoc(bai_sau)[0]) }} →</a>{% endif %}
         </nav>
       </main>
     </div>
@@ -556,6 +566,7 @@
         });
       })();
     </script>
-
+    {% if bo_phan %}<script src="{{ url_for('static', filename='js/may_tinh.js') }}"></script>
+    <script nonce="{{ g.nonce }}">mayTinh.dung(document.getElementById("may-tinh"), {{ bo_phan|tojson }});</script>{% endif %}
   </body>
 </html>

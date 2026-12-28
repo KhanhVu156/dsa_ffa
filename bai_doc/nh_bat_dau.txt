@@ -1,0 +1,103 @@
+# nh_la_gi | Hệ thống nhúng là gì | What an embedded system is | arm_glossary mcu_st | b025 b029 b054 b200 pdf:khoi
+. Hệ thống nhúng là máy tính nằm trong một thiết bị để làm **một nhóm việc cố định**: nồi cơm điện, máy giặt, phanh ô tô, đồng hồ thông minh. Người dùng thấy cái máy giặt, không thấy cái máy tính. ||| An embedded system is a computer inside a device that does **a fixed set of jobs**: a rice cooker, a washing machine, car brakes, a smartwatch. The user sees the washing machine, not the computer.
+| Phần | Việc | Ví dụ trong máy điều hoà ||| Part | Job | Example in an air conditioner
+| Cảm biến | Đo thế giới thật | Nhiệt điện trở đo nhiệt độ phòng, mắt thu hồng ngoại nhận lệnh từ điều khiển ||| Sensors | Measure the real world | A thermistor for room temperature, an infrared receiver for the remote
+| Vi điều khiển | Đọc, tính, quyết định | So nhiệt độ đo được với nhiệt độ đặt ||| Microcontroller | Read, compute, decide | Compare measured and set temperature
+| Cơ cấu chấp hành | Tác động lại thế giới | Rơ-le bật máy nén, động cơ bước xoay cánh gió ||| Actuators | Act on the world | A relay for the compressor, a stepper motor for the louvre
+| Nguồn | Cấp điện áp thấp, ổn định | 220 V xoay chiều xuống 12 V và 5 V một chiều ||| Power supply | Provides stable low voltage | 220 V AC down to 12 V and 5 V DC
+## Vi điều khiển khác máy tính để bàn thế nào ||| How a microcontroller differs from a desktop
+. Vi điều khiển (MCU) gói bộ xử lý, bộ nhớ chương trình (Flash), RAM và ngoại vi vào một con chip. Một con STM32F103C8 có 64 KB Flash và 20 KB RAM, chạy tối đa 72 MHz. Vì thế người làm nhúng luôn đếm từng byte, từng micro giây và từng mili ampe. ||| A microcontroller (MCU) packs the processor, program memory (Flash), RAM and peripherals into one chip. An STM32F103C8 has 64 KB of Flash and 20 KB of RAM and runs at up to 72 MHz. That is why embedded developers count every byte, microsecond and milliamp.
+- **Thời gian thực** nghĩa là đúng hạn, không phải nhanh. Túi khí nổ trễ 50 ms thì vô dụng, dù chương trình chạy nhanh đến đâu. ||| **Real time** means on time, not fast. An airbag that fires 50 ms late is useless however fast the code is.
+- Chương trình không có chỗ kết thúc: `main()` khởi tạo xong thì vào vòng lặp vô hạn. ||| The program never ends: `main()` initialises, then enters an infinite loop.
+- Lỗi khó sửa sau khi bán: phải thiết kế sẵn đường cập nhật và cách tự khởi động lại. ||| Bugs are hard to fix after shipping, so plan an update path and a way to recover by resetting.
+! "Lập trình Arduino là lập trình nhúng rồi". Arduino là chỗ bắt đầu tốt, nhưng nó giấu thanh ghi, xung nhịp và ngắt. Đi làm bạn sẽ phải tự đọc được những thứ đó trong tài liệu của hãng. ||| "Programming Arduino is all there is to embedded". Arduino is a good start, but it hides registers, clocks and interrupts. At work you must be able to read those in the vendor's manual.
+## Các hướng nghề ||| Career directions
+| Hướng | Việc chính | Cần chắc ||| Direction | Main work | Must know well
+| Firmware vi điều khiển | Viết driver, điều khiển thiết bị | C, ngắt, ngoại vi, đọc sơ đồ mạch ||| MCU firmware | Drivers, device control | C, interrupts, peripherals, reading schematics
+| Linux nhúng | Driver nhân, dựng hệ điều hành cho bo | Hệ điều hành, C, shell, Yocto ||| Embedded Linux | Kernel drivers, building the OS for a board | Operating systems, C, shell, Yocto
+| Ô tô (AUTOSAR) | ECU, an toàn chức năng | C theo MISRA, CAN, ISO 26262 ||| Automotive (AUTOSAR) | ECUs, functional safety | MISRA C, CAN, ISO 26262
+| IoT | Nối thiết bị lên mạng | Wi-Fi, BLE, MQTT, bảo mật ||| IoT | Connect devices to the network | Wi-Fi, BLE, MQTT, security
+| Phần cứng | Vẽ mạch in, chống nhiễu, đo kiểm | Điện tử, phần mềm vẽ mạch ||| Hardware | PCB design, EMC, measurement | Electronics, CAD tools
+| FPGA, vi mạch | Mô tả phần cứng | Mạch số, Verilog hoặc VHDL ||| FPGA, chip design | Describe hardware | Digital circuits, Verilog or VHDL
+? Yêu cầu nào mô tả đúng một hệ thời gian thực? ||| Which requirement describes a real-time system?
++ Phản hồi luôn xong trước một hạn định đã biết ||| The response always completes before a known deadline
+~ Chương trình chạy nhanh nhất có thể ||| The program runs as fast as possible
+~ Thiết bị có đồng hồ hiển thị giờ ||| The device shows the time of day
+= Thời gian thực nói về hạn chót chắc chắn; chậm mà luôn đúng hạn vẫn là thời gian thực. ||| Real time is about guaranteed deadlines; a slow system that is always on time still qualifies.
+> kt_cache nh_hoc_the_nao
+
+# nh_hoc_the_nao | Học nhúng theo thứ tự nào | In what order to learn embedded | cs_st_rm c_ref | b020 b067 b081 b116 b150 b207 b222 b256 b278 b281 b336 b348
+. Thứ tự dưới đây đi từ thứ mọi bài sau đều cần. Không có con đường duy nhất, nhưng nhảy thẳng vào thư viện cấu hình tự động thì khi mạch không chạy bạn sẽ không biết tìm lỗi ở đâu. ||| The order below starts with what everything else needs. There is no single right path, but if you jump straight to auto-generated code you will not know where to look when the board does not work.
+| Bước | Học gì | Tự kiểm tra ||| Step | Learn | Check yourself
+| 1 | C: kiểu dữ liệu, bit, con trỏ, struct | Đảo đúng một bit mà không đụng bit khác ||| 1 | C: types, bits, pointers, structs | Toggle one bit without touching the others
+| 2 | Điện tử tối thiểu | Tính được điện trở cho đèn LED ||| 2 | Minimum electronics | Compute the resistor for an LED
+| 3 | Một vi điều khiển bằng thanh ghi | Nháy LED không dùng thư viện ||| 3 | One MCU through registers | Blink an LED without a library
+| 4 | Ngắt, timer, UART, I2C, SPI, ADC, DMA | Đọc cảm biến và gửi về máy tính ||| 4 | Interrupts, timers, UART, I2C, SPI, ADC, DMA | Read a sensor and send it to a PC
+| 5 | Biên dịch, liên kết, gỡ lỗi | Đọc được tệp map ||| 5 | Compiling, linking, debugging | Read a map file
+| 6 | RTOS, bootloader | Hai tác vụ dùng chung dữ liệu không hỏng ||| 6 | RTOS, bootloader | Two tasks share data safely
+| 7 | Chọn hướng: Linux nhúng, ô tô, IoT, TinyML | Một sản phẩm nhỏ có tài liệu ||| 7 | Pick a direction: embedded Linux, automotive, IoT, TinyML | A small documented product
+## Học sao cho nhớ ||| How to make it stick
+- **Tự nhớ lại trước khi xem lại.** Gấp tài liệu, viết ra những gì còn nhớ; cách này giữ kiến thức lâu hơn đọc lại nhiều lần. ||| **Recall before you review.** Close the document and write down what you remember; this lasts longer than rereading.
+- **Ôn cách quãng**: hôm sau, ba ngày sau, một tuần sau. ||| **Space your reviews**: the next day, three days later, a week later.
+- **Làm rồi giải thích lại** cho người khác, hoặc viết thành ghi chú. Chỗ nào nói không trôi là chỗ chưa hiểu. ||| **Build it, then explain it** to someone or in notes. Where you stumble is what you have not understood.
+- **Một nguồn chính, một hướng.** Mở mười khoá học cùng lúc thường không xong khoá nào. ||| **One main source, one direction.** Opening ten courses usually means finishing none.
+- Làm theo video thì gõ lại từng dòng, rồi đổi một yêu cầu và tự làm phần đổi. ||| When following a video, type every line, then change one requirement and do that part alone.
+## Đọc tài liệu của hãng ||| Reading vendor documents
+| Tài liệu | Trả lời câu gì ||| Document | Question it answers
+| Datasheet | Chip có gì, chân nào, điện áp và dòng tối đa bao nhiêu ||| Datasheet | What the chip has, which pins, maximum voltage and current
+| Reference manual | Từng thanh ghi, từng bit của ngoại vi ||| Reference manual | Every register and bit of the peripherals
+| Programming manual | Lõi xử lý: ngắt, SysTick, tập lệnh ||| Programming manual | The core: interrupts, SysTick, instruction set
+| Errata | Lỗi phần cứng đã biết và cách tránh ||| Errata | Known hardware bugs and workarounds
+! Tin vào sơ đồ "tháp học tập" với các con số 10 %, 20 %, 90 %. Các phần trăm đó không có nghiên cứu nào chống lưng; điều có bằng chứng là tự nhớ lại và ôn cách quãng. ||| Trusting the "learning pyramid" with its 10 %, 20 %, 90 % figures. No study backs those numbers; what has evidence is retrieval practice and spaced review.
+. Chứng chỉ giúp hồ sơ qua vòng đọc đầu và ép bạn học có hệ thống. Nó không thay được một dự án chạy thật có mã nguồn, ảnh mạch và tài liệu để người phỏng vấn hỏi. ||| Certificates help a CV through the first read and force systematic study. They do not replace a working project with source code, board photos and documentation an interviewer can ask about.
+? Muốn biết bit nào bật xung nhịp cho cổng GPIOA, mở tài liệu nào? ||| Which document tells you the bit that enables the GPIOA clock?
++ Reference manual ||| Reference manual
+~ Datasheet ||| Datasheet
+~ Errata ||| Errata
+= Mô tả từng thanh ghi nằm trong reference manual; datasheet nói về chân, điện áp và thông số điện. ||| Register descriptions live in the reference manual; the datasheet covers pins, voltages and electrical limits.
+> git_ba_vung
+
+# nh_cac_tang | Các tầng của phần mềm nhúng | The layers of embedded software | arm_cmsis zephyr_doc | b201
+. Chương trình nhỏ có thể ghi thẳng thanh ghi trong `main`. Khi dự án lớn lên, người ta chia thành tầng để đổi chip mà không phải viết lại ứng dụng, và để kiểm phần logic ngay trên máy tính. ||| A small program can write registers straight from `main`. As a project grows it is split into layers, so the chip can change without rewriting the application and the logic can be tested on a PC.
+| Tầng | Việc | Ví dụ ||| Layer | Job | Example
+| Ứng dụng | Sản phẩm phải làm gì | "Quá 60 °C thì bật quạt" ||| Application | What the product does | "Above 60 °C, start the fan"
+| Trung gian (middleware) | Dịch vụ dùng chung, không biết chân nào | Lọc, giao thức, hệ tệp, MQTT ||| Middleware | Shared services, no pin knowledge | Filters, protocols, file system, MQTT
+| Trừu tượng phần cứng (HAL) | Cùng một giao diện cho nhiều chip | `gpio_write(LED, 1)` ||| Hardware abstraction (HAL) | One interface for many chips | `gpio_write(LED, 1)`
+| Driver | Ghi thanh ghi của một ngoại vi | `GPIOA->BSRR = 1 << 5` ||| Driver | Writes one peripheral's registers | `GPIOA->BSRR = 1 << 5`
+| Phần cứng | Lõi, GPIO, UART, ADC | STM32F401 ||| Hardware | Core, GPIO, UART, ADC | STM32F401
+. RTOS không phải một tầng nằm gọn ở giữa: ứng dụng, trung gian lẫn driver đều gọi nó để chờ và đồng bộ. Phần mềm ô tô thêm tầng RTE và mã sinh tự động (bài AUTOSAR). ||| An RTOS is not a neat middle layer: application, middleware and drivers all call it to wait and synchronise. Automotive software adds an RTE and generated code (the AUTOSAR lesson).
+. Quy tắc: tầng trên gọi tầng dưới; tầng dưới **không** gọi tên hàm tầng trên mà gọi lại qua con trỏ hàm được đăng ký. ||| The rule: upper layers call lower ones; a lower layer never calls upper functions by name but through a registered function pointer.
+```c chay
+#include <stdio.h>
+typedef struct { void (*write)(int on); int (*read_celsius)(void); } Hal;   // the interface
+
+static int fake_t = 55;                                                     // PC version of the driver
+static void fake_write(int on) { printf("fan %s\n", on ? "on" : "off"); }
+static int fake_read(void) { return fake_t += 5; }
+
+static int fan_needed(int t, int now) { return now ? t > 50 : t > 60; }     // pure logic: easy to test
+
+int main(void) {
+    const Hal hal = { fake_write, fake_read };        // on the chip: { stm32_write, stm32_read }
+    int fan = 0;
+    for (int i = 0; i < 3; i++) {
+        int t = hal.read_celsius();
+        fan = fan_needed(t, fan);
+        printf("%d C: ", t);
+        hal.write(fan);
+    }
+    return 0;
+}
+```
+```ra
+60 C: fan off
+65 C: fan on
+70 C: fan on
+```
+! Chia tầng quá tay: năm hàm bọc nhau chỉ để bật một đèn. Thêm tầng khi có chip thứ hai, có bài kiểm cần thay phần cứng giả, hoặc có người khác dùng lại. ||| Over-layering: five nested wrappers to light one LED. Add a layer when there is a second chip, a test that needs fake hardware, or someone else reusing it.
+? Đổi từ STM32 sang ESP32, tầng nào phải viết lại? ||| Moving from STM32 to ESP32, what must be rewritten?
++ Driver và phần cài đặt của HAL ||| The drivers and the HAL implementation
+~ Ứng dụng ||| The application
+~ Mọi tầng ||| Everything
+= Giao diện HAL giữ nguyên nên tầng trên không biết chip đã đổi. ||| The HAL interface stays, so upper layers never notice.
+> nh_c_con_tro_ham nh_autosar
