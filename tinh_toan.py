@@ -20,6 +20,7 @@ from thuat_toan.dich import dich, dich_sau
 from thuat_toan.kiem_tra import kiem_tra
 from thuat_toan.mo_phong import mo_phong
 
+os.environ.setdefault("MALLOC_ARENA_MAX", "1")  # tiến trình con: glibc không giữ 64 MB bộ nhớ ảo cho mỗi luồng, vốn làm chạm trần RAM_MB
 BAT = True                                      # False: chạy thẳng, không giới hạn (bộ kiểm thử)
 SO_TIEN_TRINH = int(os.environ.get("SO_TIEN_TRINH", 2))
 HAN_CPU = float(os.environ.get("HAN_CPU", 3))   # giây CPU cho một việc

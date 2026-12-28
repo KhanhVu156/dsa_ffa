@@ -3,6 +3,7 @@ import gzip
 import json
 import os
 import signal
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -30,6 +31,19 @@ def ngu(_):
     time.sleep(0.4)
 
 
+def nhieu_luong():
+    """16 luồng cùng sống, luồng nào cũng xin bộ nhớ; trả về bộ nhớ ảo (MB)."""
+    cho = threading.Barrier(17)
+    ds = [threading.Thread(target=lambda: (bytearray(50_000), cho.wait(10))) for _ in range(16)]
+    for t in ds:
+        t.start()
+    cho.wait(10)
+    for t in ds:
+        t.join()
+    with open("/proc/self/status") as f:
+        return next(int(d.split()[1]) // 1024 for d in f if d.startswith("VmPeak"))
+
+
 @pytest.fixture
 def c(monkeypatch):
     monkeypatch.setattr(tinh_toan, "BAT", True)
@@ -43,6 +57,10 @@ def test_qua_tran_cpu_va_ram_thi_bao_loi_roi_chay_tiep(c):
         with pytest.raises(ValueError, match=chu):
             tinh_toan.tinh("a", ham)
     assert tinh_toan.tinh("a", tinh_toan.kiem_tra_bai, "euclid", 1, "vi")["all_passed"]
+
+
+def test_nhieu_luong_khong_cham_tran_bo_nho(c):
+    assert tinh_toan.tinh("a", nhieu_luong) < 300
 
 
 def test_tien_trinh_con_chet_thi_dung_lai(c):
