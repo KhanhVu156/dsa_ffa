@@ -33,6 +33,7 @@ def ngu(_):
 
 def nhieu_luong():
     """16 luồng cùng sống, luồng nào cũng xin bộ nhớ; trả về bộ nhớ ảo (MB)."""
+    threading.stack_size(1 << 20)               # mặc định theo ulimit -s: 8 MB ở đây, 16 MB trên GitHub Actions
     cho = threading.Barrier(17)
     ds = [threading.Thread(target=lambda: (bytearray(50_000), cho.wait(10))) for _ in range(16)]
     for t in ds:
