@@ -118,8 +118,8 @@ def test_email_nhac(nd, monkeypatch):
     them(c, chuong="Chương 7 · Cây")
     lich_hoc.dat_nhac(tk["id"], 1)
     lich_hoc.nhac(gui_nhac, lich_hoc.cua(tk["id"])[0]["bat_dau"])
-    den, tieu_de, loi_dan, lien_ket, chan = thu[-1]
-    assert (den, tieu_de) == (tk["email"], "Study reminder: Monday, 20:00") and "Next lesson:" in loi_dan
+    den, tieu_de, loi_dan, lien_ket, chan, nut = thu[-1]
+    assert (den, tieu_de) == (tk["email"], "Study reminder: Monday, 20:00") and "Next lesson:" in loi_dan and nut == "Start the lesson"
     assert lien_ket == f"https://that.example/thuat-toan?lang=en&algo={hai}"
     assert chan[1].startswith("https://that.example/nhac-lich?ma=")
     may().post(chan[1].removeprefix("https://that.example"))

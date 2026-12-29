@@ -206,3 +206,16 @@ def test_chua_mo_ket_noi_luc_nap_ma():
     """gunicorn --preload nạp mã rồi mới tách tiến trình: pool mở sớm thì luồng của nó chết theo và mọi kết nối đều hết giờ."""
     ma = 'import tai_khoan, threading; assert tai_khoan._ho.closed and threading.active_count() == 1'
     subprocess.run([sys.executable, '-c', ma], check=True, timeout=30, env={**os.environ, 'DATABASE_URL': 'postgresql://u:p@h/db'})
+
+
+def test_khuon_email():
+    from html.parser import HTMLParser
+    t = tai_khoan.than_email("Đặt <b>", "dòng 1\nx < y", 'https://that.example/a?ma=1&lang="en', ("Tắt", "https://that.example/tat"), "Nút & chữ")
+    the = []
+    doc = HTMLParser()
+    doc.handle_starttag = lambda ten, ds: the.append((ten, dict(ds)))
+    doc.feed(t)
+    lien_ket = [d["href"] for ten, d in the if ten == "a"]
+    assert lien_ket == ["https://that.example/", *['https://that.example/a?ma=1&lang="en'] * 2, "https://that.example/tat"]
+    assert "Đặt &lt;b&gt;" in t and "x &lt; y" in t and "Nút &amp; chữ" in t and "b" not in [ten for ten, _ in the]
+    assert [d["src"] for ten, d in the if ten == "img"] == ["https://that.example/static/icon.png"]

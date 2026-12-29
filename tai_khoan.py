@@ -307,12 +307,33 @@ def thu_da_toi(nd):
         return False
 
 
-def gui_email(den, tieu_de, loi_dan, lien_ket, chan=None, tep=None):
+def than_email(tieu_de, loi_dan, lien_ket, chan=None, nut='Mở trang'):
+    """HTML của thư, cùng màu với trang web. Bảng và style nội tuyến vì nhiều ứng dụng thư bỏ thẻ <style>, flex và SVG."""
+    url, ten = html.escape(lien_ket), 'IT - Electrical Engineering FFA'
+    goc = html.escape('/'.join(lien_ket.split('/')[:3]))
+    doan = ''.join(f'<p style="margin:0 0 14px;color:{"#3a3a3c" if i == 0 else "#6b6b6d"};font-size:{16 if i == 0 else 14}px;line-height:1.6">{html.escape(d)}</p>'
+                   for i, d in enumerate(loi_dan.split('\n')))
+    cuoi = f'<p style="margin:12px 0 0"><a href="{html.escape(chan[1])}" style="color:#007a5e">{html.escape(chan[0])}</a></p>' if chan else ''
+    return f'''<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#f7f7f7">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f7;font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e5e5e5;border-radius:16px;border-collapse:separate;overflow:hidden">
+<tr><td bgcolor="#0a0a0a" style="padding:18px 28px;background:#0a0a0a;border-bottom:3px solid #00d4a4;border-radius:15px 15px 0 0"><a href="{goc}/" style="color:#ffffff;font-size:15px;font-weight:600;text-decoration:none"><img src="{goc}/static/icon.png" width="32" height="32" alt="" style="vertical-align:middle;border:0;border-radius:7px;margin-right:12px">{ten}</a></td></tr>
+<tr><td style="padding:32px 28px 28px">
+<h1 style="margin:0 0 16px;color:#0a0a0a;font-size:24px;line-height:1.3;font-weight:600">{html.escape(tieu_de)}</h1>
+{doan}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td bgcolor="#00d4a4" style="background:#00d4a4;border-radius:999px"><a href="{url}" style="display:inline-block;padding:13px 28px;color:#0a0a0a;font-size:15px;font-weight:600;text-decoration:none">{html.escape(nut)}</a></td></tr></table>
+<p style="margin:0;font-size:12px;line-height:1.5;word-break:break-all"><a href="{url}" style="color:#007a5e">{url}</a></p>
+</td></tr>
+<tr><td style="padding:18px 28px;border-top:1px solid #e5e5e5;color:#6b6b6d;font-size:12px;line-height:1.5">{ten}{cuoi}</td></tr>
+</table></td></tr></table></body></html>'''
+
+def gui_email(den, tieu_de, loi_dan, lien_ket, chan=None, nut='Mở trang', tep=None):
     """Gửi qua API HTTPS của Brevo vì Render miễn phí chặn các cổng SMTP. chan: (chữ, liên kết) nhỏ ở cuối thư; tep: (tên, byte) đính kèm."""
-    url = html.escape(lien_ket)
-    cuoi = f'<p><small><a href="{html.escape(chan[1])}">{html.escape(chan[0])}</a></small></p>' if chan else ''
     than = {'sender': {'email': EMAIL_GUI, 'name': 'IT - Electrical Engineering FFA'}, 'to': [{'email': den}], 'subject': tieu_de,
-            'htmlContent': f'<p>{html.escape(loi_dan)}</p><p><a href="{url}">{url}</a></p>{cuoi}'}
+            'htmlContent': than_email(tieu_de, loi_dan, lien_ket, chan, nut),
+            'textContent': '\n\n'.join([loi_dan, lien_ket] + ([': '.join(chan)] if chan else []))}
     if tep:
         than['attachment'] = [{'name': tep[0], 'content': base64.b64encode(tep[1]).decode()}]
     yc = urllib.request.Request('https://api.brevo.com/v3/smtp/email', json.dumps(than).encode(),

@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 5886 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 5887 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
 
@@ -151,7 +151,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Song ngữ:** Nút **English / Tiếng Việt** ở đầu trang đổi toàn bộ nội dung bài học, câu hỏi, kết quả và chú thích trong mã Python. Tên biến và dữ liệu mẫu giữ nguyên tiếng Việt.
 - **Chuyển trang:** Trang cũ mờ hẳn rồi trang mới mới hiện, nên hai trang không chồng bóng; đầu trang và danh mục đứng yên. Bài sau vào từ bên phải, bài trước vào từ bên trái. Rê chuột vào liên kết thì trình duyệt tải trước trang đó (Chrome, Edge). Máy đang bật giảm chuyển động thì không có hiệu ứng.
 - **Giấy phép của firmware mẫu:** FreeRTOS (MIT), HAL của ST (BSD-3), CMSIS (Apache 2.0), lõi Arduino (LGPL 2.1), crate Rust (MIT/Apache); xem `static/firmware/GIAY-PHEP.txt`.
-- **Phong cách thiết kế:** Theo `DESIGN.md` (bản mô tả phong cách Mintlify trong [awesome-design-md](https://github.com/VoltAgent/awesome-design-md), giấy phép MIT), phông Inter và Geist Mono đặt sẵn trong `static/fonts/` (giấy phép OFL).
+- **Phong cách thiết kế:** Theo `DESIGN.md` (bản mô tả phong cách Mintlify trong [awesome-design-md](https://github.com/VoltAgent/awesome-design-md), giấy phép MIT), biểu tượng sáng/tối của [Lucide](https://github.com/lucide-icons/lucide) (ISC, `static/giay-phep-lucide.txt`), phông Inter và Geist Mono đặt sẵn trong `static/fonts/` (giấy phép OFL).
 - **Redis Cloud Caching (tuỳ chọn):** Lưu đệm kết quả tới 24 giờ. Nếu lúc khởi động không có `REDIS_URL` hoặc không kết nối được, ứng dụng dùng `SimpleCache` (RAM nội bộ).
 
 ### 9. Chịu tải và bảo mật

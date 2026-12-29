@@ -83,7 +83,7 @@ def test_gui_hong_thi_khong_xoa_va_khong_chan_nguoi_sau(nd):
 def test_dang_nhap_lai_hoac_bam_giu_thi_dem_lai(nd, monkeypatch):
     c, uid, email = nd
     lien_ket = []
-    monkeypatch.setattr(ung_dung, "gui_hoac_in", lambda den, tieu_de, loi_dan, duong_dan: lien_ket.append((den, tieu_de, duong_dan)))
+    monkeypatch.setattr(ung_dung, "gui_hoac_in", lambda den, tieu_de, loi_dan, duong_dan, nut: lien_ket.append((den, tieu_de, duong_dan)))
     bo_khong(uid, 25)
     don_dep(ung_dung.gui_bao_xoa, NAY)
     (den, tieu_de, duong_dan), = lien_ket

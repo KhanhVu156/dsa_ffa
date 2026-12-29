@@ -357,8 +357,8 @@ def gui_xac_minh(nd, email):
     duong_dan = url_for('xac_minh', ma=ky_xac_minh.dumps([nd['id'], nd['email'], email]), lang=lang)
     def gui():
         try:
-            gui_hoac_in(email, dich('Xác minh email', lang), dich('Mở liên kết dưới đây và bấm nút để xác minh email này cho tài khoản học thuật toán. '
-                        'Nếu bạn không đăng ký, hãy bỏ qua email này.', lang), duong_dan)
+            gui_hoac_in(email, dich('Xác minh email', lang), dich('Bấm nút dưới đây để mở trang xác minh, rồi bấm xác nhận trên trang đó.\nNếu bạn không đăng ký, hãy bỏ qua email này.', lang),
+                        duong_dan, nut=dich('Xác minh email', lang))
         except Exception:
             app.logger.exception('Không gửi được email xác minh')
     threading.Thread(target=gui, args=()).start()
@@ -420,8 +420,8 @@ def google_ve():
 def gui_lien_ket(email, lien_ket, lang):
     try:
         tai_khoan.gui_email(email, dich('Đặt lại mật khẩu', lang), dich(
-            'Mở liên kết dưới đây để đặt mật khẩu mới. Liên kết có hiệu lực trong 1 giờ. '
-            'Nếu bạn không yêu cầu, hãy bỏ qua email này.', lang), lien_ket)
+            'Bấm nút dưới đây để đặt mật khẩu mới. Liên kết có hiệu lực trong 1 giờ.\nNếu bạn không yêu cầu, hãy bỏ qua email này.', lang),
+            lien_ket, None, dich('Đặt lại mật khẩu', lang))
     except Exception:
         app.logger.exception('Không gửi được email đặt lại mật khẩu')
 
@@ -480,18 +480,19 @@ def api_tien_trinh():
 # ==============================================================================
 # LỊCH HỌC VÀ EMAIL NHẮC
 # ==============================================================================
-def gui_hoac_in(email, tieu_de, loi_dan, duong_dan, chan=None):
+def gui_hoac_in(email, tieu_de, loi_dan, duong_dan, chan=None, nut='Mở trang'):
     """Gửi email có liên kết trong trang; chạy trên máy chưa cấu hình email thì in ra cửa sổ dòng lệnh."""
     goc, gui_duoc = cau_hinh_email()
     if gui_duoc:
-        tai_khoan.gui_email(email, tieu_de, loi_dan, goc + duong_dan, chan and (chan[0], goc + chan[1]))
+        tai_khoan.gui_email(email, tieu_de, loi_dan, goc + duong_dan, chan and (chan[0], goc + chan[1]), nut)
     else:
         print(f"Chưa cấu hình email. {tieu_de}: {loi_dan} {duong_dan}", flush=True)
 
 def gui_xac_nhan_nhac(email, duong_dan, lang):
     try:
         gui_hoac_in(email, dich('Xác nhận nhận email nhắc lịch học', lang), dich(
-            'Mở liên kết dưới đây và bấm nút để bật email nhắc lịch học. Nếu bạn không yêu cầu, hãy bỏ qua email này.', lang), duong_dan)
+            'Bấm nút dưới đây để mở trang nhắc lịch, rồi bấm xác nhận trên trang đó.\nNếu bạn không yêu cầu, hãy bỏ qua email này.', lang),
+            duong_dan, nut=dich('Bật nhắc qua email', lang))
     except Exception:
         app.logger.exception('Không gửi được email xác nhận nhắc lịch')
 
@@ -508,7 +509,7 @@ def gui_nhac(buoi):
         gui_hoac_in(buoi['email'], f"{dich('Nhắc lịch học', lang)}: {luc}",
                     f"{dich('Buổi học của bạn (giờ Việt Nam):', lang)} {luc}. {dich('Bài kế tiếp:', lang)} {dich(MUC[khoa][0], lang)}",
                     url_for(MUC[khoa][2], lang=lang, **MUC[khoa][3]),
-                    (dich('Tắt nhắc qua email', lang), duong_dan_nhac(buoi['nguoi_dung'], 0, lang)))
+                    (dich('Tắt nhắc qua email', lang), duong_dan_nhac(buoi['nguoi_dung'], 0, lang)), dich('Vào học', lang))
 
 def bao_loi_he_thong(chu):
     """Email cho người quản trị khi có lỗi mới; chi tiết nằm ở trang quản trị, không gửi qua email."""
@@ -539,7 +540,7 @@ def gui_bao_xoa(nd, con):
                'Muốn giữ lại, hãy mở liên kết dưới đây và bấm nút. Không cần nữa thì bỏ qua email này.')
     with app.test_request_context():
         duong_dan = url_for('giu_tai_khoan', ma=ky_giu.dumps(nd['id']))
-    gui_hoac_in(nd['email'], f"{tieu_de} / {dich(tieu_de, 'en')}", f"{loi_dan} / {dich(loi_dan, 'en')}", duong_dan)
+    gui_hoac_in(nd['email'], f"{tieu_de} / {dich(tieu_de, 'en')}", f"{loi_dan}\n{dich(loi_dan, 'en')}", duong_dan, nut='Giữ tài khoản / Keep my account')
 
 def don_tai_khoan():
     while True:
