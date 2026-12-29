@@ -59,6 +59,26 @@ plus 100: 499.5 copies per append
 ```
 ! Phân bổ không phải là trung bình theo xác suất. Nó là cam kết cho cả dãy thao tác trong trường hợp xấu nhất. ||| Amortized is not a probabilistic average. It is a worst-case guarantee for the whole sequence of operations.
 ! O là chặn trên. Nói "thuật toán này O(n²)" chưa có nghĩa là nó thật sự chậm như n²; muốn nói vừa khít thì dùng Θ. ||| O is an upper bound. "This algorithm is O(n²)" does not mean it really is as slow as n²; use Θ for a tight statement.
+## Trong Rust ||| In Rust
+. Ước lượng nhanh vẫn như cũ, nhưng cùng một phép tìm trên `Vec` và trên `HashSet` khác nhau rất xa. Đếm số phép so sánh thì thấy ngay. ||| The estimates stay the same, and one lookup in a `Vec` and in a `HashSet` are still far apart. Counting the comparisons shows it at once.
+```rs chay
+use std::cell::Cell;
+
+fn main() {
+    let v: Vec<u32> = (0..1_000_000).collect();
+    let steps = Cell::new(0);
+    let count = |x: &u32, y: u32| { steps.set(steps.get() + 1); x.cmp(&y) };
+
+    v.iter().position(|x| count(x, 999_999).is_eq());
+    println!("linear search: {} comparisons", steps.replace(0));
+    v.binary_search_by(|x| count(x, 999_999)).unwrap();
+    println!("binary search: at most 21? {}", steps.get() <= 21);
+}
+```
+```ra
+linear search: 1000000 comparisons
+binary search: at most 21? true
+```
 > nhi_phan sap_xep_tron min_max
 ? Vòng ngoài chạy n lần, vòng trong bắt đầu từ n và chia đôi tới khi còn 1. Độ phức tạp? ||| The outer loop runs n times; the inner one starts at n and halves until 1. Complexity?
 + O(n log n)
@@ -163,6 +183,31 @@ print([len(row) for row in triangle])
 [[1, 0, 0], [1, 0, 0]]
 [[1, 0, 0], [0, 0, 0]]
 [1, 2, 3, 4]
+```
+## Trong Rust ||| In Rust
+. `Vec<T>` chính là mảng động. `len` là số phần tử đang có, `capacity` là số chỗ đã xin. Biết trước số phần tử thì `Vec::with_capacity(n)` tránh hết các lần dời. ||| `Vec<T>` is a dynamic array. `len` is the number of elements, `capacity` the room already allocated. When you know the size, `Vec::with_capacity(n)` avoids every move.
+```rs chay
+fn main() {
+    let mut v = Vec::new();
+    let (mut moves, mut room) = (0, v.capacity());
+    for i in 0..1000 {
+        v.push(i);
+        if v.capacity() != room {              // the buffer was replaced by a larger one
+            room = v.capacity();
+            moves += 1;
+        }
+    }
+    println!("{} elements, {} reallocations", v.len(), moves);
+
+    let mut w = Vec::with_capacity(1000);
+    let start = w.as_ptr();
+    w.extend(0..1000);
+    println!("moved: {}", start != w.as_ptr());
+}
+```
+```ra
+1000 elements, 9 reallocations
+moved: false
 ```
 > mang_co_ban c_mang_dong pv_big_o
 ? Vì sao `remove_all` đi một lượt với hai chỉ số thay vì gọi `delete_at` nhiều lần? ||| Why does `remove_all` make one pass with two indices instead of calling `delete_at` repeatedly?
@@ -281,6 +326,33 @@ None
 ```
 . Danh sách **liên kết đôi** thêm con trỏ `prev`: xoá một nút đang cầm là O(1), đi ngược được. LRU cache dùng nó cùng bảng băm. ||| A **doubly linked** list adds a `prev` pointer: deleting a node you hold is O(1) and you can walk backwards. An LRU cache combines it with a hash table.
 ! Quên lưu `next` trước khi `free` hoặc trước khi đảo chiều là lỗi hay gặp nhất: mất luôn phần còn lại của danh sách. ||| Forgetting to save `next` before `free` or before reversing is the most common bug: the rest of the list is lost.
+## Trong Rust ||| In Rust
+. Mỗi nút sở hữu nút sau nó: `Option<Box<Node>>`. Đảo danh sách nghĩa là chuyển quyền sở hữu từng nút, và trình biên dịch không cho bạn làm rơi nút nào. ||| Each node owns the next one: `Option<Box<Node>>`. Reversing the list moves the ownership of each node, and the compiler will not let you lose one.
+```rs chay
+struct Node { value: i32, next: Option<Box<Node>> }
+
+fn reverse(mut head: Option<Box<Node>>) -> Option<Box<Node>> {
+    let mut back = None;
+    while let Some(mut node) = head {
+        head = node.next.take();
+        node.next = back;
+        back = Some(node);
+    }
+    back
+}
+
+fn main() {
+    let mut list = None;
+    for value in [3, 2, 1] { list = Some(Box::new(Node { value, next: list })); }
+    let list = reverse(list);
+    let mut node = &list;
+    while let Some(n) = node { print!("{} ", n.value); node = &n.next; }
+    println!();
+}
+```
+```ra
+3 2 1
+```
 > dslk cache c_con_tro nh_ring
 ? Vì sao merge sort hợp với danh sách liên kết hơn quicksort hay heapsort? ||| Why does merge sort suit linked lists better than quicksort or heapsort?
 + Nó chỉ đi tuần tự và nối lại nút, không cần nhảy tới chỉ số bất kỳ ||| It only walks in order and relinks nodes, with no random access
@@ -365,6 +437,24 @@ print(first + [q.dequeue() for _ in range(6)], "moves:", q.moves)
 ```
 ```ra
 [0, 1, 2, 3, 4, 5, 6, 7] moves: 8
+```
+## Trong Rust ||| In Rust
+. `Vec` là ngăn xếp có sẵn. `VecDeque` là mảng vòng, thêm và lấy ở cả hai đầu đều O(1). Đừng dùng `v.remove(0)` làm hàng đợi, vì nó dời mọi phần tử còn lại. ||| `Vec` is a ready-made stack. `VecDeque` is a circular buffer with O(1) at both ends. Do not build a queue with `v.remove(0)`: it shifts every remaining element.
+```rs chay
+use std::collections::VecDeque;
+
+fn main() {
+    let mut stack = vec![1, 2, 3];
+    println!("stack gives {:?}", stack.pop());
+
+    let mut queue = VecDeque::from([1, 2, 3]);
+    queue.push_back(4);
+    println!("queue gives {:?}, {} left", queue.pop_front(), queue.len());
+}
+```
+```ra
+stack gives Some(3)
+queue gives Some(1), 3 left
 ```
 > hang_doi_vong ngoac_ngan_xep cua_so nh_ring
 ? Trong `LinkedQueue.dequeue`, vì sao phải đặt `tail = None` khi lấy phần tử cuối cùng? ||| In `LinkedQueue.dequeue`, why set `tail = None` after taking the last element?
@@ -457,6 +547,26 @@ ring  moved: 0.1836
 mod N moved: 0.7973
 load on 5  : [2156, 1964, 2020, 2024, 1836]
 ```
+## Trong Rust ||| In Rust
+. `HashMap` của thư viện chuẩn dò theo nhóm ô (thiết kế SwissTable của Google) và băm bằng SipHash với khoá ngẫu nhiên, nên kẻ xấu khó gửi loạt khoá trùng ô. Vì khoá ngẫu nhiên, thứ tự duyệt đổi sau mỗi lần chạy. ||| The standard `HashMap` probes groups of slots (Google's SwissTable design) and hashes with SipHash and a random key, so an attacker cannot easily send keys that all collide. Because the key is random, the iteration order changes between runs.
+```rs chay
+use std::collections::HashMap;
+
+fn main() {
+    let mut stock: HashMap<&str, u32> = HashMap::new();
+    for item in ["bolt", "nut", "bolt"] {
+        *stock.entry(item).or_insert(0) += 1;     // one lookup, not two
+    }
+    println!("{:?} {:?}", stock.get("bolt"), stock.get("gear"));
+    let mut names: Vec<_> = stock.keys().collect();
+    names.sort();                                // never rely on the order of the map
+    println!("{names:?}");
+}
+```
+```ra
+Some(2) None
+["bolt", "nut"]
+```
 > bam pv_mo_rong pv_ngau_nhien
 ? Vì sao bảng băm không còn O(1) khi kẻ xấu chọn được khoá? ||| Why does a hash table lose O(1) when an attacker chooses the keys?
 + Họ gửi nhiều khoá va chạm, mỗi lần tìm phải đi qua tất cả: O(n) ||| They send many colliding keys, and each lookup walks past them all: O(n)
@@ -538,6 +648,23 @@ single: 7
 missing: 3
 [[], ['a'], ['b'], ['a', 'b'], ['c'], ['a', 'c'], ['b', 'c'], ['a', 'b', 'c']]
 ```
+## Trong Rust ||| In Rust
+. Kiểu số nguyên có sẵn các phép đếm bit; trình biên dịch dùng lệnh CPU tương ứng khi chip có. Tràn số phải nói rõ bằng `wrapping_`, `checked_` hay `saturating_`. ||| Integer types come with bit counting; the compiler uses the matching CPU instruction when the chip has one. Overflow is spelled out with `wrapping_`, `checked_` or `saturating_`.
+```rs chay
+fn main() {
+    let x: u32 = 0b1011_0000;
+    println!("{} ones, {} zeros at the end, {} in front", x.count_ones(), x.trailing_zeros(), x.leading_zeros());
+    println!("power of two: {} {}", 64u32.is_power_of_two(), x.is_power_of_two());
+    println!("lowest set bit: {:#010b}", x & x.wrapping_neg());
+    println!("{:#010x}", 0x1234_5678u32.rotate_left(8));
+}
+```
+```ra
+3 ones, 4 zeros at the end, 24 in front
+power of two: true false
+lowest set bit: 0b00010000
+0x34567812
+```
 > kt_bu_hai tap_con c_toan_tu
 ? `x & (x - 1)` bằng 0 khi nào? ||| When is `x & (x - 1)` equal to 0?
 + Khi x bằng 0 hoặc là luỹ thừa của 2 ||| When x is 0 or a power of 2
@@ -614,6 +741,26 @@ print(list(heapq.merge(*chunks)) == sorted(data), len(chunks), "runs")
 True 4 runs
 ```
 . Thư viện chuẩn: `sorted` của Python là biến thể của Timsort (ổn định); `std::sort` của C++ thường là introsort (không ổn định), muốn ổn định thì gọi `std::stable_sort`. ||| Standard libraries: Python's `sorted` is a Timsort variant (stable); C++ `std::sort` is usually introsort (not stable), so call `std::stable_sort` when you need stability.
+## Trong Rust ||| In Rust
+. `sort` ổn định, kết hợp sắp xếp trộn với sắp xếp nhanh và tận dụng đoạn đã có thứ tự. `sort_unstable` không cần thêm bộ nhớ và thường nhanh hơn. Cả hai đều O(n log n) trong trường hợp xấu nhất. ||| `sort` is stable; it combines merge sort with quicksort and uses runs already in order. `sort_unstable` needs no extra memory and is usually faster. Both are O(n log n) in the worst case.
+```rs chay
+fn main() {
+    let mut people = [("Chi", 20), ("An", 22), ("Binh", 20)];
+    people.sort_by_key(|p| p.1);                  // stable: Chi stays before Binh
+    println!("{people:?}");
+    people.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    println!("{people:?}");
+
+    let mut heights = [1.72, 1.6, 1.85];
+    heights.sort_by(f64::total_cmp);              // f64 is not Ord because of NaN
+    println!("{heights:?}");
+}
+```
+```ra
+[("Chi", 20), ("Binh", 20), ("An", 22)]
+[("An", 22), ("Binh", 20), ("Chi", 20)]
+[1.6, 1.72, 1.85]
+```
 > bon_sap_xep sap_xep_tron nhanh hau
 ? Cần sắp 10 triệu số nguyên 32 bit theo thứ tự tăng, dư bộ nhớ. Cách nào có số bước tuyến tính? ||| You must sort 10 million 32-bit integers with memory to spare. Which method takes linear steps?
 + Radix sort 4 lượt, mỗi lượt 8 bit ||| Radix sort, 4 passes of 8 bits
@@ -867,6 +1014,23 @@ print("utf-16 with byte order mark:", "A".encode("utf-16-le").hex(" "), "|", ("\
 little: 78 56 34 12   big: 12 34 56 78
 read back in the wrong order: 0x78563412
 utf-16 with byte order mark: 41 00 | fe ff 00 41
+```
+## Trong Rust ||| In Rust
+. `String` luôn là UTF-8 hợp lệ, nên `s[0]` không biên dịch được: phải nói rõ bạn muốn byte hay ký tự. Thứ tự byte cũng phải nói rõ bằng `to_be_bytes` hoặc `to_le_bytes`. ||| A `String` is always valid UTF-8, so `s[0]` does not compile: you must say whether you want bytes or characters. Byte order is explicit too, with `to_be_bytes` or `to_le_bytes`.
+```rs chay
+fn main() {
+    let s = "Zürich";
+    println!("{} bytes, {} chars, second is {:?}", s.len(), s.chars().count(), s.chars().nth(1));
+    println!("{:02X?}", "ü".as_bytes());
+    println!("{:?}", String::from_utf8(vec![0xFF, 0x41]).is_err());
+    println!("{:02X?} {:02X?}", 0x1234_5678u32.to_be_bytes(), 0x1234_5678u32.to_le_bytes());
+}
+```
+```ra
+7 bytes, 6 chars, second is Some('ü')
+[C3, BC]
+true
+[12, 34, 56, 78] [78, 56, 34, 12]
 ```
 > py_chuoi hk_tcp kt_float
 ? Byte `10110101` trong một dòng UTF-8 là gì? ||| What is the byte `10110101` in a UTF-8 stream?

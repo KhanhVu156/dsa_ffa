@@ -2529,3 +2529,4 @@ from . import bai_tap_tt  # noqa: E402  bài tập theo từng thuật toán, t�
 from . import bai_tap_it  # noqa: E402  bài tập SQL, Git, Docker, hệ điều hành
 from . import bai_tap_nc  # noqa: E402  bài tập nhập môn, khoa học máy tính, an ninh mạng
 from . import bai_tap_nhung  # noqa: E402  bài tập lập trình nhúng, có thêm lời giải C
+from . import bai_tap_rust  # noqa: E402  bài tập Rust; cũng nạp lời giải Rust cho các bài khác

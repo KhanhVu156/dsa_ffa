@@ -210,7 +210,7 @@ def _chay_mach(ma, bo):
             rtc[0] = b.encode() if isinstance(b, str) else bytes(b)
     ly_do = [1]
     def deepsleep(ms=None):
-        goi(bo.nguDien, 2, -1 if ms is None else ms / 1e3)
+        goi(bo.nguSau, -1.0 if ms is None else ms / 1e3)
         ly_do[0] = 4
         raise _NguSau()
     def time_pulse_us(p, v, timeout_us=1000000):
@@ -281,6 +281,50 @@ def _chay_mach(ma, bo):
     may.reset_cause, may.PWRON_RESET, may.DEEPSLEEP_RESET = lambda: ly_do[0], 1, 4
     may.Pin, may.PWM, may.ADC, may.Timer = Pin, PWM, ADC, Timer
     may.disable_irq, may.enable_irq = lambda: 0, lambda s=0: None
+    def mang(*a): return goi(bo.mang, chr(31).join(x.decode() if isinstance(x, (bytes, bytearray)) else str(x) for x in a))
+    class WLAN:
+        def __init__(self, k=0): self._bat = False
+        def active(self, v=None):
+            if v is not None: self._bat = bool(v); mang("bat" if v else "tat")
+            return self._bat
+        def connect(self, ten, mk=""):
+            if not self._bat: raise OSError("Wifi Internal State Error")
+            mang("noi", ten, mk)
+        def disconnect(self): mang("tat")
+        def isconnected(self): return mang("trang") == "3"
+        def status(self, k=None): return int(mang("song")) if k == "rssi" else {"3": 1010, "1": 201, "4": 202}.get(mang("trang"), 1001)
+        def ifconfig(self): ip = mang("ip"); return (ip, "255.255.255.0", "192.168.1.1", "192.168.1.1")
+        def scan(self): return [(t.encode(), bytes(6), 1, int(r), int(m), False) for t, r, m in (x.split(chr(30)) for x in mang("quet").split(chr(31)))]
+    class Response:
+        def __init__(self, ma, chu): self.status_code, self.text, self.content = ma, chu, chu.encode()
+        def json(self): import json; return json.loads(self.text)
+        def close(self): pass
+    def yeu_cau(cach, url, data=None, json=None, headers=None, **_):
+        if json is not None:
+            import json as j; data = j.dumps(json)
+        ma, _, chu = mang("http", cach, url, data or "").partition(chr(31))
+        if int(ma) < 0: raise OSError(-2 if "ffa.test" not in url else 118)
+        return Response(int(ma), chu)
+    class MQTTClient:
+        def __init__(self, client_id, server, port=0, user=None, password=None, keepalive=0, ssl=None): self._id, self._may, self.cb = client_id, server, None
+        def set_callback(self, f): self.cb = f
+        def connect(self, clean_session=True):
+            if mang("mqtt", self._may, self._id) != "0": raise OSError(113, "EHOSTUNREACH")
+        def _co(self):
+            if not mang("con"): raise OSError(128, "ENOTCONN")
+        def subscribe(self, t, qos=0): self._co(); mang("nghe", t)
+        def publish(self, t, m, retain=False, qos=0): self._co(); mang("gui", t, m, "1" if retain else "")
+        def check_msg(self):
+            self._co()
+            r = mang("lay")
+            if r and self.cb: t, _, m = r.partition(chr(31)); self.cb(t.encode(), m.encode())
+            return bool(r)
+        def wait_msg(self):
+            while not self.check_msg(): goi(bo.ngu, 0.001)
+        def ping(self): self._co()
+        def disconnect(self): mang("roi")
+    yc = mo_dun("requests", request=yeu_cau, **{c.lower(): (lambda url, _c=c, **k: yeu_cau(_c, url, **k)) for c in ("GET", "POST", "PUT", "DELETE")})
+    umqtt = mo_dun("umqtt"); umqtt.simple = mo_dun("umqtt.simple", MQTTClient=MQTTClient); umqtt.__path__ = []
     gio = types.ModuleType("time")
     gio.sleep = lambda s: goi(bo.ngu, s)
     gio.sleep_ms = lambda s: goi(bo.ngu, s / 1e3)
@@ -296,7 +340,8 @@ def _chay_mach(ma, bo):
             return len(s)
         def flush(self): pass
     moi = {"machine": may, "umachine": may, "time": gio, "utime": gio, "neopixel": mo_dun("neopixel", NeoPixel=NeoPixel), "dht": mo_dun("dht", DHT22=DHT22),
-           "ssd1306": mo_dun("ssd1306", SSD1306_I2C=SSD1306_I2C), "micropython": mo_dun("micropython", const=lambda x: x)}
+           "ssd1306": mo_dun("ssd1306", SSD1306_I2C=SSD1306_I2C), "network": mo_dun("network", WLAN=WLAN, STA_IF=0, AP_IF=1, STAT_GOT_IP=1010), "requests": yc, "urequests": yc, "umqtt": umqtt, "umqtt.simple": umqtt.simple,
+           "micropython": mo_dun("micropython", const=lambda x: x)}
     cu, ra, loi = {k: sys.modules.get(k) for k in moi}, sys.stdout, ""
     may.sleep = gio.sleep
     # Python trong trình duyệt tự nó cũng cần mô-đun time thật, nên chỉ thay trong lúc chạy mã

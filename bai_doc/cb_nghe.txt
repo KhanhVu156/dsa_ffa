@@ -155,9 +155,27 @@ source .venv/bin/activate             # turn it on; on Windows: .venv\Scripts\ac
 python -m pip install requests        # install into this environment only
 python -m pip freeze > requirements.txt   # write down the exact versions
 ```
+## Trong Rust ||| In Rust
+. `cargo` lo cả việc của `pip` lẫn môi trường ảo: thư viện được ghi trong `Cargo.toml` của từng dự án, nên các dự án không giẫm lên nhau. Thêm thư viện bằng `cargo add tên`. ||| `cargo` does the work of both `pip` and virtual environments: libraries are listed in each project's `Cargo.toml`, so projects never clash. Add one with `cargo add name`.
+```rs chay
+use std::collections::VecDeque;          // from the standard library
+
+mod shapes {                              // your own module; it could be src/shapes.rs
+    pub fn area(w: u32, h: u32) -> u32 { w * h }
+}
+
+fn main() {
+    let mut line = VecDeque::from(["An", "Binh"]);
+    line.push_back("Chi");
+    println!("{:?} {}", line.pop_front(), shapes::area(3, 4));
+}
+```
+```ra
+Some("An") 12
+```
 ! Xem kỹ tên gói trước khi cài. Kẻ xấu đăng gói có tên gần giống gói nổi tiếng (sai một chữ), và cài gói là chạy mã của người khác trên máy bạn. ||| Check the package name before installing. Attackers publish names one letter away from famous ones, and installing a package runs someone else's code on your computer.
 ! Đừng đặt tên tệp của bạn là `random.py` hay `math.py`: `import random` có thể nạp nhầm tệp của bạn. ||| Do not call your own file `random.py` or `math.py`: `import random` may load yours by mistake.
-> cb_phong_cach py_tep hm_goi
+> cb_phong_cach py_tep hm_goi ru_module
 ? Vì sao cần môi trường ảo? ||| Why use a virtual environment?
 + Mỗi dự án có bộ gói và phiên bản riêng ||| Each project gets its own packages and versions
 ~ Chương trình chạy nhanh hơn ||| Programs run faster
@@ -213,6 +231,22 @@ ok
 . Khi dự án lớn hơn, dùng `unittest` có sẵn hoặc `pytest` để chạy mọi bài thử bằng một lệnh. ||| For larger projects use the built-in `unittest`, or `pytest`, to run every test with one command.
 ## Lưu lịch sử bằng Git ||| Keep history with Git
 . Git chụp lại dự án mỗi lần bạn `commit`, nên bạn luôn quay lại được bản còn chạy. Hãy tập từ dự án đầu tiên, kể cả khi làm một mình. ||| Git takes a snapshot of the project at each `commit`, so you can always return to a version that worked. Start with your first project, even alone.
+## Trong Rust ||| In Rust
+. `cargo fmt` định dạng, `cargo clippy` nhắc chỗ viết vụng, `cargo test` chạy mọi hàm có `#[test]`. Tên biến và hàm viết `chu_thuong`, tên kiểu viết `ChuHoaDau`. ||| `cargo fmt` formats, `cargo clippy` points out clumsy code, `cargo test` runs every function marked `#[test]`. Variables and functions are `snake_case`, types are `CamelCase`.
+```rs chay
+fn is_leap(year: u32) -> bool {
+    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+fn main() {
+    assert!(is_leap(2024) && is_leap(2000));
+    assert!(!is_leap(1900) && !is_leap(2023));
+    println!("all checks passed");
+}
+```
+```ra
+all checks passed
+```
 ! Không bao giờ đưa mật khẩu hay khoá API vào mã rồi `commit`. Xoá ở lần sau vẫn còn trong lịch sử. ||| Never put passwords or API keys in code you commit. Deleting them later leaves them in the history.
 > cb_hoc_tiep git_ba_vung py_kiem_thu pv_kiem_thu
 ? Chú thích nào có ích? ||| Which comment is useful?
@@ -326,6 +360,33 @@ food        55,000
 bus          7,000
 > dance
 unknown command: dance
+```
+## Lõi của dự án, viết bằng Rust ||| The core of the project in Rust
+. Cùng ý tưởng: mỗi khoản chi là một bản ghi, còn tổng theo loại tính bằng `BTreeMap`. ||| The same idea: each expense is a record, and totals per category go into a `BTreeMap`.
+```rs chay
+use std::collections::BTreeMap;
+
+struct Expense { what: String, kind: String, amount: u32 }
+
+fn parse(line: &str) -> Option<Expense> {          // None when the line is malformed
+    let mut part = line.split(',').map(str::trim);
+    let (what, kind) = (part.next()?.to_string(), part.next()?.to_string());
+    Some(Expense { what, kind, amount: part.next()?.parse().ok()? })
+}
+
+fn main() {
+    let lines = ["pho, food, 45000", "bus, travel, 7000", "bad line", "tea, food, 15000"];
+    let log: Vec<Expense> = lines.iter().filter_map(|l| parse(l)).collect();
+    let mut total = BTreeMap::new();
+    for e in &log { *total.entry(&e.kind).or_insert(0) += e.amount; }
+    println!("{} items, first: {}", log.len(), log[0].what);
+    for (kind, sum) in total { println!("{kind:<7}{sum:>7}"); }
+}
+```
+```ra
+3 items, first: pho
+food     60000
+travel    7000
 ```
 ## Nhìn lại cách viết ||| Look at how it is built
 - `run` không đọc bàn phím và không in: nhận dòng chữ, trả về dòng chữ. Nhờ vậy `test` kiểm tra được nó. ||| `run` neither reads the keyboard nor prints: it takes text and returns text. That is why `test` can check it.

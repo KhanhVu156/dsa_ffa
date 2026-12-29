@@ -40,6 +40,7 @@ stateDiagram-v2
     Sending --> Idle: ack
     Sending --> Sending: timeout, retry
 ```
+. Chưa có bo? Trang Dựng mạch của web này chạy được tệp `.hex`, `.elf`, `.bin` bạn tự dịch cho STM32F103 và ATmega328P, ngay trong trình duyệt. ||| No board yet? The circuit builder on this site runs the `.hex`, `.elf` and `.bin` files you build for the STM32F103 and ATmega328P, right in the browser.
 ! Gỡ lỗi mã đã tối ưu `-O2`: dòng nhảy lung tung, biến "optimized out". Dùng `-Og -g3` khi gỡ lỗi. ||| Debugging `-O2` code: lines jump around and variables are "optimized out". Use `-Og -g3` while debugging.
 ? SWD cần ít nhất những dây nào? ||| Which wires does SWD need at minimum?
 + SWDIO, SWCLK, GND ||| SWDIO, SWCLK, GND
@@ -102,6 +103,7 @@ fault 2
   at PC=08000A3C called from LR=080012F6
 ```
 . Có địa chỉ PC thì `arm-none-eabi-addr2line -e app.elf 0x08000A3C` cho ra tên tệp và số dòng. ||| With the PC, `arm-none-eabi-addr2line -e app.elf 0x08000A3C` prints the file and line.
+. Trang Dựng mạch có mạch mẫu "Firmware thật, STM32: HardFault và watchdog": chương trình đọc một địa chỉ không có thật, hàm xử lý lỗi in PC, LR, CFSR, BFAR, rồi watchdog khởi động lại chip. ||| The circuit builder has the sample "Real firmware, STM32: HardFault and watchdog": the program reads an address that does not exist, the handler prints PC, LR, CFSR and BFAR, and the watchdog resets the chip.
 ! "Thêm `printf` vào thì hết lỗi": thường là tranh chấp, thiếu `volatile`, tràn ngăn xếp hoặc biến chưa khởi tạo. Lỗi chưa hết, chỉ trốn đi. ||| "It works when I add `printf`": usually a race, missing `volatile`, stack overflow or an uninitialised variable. The bug is hiding, not gone.
 ! Dừng ở điểm dừng khi động cơ đang chạy: PWM đứng ở mức cao và cháy tầng công suất. Bật "dừng timer khi gỡ lỗi" (DBGMCU). ||| Hitting a breakpoint while a motor runs: the PWM freezes high and burns the power stage. Enable "stop timers in debug" (DBGMCU).
 ? CFSR báo "bus error, reported late". Dòng tại PC có phải thủ phạm? ||| CFSR says "bus error, reported late". Is the line at PC the culprit?

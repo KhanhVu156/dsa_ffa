@@ -1,6 +1,7 @@
 """Linh kiện số, bus, máy hiện sóng và thiết bị đầu cuối của khung dựng mạch: chạy thật các mạch mẫu cùng mã của chúng và so với số liệu biết trước."""
 import json
 import re
+import shutil
 
 import nhung
 import pytest
@@ -18,9 +19,9 @@ def mau():
     """{tên tiếng Anh: (kết quả chạy, mạch, {nn, giay, ma})}"""
     ds = json.loads(node("en", *_DUNG, them="console.log(JSON.stringify(machMau))"))
     nhap = {n: x.get("nhap", {}) for n, _, x in ds}
-    goi = {k: {n: (m, x["giay"], re.search(r"bo=(\w+)", m)[1], x["ma"]) for n, m, x in ds if x.get("nn") == k} for k in ("ino", "py")}
-    kq = {**nhung.chay(goi["ino"], nhap), **nhung.chay_py(goi["py"], nhap)}
-    assert len(kq) == 15
+    goi = {k: {n: (m, x["giay"], re.search(r"bo=(\w+)", m)[1], x["ma"]) for n, m, x in ds if x.get("nn") == k} for k in ("ino", "py", "rs")}
+    kq = {**nhung.chay(goi["ino"], nhap), **nhung.chay_py(goi["py"], nhap), **(nhung.chay_rs(goi["rs"], nhap) if shutil.which("rustc") else {})}
+    assert len(kq) in (19, 25)
     for n, r in kq.items():
         assert not r["loi"] and not r["nhac"] and not r["cat"] and not r.get("canh"), (n, r["loi"], r["nhac"], r["cat"], r.get("canh"))
     return lambda chu: next(r for n, r in kq.items() if chu in n)
@@ -64,6 +65,18 @@ def test_ngu_sau_khoi_dong_lai_va_giu_rtc(mau):
     r = mau("deep sleep")
     assert re.findall(r"wake (\d)", r["ra"]) == list("12345")
     assert [k for _, k in r["dien"]] == ["chay", "sau"] * 5
+
+
+def test_ngu_sau_cpp_va_mang_ao(mau):
+    """RTC_DATA_ATTR sống qua ngủ sâu còn biến thường thì không; HTTP và MQTT trong mạng ảo chạy ở cả C++ lẫn MicroPython."""
+    r = mau("RTC variable")
+    assert r["ra"].split("\n") == ["wake 1, normal 1, power on", *(f"wake {k}, normal 1, timer" for k in range(2, 6)), ""] and [k for _, k in r["dien"]] == ["chay", "sau"] * 5
+    ra = mau("reading over Wi-Fi")["ra"]
+    assert ra == '192.168.1.42\nPOST 201 {"id":1}\nGET 200 [{"temperature":27.5}]\n'
+    r = mau("LED over MQTT")
+    assert r["ra"].startswith("ffa/led/set = on\nffa/led/set = off\nffa/led/set = on\n") and [k for _, k in r["dien"]] == ["chay", "wifi"]
+    ra = mau("MicroPython with Wi-Fi")["ra"]
+    assert ra.startswith("192.168.1.42\n200 24") and "b'ffa/led/set' b'on'\nb'ffa/led/set' b'off'\n" in ra
 
 
 def test_mach_khong_co_ma():
@@ -132,3 +145,16 @@ def test_moi_linh_kien_dat_va_ve_duoc(lang):
 console.log(JSON.stringify(Object.fromEntries(Object.entries(dungMach.MAY).map(([k, c]) => { const vb = dungMach.chu({ loai: c.loai, ten: "A1", diem: c.hai ? [[4, 4], [8, 4]] : [[4, 4]], d: { ...c.d } });
   const ds = dungMach.doc(vb), b = mach.doc(vb + "\\nGND G9 4,4"); mach.may(b).ghiVet(1e-4, {}).s.toi(1e-4); return [k, [c.ten, machVe.soDo(b, "x").length]]; }))));"""))
     assert len(ra) == 55 and all(ten and dai > 300 for ten, dai in ra.values()), ra
+
+
+@pytest.mark.skipif(not shutil.which("rustc"), reason="máy không có rustc")
+def test_mau_rust(mau):
+    """Mẫu Rust cho cùng số đo với mẫu Arduino, MicroPython trên cùng mạch."""
+    r = mau("Rust, Uno")
+    assert bytes(b for _, b, loi in r["vt"]["VT1"] if not loi).decode() == "Type on, off or toggle\nLED ON\nunknown command\nLED OFF\n"
+    goc = [float(x) for x in mau("MPU6050 driver")["ra"].split()]
+    assert goc[0] == pytest.approx(-60, abs=0.5) and all(5.5 < b - a < 6.5 for a, b in zip(goc, goc[1:]))
+    assert set(mau("MCP3004 ADC")["ra"].split("\n")) == {"716 2.31 V", ""}
+    assert mau("NMEA sentences")["ra"].startswith("10.80083 106.66867\n")
+    assert re.findall(r"(\d+) rpm", mau("atomics")["ra"]) == ["90"] * 9
+    assert len(mau("rainbow")["lk"]["U2"]["mau"]) == 8

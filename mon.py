@@ -23,22 +23,22 @@ MUC |= {m: (TIENG_ANH[k]["ten_viet"], "Tiếng Anh", "bai_tieng_anh", {"khoa": k
 _CHUONG_IC = [(ten, {k: (b["ten"], "", b["nguon"]) for k, b in ds.items()}) for ten, ds in CHUONG_IC.items()]
 _DOC = {ma: [[(ten, {k: (b["ten"], "", " ".join(b["nguon"])) for k, b in ds.items()}) for ten, ds in chuong] for _, _, chuong in nhom] for ma, nhom in NHOM_DOC.items()}
 _doc = {ma: sum(ds, []) for ma, ds in _DOC.items()}
-CHUONG_TAT = _doc["co-ban"] + CHUONG + _doc["phong-van"] + _CHUONG_IC + _doc["nhung"] + _doc["tinyml"]                     # mọi chương, để lịch học chọn được cả chương điện tử
+CHUONG_TAT = _doc["co-ban"] + _doc["rust"] + CHUONG + _doc["phong-van"] + _CHUONG_IC + _doc["nhung"] + _doc["tinyml"]                     # mọi chương, để lịch học chọn được cả chương điện tử
 
 # mã (cũng là địa chỉ) -> (tên, mô tả, các chương, mã lộ trình)
 MON = {
-    "it": ("IT", them("Lập trình Python, C, C++, thuật toán, kiến trúc máy tính, SQL, Git, Docker và hệ điều hành. Mỗi bài có mô phỏng từng bước chạy với dữ liệu của bạn.",
-                      "Python, C and C++ programming, algorithms, computer architecture, SQL, Git, Docker and operating systems. Every lesson has a step-by-step simulation that runs on your data."),
-           _doc["co-ban"] + [c for c in CHUONG if not c[0].startswith("Hacking")] + _doc["phong-van"], ["nguoi-moi", "int1306", "phong-van", "lap-trinh-vien"]),
+    "it": ("IT", them("Lập trình Python, C, C++, Rust, thuật toán, kiến trúc máy tính, SQL, Git, Docker và hệ điều hành. Mỗi bài có mô phỏng từng bước chạy với dữ liệu của bạn.",
+                      "Python, C, C++ and Rust programming, algorithms, computer architecture, SQL, Git, Docker and operating systems. Every lesson has a step-by-step simulation that runs on your data."),
+           _doc["co-ban"] + _doc["rust"] + [c for c in CHUONG if not c[0].startswith("Hacking")] + _doc["phong-van"], ["nguoi-moi", "rust", "int1306", "phong-van", "lap-trinh-vien"]),
     "an-ninh-mang": ("An ninh mạng", them("Linux, mạng, mật mã, lỗ hổng web và cách phòng thủ. Mọi cuộc tấn công ở đây chạy trên dữ liệu giả lập trong bộ nhớ, không chạm tới máy thật.",
                                           "Linux, networks, cryptography, web vulnerabilities and how to defend against them. Every attack here runs on simulated data in memory and never touches a real machine."),
                      [c for c in CHUONG if c[0].startswith("Hacking")], ["an-toan-thong-tin"]),
     "electrical-engineering": ("Electrical Engineering", them("Nhập môn mạch điện, mạch số và Verilog, op-amp, mạch CMOS tương tự, transistor lưỡng cực, đáp ứng tần số và nhiễu. Mỗi bài là một mạch chạy được: đổi giá trị linh kiện, nhìn dòng điện và so với công thức.",
                                                               "Introductory circuits, digital circuits and Verilog, op amps, analog CMOS, bipolar transistors, frequency response and noise. Every lesson is a working circuit: change the component values, watch the current and compare with the formula."),
                                _CHUONG_IC, ["mach-dien", "vi-dieu-khien", "mach-so", "mach-tuong-tu", "vi-mach-cmos"]),
-    "lap-trinh-nhung": (them("Lập trình nhúng", "Embedded programming"), them("Từ điện tử cơ bản, ngôn ngữ C và thanh ghi vi điều khiển tới RTOS, bootloader, AUTOSAR, IoT và Linux nhúng. Mã C và Python trong bài sửa và chạy được ngay trên trang.",
-                                                                                "From basic electronics, C and microcontroller registers to RTOS, bootloaders, AUTOSAR, IoT and embedded Linux. The C and Python code in the lessons can be edited and run on the page."),
-                        _doc["nhung"], ["vi-dieu-khien", "lap-trinh-nhung"]),
+    "lap-trinh-nhung": (them("Lập trình nhúng", "Embedded programming"), them("Từ điện tử cơ bản, ngôn ngữ C, Rust và thanh ghi vi điều khiển tới RTOS, bootloader, AUTOSAR, IoT và Linux nhúng. Mã C, Rust và Python trong bài sửa và chạy được ngay trên trang.",
+                                                                                "From basic electronics, C, Rust and microcontroller registers to RTOS, bootloaders, AUTOSAR, IoT and embedded Linux. The C, Rust and Python code in the lessons can be edited and run on the page."),
+                        _doc["nhung"], ["vi-dieu-khien", "lap-trinh-nhung", "rust-nhung"]),
     "tinyml": (them("TinyML", "TinyML"), them("Chạy mạng nơ-ron trên vi điều khiển vài trăm KB RAM: thu dữ liệu, huấn luyện, lượng tử hoá, triển khai và đo độ trễ, năng lượng.",
                                               "Run neural networks on microcontrollers with a few hundred KB of RAM: collect data, train, quantize, deploy, and measure latency and energy."),
                _doc["tinyml"], ["tinyml"]),
@@ -50,7 +50,7 @@ def _nhom_doc(ma):
     return [(vi, en, len(chuong)) for vi, en, chuong in NHOM_DOC[ma]]
 
 
-_NHOM = {"it": _nhom_doc("co-ban") + [("Nhập môn lập trình", "Introduction to programming", 4), ("Thuật toán và cấu trúc dữ liệu", "Algorithms and data structures", 8), ("Hệ thống và công cụ", "Systems and tools", 5)] + _nhom_doc("phong-van"),
+_NHOM = {"it": _nhom_doc("co-ban") + _nhom_doc("rust") + [("Nhập môn lập trình", "Introduction to programming", 4), ("Thuật toán và cấu trúc dữ liệu", "Algorithms and data structures", 8), ("Hệ thống và công cụ", "Systems and tools", 5)] + _nhom_doc("phong-van"),
          "an-ninh-mang": [("Tấn công và phòng thủ", "Attack and defense", 3)],
          "electrical-engineering": [("Nền tảng", "Foundations", 1), ("Vi điều khiển", "Microcontrollers", 1), ("Mạch số", "Digital circuits", 3), ("Mạch tương tự và vi mạch", "Analog circuits and ICs", 7)],
          "lap-trinh-nhung": _nhom_doc("nhung"), "tinyml": _nhom_doc("tinyml")}

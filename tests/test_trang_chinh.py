@@ -1,7 +1,9 @@
 """Trang chủ, địa chỉ cũ của trang chỉnh hợp và bài học chỉnh hợp."""
 
 import itertools
+import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -46,8 +48,8 @@ def test_chinh_hop_rang_buoc_va_nhay_thang(client):
 def test_chuyen_bai_truoc_sau(client):
     bai = list(DANH_MUC)
     lay = lambda k: client.get(f"/thuat-toan?algo={k}").get_data(as_text=True).split('aria-label="Chuyển bài"')[1]
-    truoc = [k for k in BAI_DOC if k.startswith("cb_")]
-    assert truoc[-1] in lay(bai[0]) and f"algo={bai[1]}" in lay(bai[0])                  # bài Python đầu tiên nối sau phần "con số 0"
+    truoc = [k for k in BAI_DOC if k.startswith(("cb_", "ru_"))]
+    assert truoc[-1] in lay(bai[0]) and f"algo={bai[1]}" in lay(bai[0])                  # bài Python đầu tiên nối sau phần "con số 0" và phần Rust
     assert "←" not in client.get(f"/bai/{truoc[0]}").get_data(as_text=True)
     assert "→" not in lay(bai[-1]) and f"algo={bai[-2]}" in lay(bai[-1])
 
@@ -64,3 +66,20 @@ def test_moi_o_chon_deu_dung_dropdown_tu_ve():
 def test_css_khong_co_quy_tac_nen_toi_hong():
     """dark: viết trong quy tắc có ::before thành :where() rỗng, chữ của ô đang chọn chìm vào nền."""
     assert ":where()" not in (Path(__file__).parent.parent / "static/css/app.css").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize('tep', sorted(Path('static/js').glob('*.js')), ids=lambda t: t.name)
+def test_tep_js_dung_cu_phap(tep):
+    kq = subprocess.run(['node', '--check', str(tep)], capture_output=True, text=True)
+    assert kq.returncode == 0, kq.stderr
+
+
+def test_chuyen_trang():
+    """Trang cũ tắt xong trang mới mới hiện; trang có tác dụng phụ khi mở không được tải trước."""
+    css = Path('assets/tailwind.css').read_text(encoding='utf-8')
+    ra, tre = re.search(r'canh-ra ([\d.]+)s', css)[1], re.search(r'canh-vao [\d.]+s ([\d.]+)s', css)[1]
+    assert float(tre) >= float(ra)
+    html = app.test_client().get('/bai-tap').get_data(as_text=True)
+    luat = json.loads(re.search(r'type="speculationrules"[^>]*>(.*?)</script>', html, re.S)[1])
+    chan = luat['prefetch'][0]['where']['and'][2]['not']['selector_matches']
+    assert all(x in chan for x in ("'?'", '/dang-', '/google', '/tai-khoan', '/quan-tri', '[download]'))

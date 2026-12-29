@@ -38,7 +38,25 @@
     if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
       document.documentElement.classList.add("dark");
     }
+    // Chuyển trang: bài đứng trước trong danh mục, nút bài trước hoặc nút Lùi của trình duyệt, thì trang mới vào từ bên trái. Trang cũ biết hướng nên ghi lại cho trang mới đọc.
+    if (!("onpagereveal" in window)) return document.documentElement.classList.add("tu-hien");
+    addEventListener("pageswap", function (e) {
+      if (!e.viewTransition || !e.activation) return;
+      var toi = e.activation.entry, ds = [...document.querySelectorAll(".danh-muc a")], o = function (u) { return ds.findIndex(function (a) { return a.href === u; }); };
+      var cu = o(location.href), moi = o(toi.url), nut = [...document.querySelectorAll("main a.btn-control")].find(function (a) { return a.href === toi.url; });
+      var h = e.activation.navigationType === "traverse" ? toi.index - e.activation.from.index : cu >= 0 && moi >= 0 ? moi - cu : nut ? (nut.textContent.includes("\u2190") ? -1 : nut.textContent.includes("\u2192") ? 1 : 0) : 0;
+      try { sessionStorage.huong = h < 0 ? "lui" : h > 0 ? "toi" : ""; } catch (_) {}
+      if (h) e.viewTransition.types.add(sessionStorage.huong);
+    });
+    addEventListener("pagereveal", function (e) {
+      try { if (e.viewTransition && sessionStorage.huong) e.viewTransition.types.add(sessionStorage.huong); } catch (_) {}
+    });
   })();
+</script>
+{# Rê chuột hoặc chạm vào liên kết thì tải trước trang đó. Bỏ liên kết có ? (đổi ngôn ngữ, bộ lọc) và trang tài khoản: mở chúng có tác dụng phụ #}
+<script type="speculationrules" nonce="{{ g.nonce }}">
+  {"prefetch": [{"where": {"and": [{"selector_matches": ".danh-muc a, #dau-trang a, main a"}, {"href_matches": "/*"},
+    {"not": {"selector_matches": "[href*='?'], [href*='/dang-'], [href*='/google'], [href*='/tai-khoan'], [href*='/quan-tri'], [href*='/static/'], [download], [target]"}}]}, "eagerness": "moderate"}]}
 </script>
 <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/dau_trang.js') }}" defer></script>

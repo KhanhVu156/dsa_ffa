@@ -64,6 +64,29 @@ int main(void) {
 ```ra
 3... 2... 1... go!
 ```
+## Trong Rust ||| In Rust
+. Ngoài `while` còn có `loop`: vòng lặp vô hạn, thoát bằng `break`, và `break` mang theo được giá trị. ||| Besides `while` there is `loop`: an endless loop left with `break`, which can carry a value out.
+```rs chay
+fn main() {
+    let mut n = 100;
+    while n > 1 {
+        print!("{n} ");
+        n /= 3;
+    }
+    println!();
+
+    let mut power = 1;
+    let first = loop {
+        power *= 2;
+        if power > 1000 { break power; }
+    };
+    println!("{first}");
+}
+```
+```ra
+100 33 11 3 
+1024
+```
 ! Trong Python, `continue` đặt trước dòng tăng biến đếm sẽ tạo vòng lặp vô hạn, vì dòng tăng bị bỏ qua. ||| In Python, a `continue` placed before the line that updates the counter makes an endless loop, because the update is skipped.
 > cb_for c_while py_lap
 ? `n = 10` rồi `while n > 0: n = n - 3`. Sau vòng lặp `n` bằng? ||| `n = 10`, then `while n > 0: n = n - 3`. What is `n` afterwards?
@@ -147,6 +170,29 @@ int main(void) {
 ```
 ```ra
 5050
+```
+## Trong Rust ||| In Rust
+. `1..5` là 1 tới 4, `1..=5` là 1 tới 5. Duyệt thẳng qua phần tử thì không bao giờ đọc nhầm ra ngoài danh sách. ||| `1..5` is 1 to 4, `1..=5` is 1 to 5. Walking the elements themselves can never read outside the list.
+```rs chay
+fn main() {
+    let mut total = 0;
+    for i in 1..=5 { total += i; }
+    println!("{total}");
+
+    let prices = [30, 12, 45];
+    for (i, p) in prices.iter().enumerate() {
+        println!("{i}: {p}");
+    }
+    for i in (0..10).step_by(4) { print!("{i} "); }
+    println!("{:?}", prices.iter().max());
+}
+```
+```ra
+15
+0: 30
+1: 12
+2: 45
+0 4 8 Some(45)
 ```
 ! Lỗi **lệch một**: `range(1, 10)` dừng ở 9. Muốn tính cả 10 thì viết `range(1, 11)`. Trong C, mảng 5 phần tử có chỉ số 0 tới 4: viết `i <= 5` là đọc ra ngoài mảng. ||| The **off-by-one** error: `range(1, 10)` stops at 9. To include 10 write `range(1, 11)`. In C, an array of 5 has positions 0 to 4: `i <= 5` reads outside it.
 ! Đừng xoá phần tử của danh sách trong lúc đang `for` trên chính nó: vài phần tử sẽ bị nhảy qua. Hãy tạo danh sách mới. ||| Do not remove elements from a list while looping over that same list: some will be skipped. Build a new list.
@@ -233,8 +279,31 @@ int main(void) {
 9
 --------
 ```
+## Trong Rust ||| In Rust
+. Kiểu của tham số và kết quả phải ghi rõ. Dòng cuối không có dấu `;` chính là giá trị trả về. ||| Parameter and result types must be written. The last line, without a `;`, is the returned value.
+```rs chay
+fn price_after(price: f64, percent: f64) -> f64 {
+    price * (1.0 - percent / 100.0)
+}
+
+fn min_max(list: &[i32]) -> (i32, i32) {          // two results in a tuple
+    let (mut lo, mut hi) = (list[0], list[0]);
+    for &x in list { lo = lo.min(x); hi = hi.max(x); }
+    (lo, hi)
+}
+
+fn main() {
+    println!("{}", price_after(200.0, 15.0));
+    let (lo, hi) = min_max(&[4, 9, 2]);
+    println!("{lo} {hi}");
+}
+```
+```ra
+170
+2 9
+```
 ! Thiếu cặp ngoặc: `double` là chính cái hàm, `double(5)` mới là **gọi** hàm. ||| Missing brackets: `double` is the function itself, `double(5)` **calls** it.
-> cb_pham_vi py_ham c_ham pv_de_quy
+> cb_pham_vi py_ham c_ham pv_de_quy ru_dieu_khien
 ? `def f(x): x + 1` rồi `print(f(2))` in gì? ||| `def f(x): x + 1`, then `print(f(2))` prints?
 + None ||| None
 ~ 3 ||| 3
@@ -313,8 +382,31 @@ int main(void) {
 6
 ```
 . Dấu `*` và `&` là **con trỏ**, một chủ đề riêng ở phần C. ||| `*` and `&` are about **pointers**, a topic of its own in the C chapter.
+## Trong Rust ||| In Rust
+. Hàm chỉ đổi được thứ bạn cho mượn để sửa, và cả hai đầu đều phải viết `&mut`. Nhìn lời gọi là biết biến có thể bị đổi. ||| A function can change something only if you lend it for changing, and both sides must write `&mut`. The call itself shows that the variable may change.
+```rs chay
+fn add_one(n: i32) -> i32 { n + 1 }              // gets a copy
+fn grow(list: &mut Vec<i32>) { list.push(99); }  // borrows for changing
+
+fn main() {
+    let n = 5;
+    println!("{} {n}", add_one(n));
+    let mut list = vec![1, 2];
+    grow(&mut list);
+    println!("{list:?}");
+    {
+        let inner = 7;
+        println!("{inner}");
+    }                                            // inner is gone here
+}
+```
+```ra
+6 5
+[1, 2, 99]
+7
+```
 ! Đừng viết `def f(items=[])`. Danh sách mặc định chỉ được tạo **một lần** rồi dùng chung cho mọi lần gọi. Dùng `items=None` rồi tạo mới bên trong. ||| Do not write `def f(items=[])`. The default list is created **once** and shared by all calls. Use `items=None` and create a new one inside.
-> cb_danh_sach c_pham_vi c_con_tro
+> cb_danh_sach c_pham_vi c_con_tro ru_muon
 ? `a = [1]`, `b = a`, `b.append(2)`. `a` là gì? ||| `a = [1]`, `b = a`, `b.append(2)`. What is `a`?
 + `[1, 2]` ||| `[1, 2]`
 ~ `[1]` ||| `[1]`
@@ -387,8 +479,30 @@ int main(void) {
 4 numbers, average 7.50
 ```
 . Mảng C không tự dài ra và không tự kiểm tra: đọc `marks[4]` ở đây là hành vi không xác định, có thể ra số rác, có thể sập. Python thì báo `IndexError` ngay. ||| A C array does not grow and does not check: reading `marks[4]` here is undefined behaviour; you may get garbage or a crash. Python raises `IndexError` at once.
+## Trong Rust ||| In Rust
+. Mảng `[T; n]` có độ dài cố định, `Vec<T>` thì dài thêm được. Đọc ra ngoài danh sách không trả về rác như C: `v[9]` dừng chương trình, còn `v.get(9)` cho `None`. ||| An array `[T; n]` has a fixed length; a `Vec<T>` can grow. Reading outside does not give garbage as in C: `v[9]` stops the program and `v.get(9)` gives `None`.
+```rs chay
+fn main() {
+    let mut v = vec![4, 8, 15];
+    v.push(16);
+    v.insert(1, 5);
+    v.remove(0);
+    println!("{v:?} {} {:?}", v.len(), v.get(9));
+    v.sort_by(|a, b| b.cmp(a));                  // largest first
+    println!("{v:?} {:?}", &v[1..3]);
+
+    let mut grid = vec![vec![0; 3]; 2];          // 2 rows, 3 columns
+    grid[1][2] = 7;
+    println!("{grid:?}");
+}
+```
+```ra
+[5, 8, 15, 16] 4 None
+[16, 15, 8, 5] [15, 8]
+[[0, 0, 0], [0, 0, 7]]
+```
 ! `marks = marks.sort()` làm mất danh sách, vì `sort` trả về `None`. ||| `marks = marks.sort()` loses the list, because `sort` returns `None`.
-> cb_tu_dien py_danh_sach c_mang pv_mang
+> cb_tu_dien py_danh_sach c_mang pv_mang ru_bo_suu_tap
 ? Danh sách có 5 phần tử. Phần tử cuối nằm ở đâu? ||| A list has 5 elements. Where is the last one?
 + Vị trí 4 ||| Position 4
 ~ Vị trí 5 ||| Position 5
@@ -465,8 +579,33 @@ An 8
 | nhóm nhỏ cố định | tuple ||| a small fixed group | tuple
 | tra theo tên | từ điển ||| look up by name | dictionary
 | kiểm tra có hay không, bỏ trùng | tập hợp ||| membership, remove duplicates | set
+## Trong Rust ||| In Rust
+. `HashMap` không giữ thứ tự nào cả. Cần in theo thứ tự khoá thì dùng `BTreeMap`. ||| A `HashMap` keeps no order at all. To print in key order, use a `BTreeMap`.
+```rs chay
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+fn main() {
+    let mut phone = HashMap::from([("An", 101), ("Binh", 102)]);
+    phone.insert("Chi", 103);
+    println!("{:?} {:?}", phone.get("An"), phone.get("Dung"));
+
+    let mut count = BTreeMap::new();
+    for word in "to be or not to be".split(' ') {
+        *count.entry(word).or_insert(0) += 1;
+    }
+    println!("{count:?}");
+
+    let unique: HashSet<i32> = [3, 1, 3, 1].into();
+    println!("{}", unique.len());
+}
+```
+```ra
+Some(101) None
+{"be": 2, "not": 1, "or": 1, "to": 2}
+2
+```
 ! `price["milk"]` khi không có khoá sẽ báo `KeyError`. Dùng `get` hoặc kiểm tra `in` trước. ||| `price["milk"]` raises `KeyError` when the key is missing. Use `get`, or check `in` first.
-> cb_doi_tuong py_tu_dien pv_bang_bam bam
+> cb_doi_tuong py_tu_dien pv_bang_bam bam ru_bo_suu_tap
 ? Khoá nào **không** dùng được cho dict? ||| Which cannot be a dictionary key?
 + `[1, 2]` ||| `[1, 2]`
 ~ `"an"` ||| `"an"`
@@ -522,8 +661,33 @@ int main(void) {
 An 100
 ```
 . Khi nào cần lớp? Khi vài biến luôn đi cùng nhau và có luật chung phải giữ, ví dụ "số nạp phải dương". Chương trình 30 dòng thì hàm và từ điển thường đủ. ||| When do you need a class? When several variables always travel together and share a rule, such as "deposits must be positive". In a 30-line program, functions and dictionaries are usually enough.
+## Trong Rust ||| In Rust
+. `struct` giữ dữ liệu, khối `impl` giữ hàm. Phương thức có `&mut self` mới được đổi đối tượng. ||| A `struct` holds the data and an `impl` block holds the functions. Only a method with `&mut self` may change the object.
+```rs chay
+struct Account { owner: String, balance: i64 }
+
+impl Account {
+    fn deposit(&mut self, amount: i64) { self.balance += amount; }
+    fn withdraw(&mut self, amount: i64) -> bool {
+        if amount > self.balance { return false; }
+        self.balance -= amount;
+        true
+    }
+}
+
+fn main() {
+    let mut a = Account { owner: "An".to_string(), balance: 100 };
+    a.deposit(50);
+    println!("{} {}", a.withdraw(500), a.withdraw(30));
+    println!("{}: {}", a.owner, a.balance);
+}
+```
+```ra
+false true
+An: 120
+```
 ! Quên `self.`: `balance = 0` trong `__init__` chỉ tạo biến cục bộ, xong hàm là mất. ||| Forgetting `self.`: `balance = 0` inside `__init__` makes only a local variable, gone when the function ends.
-> cb_ngoai_le py_lop c_struct pv_solid
+> cb_ngoai_le py_lop c_struct pv_solid ru_struct
 ? `Account` và `an` khác nhau thế nào? ||| How do `Account` and `an` differ?
 + `Account` là lớp (bản vẽ), `an` là một đối tượng ||| `Account` is the class (blueprint), `an` is one object
 ~ Giống nhau ||| They are the same
@@ -575,8 +739,31 @@ for t in ("18", "abc", "-5"):
 - Để ít dòng trong `try` để biết chắc dòng nào gây lỗi. ||| Keep few lines inside `try` so you know which one failed.
 - Dữ liệu từ bên ngoài (người dùng, tệp, mạng) luôn có thể sai: kiểm tra ngay lúc nhận. ||| Data from outside (users, files, networks) may always be wrong: check it on arrival.
 - Tự báo lỗi bằng `raise ValueError("...")` khi ai đó đưa vào thứ vô lý. ||| Report your own with `raise ValueError("...")` when given something senseless.
+## Rust không có ngoại lệ ||| Rust has no exceptions
+. Hàm có thể hỏng trả về `Result`. Bạn phải xử lý cả hai trường hợp trước khi lấy được giá trị, nên không quên được. ||| A function that can fail returns a `Result`. You must handle both cases before you get the value, so you cannot forget.
+```rs chay
+use std::fs;
+
+fn main() {
+    match fs::read_to_string("no_such_file.txt") {
+        Ok(text) => println!("{} bytes", text.len()),
+        Err(e) => println!("cannot open: {:?}", e.kind()),
+    }
+    for text in ["12", "abc"] {
+        match text.parse::<i32>() {
+            Ok(n) => println!("{}", n * 2),
+            Err(e) => println!("{text}: {e}"),
+        }
+    }
+}
+```
+```ra
+cannot open: NotFound
+24
+abc: invalid digit found in string
+```
 ! Mở tệp bằng `"w"` xoá nội dung cũ **ngay lúc mở**, trước cả khi bạn ghi gì. ||| Opening with `"w"` erases the old content **at the moment of opening**, before you write anything.
-> cb_chia_nho py_tep py_ngoai_le c_phong_thu
+> cb_chia_nho py_tep py_ngoai_le c_phong_thu ru_loi
 ? Muốn thêm một dòng vào cuối nhật ký có sẵn? ||| You want to add a line to an existing log?
 + `open(path, "a")` ||| `open(path, "a")`
 ~ `open(path, "w")` ||| `open(path, "w")`

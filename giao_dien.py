@@ -19,7 +19,7 @@ them_nhieu(
     # trang chủ, trang môn và lộ trình
     ("Bấm vào từng nhóm để xem các bài.", "Open a group to see its lessons."), ("Mở công cụ là dùng được ngay", "Tools ready to use"), ("Tự làm rồi biết đúng sai ngay", "Practice with instant feedback"),
     ("Mọi thứ chạy trong trình duyệt của bạn, không cần cài gì và không cần tài khoản.", "Everything runs in your browser, with nothing to install and no account."),
-    ("Viết và chạy Python, C, C++ và SQL.", "Write and run Python, C, C++ and SQL."),
+    ("Viết và chạy Python, C, C++, Rust và SQL.", "Write and run Python, C, C++, Rust and SQL."),
     ("Dán mã Python của bạn, xem từng dòng chạy và dữ liệu đổi thành hình.", "Paste your Python code, watch each line run and see the data as pictures."),
     ("Đặt linh kiện hoặc bo Arduino, STM32, ESP32, nối dây, viết mã rồi xem mạch chạy.", "Place parts or an Arduino, STM32 or ESP32 board, wire them, write code and watch the circuit run."),
     ("bài tập có bộ test ngẫu nhiên, chấm ngay trên trang.", "exercises with random tests, graded on the page."),
@@ -69,8 +69,14 @@ them_nhieu(
     ("Gõ tên bài, tên thuật toán hoặc tên linh kiện vào ô tìm kiếm, có dấu hay không dấu đều được. Hoặc chọn một môn:", "Type a lesson, algorithm or component name into the search box. Or pick a subject:"),
     # trình biên dịch
     ("Trình biên dịch trực tuyến", "Online compiler"),
-    ("Viết và chạy Python, C, C++ và SQL ngay trên trình duyệt, không cần cài gì và không cần tài khoản.", "Write and run Python, C, C++ and SQL right in the browser, with nothing to install and no account."),
-    ("Mã chạy trong trình duyệt của bạn, không gửi lên máy chủ, và bản nháp được giữ lại cho lần sau.", "Code runs in your browser and is never sent to the server; your draft is kept for next time."),
+    ("Viết và chạy Python, C, C++, Rust và SQL ngay trên trình duyệt, không cần cài gì và không cần tài khoản.", "Write and run Python, C, C++, Rust and SQL right in the browser, with nothing to install and no account."),
+    ("Python, C, C++ và SQL chạy trong trình duyệt của bạn, không gửi đi đâu; riêng Rust chạy ở Rust Playground. Bản nháp được giữ lại cho lần sau.", "Python, C, C++ and SQL run in your browser and are sent nowhere; Rust alone runs on the Rust Playground. Your draft is kept for next time."),
+    ("Rust bản ổn định mới nhất, edition 2024. Khi bạn bấm Chạy, mã được gửi tới play.rust-lang.org của Dự án Rust để dịch và chạy, nên đừng để mật khẩu hay dữ liệu riêng trong mã.", "Latest stable Rust, 2024 edition. When you press Run, the code is sent to the Rust Project's play.rust-lang.org to be compiled and run, so keep passwords and private data out of it."),
+    ("Đọc dữ liệu bằng std::io, in kết quả bằng println! và không in thêm lời dẫn. Dùng được thư viện chuẩn, edition 2024. Khi bạn bấm chạy, mã và input được gửi tới play.rust-lang.org của Dự án Rust để dịch và chạy, nên đừng để dữ liệu riêng trong mã. Nhấn Esc rồi Tab để rời ô soạn mã.", "Read input with std::io, print with println! and print nothing extra. The standard library is available, 2024 edition. When you run it, the code and input are sent to the Rust Project's play.rust-lang.org to be compiled and run, so keep private data out of it. Press Esc, then Tab, to leave the editor."),
+    ("Xem lời giải mẫu bằng Rust", "Show the sample solution in Rust"), ("Đang gửi mã tới Rust Playground…", "Sending the code to the Rust Playground…"),
+    ("Không nối được tới Rust Playground. Hãy kiểm tra kết nối mạng rồi thử lại.", "Could not reach the Rust Playground. Check your connection and try again."),
+    ("Không nối được tới Rust Playground. Hãy kiểm tra kết nối mạng rồi thử lại, hoặc dùng cách dán output.", "Could not reach the Rust Playground. Check your connection and try again, or paste your output instead."),
+    ("Rust Playground (play.rust-lang.org, của Dự án Rust) dịch và chạy mã Rust. Khi bạn bấm chạy một chương trình Rust, trình duyệt gửi thẳng mã và input của chương trình đó tới đây, nên Rust Playground thấy mã và địa chỉ IP của bạn. Trang không kèm tên, email hay tài khoản.", "The Rust Playground (play.rust-lang.org, run by the Rust Project) compiles and runs Rust code. When you run a Rust program, your browser sends that program and its input straight there, so the Rust Playground sees the code and your IP address. The site adds no name, email or account."),
     ("Ngôn ngữ", "Language"), ("Mở chương trình mẫu", "Open a sample program"), ("Thay mã đang soạn bằng chương trình mẫu?", "Replace the code you are editing with the sample?"), ("Chọn một mẫu", "Choose a sample"),
     ("Ctrl + Enter để chạy. Nhấn Esc rồi Tab để rời ô soạn mã.", "Ctrl + Enter to run. Press Esc, then Tab, to leave the editor."), ("Dừng lại", "Stop"), ("Viết lại từ đầu", "Start over"), ("Tải tệp về", "Download file"),
     ("Dữ liệu nhập (input)", "Input data"), ("Bấm Chạy để xem kết quả ở đây.", "Press Run to see the result here."), ("Kết quả in ra", "Output"),
@@ -109,6 +115,7 @@ def chu_chay(lang):
     """Chữ mà các trang chạy mã đưa cho JavaScript."""
     return {k: dich(v, lang) for k, v in {
         "chuaCoMa": "Hãy viết mã trước khi chạy.", "dangTai": "Đang tải Python, lần đầu có thể mất nửa phút…", "dangTaiC": "Đang tải trình biên dịch C/C++, lần đầu có thể mất một phút…",
+        "dangTaiRs": "Đang gửi mã tới Rust Playground…", "hongTaiRs": "Không nối được tới Rust Playground. Hãy kiểm tra kết nối mạng rồi thử lại.",
         "dangChay": "Đang chạy…", "dangCho": "Đang chờ khối mã trước…", "hongTai": "Không tải được Python. Hãy kiểm tra kết nối mạng rồi thử lại.", "hongTaiC": "Không tải được trình biên dịch C/C++. Hãy kiểm tra kết nối mạng rồi thử lại.",
         "quaLau": "Chạy quá lâu nên đã bị dừng. Hãy xem lại các vòng lặp.", "dichLau": "Dịch quá 60 giây nên đã bị dừng.", "daDung": "Đã dừng theo yêu cầu.", "loiDich": "Lỗi biên dịch:",
         "coLoi": "Chương trình bị lỗi:", "chayXong": "Đã chạy xong trong", "buocChinh": "Bước {i}/{n}, dòng {d}", "buoc": "Bước {i}/{n}, dòng {d}, hàm {h}", "long": " (lời gọi lồng mức {m})",
@@ -274,6 +281,22 @@ int main() {
     for (int i = 0; i < n; i++) cout << i << ": " << dist[i] << "\\n";
 }
 """, "4 5\n0 1 4\n0 2 1\n2 1 2\n1 3 5\n2 3 8"),
+    ("rs", "Rust: đếm từ với HashMap", "Rust: counting words with a HashMap", """use std::collections::HashMap;
+use std::io;
+
+fn main() {
+    let text = io::read_to_string(io::stdin()).unwrap();
+    let mut count: HashMap<String, usize> = HashMap::new();
+    for word in text.split_whitespace() {
+        *count.entry(word.to_lowercase()).or_default() += 1;
+    }
+    let mut list: Vec<_> = count.into_iter().collect();
+    list.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    for (word, n) in list {
+        println!("{n} {word}");
+    }
+}
+""", "the cat and the dog and the bird"),
     ("sql", "SQL: JOIN và hàm cửa sổ", "SQL: JOIN and window functions", """CREATE TABLE khach (id INTEGER PRIMARY KEY, ten TEXT);
 CREATE TABLE don (id INTEGER PRIMARY KEY, khach_id INTEGER REFERENCES khach(id), ngay TEXT, tien INTEGER);
 INSERT INTO khach VALUES (1, 'An'), (2, 'Binh'), (3, 'Chi');

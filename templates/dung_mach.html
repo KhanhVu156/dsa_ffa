@@ -17,7 +17,7 @@
     {% for tep in ('to_mau', 'cham_bai') + JS_DUNG_MACH %}<script src="{{ url_for('static', filename='js/' ~ tep ~ '.js') }}"></script>
     {% endfor %}
     <script nonce="{{ g.nonce }}">dungMach.dung(document.getElementById("dung-mach"), {
-      urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
+      urlWorker: {{ may_chay()|tojson }},
       tep: [{% for tep in JS_GIAI_MACH %}{{ url_for('static', filename='js/' ~ tep ~ '.js')|tojson }}{{ ', ' if not loop.last }}{% endfor %}],
     });</script>
     <script src="{{ url_for('static', filename='js/chon.js') }}"></script>

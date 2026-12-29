@@ -1,5 +1,52 @@
+// Mạng ảo của bo ESP32: vài điểm phát Wi-Fi, một máy chủ HTTP và một broker MQTT dưới tên miền ffa.test, mọi thứ nằm trong bộ nhớ của worker, không có gói tin nào ra ngoài.
+// goi("lệnh\x1ftham số…") trả về chuỗi; gio(), ngu(giây) là giờ của mạch; ghi(chữ) ghi nhật ký; doi(bật) báo sóng Wi-Fi bật hay tắt
+globalThis.mangAo = ({ gio, ngu, ghi, doi, T }) => {
+  const TRAM = [["FFA-Lab", "hocnhung123", -52], ["Cafe-Free", "", -71], ["Hang-Xom", null, -80]], NGAY = Date.UTC(2027, 0, 1) / 1e3;      // [tên, mật khẩu, RSSI]; null: không ai cho biết mật khẩu
+  let noi = null, mqtt = null;
+  const soLieu = [], giu = new Map();
+  const trangThai = () => (!noi ? 6 : gio() < noi.xong ? 6 : noi.kq), len = () => trangThai() === 3;
+  const khop = (mau, chuDe) => { const a = mau.split("/"), b = chuDe.split("/"); for (let i = 0; i < a.length; i++) { if (a[i] === "#") return true; if (i >= b.length || a[i] !== "+" && a[i] !== b[i]) return false; } return a.length === b.length; };
+  const phat = (chuDe, chu, t) => { if (mqtt && [...mqtt.sub].some((m) => khop(m, chuDe))) mqtt.hang.push([t, chuDe, chu]); };
+  function http(cach, url, than) {
+    const m = /^(https?):\/\/([^/:?]+)(?::\d+)?([^?]*)/.exec(url);
+    if (!m || !len()) { ghi(`HTTP ${cach} ${url} → ${T("chưa có mạng", "no network")}`); return [-1, ""]; }
+    ngu(m[1] === "https" ? 0.35 : 0.06);                        // thời gian đi về; HTTPS thêm bắt tay TLS
+    if (m[2] !== "api.ffa.test" || noi.ten !== "FFA-Lab") { ngu(1); ghi(`HTTP ${cach} ${url} → ${T("không nối được (mạng ảo chỉ có api.ffa.test, qua FFA-Lab)", "connection failed (the virtual network only has api.ffa.test, through FFA-Lab)")}`); return [-1, ""]; }
+    const d = m[3] || "/", t = Math.floor(gio()), J = JSON.stringify;
+    let kq = [404, J({ error: "not found" })];
+    if (d === "/time") kq = [200, J({ unix: NGAY + t })];
+    else if (d === "/weather") kq = [200, J({ city: "Ha Noi", temperature: +(24 + 3 * Math.sin(t / 10)).toFixed(1), humidity: 70 })];
+    else if (d === "/readings" && cach === "GET") kq = [200, J(soLieu)];
+    else if (d === "/readings" && cach === "POST") { try { const x = JSON.parse(than); soLieu.push(x); if (soLieu.length > 100) soLieu.shift(); kq = [201, J({ id: soLieu.length })]; } catch { kq = [400, J({ error: "invalid JSON" })]; } }
+    else if (["/time", "/weather", "/readings"].includes(d)) kq = [405, J({ error: "method not allowed" })];
+    ghi(`HTTP ${cach} ${d}${than ? " " + than.slice(0, 120) : ""} → ${kq[0]}`);
+    return kq;
+  }
+  const LENH = {
+    noi(ten, mk) { const a = TRAM.find(([t]) => t === ten); doi(true); mqtt = null; noi = { ten, xong: gio() + 1.2, kq: !a ? 1 : a[1] === mk ? 3 : 4 }; ghi(`Wi-Fi ${ten} → ${!a ? T("không thấy mạng này", "network not found") : noi.kq === 3 ? "192.168.1.42" : T("sai mật khẩu", "wrong password")}`); return ""; },
+    trang: () => { ngu(1e-5); return String(trangThai()); },
+    ip: () => (len() ? "192.168.1.42" : "0.0.0.0"), ten: () => (len() ? noi.ten : ""), song: () => String(len() ? TRAM.find(([t]) => t === noi.ten)[2] : 0),
+    bat: () => { doi(true); return ""; }, tat: () => { doi(false); noi = mqtt = null; return ""; },
+    quet() { doi(true); ngu(2); return TRAM.map(([t, m, r]) => [t, r, m === "" ? 0 : 3].join("\x1e")).join("\x1f"); },
+    http: (cach, url, than = "") => http(cach, url, than).join("\x1f"),
+    mqtt(may, id) { ngu(0.05); if (!len() || may !== "mqtt.ffa.test" || noi.ten !== "FFA-Lab") { ghi(`MQTT ${may} → ${T("không nối được (broker ảo là mqtt.ffa.test, qua FFA-Lab)", "connection failed (the virtual broker is mqtt.ffa.test, through FFA-Lab)")}`); return "-2"; } mqtt = { sub: new Set(), hang: [], den: Infinity, bat: false }; ghi(`MQTT ${id} → ${T("đã nối", "connected")}`); return "0"; },
+    con: () => (mqtt && len() ? "1" : ""),
+    nghe(chuDe) { if (!mqtt) return ""; mqtt.sub.add(chuDe); ghi(`MQTT SUBSCRIBE ${chuDe}`); for (const [k, v] of giu) if (khop(chuDe, k)) mqtt.hang.push([gio() + 0.02, k, v]); if (khop(chuDe, "ffa/led/set")) mqtt.den = gio() + 1; return "1"; },
+    gui(chuDe, chu, giuLai) { if (!mqtt || !len()) return ""; if (giuLai) giu.set(chuDe, chu); ghi(`MQTT PUBLISH ${chuDe} ${chu.slice(0, 120)}`); phat(chuDe, chu, gio() + 0.02); return "1"; },
+    // bảng điều khiển ảo: khi có thiết bị nghe ffa/led/set thì mỗi giây gửi xen kẽ on, off
+    lay() {
+      if (!mqtt) return "";
+      ngu(1e-5);
+      while (mqtt.den <= gio()) { mqtt.bat = !mqtt.bat; const chu = mqtt.bat ? "on" : "off"; ghi(`MQTT ffa/led/set ${chu} ${T("(bảng điều khiển ảo gửi)", "(sent by the virtual dashboard)")}`); phat("ffa/led/set", chu, mqtt.den); mqtt.den += 1; }
+      const i = mqtt.hang.findIndex(([t]) => t <= gio());
+      return i < 0 ? "" : mqtt.hang.splice(i, 1)[0].slice(1).join("\x1f");
+    },
+    roi() { mqtt = null; return ""; },
+  };
+  return { goi: (chu) => { const [ten, ...a] = chu.split("\x1f"); return Object.hasOwn(LENH, ten) ? LENH[ten](...a) : ""; }, xoa() { noi = mqtt = null; } };
+};
 // Nối chương trình của người học với mạch: mỗi lệnh đọc, ghi chân hay chờ đều đẩy đồng hồ ảo của mạch đi tới. Chạy trong worker, sau bo_mach.js và mach.js.
-// moMach(yc, xong) trả về các lệnh cho hai bản chay_python.js và chay_c.js; xong(vết) được gọi đúng một lần khi hết thời gian xem.
+// moMach(yc, xong) trả về các lệnh cho chay_python.js, chay_c.js, chay_rust.js và chay_firmware.js; xong(vết) được gọi đúng một lần khi hết thời gian xem.
 globalThis.moMach = ({ chu, giay, tuKhong, en, hanMay = 20000, nhap = {} }, xong) => {
   const MAX_CHU = 100_000, T = (vi, tiengAnh) => (en ? tiengAnh : vi);
   const ban = mach.doc(chu);
@@ -78,6 +125,7 @@ globalThis.moMach = ({ chu, giay, tuKhong, en, hanMay = 20000, nhap = {} }, xong
     if (!(bd > 0)) loi("Tốc độ UART không hợp lệ.", "Invalid UART baud rate.");
     const c = cong.get(id) ?? { nhan: [] }, ir = rx < 0 ? undefined : chan(rx), it = tx_ < 0 ? undefined : chan(tx_);
     c.baud = bd;
+    if (s.gio() === 0) ngu(b.tre);                   // chờ dây ổn định, nếu không cạnh lúc bật nguồn bị đọc thành một byte rác
     // chỉ lái chân TX khi có dây nối vào nó, để Serial in ra bảng vẫn chạy nhanh như cũ
     if (it !== undefined && noi[it]) { c.tx = p.ch[it] = { k: "uart", baud: bd, byte: [], v: 1 }; c.itx = it; c.xong = s.gio(); s.doi(); nhanBus(it, "uart"); }
     if (ir !== undefined && noi[ir] && c.irx !== ir) {
@@ -100,6 +148,12 @@ globalThis.moMach = ({ chu, giay, tuKhong, en, hanMay = 20000, nhap = {} }, xong
   };
   let day = null, bus = null, dongDht = [];
   const q4 = (k) => toi(s.gio() + k / (4 * day.f));
+  let song = false, lyDo = 0;
+  const dienChay = () => { const k = song ? "wifi" : "chay"; if (dien.at(-1)[1] !== k) dien.push([s.gio(), k]); };
+  vet.mang = [];
+  const mang = b.dien?.wifi ? mangAo({ gio: () => s.gio(), ngu: (g) => ngu(g), T, ghi: (c) => { if (vet.mang.length < 500) vet.mang.push([s.gio(), c]); }, doi: (v) => { song = v; dienChay(); } }) : null;
+  // Mọi chân, ngắt, hẹn giờ và mạng về như lúc vừa cấp nguồn; chan: những chân giữ nguyên điện trở kéo để đánh thức
+  function veDau(giuChan = []) { song = false; mang?.xoa(); dungNgat.clear(); dangCho.length = 0; for (let k = hen.length; k--;) if (!hen[k].khoa.startsWith("usb")) hen.splice(k, 1); const moi = boMach.lucBat(b); giuChan.forEach((i) => { if (p.ch[i].k === "vao") moi[i] = p.ch[i]; }); p.ch = moi; s.doi(); }
   const canDay = () => day ?? loi("Chưa mở I2C. Gọi Wire.begin() trước.", "I2C is not open. Call Wire.begin() first.");
   const bitI2c = (v) => { hoLai(day.sda, v); q4(1); hoLai(day.scl, 1); q4(2); const d = docMuc(day.sda); hoLai(day.scl, 0); q4(1); return d; };
   const ghiI2c = (v) => { canDay(); for (let k = 7; k >= 0; k--) bitI2c(v >> k & 1); return bitI2c(1); };
@@ -176,10 +230,20 @@ globalThis.moMach = ({ chu, giay, tuKhong, en, hanMay = 20000, nhap = {} }, xong
       const cu = trongNgat; trongNgat = true;
       thuc = toi(giayNgu < 0 ? giay : s.gio() + giayNgu, () => dangCho.length > 0);
       trongNgat = cu;
-      dien.push([s.gio(), "chay"]);
+      dienChay();
       if (dangCho.length && !trongNgat) chayNgat();
       return +thuc;
     },
+    // Ngủ sâu của ESP32: mất RAM, thức dậy là khởi động lại. mat: các chân (bit) đánh thức khi ở mức muc_. Máy chạy mã phải chạy lại chương trình từ đầu sau lệnh này
+    nguSau(giayNgu, mat = 0, muc_ = 0) {
+      const ds = [...so].filter(([n]) => Math.floor(mat / 2 ** n) % 2).map(([, i]) => i);
+      veDau(ds); dien.push([s.gio(), "sau"]);
+      const thuc = () => ds.some((i) => docMuc(i) === +!!muc_), som = thuc() || toi(giayNgu < 0 ? giay : s.gio() + giayNgu, thuc);
+      lyDo = som ? 2 : 1; dienChay();
+    },
+    batLai() { veDau(); lyDo = 0; ngu(b.tre); },
+    lyDo: () => lyDo,                                           // 0 cấp nguồn hoặc khởi động lại, 1 hẹn giờ, 2 chân
+    mang: (chu) => (mang ? mang.goi(chu) : loi(`${b.ten} không có Wi-Fi.`, `${b.ten} has no Wi-Fi.`)),
     // kieu: 0 vào, 1 ra, 2 kéo lên, 3 kéo xuống, 4 ra cực hở
     che(n, kieu) {
       const i = chan(n), cu = p.ch[i];
@@ -216,6 +280,14 @@ globalThis.moMach = ({ chu, giay, tuKhong, en, hanMay = 20000, nhap = {} }, xong
     // chương trình hết lệnh thì mạch chạy tiếp một mình (hẹn giờ và ngắt vẫn chạy) cho tới hết thời gian xem
     het() { toi(giay); },
     font: linhKien.FONT,
+    // Lối vào không tốn giờ ảo cho máy chạy firmware (chay_firmware.js): nó tự tính giờ theo xung nhịp của CPU
+    tho: {
+      giay, gio: () => s.gio(), toi, chan: (n) => so.get(n), dat, muc: docMuc, ap, uart: moUart, uGui: guiUart, cong,
+      nghe(i, ham) { muc[i] = docMuc(i); if (ham) dungNgat.set(i, { kieu: 3, ham }); else dungNgat.delete(i); },
+      in(chuIn) { vet.ra += chuIn; if (vet.ra.length > MAX_CHU) ketThuc("chu"); },
+      iDoc8() { canDay(); let v = 0; for (let k = 0; k < 8; k++) v = v << 1 | bitI2c(1); return v; }, iAck(a) { bitI2c(a ? 0 : 1); hoLai(day.sda, 1); },
+      vet, loi,
+    },
     daXong: () => daXong, laHet: (e) => e instanceof HetGio,
   };
 };

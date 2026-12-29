@@ -1,4 +1,4 @@
-// Trang Trình biên dịch: Python, C, C++, SQL chạy trong Web Worker của trình duyệt (chay_python.js, chay_c.js), không gửi mã lên máy chủ.
+// Trang Trình biên dịch: Python, C, C++, SQL chạy trong Web Worker của trình duyệt (chay_python.js, chay_c.js), không gửi mã đi đâu; Rust chạy ở Rust Playground (chay_rust.js).
 KHUNG_MA.sql = `CREATE TABLE sinh_vien (ma INTEGER PRIMARY KEY, ten TEXT, lop TEXT, diem REAL);
 INSERT INTO sinh_vien VALUES (1, 'An', 'A1', 8.5), (2, 'Binh', 'A1', 6), (3, 'Chi', 'A2', 9);
 
@@ -41,7 +41,7 @@ function trangBienDich({ urlWorker, chu, viDu }) {
     nutHuy.hidden = false;
     ra.textContent = loi.textContent = "";
     loi.hidden = true;
-    tt.textContent = daMo() ? chu.dangChay : ["py", "sql"].includes(nn()) ? chu.dangTai : chu.dangTaiC;
+    tt.textContent = daMo() ? chu.dangChay : ["py", "sql"].includes(nn()) ? chu.dangTai : nn() === "rs" ? chu.dangTaiRs : chu.dangTaiC;
     const baoLoi = (s) => { loi.textContent = s; loi.hidden = !s; };
     try {
       await chay(o.value, [$("vao").value], (_, kq) => {
@@ -59,7 +59,7 @@ function trangBienDich({ urlWorker, chu, viDu }) {
   $("tai-ve").addEventListener("click", () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([o.value], { type: "text/plain" }));
-    a.download = { py: "bai.py", c: "bai.c", cpp: "bai.cpp", sql: "bai.sql" }[nn()];
+    a.download = { py: "bai.py", c: "bai.c", cpp: "bai.cpp", rs: "bai.rs", sql: "bai.sql" }[nn()];
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });

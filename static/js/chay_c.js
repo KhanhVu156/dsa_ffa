@@ -64,6 +64,10 @@ LENH_(dht) int bo_dht(int);
 LENH_(dhtByte) int bo_dht_byte(int);
 LENH_(nguDien) int bo_ngu_dien(int, double);
 LENH_(in) void bo_in(const char *, int);
+LENH_(nguSau) void bo_ngu_sau(double, double, int);
+LENH_(batLai) void bo_bat_lai();
+LENH_(lyDo) int bo_ly_do();
+LENH_(mang) int bo_mang(const char *, int, char *, int);
 #undef LENH_
 #define HIGH 1
 #define LOW 0
@@ -249,9 +253,34 @@ inline uint8_t shiftIn(int d, int ck, int thuTu) {
   return v;
 }
 #ifdef ARDUINO_ARCH_ESP32
+#define ESP_SLEEP_WAKEUP_UNDEFINED 0
+#define ESP_SLEEP_WAKEUP_EXT0 2
+#define ESP_SLEEP_WAKEUP_EXT1 3
 #define ESP_SLEEP_WAKEUP_TIMER 4
 #define ESP_SLEEP_WAKEUP_GPIO 7
-inline double thuc_ = -1; inline int viSao_ = 0;
+#define ESP_GPIO_WAKEUP_GPIO_LOW 0
+#define ESP_GPIO_WAKEUP_GPIO_HIGH 1
+#define ESP_EXT1_WAKEUP_ANY_LOW 0
+#define ESP_EXT1_WAKEUP_ANY_HIGH 1
+typedef int esp_sleep_wakeup_cause_t;
+typedef int gpio_num_t;
+// Vùng nhớ RTC giữ được qua ngủ sâu: chay() chép nó sang lần chạy sau
+#define RTC_DATA_ATTR __attribute__((section("rtc_data"), used))
+extern "C" {
+extern uint8_t __start_rtc_data[] __attribute__((weak)), __stop_rtc_data[] __attribute__((weak));
+__attribute__((export_name("rtcDau"), used)) uint8_t *rtc_dau_() { return __start_rtc_data; }
+__attribute__((export_name("rtcCuoi"), used)) uint8_t *rtc_cuoi_() { return __stop_rtc_data; }
+}
+inline double thuc_ = -1, matThuc_ = 0; inline int mucThuc_ = 0, kieuThuc_ = 7, viSao_ = bo_ly_do() == 1 ? 4 : bo_ly_do() == 2 ? 7 : 0;
+inline int esp_deep_sleep_enable_gpio_wakeup(uint64_t mat, int muc) { matThuc_ = mat; mucThuc_ = muc; return 0; }
+inline int esp_sleep_enable_ext0_wakeup(gpio_num_t p, int muc) { return esp_deep_sleep_enable_gpio_wakeup(1ULL << p, muc); }
+inline int esp_sleep_enable_ext1_wakeup(uint64_t mat, int muc) { return esp_deep_sleep_enable_gpio_wakeup(mat, muc); }
+[[noreturn]] inline void esp_deep_sleep_start() { bo_u_xong(0); bo_ngu_sau(thuc_, matThuc_, mucThuc_); abort(); }
+[[noreturn]] inline void esp_deep_sleep(uint64_t us) { thuc_ = us / 1e6; esp_deep_sleep_start(); }
+[[noreturn]] inline void esp_restart() { bo_u_xong(0); bo_bat_lai(); abort(); }
+struct EspClass { void restart() { esp_restart(); } void deepSleep(uint64_t us) { esp_deep_sleep(us); } uint32_t getFreeHeap() { return 280000; } };
+inline EspClass ESP;
+inline std::string mang_(std::initializer_list<std::string> a) { std::string v, r(8192, 0); for (auto &s : a) { if (&s != a.begin()) v += '\\x1f'; v += s; } r.resize(bo_mang(v.data(), v.size(), r.data(), r.size())); return r; }
 inline int esp_sleep_enable_timer_wakeup(uint64_t us) { thuc_ = us / 1e6; return 0; }
 inline int esp_light_sleep_start() { bo_u_xong(0); viSao_ = bo_ngu_dien(1, thuc_) ? ESP_SLEEP_WAKEUP_GPIO : ESP_SLEEP_WAKEUP_TIMER; return 0; }
 inline int esp_sleep_get_wakeup_cause() { return viSao_; }
@@ -440,6 +469,84 @@ struct Adafruit_NeoPixel {
 inline int cong_mem_ = 10;
 struct SoftwareSerial : Stream { SoftwareSerial(int rx, int tx) : Stream(cong_mem_++, rx, tx) {} bool listen() { return true; } };
 `,
+  "WiFi.h": `#pragma once
+#include "Arduino.h"
+#ifndef ARDUINO_ARCH_ESP32
+#error "WiFi.h needs an ESP32 board"
+#endif
+struct IPAddress : String { using String::String; IPAddress() {} IPAddress(const String &s) : String(s) {} String toString() const { return *this; } };
+enum wl_status_t { WL_IDLE_STATUS = 0, WL_NO_SSID_AVAIL = 1, WL_SCAN_COMPLETED = 2, WL_CONNECTED = 3, WL_CONNECT_FAILED = 4, WL_CONNECTION_LOST = 5, WL_DISCONNECTED = 6 };
+enum wifi_mode_t { WIFI_OFF = 0, WIFI_STA = 1, WIFI_AP = 2, WIFI_AP_STA = 3 };
+enum wifi_auth_mode_t { WIFI_AUTH_OPEN = 0, WIFI_AUTH_WEP = 1, WIFI_AUTH_WPA_PSK = 2, WIFI_AUTH_WPA2_PSK = 3 };
+inline std::string truong_(const std::string &s, int k, char c = '\\x1f') { size_t a = 0; while (k-- > 0) { a = s.find(c, a); if (a == s.npos) return ""; a++; } size_t b = s.find(c, a); return s.substr(a, b == s.npos ? b : b - a); }
+struct WiFiClass {
+  std::string quet_;
+  wl_status_t begin(const char *t, const char *m = "") { mang_({"noi", t, m ? m : ""}); return WL_DISCONNECTED; }
+  wl_status_t status() { return (wl_status_t)atoi(mang_({"trang"}).c_str()); }
+  bool isConnected() { return status() == WL_CONNECTED; }
+  bool mode(wifi_mode_t m) { mang_({m == WIFI_OFF ? "tat" : "bat"}); return true; }
+  bool disconnect(bool = false, bool = false) { mang_({"tat"}); return true; }
+  void setSleep(bool) {} void setAutoReconnect(bool) {} void setHostname(const char *) {}
+  IPAddress localIP() { return String(mang_({"ip"}).c_str()); }
+  String SSID() { return mang_({"ten"}).c_str(); }
+  int RSSI() { return atoi(mang_({"song"}).c_str()); }
+  String macAddress() { return "02:FF:A0:00:00:01"; }
+  int scanNetworks() { quet_ = mang_({"quet"}); return quet_.empty() ? 0 : 1 + std::count(quet_.begin(), quet_.end(), '\\x1f'); }
+  String SSID(int i) { return truong_(truong_(quet_, i), 0, '\\x1e').c_str(); }
+  int RSSI(int i) { return atoi(truong_(truong_(quet_, i), 1, '\\x1e').c_str()); }
+  wifi_auth_mode_t encryptionType(int i) { return (wifi_auth_mode_t)atoi(truong_(truong_(quet_, i), 2, '\\x1e').c_str()); }
+};
+inline WiFiClass WiFi;
+struct WiFiClient {};
+`,
+  "WiFiClientSecure.h": `#pragma once
+#include "WiFi.h"
+struct WiFiClientSecure : WiFiClient { void setInsecure() {} void setCACert(const char *) {} };
+typedef WiFiClientSecure NetworkClientSecure;
+`,
+  "HTTPClient.h": `#pragma once
+#include "WiFi.h"
+#define HTTP_CODE_OK 200
+#define HTTP_CODE_CREATED 201
+struct HTTPClient {
+  std::string url_, kq_;
+  bool begin(String u) { url_ = u.c_str(); return true; }
+  bool begin(WiFiClient &, String u) { return begin(u); }
+  void addHeader(const String &, const String &) {} void setTimeout(int) {} void setConnectTimeout(int) {}
+  int gui_(const char *c, const String &t) { std::string r = mang_({"http", c, url_, t.c_str()}); size_t k = r.find('\\x1f'); kq_ = k == r.npos ? "" : r.substr(k + 1); return atoi(r.c_str()); }
+  int GET() { return gui_("GET", ""); }
+  int POST(const String &t) { return gui_("POST", t); }
+  int PUT(const String &t) { return gui_("PUT", t); }
+  int sendRequest(const char *c, const String &t = "") { return gui_(c, t); }
+  String getString() { return kq_.c_str(); }
+  int getSize() { return kq_.size(); }
+  static String errorToString(int m) { return m == -1 ? "connection refused" : m < 0 ? "error" : ""; }
+  void end() {}
+};
+`,
+  "PubSubClient.h": `#pragma once
+#include "WiFi.h"
+#include <functional>
+struct PubSubClient {
+  std::string may_; int tt_ = -1; std::function<void(char *, uint8_t *, unsigned)> ham_;
+  PubSubClient() {} PubSubClient(WiFiClient &) {}
+  PubSubClient &setServer(const char *m, uint16_t) { may_ = m; return *this; }
+  PubSubClient &setCallback(std::function<void(char *, uint8_t *, unsigned)> h) { ham_ = h; return *this; }
+  void setClient(WiFiClient &) {} bool setBufferSize(uint16_t) { return true; } void setKeepAlive(uint16_t) {}
+  bool connect(const char *id, const char * = nullptr, const char * = nullptr) { tt_ = atoi(mang_({"mqtt", may_, id}).c_str()); return tt_ == 0; }
+  bool connected() { return !mang_({"con"}).empty(); }
+  int state() { return connected() ? 0 : tt_ == 0 ? -3 : tt_; }
+  bool subscribe(const char *c, uint8_t = 0) { return !mang_({"nghe", c}).empty(); }
+  bool publish(const char *c, const char *t, bool giu = false) { return !mang_({"gui", c, t, giu ? "1" : ""}).empty(); }
+  bool loop() {
+    if (!connected()) return false;
+    std::string r = mang_({"lay"}); size_t k = r.find('\\x1f');
+    if (k != r.npos && ham_) { std::string c = r.substr(0, k), t = r.substr(k + 1); ham_(c.data(), (uint8_t *)t.data(), t.size()); }
+    return true;
+  }
+  void disconnect() { mang_({"roi"}); }
+};
+`,
   "LowPower.h": `#pragma once
 #include "Arduino.h"
 enum period_t { SLEEP_15MS, SLEEP_30MS, SLEEP_60MS, SLEEP_120MS, SLEEP_250MS, SLEEP_500MS, SLEEP_1S, SLEEP_2S, SLEEP_4S, SLEEP_8S, SLEEP_FOREVER };
@@ -488,6 +595,7 @@ async function dich(nn, ma, them = {}) {
   }
 }
 
+class KhoiDongLai { constructor(giu) { this.giu = giu; } }
 class Thoat { constructor(ma) { this.ma = ma; } }
 
 function chay(mo, vao, bo) {
@@ -535,19 +643,28 @@ function chay(mo, vao, bo) {
   };
   const lenh = bo && {
     ...bo,
+    nguSau: (g, mat, muc) => { bo.nguSau(g, mat, muc); throw new KhoiDongLai(true); }, batLai: () => { bo.batLai(); throw new KhoiDongLai(false); },
+    mang: (p, n, ra, max) => { const kq = new TextEncoder().encode(bo.mang(new TextDecoder().decode(new Uint8Array(nho.buffer, p, n)))).subarray(0, max); new Uint8Array(nho.buffer).set(kq, ra); return kq.length; },
     in: (p, n) => bo.in(chu.decode(new Uint8Array(nho.buffer, p, n), { stream: true })),
     ngat: (n, kieu, ham) => bo.ngat(n, kieu, () => bang.get(ham)()),
     tat: (n, sau) => bo.hen("tone" + n, sau, 0, sau > 0 ? () => bo.ghi(n, 0) : null),
   };
-  try {
-    const { exports } = new WebAssembly.Instance(mo, { bo: lenh ?? {}, wasi_snapshot_preview1: new Proxy(wasi, { get: (o, t) => o[t] ?? (() => 52) }) });
-    nho = exports.memory;
-    bang = exports.__indirect_function_table;
-    exports._start();
-  } catch (e) {
-    if (bo?.laHet(e)) return { ra, loi };
-    if (!(e instanceof Thoat)) loi += e.message;
-    else if (e.ma) loi += `exit code ${e.ma}`;
+  let rtc = null;
+  for (;;) {                                         // ngủ sâu hay khởi động lại của ESP32: tạo lại chương trình từ đầu; ngủ sâu thì vùng RTC còn nguyên
+    let xuat;
+    try {
+      xuat = new WebAssembly.Instance(mo, { bo: lenh ?? {}, wasi_snapshot_preview1: new Proxy(wasi, { get: (o, t) => o[t] ?? (() => 52) }) }).exports;
+      nho = xuat.memory;
+      bang = xuat.__indirect_function_table;
+      if (rtc) new Uint8Array(nho.buffer).set(rtc, xuat.rtcDau());
+      xuat._start();
+    } catch (e) {
+      if (e instanceof KhoiDongLai) { rtc = e.giu && xuat.rtcDau?.() ? new Uint8Array(nho.buffer).slice(xuat.rtcDau(), xuat.rtcCuoi()) : null; continue; }
+      if (bo?.laHet(e)) return { ra, loi };
+      if (!(e instanceof Thoat)) loi += e.message;
+      else if (e.ma) loi += `exit code ${e.ma}`;
+    }
+    break;
   }
   return { ra, loi };
 }

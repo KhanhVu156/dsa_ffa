@@ -1,0 +1,709 @@
+# ru_loi | Xử lý lỗi với Result | Handling errors with Result | rust_book rust_std rust_api | rs:loi
+. Hàm có thể thất bại trả về `Result<T, E>`: `Ok(giá trị)` hoặc `Err(lỗi)`. Lỗi là giá trị bình thường nên chữ ký hàm nói thẳng rằng nó có thể hỏng. ||| A function that can fail returns `Result<T, E>`: `Ok(value)` or `Err(error)`. Errors are ordinary values, so the signature says openly that the call may fail.
+```rs chay
+use std::num::ParseIntError;
+
+fn sum(text: &str) -> Result<i32, ParseIntError> {
+    let mut total = 0;
+    for part in text.split(',') {
+        total += part.trim().parse::<i32>()?;      // ?: on Err, return it right away
+    }
+    Ok(total)
+}
+
+fn main() {
+    for text in ["1, 2, 3", "4, x"] {
+        match sum(text) {
+            Ok(n) => println!("sum {n}"),
+            Err(e) => println!("bad input: {e}"),
+        }
+    }
+}
+```
+```ra
+sum 6
+bad input: invalid digit found in string
+```
+. Dấu `?` nghĩa là: nếu `Ok` thì lấy giá trị ra, nếu `Err` thì trả lỗi đó về cho nơi gọi. Nó cũng dùng được với `Option`. ||| `?` means: on `Ok` take the value out, on `Err` hand that error back to the caller. It works with `Option` too.
+## Tự định nghĩa lỗi ||| Defining your own error
+```rs chay
+use std::fmt;
+
+#[derive(Debug)]
+enum OrderError {
+    NotANumber(String),
+    TooMany { asked: u32, stock: u32 },
+}
+
+impl fmt::Display for OrderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotANumber(text) => write!(f, "{text:?} is not a number"),
+            Self::TooMany { asked, stock } => write!(f, "asked for {asked}, only {stock} left"),
+        }
+    }
+}
+impl std::error::Error for OrderError {}
+
+fn order(text: &str, stock: u32) -> Result<u32, OrderError> {
+    let asked: u32 = text.parse().map_err(|_| OrderError::NotANumber(text.to_string()))?;
+    if asked > stock { return Err(OrderError::TooMany { asked, stock }); }
+    Ok(stock - asked)
+}
+
+fn main() {
+    for text in ["3", "abc", "12"] {
+        match order(text, 10) {
+            Ok(left) => println!("{left} left"),
+            Err(e) => println!("error: {e}"),
+        }
+    }
+}
+```
+```ra
+7 left
+error: "abc" is not a number
+error: asked for 12, only 10 left
+```
+| Tình huống | Dùng gì ||| Situation | Use
+| Việc có thể hỏng bình thường: tệp thiếu, mạng rớt, người dùng gõ sai | `Result` ||| Ordinary failures: a missing file, a lost network, a typo | `Result`
+| Lỗi của chính lập trình viên, không thể chạy tiếp | `panic!` ||| A programmer's bug, no way to continue | `panic!`
+| Viết thư viện | enum lỗi riêng, có thể dùng crate `thiserror` ||| Writing a library | your own error enum, perhaps with the `thiserror` crate
+| Viết ứng dụng, chỉ cần báo lỗi cho người dùng | `Box<dyn Error>` hoặc crate `anyhow` ||| Writing an application that only reports errors | `Box<dyn Error>` or the `anyhow` crate
+. Hàm `main` cũng trả về được `Result`. Gặp `Err` thì chương trình in lỗi ra stderr và thoát với mã khác 0. ||| `main` can return a `Result` too. On `Err` the program prints the error to stderr and exits with a non-zero code.
+! Nuốt lỗi bằng `let _ = write_file();`. Trình biên dịch vốn cảnh báo khi bạn bỏ qua một `Result`, và dòng này tắt cảnh báo đó. ||| Swallowing an error with `let _ = write_file();`. The compiler warns when you ignore a `Result`, and this line switches that warning off.
+> cb_ngoai_le ru_enum ru_module
+? Dấu `?` làm gì khi gặp `Err`? ||| What does `?` do on an `Err`?
++ Trả lỗi về cho nơi gọi ||| Returns the error to the caller
+~ Dừng cả chương trình ||| Stops the whole program
+~ Bỏ qua lỗi ||| Ignores the error
+= Dừng cả chương trình là việc của `unwrap` và `panic!`. ||| Stopping the program is what `unwrap` and `panic!` do.
+? Người dùng gõ sai ngày sinh. Nên dùng gì? ||| A user mistypes a birth date. What should you use?
++ `Result`
+~ `panic!`
+~ `unwrap()`
+= Đó là việc thường gặp, chương trình phải nói lỗi rồi chạy tiếp. ||| That is ordinary, so the program should report it and carry on.
+
+# ru_bo_suu_tap | Vec, HashMap và các bộ sưu tập | Vec, HashMap and other collections | rust_std rust_book | rs:bo_suu_tap
+. Thư viện chuẩn có sẵn các cấu trúc dữ liệu hay dùng. Chọn theo việc bạn làm nhiều nhất. ||| The standard library has the usual data structures. Choose by what you do most often.
+| Kiểu | Hợp với | Chi phí ||| Type | Good for | Cost
+| `Vec<T>` | danh sách, ngăn xếp | `push`, `pop` O(1) trung bình; chèn giữa O(n) ||| `Vec<T>` | lists, stacks | `push`, `pop` O(1) amortized; insert in the middle O(n)
+| `VecDeque<T>` | hàng đợi | thêm, bớt hai đầu O(1) trung bình ||| `VecDeque<T>` | queues | add or remove at both ends O(1) amortized
+| `HashMap<K, V>`, `HashSet<T>` | tra theo khoá | O(1) kỳ vọng; thứ tự duyệt ngẫu nhiên ||| `HashMap<K, V>`, `HashSet<T>` | lookup by key | O(1) expected; random iteration order
+| `BTreeMap<K, V>`, `BTreeSet<T>` | cần thứ tự, tìm theo khoảng | O(log n) ||| `BTreeMap<K, V>`, `BTreeSet<T>` | sorted order, range queries | O(log n)
+| `BinaryHeap<T>` | lấy phần tử lớn nhất | thêm, lấy ra O(log n); xem O(1) ||| `BinaryHeap<T>` | taking the largest element | push, pop O(log n); peek O(1)
+```rs chay
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap, HashMap, VecDeque};
+
+fn main() {
+    let mut v = vec![5, 3, 9, 1];
+    v.sort_unstable();
+    println!("{v:?} {:?} {:?}", v.binary_search(&9), v.iter().sum::<i32>());
+
+    let mut count: HashMap<char, u32> = HashMap::new();
+    for c in "banana".chars() {
+        *count.entry(c).or_insert(0) += 1;         // look up once, insert when missing
+    }
+    let sorted: BTreeMap<_, _> = count.into_iter().collect();
+    println!("{sorted:?}");
+
+    let mut queue = VecDeque::from([1, 2]);
+    queue.push_back(3);
+    println!("{:?} {queue:?}", queue.pop_front());
+
+    let mut smallest_first = BinaryHeap::new();
+    for x in [7, 2, 5] { smallest_first.push(Reverse(x)); }   // the heap is a max-heap
+    let Some(Reverse(x)) = smallest_first.pop() else { return };
+    println!("{x}");
+}
+```
+```ra
+[1, 3, 5, 9] Ok(3) 18
+{'a': 3, 'b': 1, 'n': 2}
+Some(1) [2, 3]
+2
+```
+. `HashMap` của Rust trộn thêm số ngẫu nhiên vào hàm băm mỗi lần chạy, để kẻ tấn công không chuẩn bị trước được hàng loạt khoá trùng ô. Cái giá là chậm hơn đôi chút so với hàm băm đơn giản. ||| Rust's `HashMap` mixes a random seed into the hash on every run, so an attacker cannot prepare a flood of colliding keys. The price is a bit of speed compared with a simple hash.
+! In thẳng một `HashMap` rồi so với đáp án: thứ tự mỗi lần chạy mỗi khác. Dùng `BTreeMap` hoặc sắp xếp trước khi in. ||| Printing a `HashMap` directly and comparing with an expected answer: the order changes on every run. Use a `BTreeMap` or sort before printing.
+> cb_danh_sach cb_tu_dien pv_mang ru_lap
+? Muốn hàng đợi vào trước ra trước, dùng gì? ||| For a first-in, first-out queue, use?
++ `VecDeque`
+~ `Vec` với `remove(0)` ||| `Vec` with `remove(0)`
+~ `BinaryHeap`
+= `remove(0)` phải dời mọi phần tử còn lại, tốn O(n). ||| `remove(0)` shifts every other element, which costs O(n).
+? `BinaryHeap` lấy ra phần tử nào trước? ||| Which element does a `BinaryHeap` give first?
++ Lớn nhất ||| The largest
+~ Nhỏ nhất ||| The smallest
+~ Vào trước nhất ||| The oldest
+= Bọc bằng `Reverse` nếu cần nhỏ nhất, chẳng hạn cho Dijkstra. ||| Wrap in `Reverse` for the smallest, as Dijkstra needs.
+
+# ru_trait | Generic và trait | Generics and traits | rust_book rust_ref rust_api | rs:trait
+. **Trait** là danh sách phương thức mà một kiểu hứa sẽ có. **Generic** là mã viết một lần cho nhiều kiểu. Ghép lại: hàm chạy với mọi kiểu giữ đúng lời hứa cần thiết. ||| A **trait** is a list of methods a type promises to have. **Generic** code is written once for many types. Together: a function that works for every type keeping the promise it needs.
+```rs chay
+trait Sensor {
+    fn read(&mut self) -> f32;
+    fn name(&self) -> String { "sensor".to_string() }     // a default method
+}
+
+struct Fixed(f32);
+struct Ramp { value: f32 }
+
+impl Sensor for Fixed {
+    fn read(&mut self) -> f32 { self.0 }
+}
+impl Sensor for Ramp {
+    fn read(&mut self) -> f32 { self.value += 0.5; self.value }
+    fn name(&self) -> String { "ramp".to_string() }
+}
+
+fn average<S: Sensor>(s: &mut S, n: u32) -> f32 {         // one copy compiled per type
+    (0..n).map(|_| s.read()).sum::<f32>() / n as f32
+}
+
+fn main() {
+    println!("{} {}", average(&mut Fixed(2.0), 4), average(&mut Ramp { value: 0.0 }, 4));
+
+    let mut all: Vec<Box<dyn Sensor>> = vec![Box::new(Fixed(1.5)), Box::new(Ramp { value: 9.0 })];
+    for s in &mut all {                                   // different types in one list
+        println!("{} {}", s.name(), s.read());
+    }
+}
+```
+```ra
+2 1.25
+sensor 1.5
+ramp 9.5
+```
+| | `<S: Sensor>` hoặc `impl Sensor` | `dyn Sensor` ||| | `<S: Sensor>` or `impl Sensor` | `dyn Sensor`
+| Chọn hàm lúc nào | lúc dịch | lúc chạy, qua bảng con trỏ hàm ||| Function chosen | at compile time | at run time, through a table of function pointers
+| Tốc độ | như viết tay, có thể gộp mã | thêm một lần nhảy gián tiếp ||| Speed | as if hand-written, can be inlined | one extra indirect jump
+| Kích thước tệp | mỗi kiểu một bản | chung một bản ||| Binary size | one copy per type | one shared copy
+| Trộn nhiều kiểu trong một danh sách | không | được ||| Mixed types in one list | no | yes
+## Các trait có sẵn ||| Traits you meet every day
+- `Display` để in bằng `{}`; `Debug` để in bằng `{:?}`. ||| `Display` prints with `{}`; `Debug` prints with `{:?}`.
+- `From` và `Into` để đổi kiểu không bao giờ hỏng; `TryFrom` cho loại có thể hỏng. ||| `From` and `Into` for conversions that never fail; `TryFrom` for those that can.
+- `PartialOrd`, `Ord` để so lớn nhỏ. `f64` không có `Ord` vì `NaN` không so được, nên sắp số thực dùng `sort_by(f64::total_cmp)`. ||| `PartialOrd`, `Ord` for ordering. `f64` lacks `Ord` because `NaN` cannot be compared, so sort floats with `sort_by(f64::total_cmp)`.
+- `Default` cho giá trị ban đầu; `Iterator` cho mọi thứ duyệt được. ||| `Default` for a starting value; `Iterator` for anything you can walk through.
+. **Quy tắc mồ côi**: bạn chỉ viết được `impl Trait for Type` khi trait hoặc kiểu đó là của bạn. Nhờ vậy hai thư viện không bao giờ định nghĩa trái nhau. Vướng quy tắc này thì bọc kiểu đó trong struct của bạn. ||| **The orphan rule**: you may write `impl Trait for Type` only when the trait or the type is yours. Two libraries can therefore never disagree. When it blocks you, wrap the type in a struct of your own.
+> ru_struct nh_ru_hal ru_vong_doi
+? Khi nào cần `dyn Trait`? ||| When do you need `dyn Trait`?
++ Khi một danh sách chứa nhiều kiểu khác nhau ||| When one list holds different types
+~ Khi muốn mã nhanh nhất ||| When you want the fastest code
+~ Khi kiểu có `Copy` ||| When the type is `Copy`
+= Mã nhanh nhất là dạng generic vì hàm được chọn lúc dịch. ||| The generic form is fastest because the function is chosen at compile time.
+? Vì sao `f64` không có `Ord`? ||| Why does `f64` lack `Ord`?
++ Vì `NaN` không so được với số nào ||| Because `NaN` compares with nothing
+~ Vì số thực quá lớn ||| Because floats are too large
+~ Vì chưa ai viết ||| Because nobody wrote it
+= `Ord` đòi mọi cặp đều so được. ||| `Ord` requires every pair to be comparable.
+
+# ru_vong_doi | Vòng đời của tham chiếu | Lifetimes | rust_book rust_ref rust_nomicon | rs:vong_doi
+. **Vòng đời** là khoảng mã mà một tham chiếu còn dùng được. Trình biên dịch tự suy ra gần hết; bạn chỉ viết `'a` khi nó không thể biết tham chiếu trả về mượn từ tham số nào. ||| A **lifetime** is the stretch of code where a reference may be used. The compiler works out nearly all of them; you write `'a` only when it cannot tell which parameter the returned reference borrows from.
+```rs chay
+fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {      // the result borrows from a or b
+    if a.len() >= b.len() { a } else { b }
+}
+
+struct Words<'a> { rest: &'a str }                      // holds a borrowed text
+
+impl<'a> Iterator for Words<'a> {
+    type Item = &'a str;
+    fn next(&mut self) -> Option<&'a str> {
+        let text = self.rest.trim_start();
+        if text.is_empty() { return None; }
+        let end = text.find(' ').unwrap_or(text.len());
+        self.rest = &text[end..];
+        Some(&text[..end])
+    }
+}
+
+fn main() {
+    println!("{}", longer("tea", "coffee"));
+    let line = String::from("one  two three");
+    println!("{:?}", Words { rest: &line }.collect::<Vec<_>>());
+}
+```
+```ra
+coffee
+["one", "two", "three"]
+```
+. `'a` **không kéo dài** thời gian sống của giá trị nào. Nó chỉ mô tả ràng buộc: kết quả không được dùng sau khi `a` hoặc `b` mất. ||| `'a` does **not extend** the life of anything. It only states a constraint: the result may not be used after `a` or `b` is gone.
+```rs
+let result;
+{
+    let b = String::from("coffee");
+    result = longer("tea", &b);
+}                              // error[E0597]: `b` does not live long enough
+println!("{result}");
+```
+## Khi nào khỏi viết ||| When you can leave it out
+- Hàm nhận một tham chiếu: kết quả mượn từ nó. ||| One reference parameter: the result borrows from it.
+- Phương thức có `&self`: kết quả mượn từ `self`. ||| A method with `&self`: the result borrows from `self`.
+- `'static` là sống tới hết chương trình, như chuỗi hằng. ||| `'static` lasts for the whole program, like string literals.
+! Gặp lỗi vòng đời là thêm `'static` cho xong. Thường cách đúng là trả về `String` (làm chủ) thay vì `&str`. ||| Adding `'static` to silence a lifetime error. Usually the right fix is returning a `String` (owned) instead of a `&str`.
+> ru_muon ru_trait
+? `'a` trong chữ ký hàm làm gì? ||| What does `'a` in a signature do?
++ Nói kết quả mượn từ tham số nào ||| Says which parameter the result borrows from
+~ Kéo dài thời gian sống của biến ||| Extends a variable's life
+~ Cấp phát bộ nhớ ||| Allocates memory
+= Chú thích vòng đời không đổi cách chương trình chạy. ||| Lifetime annotations do not change what the program does.
+? Hàm nào cần viết `'a`? ||| Which function needs an explicit `'a`?
++ `fn pick(a: &str, b: &str) -> &str`
+~ `fn trim(a: &str) -> &str`
+~ `fn len(a: &str) -> usize`
+= Có hai tham chiếu vào nên không suy ra được nguồn của kết quả. ||| With two reference parameters the source of the result cannot be inferred.
+
+# ru_lap | Iterator và closure | Iterators and closures | rust_book rust_std | rs:lap
+. **Closure** là hàm không tên, dùng được biến quanh nó: `|x| x + n`. **Iterator** đưa ra từng phần tử một. Ghép hai thứ lại thành một dây chuyền xử lý dữ liệu. ||| A **closure** is a function without a name that can use the variables around it: `|x| x + n`. An **iterator** hands out elements one at a time. Together they make a data pipeline.
+```rs chay
+fn main() {
+    let marks: [(&str, f64); 4] = [("An", 8.5), ("Binh", 4.0), ("Chi", 9.0), ("Dung", 6.5)];
+    let limit = 5.0;
+
+    let passed: Vec<&str> = marks.iter()
+        .filter(|(_, m)| *m >= limit)            // uses limit from outside
+        .map(|(name, _)| *name)
+        .collect();
+    println!("{passed:?}");
+
+    let best = marks.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+    println!("{best:?}");
+    println!("{}", marks.iter().map(|(_, m)| m).sum::<f64>() / marks.len() as f64);
+
+    for (i, pair) in [1, 4, 9, 16].windows(2).enumerate() {
+        print!("{i}:{} ", pair[1] - pair[0]);
+    }
+    println!();
+    println!("{:?}", "3 1 x 2".split(' ').map(str::parse::<i32>).collect::<Result<Vec<_>, _>>().is_err());
+    println!("{:?}", (1..).map(|n| n * n).take_while(|n| *n < 40).collect::<Vec<u32>>());
+}
+```
+```ra
+["An", "Chi", "Dung"]
+Some(("Chi", 9.0))
+7
+0:3 1:5 2:7 
+true
+[1, 4, 9, 16, 25, 36]
+```
+- Iterator **lười**: `map` và `filter` chưa làm gì cho tới khi có người tiêu thụ như `collect`, `sum`, `for`. Vì vậy `(1..)` vô hạn vẫn dùng được. ||| Iterators are **lazy**: `map` and `filter` do nothing until something consumes them, such as `collect`, `sum` or `for`. That is why the endless `(1..)` works.
+- `iter()` cho mượn (`&T`), `iter_mut()` cho sửa (`&mut T`), `into_iter()` lấy luôn phần tử. ||| `iter()` lends (`&T`), `iter_mut()` lets you change (`&mut T`), `into_iter()` takes the elements.
+- `collect` gom được `Result`: gặp lỗi đầu tiên thì dừng và trả lỗi đó. ||| `collect` can gather `Result`s: it stops at the first error and returns it.
+. Với bản tối ưu, dây chuyền này thường dịch ra mã máy ngang vòng `for` viết tay, vì các closure được gộp thẳng vào vòng lặp. ||| In an optimized build such a pipeline usually compiles to the same kind of machine code as a hand-written `for`, because the closures are inlined into the loop.
+## Ba loại closure ||| Three kinds of closure
+| Trait | Closure làm gì với biến bên ngoài ||| Trait | What the closure does to outside variables
+| `Fn` | chỉ đọc; gọi nhiều lần được ||| `Fn` | only reads; can be called many times
+| `FnMut` | có sửa ||| `FnMut` | changes them
+| `FnOnce` | lấy luôn quyền sở hữu; chỉ chắc gọi được một lần ||| `FnOnce` | takes ownership; only guaranteed one call
+. Thêm `move` để closure giữ luôn biến bên ngoài. Cần khi đưa closure sang luồng khác. ||| Add `move` to make the closure own the outside variables. You need it when handing a closure to another thread.
+> ru_bo_suu_tap ru_song_song pv_de_quy
+? `v.iter().map(|x| x * 2);` đứng một mình thì sao? ||| What does `v.iter().map(|x| x * 2);` do on its own?
++ Không tính gì cả ||| Computes nothing
+~ Nhân đôi các phần tử của `v` ||| Doubles the elements of `v`
+~ In ra kết quả ||| Prints the result
+= Iterator lười; trình biên dịch cũng cảnh báo là nó chưa được dùng. ||| Iterators are lazy; the compiler also warns that it is unused.
+? Muốn lấy hẳn phần tử ra khỏi `Vec<String>` thì gọi? ||| To take the elements out of a `Vec<String>`, call?
++ `into_iter()`
+~ `iter()`
+~ `iter_mut()`
+= Hai cách kia chỉ cho mượn. ||| The other two only lend them.
+
+# ru_con_tro | Box, Rc, RefCell | Box, Rc, RefCell | rust_book rust_std | rs:con_tro
+. Phần lớn chương trình chỉ cần giá trị thường và `&`. Khi cấu trúc dữ liệu đòi hơn thế, thư viện chuẩn có các **con trỏ thông minh**: chúng tự giải phóng khi hết người dùng. ||| Most programs need only plain values and `&`. When a data structure needs more, the standard library has **smart pointers** that free themselves when nobody uses them.
+| Kiểu | Dùng khi ||| Type | Use when
+| `Box<T>` | đưa giá trị lên heap, một chủ; kiểu tự chứa chính nó (cây, danh sách) ||| `Box<T>` | put a value on the heap, one owner; types that contain themselves (trees, lists)
+| `Rc<T>` | nhiều chủ trong một luồng, đếm số tham chiếu ||| `Rc<T>` | several owners in one thread, reference counted
+| `Arc<T>` | như `Rc` nhưng dùng được giữa các luồng ||| `Arc<T>` | like `Rc` but safe across threads
+| `RefCell<T>` | cần sửa qua `&`; quy tắc mượn được kiểm tra lúc chạy ||| `RefCell<T>` | change through a `&`; the borrow rules are checked at run time
+| `Weak<T>` | tham chiếu không giữ giá trị sống, để cắt vòng ||| `Weak<T>` | a reference that does not keep the value alive, to break cycles
+```rs chay
+#[derive(Default)]
+struct Tree { root: Option<Box<Node>> }
+struct Node { key: i32, left: Tree, right: Tree }
+
+impl Tree {
+    fn insert(&mut self, key: i32) {
+        match &mut self.root {
+            None => self.root = Some(Box::new(Node { key, left: Tree::default(), right: Tree::default() })),
+            Some(n) if key < n.key => n.left.insert(key),
+            Some(n) if key > n.key => n.right.insert(key),
+            Some(_) => {}                          // already there
+        }
+    }
+    fn walk(&self, out: &mut Vec<i32>) {
+        if let Some(n) = &self.root {
+            n.left.walk(out);
+            out.push(n.key);
+            n.right.walk(out);
+        }
+    }
+}
+
+fn main() {
+    let mut t = Tree::default();
+    for k in [5, 2, 8, 2, 9, 1] { t.insert(k); }
+    let mut out = vec![];
+    t.walk(&mut out);
+    println!("{out:?}");
+}
+```
+```ra
+[1, 2, 5, 8, 9]
+```
+```rs chay
+use std::cell::RefCell;
+use std::rc::Rc;
+
+fn main() {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let writer = Rc::clone(&log);                  // a second owner, no text is copied
+    writer.borrow_mut().push("started");
+    log.borrow_mut().push("stopped");
+    println!("{:?}, owners: {}", log.borrow(), Rc::strong_count(&log));
+    drop(writer);
+    println!("owners: {}", Rc::strong_count(&log));
+
+    let reading = log.borrow();
+    println!("{}", log.try_borrow_mut().is_err());  // someone is reading, so no writing
+    println!("{}", reading.len());
+}
+```
+```ra
+["started", "stopped"], owners: 2
+owners: 1
+true
+2
+```
+! Hai `Rc` trỏ vòng vào nhau thì bộ đếm không về 0 và bộ nhớ không được trả. Rust coi rò rỉ bộ nhớ là an toàn, nên không chặn. Cho chiều ngược (con trỏ về cha) dùng `Weak`. ||| Two `Rc`s pointing at each other never reach a count of 0, so the memory is not returned. Rust treats leaks as safe and does not block them. Use `Weak` for the backward direction (child to parent).
+. Với đồ thị, cách gọn hơn nhiều là để mọi đỉnh trong một `Vec` và nối nhau bằng **chỉ số**. Không cần `Rc`, lại hợp với cache. ||| For graphs a much simpler way is to keep all nodes in one `Vec` and link them by **index**. No `Rc` needed, and it is kinder to the cache.
+> cpp_unique cpp_shared bst ru_song_song
+? Kiểu nào cho nhiều chủ giữa nhiều luồng? ||| Which type gives several owners across threads?
++ `Arc<T>`
+~ `Rc<T>`
+~ `Box<T>`
+= `Rc` đếm không nguyên tử nên trình biên dịch cấm đưa sang luồng khác. ||| `Rc` counts non-atomically, so the compiler forbids sending it to another thread.
+? `RefCell` kiểm tra quy tắc mượn lúc nào? ||| When does `RefCell` check the borrow rules?
++ Lúc chạy ||| At run time
+~ Lúc dịch ||| At compile time
+~ Không kiểm tra ||| Never
+= Vi phạm thì chương trình dừng, nên hãy giữ `borrow_mut()` thật ngắn. ||| Breaking them stops the program, so keep each `borrow_mut()` short.
+
+# ru_song_song | Luồng, kênh và khoá | Threads, channels and locks | rust_book rust_std rust_atomics | rs:song_song
+. Quy tắc mượn chặn luôn **tranh chấp dữ liệu** giữa các luồng: hai luồng cùng chạm một biến mà có luồng ghi, không khoá, thì không dịch được. ||| The borrow rules also rule out **data races**: two threads touching one variable, at least one writing, with no lock, does not compile.
+```rs chay
+use std::sync::{Mutex, mpsc};
+use std::thread;
+
+fn main() {
+    let numbers: Vec<u64> = (1..=1000).collect();
+    let total: u64 = thread::scope(|s| {                  // threads end before scope does,
+        let parts: Vec<_> = numbers.chunks(250)           // so they may borrow numbers
+            .map(|part| s.spawn(move || part.iter().sum::<u64>()))
+            .collect();
+        parts.into_iter().map(|h| h.join().unwrap()).sum()
+    });
+    println!("{total}");
+
+    let counter = Mutex::new(0);
+    thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| for _ in 0..1000 { *counter.lock().unwrap() += 1; });
+        }
+    });
+    println!("{}", counter.into_inner().unwrap());
+
+    let (send, receive) = mpsc::channel();
+    for id in 0..3 {
+        let send = send.clone();
+        thread::spawn(move || send.send(id * 10).unwrap());
+    }
+    drop(send);                                           // the loop below ends when all senders are gone
+    let mut got: Vec<i32> = receive.iter().collect();
+    got.sort();
+    println!("{got:?}");
+}
+```
+```ra
+500500
+4000
+[0, 10, 20]
+```
+- `Mutex<T>` **bọc** dữ liệu: muốn chạm vào phải gọi `lock()`, nên không thể quên khoá. Khoá tự nhả khi biến giữ khoá hết phạm vi. ||| `Mutex<T>` **wraps** the data: you must call `lock()` to touch it, so you cannot forget the lock. It is released when the guard goes out of scope.
+- **Kênh** chuyển quyền sở hữu dữ liệu từ luồng này sang luồng kia. ||| A **channel** moves ownership of data from one thread to another.
+- `AtomicU32` và họ hàng dùng cho bộ đếm và cờ đơn giản, khỏi cần khoá. ||| `AtomicU32` and its relatives serve simple counters and flags without a lock.
+. Hai trait đánh dấu làm nên điều này. `Send`: được phép chuyển sang luồng khác. `Sync`: nhiều luồng được cùng giữ `&T`. `Rc` thiếu cả hai, `RefCell` thiếu `Sync`, nên trình biên dịch chặn bạn đưa sang luồng khác. ||| Two marker traits make this work. `Send`: may move to another thread. `Sync`: several threads may hold a `&T`. `Rc` lacks both and `RefCell` lacks `Sync`, so the compiler stops you from sharing them.
+! Rust chặn tranh chấp dữ liệu chứ không chặn **bế tắc**. Hai luồng khoá hai `Mutex` theo thứ tự ngược nhau vẫn kẹt mãi. Luôn khoá theo cùng một thứ tự. ||| Rust prevents data races, not **deadlocks**. Two threads locking two mutexes in opposite orders still hang forever. Always lock in the same order.
+> hdh_tranh_chap os_tranh_chap ru_async nh_rtos_dong_bo
+? Rust ngăn được loại lỗi nào lúc dịch? ||| Which bug does Rust prevent at compile time?
++ Tranh chấp dữ liệu ||| Data races
+~ Bế tắc ||| Deadlocks
+~ Thuật toán sai ||| Wrong algorithms
+= Bế tắc và lỗi logic vẫn là việc của bạn. ||| Deadlocks and logic errors remain your job.
+? Vì sao không quên khoá `Mutex` được? ||| Why can you not forget to lock a `Mutex`?
++ Dữ liệu nằm bên trong, chỉ lấy được qua `lock()` ||| The data is inside, reachable only through `lock()`
+~ Trình biên dịch tự khoá ||| The compiler locks for you
+~ Vì có bộ dọn rác ||| Because of the garbage collector
+= Khoá và dữ liệu đi liền nhau. ||| The lock and the data belong together.
+
+# ru_async | Async và await | Async and await | rust_async rust_std rust_book | rs:async
+. Một luồng cho mỗi kết nối thì đơn giản, nhưng mỗi luồng tốn ngăn xếp và công chuyển ngữ cảnh. **async** cho nhiều việc cùng chờ trên một luồng: việc nào đang chờ thì nhường chỗ. ||| One thread per connection is simple, but each thread costs a stack and context switches. **async** lets many jobs wait on one thread: a job that is waiting steps aside.
+. Hàm `async fn` không chạy khi được gọi. Nó trả về một **future**: máy trạng thái có phương thức `poll`. Cái chạy các future gọi là **executor**; thư viện chuẩn không kèm sẵn, bạn chọn `tokio` cho máy chủ hay `embassy` cho vi điều khiển. ||| Calling an `async fn` does not run it. It returns a **future**: a state machine with a `poll` method. What runs futures is an **executor**; the standard library has none, so you pick `tokio` for servers or `embassy` for microcontrollers.
+. Để thấy bên trong không có phép màu, đây là một executor tí hon chỉ dùng thư viện chuẩn: ||| To see that there is no magic inside, here is a tiny executor using only the standard library:
+```rs chay
+use std::future::Future;
+use std::pin::{Pin, pin};
+use std::task::{Context, Poll, Waker};
+
+struct Yield(bool);                                 // waits once, then is ready
+impl Future for Yield {
+    type Output = ();
+    fn poll(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<()> {
+        if self.0 { return Poll::Ready(()); }
+        self.0 = true;
+        Poll::Pending
+    }
+}
+
+async fn job(name: &str, steps: u32) -> u32 {
+    for i in 1..=steps {
+        println!("{name} step {i}");
+        Yield(false).await;                         // let the other job run
+    }
+    steps * 10
+}
+
+fn main() {
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut a = pin!(job("a", 2));
+    let mut b = pin!(job("b", 3));
+    let (mut done_a, mut done_b) = (None, None);
+    while done_a.is_none() || done_b.is_none() {    // the executor: keep polling
+        if done_a.is_none() && let Poll::Ready(x) = a.as_mut().poll(&mut cx) { done_a = Some(x); }
+        if done_b.is_none() && let Poll::Ready(x) = b.as_mut().poll(&mut cx) { done_b = Some(x); }
+    }
+    println!("{done_a:?} {done_b:?}");
+}
+```
+```ra
+a step 1
+b step 1
+a step 2
+b step 2
+b step 3
+Some(20) Some(30)
+```
+. Executor này hỏi liên tục nên tốn CPU. Executor thật cho luồng **ngủ**, và chỉ hỏi lại khi `Waker` báo rằng dữ liệu đã tới. ||| This executor polls all the time and burns CPU. A real one lets the thread **sleep** and polls again only when the `Waker` says the data has arrived.
+| Việc | Chọn ||| Job | Choose
+| Nặng tính toán | luồng, hoặc crate `rayon` ||| Heavy computation | threads, or the `rayon` crate
+| Hàng nghìn kết nối phần lớn đang chờ | async với `tokio` ||| Thousands of mostly waiting connections | async with `tokio`
+| Vi điều khiển chờ nhiều ngoại vi | async với `embassy` ||| A microcontroller waiting on many peripherals | async with `embassy`
+! Gọi việc chặn (ngủ bằng `std::thread::sleep`, tính toán lâu) trong hàm async làm đứng **mọi** việc cùng luồng. ||| Calling something blocking (such as `std::thread::sleep` or a long computation) inside an async function freezes **every** job on that thread.
+! Quên `.await` thì việc không chạy. Trình biên dịch cảnh báo future chưa được dùng. ||| Forget `.await` and the job never runs. The compiler warns about an unused future.
+> ru_song_song nh_ru_async py_asyncio
+? Gọi `job("a", 2)` mà không `.await` thì? ||| What happens if you call `job("a", 2)` without `.await`?
++ Không dòng nào trong hàm chạy ||| No line of the function runs
+~ Hàm chạy ở luồng khác ||| It runs on another thread
+~ Hàm chạy tới hết ||| It runs to the end
+= Future chỉ chạy khi có người `poll`. ||| A future runs only when polled.
+? Việc nào hợp với luồng hơn async? ||| Which job suits threads better than async?
++ Nén một tệp lớn ||| Compressing a big file
+~ Chờ 5000 kết nối ||| Waiting on 5000 connections
+~ Chờ nút bấm ||| Waiting for a button
+= Tính toán không có lúc nào chờ để nhường chỗ. ||| Computation has no waiting time to give away.
+
+# ru_module | Module, crate và kiểm thử | Modules, crates and tests | rust_book cargo_book rust_api clippy | rs:module
+. **Crate** là một đơn vị dịch: một thư viện hoặc một chương trình. **Module** chia crate thành phần nhỏ. Mọi thứ riêng tư trừ khi có `pub`. ||| A **crate** is one compilation unit: a library or a program. **Modules** divide a crate. Everything is private unless marked `pub`.
+```rs chay
+mod bank {
+    pub struct Safe { gold: u32 }                 // the type is public, the field is not
+
+    impl Safe {
+        pub fn new() -> Self { Safe { gold: 0 } }
+        pub fn add(&mut self, n: u32) { self.gold += check(n); }
+        pub fn gold(&self) -> u32 { self.gold }
+    }
+    fn check(n: u32) -> u32 { n.min(100) }        // private helper
+}
+
+use bank::Safe;
+
+fn main() {
+    let mut s = Safe::new();
+    s.add(30);
+    s.add(500);
+    println!("{}", s.gold());
+}
+```
+```ra
+130
+```
+| Viết | Nằm ở ||| Written as | Lives in
+| `mod bank { … }` | ngay trong tệp ||| `mod bank { … }` | the same file
+| `mod bank;` | `src/bank.rs` hoặc `src/bank/mod.rs` ||| `mod bank;` | `src/bank.rs` or `src/bank/mod.rs`
+| `use bank::Safe;` | chỉ là gọi tên ngắn lại ||| `use bank::Safe;` | only shortens the name
+## Kiểm thử nằm ngay cạnh mã ||| Tests live next to the code
+```rs
+pub fn median(v: &mut [i32]) -> Option<i32> {
+    v.sort_unstable();
+    v.get(v.len() / 2).copied()
+}
+
+#[cfg(test)]                       // compiled only by cargo test
+mod tests {
+    use super::*;
+
+    #[test]
+    fn odd_length() { assert_eq!(median(&mut [9, 1, 5]), Some(5)); }
+
+    #[test]
+    fn empty() { assert_eq!(median(&mut []), None); }
+}
+```
+- Ví dụ trong chú thích `///` cũng được `cargo test` chạy, nên tài liệu không bị cũ đi. ||| Examples inside `///` comments are run by `cargo test` too, so the documentation cannot go stale.
+- Kiểm thử từ bên ngoài đặt trong thư mục `tests/`. ||| Tests from the outside go into the `tests/` folder.
+- `cargo clippy` nhắc hàng trăm lỗi hay gặp. `cargo fmt` cho cả nhóm cùng một kiểu trình bày. ||| `cargo clippy` flags hundreds of common mistakes. `cargo fmt` gives the whole team one layout.
+## Thư viện bên ngoài ||| Outside libraries
+. `cargo add serde` ghi thư viện vào `Cargo.toml`. Phiên bản `"1.2.3"` nghĩa là **từ 1.2.3 tới dưới 2.0.0**. `Cargo.lock` khoá đúng phiên bản đã dùng; hãy đưa nó vào git để máy khác dựng ra y hệt. ||| `cargo add serde` records the library in `Cargo.toml`. The version `"1.2.3"` means **from 1.2.3 up to, not including, 2.0.0**. `Cargo.lock` pins the exact versions used; commit it so other machines build the same thing.
+. Thư viện là mã của người khác chạy trong chương trình của bạn. Xem số người dùng, lần cập nhật gần nhất, và chạy `cargo audit` để biết lỗ hổng đã công bố. ||| A library is someone else's code running in your program. Check how widely it is used and when it was last updated, and run `cargo audit` for published vulnerabilities.
+> cb_module ru_loi ru_unsafe nh_kiem_thu
+? `#[cfg(test)]` có tác dụng gì? ||| What does `#[cfg(test)]` do?
++ Chỉ dịch phần đó khi chạy `cargo test` ||| Compiles that part only for `cargo test`
+~ Chạy kiểm thử mỗi lần dịch ||| Runs the tests on every build
+~ Tắt kiểm thử ||| Turns the tests off
+= Bản phát hành không mang theo mã kiểm thử. ||| The release build does not carry the test code.
+? `serde = "1.2.3"` cho phép phiên bản nào? ||| Which version does `serde = "1.2.3"` allow?
++ 1.9.0
+~ 2.0.0
+~ 1.1.0
+= Từ 1.2.3 trở lên nhưng chưa tới 2.0.0. ||| From 1.2.3 up, but below 2.0.0.
+
+# ru_unsafe | Unsafe, gọi mã C và macro | Unsafe, calling C, and macros | rust_nomicon rust_ref rust_book | rs:unsafe
+. Có những việc trình biên dịch không tự chứng minh được là an toàn: đọc qua con trỏ thô, gọi hàm C, chạm vào thanh ghi phần cứng. Khối `unsafe` cho phép làm, và đổi lại **bạn** cam kết các điều kiện được giữ đúng. ||| Some things the compiler cannot prove safe: reading through a raw pointer, calling a C function, touching a hardware register. An `unsafe` block allows them, and in return **you** promise that the conditions hold.
+```rs chay
+unsafe extern "C" {
+    fn abs(x: i32) -> i32;                          // from the C library
+}
+
+/// Splits a slice in two parts that can both be changed.
+fn split(v: &mut [i32], mid: usize) -> (&mut [i32], &mut [i32]) {
+    assert!(mid <= v.len());                        // the check that makes the next lines sound
+    let (len, p) = (v.len(), v.as_mut_ptr());
+    // SAFETY: the two ranges are inside v and do not overlap.
+    unsafe { (std::slice::from_raw_parts_mut(p, mid), std::slice::from_raw_parts_mut(p.add(mid), len - mid)) }
+}
+
+fn main() {
+    // SAFETY: abs has no conditions for this value.
+    println!("{}", unsafe { abs(-7) });
+    let mut v = [1, 2, 3, 4];
+    let (a, b) = split(&mut v, 1);
+    a[0] = 10;
+    b[0] = 20;
+    println!("{v:?}");
+}
+```
+```ra
+7
+[10, 20, 3, 4]
+```
+- `unsafe` **không tắt** kiểm tra mượn. Nó chỉ mở thêm năm việc: đọc con trỏ thô, gọi hàm `unsafe`, đọc ghi `static mut`, cài đặt trait `unsafe`, đọc trường của `union`. ||| `unsafe` does **not turn off** borrow checking. It only unlocks five things: dereferencing raw pointers, calling `unsafe` functions, using `static mut`, implementing `unsafe` traits, reading `union` fields.
+- Giữ khối `unsafe` thật nhỏ, bọc bằng hàm an toàn, và ghi chú `// SAFETY:` vì sao nó đúng. ||| Keep `unsafe` blocks tiny, wrap them in a safe function, and add a `// SAFETY:` note saying why they are right.
+- Kiểm tra bằng **Miri** (`cargo +nightly miri test`): nó chạy mã trong máy ảo và báo hành vi không xác định. ||| Check with **Miri** (`cargo +nightly miri test`): it runs the code in an interpreter and reports undefined behaviour.
+. Muốn C gọi được hàm Rust, viết `#[unsafe(no_mangle)] pub extern "C" fn …`. Công cụ `bindgen` sinh khai báo Rust từ tệp `.h`; `cbindgen` làm chiều ngược lại. ||| To let C call a Rust function, write `#[unsafe(no_mangle)] pub extern "C" fn …`. The tool `bindgen` makes Rust declarations from a `.h` file; `cbindgen` goes the other way.
+## Macro ||| Macros
+. `macro_rules!` viết mã sinh ra mã, dựa trên mẫu cú pháp. Dùng khi hàm không làm được, chẳng hạn số tham số thay đổi. ||| `macro_rules!` is code that writes code, matching on syntax. Use it where a function cannot do the job, for example a varying number of arguments.
+```rs chay
+macro_rules! largest {
+    ($x:expr) => { $x };
+    ($x:expr, $($rest:expr),+) => {{ let (a, b) = ($x, largest!($($rest),+)); if a > b { a } else { b } }};
+}
+
+fn main() {
+    println!("{} {}", largest!(3), largest!(4, 9, 2 + 5));
+}
+```
+```ra
+3 9
+```
+! Dùng `unsafe` để lách một lỗi mượn. Lỗi đó gần như luôn chỉ ra vấn đề thật, và hành vi không xác định trong Rust cũng nguy hiểm như trong C. ||| Using `unsafe` to get past a borrow error. That error nearly always points at a real problem, and undefined behaviour in Rust is as dangerous as in C.
+> ru_muon nh_ru_pac nh_ru_ffi cpp_raii
+? Khối `unsafe` tắt điều gì? ||| What does an `unsafe` block switch off?
++ Không tắt gì, chỉ cho phép thêm vài thao tác ||| Nothing; it allows a few more operations
+~ Kiểm tra mượn ||| Borrow checking
+~ Kiểm tra kiểu ||| Type checking
+= Quy tắc mượn với `&` và `&mut` vẫn nguyên. ||| The rules for `&` and `&mut` still apply.
+? Ghi chú `// SAFETY:` để làm gì? ||| What is a `// SAFETY:` note for?
++ Nói vì sao các điều kiện được giữ đúng ||| To say why the conditions hold
+~ Để trình biên dịch đọc ||| For the compiler to read
+~ Để mã chạy nhanh hơn ||| To make the code faster
+= Người đọc sau cần kiểm lại được lập luận đó. ||| The next reader must be able to re-check the argument.
+
+# ru_thuat_toan | Giải bài thuật toán bằng Rust | Solving algorithm problems in Rust | rust_std rust_example | rs:thuat_toan
+. Bài này gom những mẫu mã dùng đi dùng lại khi làm bài tập: đọc input, tránh tràn số, sắp xếp, đồ thị. ||| This lesson collects the patterns you reuse in exercises: reading input, avoiding overflow, sorting, graphs.
+## Đọc hết input một lần ||| Read all input at once
+```rs chay
+use std::io::{self, Read};
+
+fn main() {
+    let mut text = String::new();
+    io::stdin().read_to_string(&mut text).unwrap();
+    let mut it = text.split_ascii_whitespace().map(|x| x.parse::<i64>().unwrap());
+    let n = it.next().unwrap_or(0) as usize;          // no input here, so n is 0
+    let a: Vec<i64> = it.take(n).collect();
+    println!("{} {}", a.len(), a.iter().sum::<i64>());
+}
+```
+```ra
+0 0
+```
+. In nhiều dòng thì gom vào một `String` rồi `print!` một lần, vì mỗi `println!` phải khoá stdout. ||| When printing many lines, collect them in one `String` and `print!` once, because every `println!` locks stdout.
+## Đường đi ngắn nhất ||| Shortest paths
+```rs chay
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+fn dijkstra(graph: &[Vec<(usize, u64)>], start: usize) -> Vec<Option<u64>> {
+    let mut best = vec![None; graph.len()];
+    let mut heap = BinaryHeap::from([Reverse((0, start))]);
+    while let Some(Reverse((d, u))) = heap.pop() {
+        if best[u].is_some() { continue; }            // already final
+        best[u] = Some(d);
+        for &(v, w) in &graph[u] {
+            if best[v].is_none() { heap.push(Reverse((d + w, v))); }
+        }
+    }
+    best
+}
+
+fn main() {
+    let mut graph = vec![vec![]; 5];
+    for (u, v, w) in [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 5)] {
+        graph[u].push((v, w));
+        graph[v].push((u, w));
+    }
+    println!("{:?}", dijkstra(&graph, 0));
+}
+```
+```ra
+[Some(0), Some(3), Some(1), Some(8), None]
+```
+| Bẫy | Cách tránh ||| Trap | How to avoid it
+| Tổng vượt `i32` | dùng `i64`; nhân lớn thì `i128` hoặc `checked_mul` ||| A sum beyond `i32` | use `i64`; for big products `i128` or `checked_mul`
+| `i - 1` khi `i: usize` bằng 0 | viết `if i > 0 && …` hoặc duyệt `1..n` ||| `i - 1` when `i: usize` is 0 | write `if i > 0 && …` or loop over `1..n`
+| Vừa đọc vừa sửa một `Vec` | lấy giá trị ra trước: `let x = a[j]; a[i] += x;` ||| Reading and writing one `Vec` | take the value out first: `let x = a[j]; a[i] += x;`
+| Đệ quy sâu | ngăn xếp luồng chính thường 8 MB; đổi sang vòng lặp với `Vec` làm ngăn xếp ||| Deep recursion | the main thread stack is usually 8 MB; use a loop with a `Vec` as the stack
+| Sắp xếp số thực | `sort_by(f64::total_cmp)` ||| Sorting floats | `sort_by(f64::total_cmp)`
+. `sort()` ổn định (giữ thứ tự các phần tử bằng nhau), `sort_unstable()` không ổn định nhưng thường nhanh hơn và không cấp phát. Cả hai O(n log n). ||| `sort()` is stable (equal elements keep their order); `sort_unstable()` is not, but is usually faster and does not allocate. Both are O(n log n).
+. Phần lớn bài học thuật toán trên trang có sẵn bản Rust ở mục mã nguồn. Trang làm bài tập nhận Rust cho mọi bài lập trình. ||| Most algorithm lessons on this site show a Rust version in the source section. The exercise page accepts Rust for every programming exercise.
+> dijkstra ru_bo_suu_tap ru_lap
+? Bài cần tổng tới 10^12. Dùng kiểu nào? ||| Sums reach 10^12. Which type?
++ `i64`
+~ `i32`
+~ `u16`
+= `i32` chỉ tới khoảng 2,1 tỉ. ||| `i32` stops near 2.1 billion.
+? Vì sao dùng `Reverse` trong Dijkstra? ||| Why use `Reverse` in Dijkstra?
++ `BinaryHeap` lấy lớn nhất trước, còn ta cần nhỏ nhất ||| `BinaryHeap` pops the largest, and we need the smallest
+~ Để đảo đường đi ||| To reverse the path
+~ Để heap nhanh hơn ||| To make the heap faster
+= `Reverse` đảo chiều so sánh. ||| `Reverse` flips the comparison.

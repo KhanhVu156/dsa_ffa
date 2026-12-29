@@ -49,6 +49,34 @@ True False
 ```
 . Mã dùng `Rectangle` tin rằng đổi chiều rộng không đụng chiều cao. `Square` phá niềm tin đó. "Là một" trong mã nghĩa là **giữ đúng mọi lời hứa**, không phải giống tên ngoài đời. ||| Code using `Rectangle` trusts that changing the width leaves the height alone. `Square` breaks that trust. "Is a" in code means **keeps every promise**, not "sounds like it in real life".
 ! Đừng tạo giao diện cho mọi lớp "để phòng khi". Một giao diện chỉ có một bản cài đặt thường là phần thừa; hãy thêm khi có bản thứ hai (kể cả bản giả dùng khi kiểm thử). ||| Do not create an interface for every class "just in case". An interface with a single implementation is often clutter; add it when a second one appears (a test fake counts).
+## Trong Rust ||| In Rust
+. Rust không có kế thừa lớp. Trait nhỏ thay cho giao diện, và hàm nhận trait thay vì kiểu cụ thể: đó là đảo ngược phụ thuộc. ||| Rust has no class inheritance. Small traits play the role of interfaces, and a function takes a trait instead of a concrete type: that is dependency inversion.
+```rs chay
+trait Notifier {
+    fn send(&self, text: &str) -> String;
+}
+struct Email;
+struct Sms { from: &'static str }
+impl Notifier for Email {
+    fn send(&self, text: &str) -> String { format!("email: {text}") }
+}
+impl Notifier for Sms {
+    fn send(&self, text: &str) -> String { format!("sms from {}: {text}", self.from) }
+}
+
+fn ship(order: u32, tell: &dyn Notifier) -> String {     // knows nothing about email or SMS
+    tell.send(&format!("order {order} is on its way"))
+}
+
+fn main() {
+    println!("{}", ship(7, &Email));
+    println!("{}", ship(8, &Sms { from: "SHOP" }));
+}
+```
+```ra
+email: order 7 is on its way
+sms from SHOP: order 8 is on its way
+```
 > py_lop py_ke_thua pv_mau_tao pv_kiem_thu
 ? Lớp `Penguin` kế thừa `Bird` và `fly()` ném lỗi. Vi phạm nguyên tắc nào trước hết? ||| `Penguin` extends `Bird` and its `fly()` raises an error. Which principle breaks first?
 + L (thay thế Liskov) ||| L (Liskov substitution)
@@ -137,6 +165,32 @@ prototype {'hp': 10, 'bag': ['key']} | family {'button': 'black', 'window': 'gre
 | mũi tên thường, nét đứt | chỉ dùng tạm (phụ thuộc) ||| open arrow, dashed line | uses it briefly (dependency)
 | `1`, `0..*` | số lượng ở mỗi đầu ||| `1`, `0..*` | how many at each end
 ! Singleton làm mã khó thử vì mọi hàm lén dùng chung một trạng thái. Thường nên tạo một đối tượng ở `main` rồi truyền vào. ||| Singletons make code hard to test because every function secretly shares state. Usually it is better to create one object in `main` and pass it in.
+## Trong Rust ||| In Rust
+. Mẫu Builder rất hay gặp trong Rust, vì ngôn ngữ không có tham số mặc định. Mỗi bước nhận `self` rồi trả lại, nên các lời gọi nối thành chuỗi. ||| The builder pattern is common in Rust because the language has no default arguments. Each step takes `self` and gives it back, so the calls form a chain.
+```rs chay
+#[derive(Debug)]
+struct Server { host: String, port: u16, tls: bool }
+
+struct Builder(Server);
+impl Builder {
+    fn new(host: &str) -> Self { Builder(Server { host: host.into(), port: 80, tls: false }) }
+    fn port(mut self, port: u16) -> Self { self.0.port = port; self }
+    fn tls(mut self) -> Self { self.0.tls = true; self }
+    fn build(self) -> Result<Server, &'static str> {
+        if self.0.tls && self.0.port == 80 { Err("TLS needs another port") } else { Ok(self.0) }
+    }
+}
+
+fn main() {
+    let s = Builder::new("localhost").port(8443).tls().build().unwrap();
+    println!("{}:{} tls={}", s.host, s.port, s.tls);
+    println!("{:?}", Builder::new("localhost").tls().build().unwrap_err());
+}
+```
+```ra
+localhost:8443 tls=true
+"TLS needs another port"
+```
 > py_decorator py_ke_thua pv_mau_hanh_vi pv_solid
 ? Thư viện thanh toán mới có tên hàm khác thư viện cũ. Ít sửa mã nhất thì dùng? ||| A new payment library has different method names. Which pattern changes the least code?
 + Adapter
@@ -215,6 +269,34 @@ iterator [1, 2, 3, 4] | delegate 1
 ```
 . Trong ngôn ngữ có hàm là giá trị, nhiều mẫu chỉ còn một dòng: strategy là truyền hàm, command là một hàm trong danh sách, factory là một từ điển. Dùng tên mẫu khi nói chuyện, đừng dựng cả bộ lớp khi một hàm là đủ. ||| In languages where functions are values, many patterns shrink to a line: a strategy is a function argument, a command is a function in a list, a factory is a dictionary. Use the names in conversation; do not build a class hierarchy when a function will do.
 ! Observer hay gây rò rỉ bộ nhớ: đối tượng đã bỏ vẫn nằm trong danh sách nhận tin nên không được dọn. Nhớ huỷ đăng ký. ||| Observers often leak memory: a discarded object stays in the subscriber list and is never freed. Remember to unsubscribe.
+## Trong Rust ||| In Rust
+. Mẫu Trạng thái viết gọn bằng `enum` và `match`: thêm một trạng thái mà quên xử lý thì chương trình không biên dịch được. Mẫu Chiến lược chỉ là truyền một closure. ||| The State pattern becomes an `enum` and a `match`: add a state, forget to handle it, and the program does not compile. The Strategy pattern is just passing a closure.
+```rs chay
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Door { Open, Closed, Locked }
+
+fn next(door: Door, event: &str) -> Door {
+    match (door, event) {
+        (Door::Open, "close") => Door::Closed,
+        (Door::Closed, "open") => Door::Open,
+        (Door::Closed, "lock") => Door::Locked,
+        (Door::Locked, "unlock") => Door::Closed,
+        (same, _) => same,                        // everything else is ignored
+    }
+}
+
+fn price(total: u32, discount: impl Fn(u32) -> u32) -> u32 { total - discount(total) }
+
+fn main() {
+    let end = ["close", "lock", "open", "unlock"].iter().fold(Door::Open, |d, e| next(d, e));
+    println!("{end:?}");
+    println!("{} {}", price(200, |_| 0), price(200, |t| t / 10));
+}
+```
+```ra
+Closed
+200 180
+```
 > hoan_tac py_generator pv_mau_tao nh_c_fsm
 ? Muốn làm chức năng hoàn tác nhiều bước cho một trình vẽ. Mẫu nào hợp? ||| You need multi-step undo in a drawing program. Which patterns fit?
 + Command, kết hợp memento ||| Command, with memento
@@ -320,6 +402,29 @@ about 0.2 s, not 0.5 s
 - **Theo dữ liệu**: mỗi nhân một phần mảng rồi gộp (map, reduce). Phép gộp phải kết hợp được: (a+b)+c = a+(b+c). ||| **By data**: each core takes a slice, then combine (map, reduce). The combining operation must be associative: (a+b)+c = a+(b+c).
 - **Theo công đoạn**: đọc → xử lý → ghi, mỗi khâu một luồng, nối bằng hàng đợi. ||| **By stage**: read → process → write, one thread per stage, joined by queues.
 - **Giới hạn**: phần tuần tự chặn tốc độ tối đa (định luật Amdahl). 5% tuần tự thì không bao giờ nhanh quá 20 lần. ||| **The limit**: the serial part caps the speedup (Amdahl's law). With 5% serial code you never exceed 20 times.
+## Trong Rust ||| In Rust
+. Trình biên dịch chặn tranh chấp dữ liệu: hai luồng cùng ghi một biến thường thì không dịch được. Muốn dùng chung phải bọc trong `Mutex` hoặc dùng kiểu nguyên tử. Khoá chết thì vẫn có thể xảy ra. ||| The compiler stops data races: two threads writing one plain variable do not compile. To share, wrap it in a `Mutex` or use an atomic type. Deadlocks are still possible.
+```rs chay
+use std::sync::Mutex;
+use std::thread;
+
+fn main() {
+    let total = Mutex::new(0);
+    thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                for _ in 0..10_000 {
+                    *total.lock().unwrap() += 1;  // the lock is released at the end of the line
+                }
+            });
+        }
+    });
+    println!("{}", total.into_inner().unwrap());
+}
+```
+```ra
+40000
+```
 > da_luong hdh_semaphore hdh_be_tac hdh_fork kt_amdahl py_asyncio
 ? Hai luồng cùng tiến trình KHÔNG dùng chung thứ gì? ||| What do two threads of one process NOT share?
 + Ngăn xếp và thanh ghi ||| The stack and registers
@@ -400,6 +505,32 @@ print("500 random cases agree")
 ```
 ! Giả lập mọi thứ thì bài thử chỉ kiểm tra chính các bản giả. Chỉ giả lập ở ranh giới: mạng, thời gian, tiền, thứ ngẫu nhiên. ||| Mock everything and the test only checks the mocks. Mock at the borders: network, time, money, randomness.
 ! Độ phủ 100% chỉ nói mọi dòng đã **chạy**, không nói kết quả đã được **kiểm tra**. ||| 100% coverage only says every line **ran**, not that the result was **checked**.
+## Trong Rust ||| In Rust
+. Kiểm thử đơn vị nằm ngay trong tệp mã, dưới `#[cfg(test)]`, và chạy bằng `cargo test`. Đối tượng giả chỉ là một kiểu khác cùng cài đặt trait. ||| Unit tests live in the source file under `#[cfg(test)]` and run with `cargo test`. A fake is just another type that implements the same trait.
+```rs chay
+trait Clock { fn hour(&self) -> u32; }
+
+fn greeting(clock: &impl Clock) -> &'static str {
+    if clock.hour() < 12 { "good morning" } else { "good afternoon" }
+}
+
+struct FakeClock(u32);                            // no waiting for the real time of day
+impl Clock for FakeClock { fn hour(&self) -> u32 { self.0 } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn noon_is_afternoon() { assert_eq!(greeting(&FakeClock(12)), "good afternoon"); }
+}
+
+fn main() {
+    println!("{} / {}", greeting(&FakeClock(9)), greeting(&FakeClock(12)));
+}
+```
+```ra
+good morning / good afternoon
+```
 > py_kiem_thu nh_kiem_thu pv_solid
 ? Hàm gửi email thật khi chạy thử. Sửa thế nào là tốt nhất? ||| A function sends real email during tests. What is the best fix?
 + Truyền đối tượng gửi thư vào, khi thử thì truyền bản giả ||| Pass the mail sender in, and pass a fake one in tests
@@ -831,6 +962,31 @@ after the cycle collector: True
 . CPython dùng đếm tham chiếu là chính, thêm bộ dọn vòng theo thế hệ. Java dùng bộ thu gom theo thế hệ (G1 là mặc định trên máy chủ), và ZGC khi cần dừng dưới 1 mili giây. Go đánh dấu đồng thời với chương trình. C++ và Rust không có bộ thu gom: vòng đời được quyết định lúc biên dịch. ||| CPython mainly counts references and adds a generational cycle collector. Java uses generational collectors (G1 by default on servers) and ZGC when pauses must stay under 1 millisecond. Go marks concurrently with the program. C++ and Rust have none: lifetimes are decided at compile time.
 ! Có bộ thu gom vẫn rò rỉ được bộ nhớ: từ điển đệm không giới hạn, danh sách người nhận sự kiện không huỷ. Đối tượng vẫn còn đường tới nên không phải rác. ||| You can still leak with a collector: unbounded cache dictionaries, event listeners never removed. The objects are still reachable, so they are not garbage.
 ! Đừng dựa vào `__del__` hay finalizer để đóng tệp. Dùng `with` để đóng đúng lúc. ||| Do not rely on `__del__` or finalizers to close files. Use `with` to close on time.
+## Trong Rust ||| In Rust
+. Rust không có bộ thu gom rác: giá trị được giải phóng ngay khi chủ của nó ra khỏi phạm vi. `Rc` đếm tham chiếu khi cần nhiều chủ; vòng tham chiếu thì rò bộ nhớ, và `Weak` cắt vòng đó. ||| Rust has no garbage collector: a value is freed the moment its owner goes out of scope. `Rc` counts references when you need several owners; a cycle leaks, and `Weak` breaks the cycle.
+```rs chay
+use std::rc::{Rc, Weak};
+
+struct Node(&'static str);
+impl Drop for Node { fn drop(&mut self) { println!("free {}", self.0); } }
+
+fn main() {
+    let a = Rc::new(Node("a"));
+    let weak: Weak<Node> = Rc::downgrade(&a);
+    let b = Rc::clone(&a);
+    println!("owners: {}", Rc::strong_count(&a));
+    drop(a);
+    println!("still there: {}", weak.upgrade().is_some());
+    drop(b);                                      // the last owner: freed right here
+    println!("still there: {}", weak.upgrade().is_some());
+}
+```
+```ra
+owners: 2
+still there: true
+free a
+still there: false
+```
 > cpp_shared c_heap py_with cache
 ? Vì sao đếm tham chiếu đơn thuần không dọn được hai đối tượng trỏ vào nhau? ||| Why can plain reference counting not free two objects that point at each other?
 + Mỗi cái luôn còn ít nhất một tham chiếu ||| Each always has at least one reference
@@ -949,6 +1105,25 @@ print("20,000 random tries found it", tries, "times")
 ```ra
 solved: (52, 104) BUG
 20,000 random tries found it 2 times
+```
+## Trong Rust ||| In Rust
+. Phần Rust an toàn loại bỏ đọc ghi ngoài mảng, dùng lại vùng nhớ đã giải phóng và tranh chấp dữ liệu. Nó không chặn lỗi logic như quên kiểm tra quyền. Với dữ liệu từ ngoài, dùng `get` và phép tính `checked_`. ||| Safe Rust rules out out-of-bounds access, use after free and data races. It does not stop logic errors such as a missing permission check. For outside data, use `get` and `checked_` arithmetic.
+```rs chay
+fn record(packet: &[u8]) -> Option<&[u8]> {       // first byte: the length claimed by the sender
+    let len = usize::from(*packet.first()?);
+    packet.get(1..len.checked_add(1)?)            // None instead of reading other memory
+}
+
+fn main() {
+    println!("{:?}", record(&[3, 10, 20, 30]));
+    println!("{:?}", record(&[200, 10, 20, 30]));  // the Heartbleed mistake, refused
+    println!("{:?}", record(&[]));
+}
+```
+```ra
+Some([10, 20, 30])
+None
+None
 ```
 > hk_sql hk_xss hk_phien ce_tran nh_c_an_toan hk_bam
 ? Tiến trình giải mã ảnh trong trình duyệt nên có quyền gì? ||| What rights should a browser's image decoding process have?

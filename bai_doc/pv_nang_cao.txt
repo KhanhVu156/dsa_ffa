@@ -76,6 +76,39 @@ left  [[60], [30, 80], [40, 65]] True
 ```
 ! Kiểm tra cây tìm kiếm chỉ bằng "con trái nhỏ hơn, con phải lớn hơn" là sai: một cháu có thể vi phạm nút ông. Phải mang theo khoảng cho phép như `valid`. ||| Checking a BST only with "left child smaller, right child larger" is wrong: a grandchild may violate its grandparent. Carry the allowed range down, as `valid` does.
 ! Xoá cả cây trong C phải theo thứ tự sau: giải phóng nút trước khi xoá con là mất địa chỉ của con. ||| Freeing a whole tree in C must use postorder: freeing a node before its children loses the children's addresses.
+## Trong Rust ||| In Rust
+. Cây tìm kiếm viết bằng `Option<Box<Node>>`: `None` là cây rỗng, nên không cần con trỏ null. ||| A search tree is an `Option<Box<Node>>`: `None` is the empty tree, so no null pointer is needed.
+```rs chay
+#[derive(Default)]
+struct Tree(Option<Box<Node>>);
+struct Node { value: i32, left: Tree, right: Tree }
+
+impl Tree {
+    fn insert(&mut self, value: i32) {
+        match &mut self.0 {
+            None => self.0 = Some(Box::new(Node { value, left: Tree(None), right: Tree(None) })),
+            Some(n) if value < n.value => n.left.insert(value),
+            Some(n) if value > n.value => n.right.insert(value),
+            _ => {}                               // already there
+        }
+    }
+    fn walk(&self, visit: &mut impl FnMut(i32)) {  // in order: left, node, right
+        if let Some(n) = &self.0 { n.left.walk(visit); visit(n.value); n.right.walk(visit); }
+    }
+    fn height(&self) -> usize { self.0.as_ref().map_or(0, |n| 1 + n.left.height().max(n.right.height())) }
+}
+
+fn main() {
+    let mut tree = Tree::default();
+    for x in [5, 2, 8, 1, 9, 2] { tree.insert(x); }
+    let mut out = Vec::new();
+    tree.walk(&mut |x| out.push(x));
+    println!("{out:?} height {}", tree.height());
+}
+```
+```ra
+[1, 2, 5, 8, 9] height 3
+```
 > bst duyet khoi_phuc_cay avl pv_do_den
 ? Chèn 1, 2, 3, …, n theo thứ tự vào cây tìm kiếm thường. Tìm một khoá xấu nhất tốn? ||| Insert 1, 2, 3, …, n in order into a plain BST. The worst search costs?
 + O(n)
@@ -153,6 +186,31 @@ medians: [5, 10.0, 5, 4.0, 5]
 top 3: [11, 9, 7]
 ```
 ! Heap không phải danh sách đã sắp. Chỉ phần tử đầu là chắc chắn lớn nhất; tìm một giá trị bất kỳ vẫn O(n). ||| A heap is not a sorted list. Only the first element is guaranteed to be the largest; finding an arbitrary value is still O(n).
+## Trong Rust ||| In Rust
+. `BinaryHeap` lấy ra phần tử lớn nhất. Cần nhỏ nhất thì bọc bằng `Reverse`. Thư viện chuẩn không có phép giảm khoá: cứ đẩy cặp mới vào và bỏ qua cặp cũ khi gặp. ||| `BinaryHeap` pops the largest element. Wrap values in `Reverse` for the smallest. The standard library has no decrease-key: push a new pair and skip the stale one when it comes out.
+```rs chay
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+fn main() {
+    let mut heap = BinaryHeap::from(vec![5, 1, 8, 3]);      // heapify: O(n)
+    println!("{:?} {:?}", heap.pop(), heap.peek());
+
+    // The k largest numbers with a heap of size k.
+    let mut top = BinaryHeap::new();
+    for x in [7, 2, 9, 4, 11, 6] {
+        top.push(Reverse(x));
+        if top.len() > 3 { top.pop(); }
+    }
+    let mut best: Vec<i32> = top.into_iter().map(|Reverse(x)| x).collect();
+    best.sort();
+    println!("{best:?}");
+}
+```
+```ra
+Some(8) Some(5)
+[7, 9, 11]
+```
 > dong top_k sap_xep_tron dijkstra
 ? Cần 100 số lớn nhất của một tỉ số đọc lần lượt. Giữ gì trong bộ nhớ? ||| You need the 100 largest of a billion streamed numbers. What do you keep in memory?
 + Một min-heap 100 phần tử ||| A min-heap of 100 elements
@@ -250,6 +308,36 @@ she 1, sh 0, shore 1, tea 0
 ```
 . Số byte trên là của máy 64 bit; khi chạy trong trang, con trỏ chỉ 4 byte nên số nhỏ hơn. ||| The byte counts above are for a 64-bit machine; when run in this page, pointers are 4 bytes, so the numbers are smaller.
 . Dùng ở đâu: gợi ý khi gõ, kiểm tra chính tả, trò chơi ô chữ, định tuyến IP theo tiền tố dài nhất. ||| Where it is used: typing suggestions, spell checking, word games, longest-prefix IP routing.
+## Trong Rust ||| In Rust
+. Mỗi nút giữ các nhánh con trong `HashMap<char, Node>`; `or_default` tạo nút khi chưa có. ||| Each node keeps its children in a `HashMap<char, Node>`; `or_default` creates a missing node.
+```rs chay
+use std::collections::HashMap;
+
+#[derive(Default)]
+struct Node { word: bool, next: HashMap<char, Node> }
+
+impl Node {
+    fn insert(&mut self, word: &str) {
+        let end = word.chars().fold(self, |node, c| node.next.entry(c).or_default());
+        end.word = true;
+    }
+    fn find(&self, prefix: &str) -> Option<&Node> {
+        prefix.chars().try_fold(self, |node, c| node.next.get(&c))
+    }
+    fn count(&self) -> usize { self.word as usize + self.next.values().map(Node::count).sum::<usize>() }
+}
+
+fn main() {
+    let mut root = Node::default();
+    for w in ["car", "card", "care", "dog"] { root.insert(w); }
+    println!("{} words start with car", root.find("car").map_or(0, Node::count));
+    println!("{}", root.find("ca").is_some_and(|n| n.word));
+}
+```
+```ra
+3 words start with car
+false
+```
 > pv_xau bam hk_goi_ip
 ? Vì sao `has("ca")` là sai dù đi được tới nút đó? ||| Why is `has("ca")` false even though the walk reaches that node?
 + Nút đó không được đánh dấu là hết từ ||| That node is not marked as the end of a word
@@ -752,6 +840,32 @@ False True
 ```
 ! `v not in seen` với `seen` là danh sách tốn O(n). Mã trên làm vậy để in được thứ tự; đồ thị lớn thì thêm một `set`. ||| `v not in seen` costs O(n) when `seen` is a list. The code does it to print the order; for large graphs add a `set`.
 ! Trong đồ thị có hướng, gặp lại một đỉnh đã thăm chưa phải là có vòng. Chỉ khi đỉnh đó còn nằm trên đường đang đi (màu xám) mới là vòng. ||| In a directed graph, meeting a visited vertex is not a cycle. Only a vertex still on the current path (grey) closes one.
+## Trong Rust ||| In Rust
+. Danh sách kề là `Vec<Vec<usize>>`: đỉnh là chỉ số, nên không vướng quyền sở hữu như khi các nút trỏ vào nhau. ||| An adjacency list is a `Vec<Vec<usize>>`: vertices are indices, which avoids the ownership trouble of nodes pointing at each other.
+```rs chay
+use std::collections::VecDeque;
+
+fn distances(next: &[Vec<usize>], start: usize) -> Vec<Option<u32>> {
+    let mut dist = vec![None; next.len()];
+    dist[start] = Some(0);
+    let mut queue = VecDeque::from([(start, 0)]);
+    while let Some((u, d)) = queue.pop_front() {
+        for &v in &next[u] {
+            if dist[v].is_none() { dist[v] = Some(d + 1); queue.push_back((v, d + 1)); }
+        }
+    }
+    dist
+}
+
+fn main() {
+    let mut next = vec![Vec::new(); 5];
+    for (a, b) in [(0, 1), (0, 2), (1, 3), (2, 3)] { next[a].push(b); next[b].push(a); }
+    println!("{:?}", distances(&next, 0));        // vertex 4 stays None
+}
+```
+```ra
+[Some(0), Some(1), Some(1), Some(2), None]
+```
 > bieu_dien duyet topo dijkstra cay_khung pv_scc
 ? Tìm số lần đổi ít nhất từ `cold` thành `warm`, mỗi lần đổi một chữ và phải ra từ có nghĩa. Dùng gì? ||| Fewest single-letter changes from `cold` to `warm`, each step a real word. What do you use?
 + BFS, mỗi từ là một đỉnh ||| BFS, each word is a vertex
@@ -898,6 +1012,40 @@ rank=True  compress=True  steps=    5,997
 ```
 . Dùng ở đâu: Kruskal, đếm số đảo trên lưới, gộp tài khoản có chung email, phát hiện cạnh thừa tạo vòng. ||| Uses: Kruskal, counting islands on a grid, merging accounts that share an email, finding the extra edge that makes a cycle.
 ! Union-find không tách nhóm được. Cần xoá cạnh thì thử xử lý ngược thời gian: bắt đầu từ cuối và thêm cạnh lại. ||| Union-find cannot split groups. If edges are deleted, try going backwards in time: start from the end and add edges back.
+## Trong Rust ||| In Rust
+. Hai mảng là đủ. `find` nén đường nên cần `&mut self`. ||| Two arrays are enough. `find` compresses the path, so it needs `&mut self`.
+```rs chay
+struct Sets { parent: Vec<usize>, size: Vec<usize> }
+
+impl Sets {
+    fn new(n: usize) -> Self { Sets { parent: (0..n).collect(), size: vec![1; n] } }
+    fn find(&mut self, x: usize) -> usize {
+        if self.parent[x] != x { self.parent[x] = self.find(self.parent[x]); }
+        self.parent[x]
+    }
+    fn join(&mut self, a: usize, b: usize) -> bool {
+        let (mut a, mut b) = (self.find(a), self.find(b));
+        if a == b { return false; }
+        if self.size[a] < self.size[b] { (a, b) = (b, a); }
+        self.parent[b] = a;
+        self.size[a] += self.size[b];
+        true
+    }
+}
+
+fn main() {
+    let mut s = Sets::new(6);
+    let joined: Vec<bool> = [(0, 1), (2, 3), (1, 3), (0, 2)].iter().map(|&(a, b)| s.join(a, b)).collect();
+    println!("{joined:?}");                       // the last pair was already connected
+    let root = s.find(3);
+    let same = s.find(4) == s.find(5);
+    println!("size {}, 4 with 5: {same}", s.size[root]);
+}
+```
+```ra
+[true, true, true, false]
+size 4, 4 with 5: false
+```
 > cay_khung pv_bao_loi pv_do_thi
 ? Vì sao nén đường đi không làm sai câu trả lời? ||| Why does path compression not break the answers?
 + Gốc của mỗi phần tử không đổi, chỉ đường tới gốc ngắn lại ||| Each element's root stays the same; only the path gets shorter
@@ -1021,6 +1169,27 @@ pairs: 5
 ```
 . Trong bản gấp RNA, luật "đầu kẹp tóc" cấm hai chữ quá gần nhau bắt cặp. Đây là quy hoạch động trên **đoạn**: O(n²) bài con, mỗi bài O(n). ||| In RNA folding, the hairpin rule forbids pairing letters that are too close. This is DP over **intervals**: O(n²) subproblems, O(n) each.
 ! Tham lam (nhét đầy từng dòng) cho 64 điểm xấu, quy hoạch động chỉ 28. Nếu định dùng tham lam, phải chứng minh hoặc tìm phản ví dụ trước. ||| Greedy (fill each line) scores a badness of 64, DP only 28. Before using greedy, prove it or look for a counterexample.
+## Trong Rust ||| In Rust
+. `Option` nói rõ "chưa tới được", an toàn hơn một số rất lớn như `u32::MAX` dễ bị tràn khi cộng thêm 1. ||| `Option` says "not reachable" plainly, which is safer than a huge number such as `u32::MAX` that overflows when you add 1.
+```rs chay
+fn fewest_coins(coins: &[usize], amount: usize) -> Option<u32> {
+    let mut best = vec![Some(0)];
+    for a in 1..=amount {
+        let previous = coins.iter().filter(|c| **c <= a).filter_map(|c| best[a - c]);
+        best.push(previous.min().map(|n: u32| n + 1));
+    }
+    best[amount]
+}
+
+fn main() {
+    println!("{:?}", fewest_coins(&[1, 3, 4], 6));
+    println!("{:?}", fewest_coins(&[5, 10], 3));
+}
+```
+```ra
+Some(2)
+None
+```
 > fibonacci lcs edit cai_tui_qhd nhan_ma_tran lis viterbi
 ? Dấu hiệu nào cho thấy đệ quy có nhớ sẽ giúp rất nhiều? ||| Which sign says that remembering results will help a lot?
 + Cùng một lời gọi với cùng tham số lặp lại nhiều lần ||| The same call with the same arguments recurs many times
@@ -1092,6 +1261,29 @@ print(subsets([1, 2, 3])); print(permutations("abc")); print(combination_sum([2,
 [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
 ```
 ! Quên `path[:]` là lỗi hay gặp nhất: mọi kết quả cùng trỏ tới một danh sách và cuối cùng đều rỗng. ||| Forgetting `path[:]` is the most common bug: every result refers to the same list, which ends up empty.
+## Trong Rust ||| In Rust
+. Rust không hứa tối ưu đệ quy đuôi, nên đệ quy sâu có thể tràn ngăn xếp: viết vòng lặp khi độ sâu theo n. Quay lui thì hợp với đệ quy, vì độ sâu nhỏ. ||| Rust does not promise tail-call optimization, so deep recursion can overflow the stack: write a loop when the depth grows with n. Backtracking suits recursion because its depth is small.
+```rs chay
+fn subsets(items: &[i32], chosen: &mut Vec<i32>, out: &mut Vec<Vec<i32>>) {
+    let Some((first, rest)) = items.split_first() else {
+        out.push(chosen.clone());
+        return;
+    };
+    subsets(rest, chosen, out);
+    chosen.push(*first);                          // choose
+    subsets(rest, chosen, out);
+    chosen.pop();                                 // and undo
+}
+
+fn main() {
+    let mut out = Vec::new();
+    subsets(&[1, 2, 3], &mut Vec::new(), &mut out);
+    println!("{} {:?}", out.len(), out);
+}
+```
+```ra
+8 [[], [3], [2], [2, 3], [1], [1, 3], [1, 2], [1, 2, 3]]
+```
 > ha_noi tap_con hoan_vi hau sudoku ngoac
 ? `return n * fact(n - 1)` có phải đệ quy đuôi không? ||| Is `return n * fact(n - 1)` a tail call?
 + Không, còn phép nhân phải làm sau khi lời gọi trả về ||| No, a multiplication remains after the call returns

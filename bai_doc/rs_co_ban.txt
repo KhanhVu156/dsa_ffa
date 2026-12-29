@@ -1,0 +1,500 @@
+# ru_bat_dau | Rust là gì và chương trình đầu tiên | What Rust is, and a first program | rust_book cargo_book rust_edition | rs:hello
+. **Rust** là ngôn ngữ biên dịch ra mã máy như C và C++, nhưng trình biên dịch kiểm tra việc dùng bộ nhớ ngay lúc dịch. Dùng vùng nhớ đã giải phóng, đọc ra ngoài mảng hay hai luồng cùng ghi một biến: C để bạn tự phát hiện, Rust từ chối dịch hoặc dừng chương trình có báo lỗi. ||| **Rust** compiles to machine code like C and C++, but the compiler checks how memory is used at compile time. Using freed memory, reading past an array, two threads writing one variable: C leaves you to find these, Rust refuses to compile or stops the program with a message.
+```rs chay
+fn main() {
+    let name = "Rust";
+    println!("Hello, {name}!");
+    println!("2 + 3 = {}", 2 + 3);
+}
+```
+```ra
+Hello, Rust!
+2 + 3 = 5
+```
+- `fn main()` là nơi chương trình bắt đầu. ||| `fn main()` is where the program starts.
+- `println!` có dấu `!` vì nó là **macro**, không phải hàm: nó kiểm tra chuỗi định dạng ngay lúc dịch. ||| `println!` has a `!` because it is a **macro**, not a function: it checks the format string at compile time.
+- `{name}` chèn thẳng biến; `{}` nhận lần lượt các giá trị đứng sau dấu phẩy. ||| `{name}` inserts a variable directly; `{}` takes the values after the comma in order.
+## Cài đặt và cargo ||| Installing, and cargo
+. Cài bằng `rustup` từ trang rust-lang.org. `rustup` quản lý các bản Rust, `rustc` là trình biên dịch, còn `cargo` là công cụ bạn dùng hằng ngày. ||| Install with `rustup` from rust-lang.org. `rustup` manages Rust versions, `rustc` is the compiler, and `cargo` is the tool you use every day.
+| Lệnh | Làm gì ||| Command | What it does
+| `cargo new bai1` | tạo thư mục dự án có `Cargo.toml` và `src/main.rs` ||| `cargo new demo` | creates a project folder with `Cargo.toml` and `src/main.rs`
+| `cargo run` | dịch rồi chạy ||| `cargo run` | builds and runs
+| `cargo check` | chỉ kiểm tra lỗi, nhanh hơn dịch đủ ||| `cargo check` | only checks for errors, faster than a full build
+| `cargo build --release` | dịch bản tối ưu, chạy nhanh hơn nhiều ||| `cargo build --release` | optimized build, runs much faster
+| `cargo test` | chạy các bài kiểm thử ||| `cargo test` | runs the tests
+| `cargo clippy`, `cargo fmt` | nhắc lỗi hay gặp, định dạng mã ||| `cargo clippy`, `cargo fmt` | points out common mistakes, formats the code
+. Dòng `edition = "2024"` trong `Cargo.toml` chọn **ấn bản** của ngôn ngữ. Bản cũ vẫn dịch được mãi, và các thư viện dùng ấn bản khác nhau vẫn ghép với nhau. ||| The line `edition = "2024"` in `Cargo.toml` picks the language **edition**. Older editions keep compiling, and libraries on different editions still work together.
+. Trên trang này, mã Rust được gửi tới Rust Playground (play.rust-lang.org) để dịch, vì trình biên dịch Rust chưa chạy trọn vẹn trong trình duyệt. Đừng để mật khẩu hay dữ liệu riêng trong mã. ||| On this site Rust code is sent to the Rust Playground (play.rust-lang.org) for compiling, because the Rust compiler does not fully run in a browser yet. Do not put passwords or private data in the code.
+! Đo tốc độ bằng `cargo run` rồi kết luận Rust chậm. Bản gỡ lỗi không tối ưu; hãy đo bằng `--release`. ||| Timing `cargo run` and concluding Rust is slow. A debug build is not optimized; measure with `--release`.
+> cb_hello ru_bien
+? Dấu `!` trong `println!` cho biết điều gì? ||| What does the `!` in `println!` tell you?
++ Đây là một macro ||| It is a macro
+~ Dòng này quan trọng ||| The line is important
+~ Kết quả bị phủ định ||| The result is negated
+= Tên kết thúc bằng `!` là lời gọi macro, được khai triển thành mã trước khi dịch. ||| A name ending in `!` is a macro call, expanded into code before compilation.
+? Lệnh nào kiểm tra lỗi nhanh nhất mà không tạo tệp chạy? ||| Which command checks for errors fastest without making an executable?
++ `cargo check`
+~ `cargo build --release`
+~ `cargo new`
+= `cargo check` bỏ qua bước sinh mã máy. ||| `cargo check` skips machine-code generation.
+
+# ru_bien | Biến, kiểu số và tràn số | Variables, number types and overflow | rust_book rust_ref rust_std | rs:bien
+. Biến trong Rust **không đổi được** trừ khi bạn ghi `mut`. Người đọc mã nhìn `let` là biết giá trị đứng yên. ||| Variables in Rust **cannot change** unless you write `mut`. Seeing a plain `let`, a reader knows the value stays put.
+```rs chay
+const DAYS_PER_WEEK: u32 = 7;        // known at compile time, type required
+
+fn main() {
+    let price = 15_000;              // i32 by default
+    let mut total = price * 2;       // mut: may change
+    total += 5_000;
+    println!("{price} {total} {}", DAYS_PER_WEEK * 24);
+
+    let text = "42";
+    let text: i32 = text.parse().unwrap();   // shadowing: a new variable with the same name
+    println!("{}", text + 1);
+}
+```
+```ra
+15000 35000 168
+43
+```
+. Dòng `let text` thứ hai tạo một biến **mới** che biến cũ (shadowing). Nó khác `mut`: kiểu được phép đổi, từ chuỗi sang số. ||| The second `let text` makes a **new** variable that hides the old one (shadowing). This differs from `mut`: the type may change, here from text to number.
+## Các kiểu cơ bản ||| The basic types
+| Kiểu | Dùng cho ||| Type | Used for
+| `i8 i16 i32 i64 i128` | số nguyên có dấu; con số là số bit ||| `i8 i16 i32 i64 i128` | signed integers; the number is the bit count
+| `u8 u16 u32 u64 u128` | số nguyên không âm; `u8` là một byte ||| `u8 u16 u32 u64 u128` | non-negative integers; `u8` is one byte
+| `usize` | chỉ số mảng và độ dài, rộng bằng con trỏ của máy ||| `usize` | array indexes and lengths, as wide as a pointer
+| `f32 f64` | số có phần lẻ; mặc định là `f64` ||| `f32 f64` | numbers with a fraction; `f64` by default
+| `bool`, `char` | đúng sai; một ký tự Unicode, chiếm 4 byte ||| `bool`, `char` | true or false; one Unicode scalar value, 4 bytes
+. Rust không tự đổi kiểu số: cộng `i32` với `i64` là lỗi dịch. Đổi rộng ra dùng `i64::from(x)`; đổi hẹp lại dùng `u8::try_from(x)` để biết có mất dữ liệu không; `x as u8` thì cắt bớt trong im lặng. ||| Rust never converts number types for you: adding an `i32` to an `i64` does not compile. Widen with `i64::from(x)`; narrow with `u8::try_from(x)`, which tells you whether data would be lost; `x as u8` cuts silently.
+```rs chay
+fn main() {
+    let big: i32 = 300;
+    println!("{}", big as u8);                 // keeps the low 8 bits
+    println!("{:?}", u8::try_from(big).is_err());
+    println!("{} {}", -1_i32 as u32, 3.99_f64 as i32);
+
+    let a: u8 = 250;
+    println!("{:?} {:?}", a.checked_add(5), a.checked_add(6));
+    println!("{} {}", a.wrapping_add(6), a.saturating_add(6));
+    println!("{} {}", -7 / 2, (-7_i32).rem_euclid(2));
+}
+```
+```ra
+44
+true
+4294967295 3
+Some(255) None
+0 255
+-3 1
+```
+## Tràn số ||| Overflow
+. Bản gỡ lỗi (`cargo run`) dừng chương trình khi phép cộng tràn. Bản `--release` mặc định quay vòng. Muốn kết quả giống nhau ở cả hai, hãy nói rõ ý bạn: `checked_add` trả `None` khi tràn, `wrapping_add` quay vòng, `saturating_add` dừng ở giá trị lớn nhất. ||| A debug build (`cargo run`) stops the program when an addition overflows. A `--release` build wraps by default. To get the same behaviour in both, say what you mean: `checked_add` gives `None` on overflow, `wrapping_add` wraps, `saturating_add` stops at the largest value.
+! Trừ hai số `usize` khi số sau có thể lớn hơn: `i - 1` với `i = 0` dừng chương trình ở bản gỡ lỗi. Dùng `i.checked_sub(1)` hoặc đổi điều kiện. ||| Subtracting two `usize` values when the second may be larger: `i - 1` with `i = 0` stops a debug build. Use `i.checked_sub(1)` or change the condition.
+> cb_bien cb_kieu ru_dieu_khien nh_c_kieu
+? `let x = 5; x = 6;` thì sao? ||| What happens with `let x = 5; x = 6;`?
++ Không dịch được ||| It does not compile
+~ `x` thành 6 ||| `x` becomes 6
+~ Dừng lúc chạy ||| It stops at run time
+= Thiếu `mut` nên không được gán lần hai. ||| Without `mut`, a second assignment is not allowed.
+? `300_i32 as u8` bằng? ||| What is `300_i32 as u8`?
++ 44
+~ 255
+~ Lỗi lúc chạy ||| A run-time error
+= Giữ 8 bit thấp: 300 − 256 = 44. ||| It keeps the low 8 bits: 300 − 256 = 44.
+
+# ru_dieu_khien | Hàm, rẽ nhánh và vòng lặp | Functions, branches and loops | rust_book rust_ref | rs:dieu_khien
+. Trong Rust phần lớn cấu trúc là **biểu thức**: chúng trả về giá trị. Dòng cuối của khối, nếu không có dấu `;`, chính là giá trị của khối đó. ||| Most constructs in Rust are **expressions**: they give a value. The last line of a block, when it has no `;`, is the value of that block.
+```rs chay
+fn area(width: f64, height: f64) -> f64 {
+    width * height               // no semicolon: this is the returned value
+}
+
+fn grade(score: u32) -> char {
+    if score >= 8 { 'A' } else if score >= 5 { 'B' } else { 'C' }
+}
+
+fn main() {
+    println!("{:.1}", area(2.5, 4.0));
+    let label = if grade(9) == 'A' { "great" } else { "ok" };
+    println!("{label} {} {}", grade(5), grade(1));
+}
+```
+```ra
+10.0
+great B C
+```
+. Thêm `;` vào `width * height;` thì khối trả về `()` (không có gì) và trình biên dịch báo sai kiểu, kèm gợi ý bỏ dấu `;`. ||| Write `width * height;` and the block returns `()` (nothing), so the compiler reports a type mismatch and suggests removing the `;`.
+. Điều kiện của `if` phải là `bool`. `if n` với `n` là số không dịch được; viết `if n != 0`. ||| The condition of `if` must be a `bool`. `if n` with a number does not compile; write `if n != 0`.
+## Ba loại vòng lặp ||| Three kinds of loop
+```rs chay
+fn main() {
+    for i in 1..=3 {                     // 1, 2, 3; write 1..3 for 1, 2
+        print!("{i} ");
+    }
+    println!();
+
+    let mut n = 27;
+    let mut steps = 0;
+    while n != 1 {
+        n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 };
+        steps += 1;
+    }
+    println!("{steps} steps");
+
+    let mut tries = 0;
+    let found = loop {                   // loop can give a value through break
+        tries += 1;
+        if tries * tries > 50 { break tries; }
+    };
+    println!("{found}");
+
+    'rows: for r in 0..5 {
+        for c in 0..5 {
+            if r * c == 6 {
+                println!("{r} x {c}");
+                break 'rows;             // leaves both loops
+            }
+        }
+    }
+}
+```
+```ra
+1 2 3 
+111 steps
+8
+2 x 3
+```
+. Duyệt mảng bằng `for x in &list` thay vì chỉ số: không thể đọc ra ngoài mảng, và mã chạy nhanh vì khỏi kiểm tra chỉ số từng lần. ||| Walk a list with `for x in &list` instead of indexes: you cannot read past the end, and it is fast because no index check is needed each time.
+> cb_if cb_for cb_ham ru_so_huu
+? `1..5` gồm những số nào? ||| Which numbers are in `1..5`?
++ 1, 2, 3, 4
+~ 1, 2, 3, 4, 5
+~ 2, 3, 4
+= Đầu phải không được tính; muốn có 5 thì viết `1..=5`. ||| The right end is excluded; write `1..=5` to include 5.
+? Hàm `fn f() -> i32 { 5; }` vì sao không dịch được? ||| Why does `fn f() -> i32 { 5; }` not compile?
++ Dấu `;` làm khối trả về `()` ||| The `;` makes the block return `()`
+~ Thiếu `return` ||| `return` is missing
+~ Thiếu tham số ||| A parameter is missing
+= Bỏ dấu `;` thì 5 là giá trị trả về. `return 5;` cũng được. ||| Without the `;`, 5 is the returned value. `return 5;` works too.
+
+# ru_so_huu | Quyền sở hữu | Ownership | rust_book rust_ref | rs:so_huu
+. Mỗi giá trị trong Rust có đúng một **chủ** (biến giữ nó). Khi chủ ra khỏi phạm vi, giá trị được giải phóng ngay lúc đó. Nhờ quy tắc này Rust không cần `free` như C, cũng không cần bộ dọn rác như Python hay Java. ||| Every value in Rust has exactly one **owner** (the variable holding it). When the owner goes out of scope the value is freed right then. That rule is why Rust needs neither `free` as in C nor a garbage collector as in Java.
+```rs chay
+struct Room(&'static str);
+
+impl Drop for Room {                       // runs when the value is freed
+    fn drop(&mut self) { println!("free {}", self.0); }
+}
+
+fn main() {
+    let _hall = Room("hall");
+    {
+        let _kitchen = Room("kitchen");
+        println!("inside the block");
+    }                                      // the kitchen is freed here
+    println!("end of main");
+}                                          // the hall is freed here
+```
+```ra
+inside the block
+free kitchen
+end of main
+free hall
+```
+## Gán là chuyển chủ ||| Assignment moves ownership
+. `String` giữ chữ trên heap. Gán `b = a` **chuyển** quyền sở hữu sang `b`; từ đó `a` không dùng được nữa. Nếu cả hai cùng là chủ thì vùng nhớ sẽ bị giải phóng hai lần. ||| A `String` keeps its text on the heap. Assigning `b = a` **moves** ownership to `b`; from then on `a` cannot be used. If both were owners the memory would be freed twice.
+```rs
+let a = String::from("tea");
+let b = a;
+println!("{a}");       // error[E0382]: borrow of moved value: `a`
+```
+. Có ba cách sửa, tuỳ bạn cần gì: ||| Three ways to fix it, depending on what you need:
+```rs chay
+fn length(text: &String) -> usize { text.len() }   // borrows, does not take
+
+fn main() {
+    let a = String::from("tea");
+    let copy = a.clone();                 // 1. a real second copy on the heap
+    println!("{a} {copy}");
+
+    println!("{}", length(&a));           // 2. lend it: a stays the owner
+    println!("{a}");
+
+    let b = a;                            // 3. hand it over and stop using a
+    println!("{b}");
+
+    let x = 5;                            // small plain values are copied, not moved
+    let y = x;
+    println!("{x} {y}");
+}
+```
+```ra
+tea tea
+3
+tea
+tea
+5 5
+```
+- Kiểu nhỏ nằm trọn trên ngăn xếp (`i32`, `f64`, `bool`, `char`, bộ gồm toàn các kiểu đó) có tính `Copy`: gán là chép, biến cũ vẫn dùng được. ||| Small types that live entirely on the stack (`i32`, `f64`, `bool`, `char`, tuples of those) are `Copy`: assignment copies them and the old variable still works.
+- `String`, `Vec`, `Box` thì không `Copy`, vì chép chúng tốn công cấp phát. Rust bắt bạn viết `clone()` để thấy rõ chỗ tốn. ||| `String`, `Vec` and `Box` are not `Copy`, because copying them means allocating. Rust makes you write `clone()` so the cost is visible.
+- Đưa một `String` vào hàm nhận `String` cũng là chuyển chủ. ||| Passing a `String` to a function that takes a `String` moves it too.
+! Gọi `clone()` khắp nơi cho hết lỗi dịch. Chương trình chạy đúng nhưng chép thừa. Thử mượn bằng `&` trước. ||| Adding `clone()` everywhere until it compiles. The program works but copies for nothing. Try borrowing with `&` first.
+> ru_muon nh_c_con_tro cpp_raii
+? Sau `let a = String::from("x"); let b = a;` thì dùng `a` được không? ||| After `let a = String::from("x"); let b = a;`, can you use `a`?
++ Không, `a` đã bị chuyển đi ||| No, `a` was moved
+~ Có, cả hai cùng trỏ một chuỗi ||| Yes, both point at one string
+~ Có, `a` là bản chép ||| Yes, `a` is a copy
+= Chỉ một biến làm chủ mỗi lúc. ||| Only one variable owns the value at a time.
+? Khi nào vùng nhớ của một `Vec` được trả lại? ||| When is the memory of a `Vec` returned?
++ Khi biến làm chủ ra khỏi phạm vi ||| When its owner goes out of scope
+~ Khi bộ dọn rác chạy ||| When the garbage collector runs
+~ Khi gọi `free` ||| When `free` is called
+= Trình biên dịch chèn lệnh giải phóng ở cuối phạm vi của chủ. ||| The compiler inserts the release at the end of the owner's scope.
+
+# ru_muon | Mượn: tham chiếu và lát cắt | Borrowing: references and slices | rust_book rust_ref | rs:muon
+. **Mượn** là dùng một giá trị mà không làm chủ nó. `&x` mượn để đọc, `&mut x` mượn để sửa. ||| **Borrowing** means using a value without owning it. `&x` borrows for reading, `&mut x` borrows for changing.
+```rs chay
+fn add_exclaim(text: &mut String) { text.push('!'); }
+
+fn main() {
+    let mut word = String::from("go");
+    add_exclaim(&mut word);
+    let (a, b) = (&word, &word);         // many readers at once are fine
+    println!("{a} {b}");
+    add_exclaim(&mut word);              // a and b are no longer used, so this is allowed
+    println!("{word}");
+}
+```
+```ra
+go! go!
+go!!
+```
+## Hai quy tắc ||| Two rules
+- Tại một thời điểm: hoặc nhiều `&T`, hoặc đúng một `&mut T`, không có cả hai. ||| At any moment: either many `&T`, or exactly one `&mut T`, never both.
+- Tham chiếu không được sống lâu hơn giá trị nó trỏ tới. ||| A reference may not outlive the value it points at.
+. Quy tắc đầu chặn cả một họ lỗi: sửa danh sách trong lúc đang duyệt, hai luồng cùng ghi một biến. Quy tắc sau chặn con trỏ treo. ||| The first rule blocks a whole family of bugs: changing a list while walking it, two threads writing one variable. The second blocks dangling pointers.
+```rs
+let mut list = vec![1, 2, 3];
+let first = &list[0];
+list.push(4);              // error[E0502]: cannot borrow `list` as mutable
+println!("{first}");       // push may move the elements, and first would dangle
+```
+. Trong C++ đoạn này vẫn dịch được và đôi khi chạy đúng, vì `push_back` chỉ dời vùng nhớ khi hết chỗ. ||| In C++ this compiles and sometimes even works, because `push_back` only moves the memory when it runs out of room.
+## Lát cắt ||| Slices
+. `&list[1..3]` là một **lát cắt** (slice): mượn một đoạn liền nhau, gồm địa chỉ đầu và độ dài. Hàm nên nhận `&[i32]` thay vì `&Vec<i32>`, và `&str` thay vì `&String`: như vậy dùng được cho mảng, `Vec` và mọi đoạn con. ||| `&list[1..3]` is a **slice**: it borrows a run of neighbouring elements, as a start address and a length. Functions should take `&[i32]` rather than `&Vec<i32>`, and `&str` rather than `&String`: they then accept arrays, vectors and any part of them.
+```rs chay
+fn largest(list: &[i32]) -> Option<i32> { list.iter().copied().max() }
+
+fn first_word(text: &str) -> &str { text.split_whitespace().next().unwrap_or("") }
+
+fn main() {
+    let v = vec![3, 9, 4, 1];
+    println!("{:?} {:?} {:?}", largest(&v), largest(&v[2..]), largest(&[]));
+    println!("{}", first_word("  green tea"));
+
+    let mut scores = [5, 6, 7];
+    for s in &mut scores { *s += 1; }         // *s: the value behind the reference
+    println!("{scores:?} {:?}", scores.get(10));
+}
+```
+```ra
+Some(9) Some(4) None
+green
+[6, 7, 8] None
+```
+! `scores[10]` dừng chương trình với lời báo chỉ số vượt quá độ dài. `scores.get(10)` trả `None` để bạn tự xử lý. ||| `scores[10]` stops the program with an index-out-of-bounds message. `scores.get(10)` returns `None` and lets you handle it.
+> ru_so_huu ru_chuoi ru_vong_doi
+? Cùng lúc có được bao nhiêu `&mut` tới một biến? ||| How many `&mut` to one variable may exist at a time?
++ Một ||| One
+~ Bao nhiêu cũng được ||| Any number
+~ Hai ||| Two
+= Đúng một người sửa, và khi đó không ai được đọc. ||| Exactly one writer, and no readers meanwhile.
+? Vì sao nên nhận `&str` thay cho `&String`? ||| Why take `&str` instead of `&String`?
++ Dùng được cho cả chuỗi hằng, `String` và đoạn con ||| It accepts literals, a `String` and any part of one
+~ `&str` sửa được ||| `&str` can be changed
+~ `&String` không tồn tại ||| `&String` does not exist
+= `&String` tự đổi thành `&str` khi gọi hàm, chiều ngược lại thì không. ||| A `&String` turns into a `&str` automatically at the call; the reverse does not happen.
+
+# ru_chuoi | Chuỗi và UTF-8 | Strings and UTF-8 | rust_book rust_std | rs:chuoi
+. Rust có hai kiểu chuỗi hay gặp. `String` làm chủ vùng nhớ trên heap và dài thêm được. `&str` là lát cắt mượn từ đâu đó: từ một `String`, hoặc từ chuỗi hằng nằm sẵn trong tệp chạy. ||| Rust has two common string types. `String` owns memory on the heap and can grow. `&str` is a slice borrowed from somewhere: from a `String`, or from a literal stored in the executable.
+```rs chay
+fn main() {
+    let mut s = String::from("M");
+    s.push('\u{fc}');                       // u with two dots above
+    s += "nchen open";
+    println!("{s}: {} bytes, {} chars", s.len(), s.chars().count());
+    println!("{:?}", s.find("open"));
+    println!("{}", s.to_uppercase());
+
+    let line = "id=7; name=An ;role=dev";
+    for part in line.split(';') {
+        if let Some((key, value)) = part.trim().split_once('=') {
+            println!("{key:>5} -> {value}");
+        }
+    }
+    let joined = ["a", "b", "c"].join("-");
+    println!("{joined} {}", format!("{:05.1}|{:<4}|{:#x}|{:08b}", 3.14159, "ab", 255, 5));
+}
+```
+```ra
+München open: 13 bytes, 12 chars
+Some(9)
+MÜNCHEN OPEN
+   id -> 7
+ name -> An
+ role -> dev
+a-b-c 003.1|ab  |0xff|00000101
+```
+. Chuỗi luôn là UTF-8 hợp lệ. `len()` đếm **byte**, `chars()` duyệt ký tự Unicode. Vì ký tự dài 1 tới 4 byte, `s[0]` không dịch được: Rust bắt bạn chọn rõ muốn byte hay ký tự. ||| Strings are always valid UTF-8. `len()` counts **bytes**, `chars()` walks Unicode characters. Characters take 1 to 4 bytes, so `s[0]` does not compile: Rust makes you choose between bytes and characters.
+| Cần gì | Viết ||| You need | Write
+| Ký tự thứ n (đếm từ đầu) | `s.chars().nth(n)` ||| The n-th character (counts from the start) | `s.chars().nth(n)`
+| Từng byte, khi chắc là ASCII | `s.as_bytes()[n]` ||| Single bytes, when it is surely ASCII | `s.as_bytes()[n]`
+| Đảo ngược | `s.chars().rev().collect::<String>()` ||| Reversed | `s.chars().rev().collect::<String>()`
+| Đổi ra số | `s.trim().parse::<i32>()` ||| Into a number | `s.trim().parse::<i32>()`
+! Cắt `&s[0..4]` giữa một ký tự nhiều byte làm chương trình dừng. Lấy vị trí từ `find` hoặc `char_indices` thì luôn đúng ranh giới. ||| Slicing `&s[0..4]` in the middle of a multi-byte character stops the program. Positions from `find` or `char_indices` always fall on a boundary.
+> cb_chuoi pv_unicode ru_struct
+? `"é".len()` bằng bao nhiêu? ||| What is `"\u{e9}".len()`?
++ 2
+~ 1
+~ 4
+= Ký tự này chiếm 2 byte trong UTF-8 (dạng dựng sẵn U+00E9). ||| That character (U+00E9) takes 2 bytes in UTF-8.
+? Vì sao `s[0]` không dịch được với `String`? ||| Why does `s[0]` not compile for a `String`?
++ Ký tự có độ dài thay đổi nên chỉ số byte dễ gây nhầm ||| Characters vary in length, so a byte index would mislead
+~ `String` nằm trên heap ||| `String` lives on the heap
+~ Phải khai báo `mut` ||| It needs `mut`
+= Dùng `chars()` hoặc `as_bytes()` để nói rõ ý bạn. ||| Use `chars()` or `as_bytes()` to say which you mean.
+
+# ru_struct | Struct và phương thức | Structs and methods | rust_book rust_api | rs:struct
+. **Struct** gom nhiều giá trị thành một kiểu có tên. Khối `impl` chứa các hàm đi kèm. ||| A **struct** groups values into one named type. An `impl` block holds the functions that go with it.
+```rs chay
+#[derive(Debug, Clone, PartialEq)]
+struct Account {
+    owner: String,
+    balance: i64,
+}
+
+impl Account {
+    fn new(owner: &str) -> Self {                 // no self: call it as Account::new
+        Self { owner: owner.to_string(), balance: 0 }
+    }
+    fn deposit(&mut self, amount: i64) { self.balance += amount; }
+    fn is_empty(&self) -> bool { self.balance == 0 }
+    fn close(self) -> i64 { self.balance }        // takes self: the account is gone afterwards
+}
+
+fn main() {
+    let mut a = Account::new("An");
+    println!("{}", a.is_empty());
+    a.deposit(500);
+    let backup = a.clone();
+    println!("{a:?} {}", a == backup);
+    println!("{}", a.close());
+    println!("{}", backup.owner);
+}
+```
+```ra
+true
+Account { owner: "An", balance: 500 } true
+500
+An
+```
+- `&self` để đọc, `&mut self` để sửa, `self` để lấy luôn quyền sở hữu. Chữ ký hàm đã nói phương thức làm gì với đối tượng. ||| `&self` reads, `&mut self` changes, `self` takes ownership. The signature already says what the method does to the object.
+- `#[derive(…)]` nhờ trình biên dịch viết hộ: `Debug` để in bằng `{:?}`, `Clone` để chép, `PartialEq` để so bằng `==`. ||| `#[derive(…)]` has the compiler write the code: `Debug` for printing with `{:?}`, `Clone` for copying, `PartialEq` for `==`.
+- Rust không có kế thừa lớp. Muốn dùng chung hành vi thì dùng trait. ||| Rust has no class inheritance. Shared behaviour is written with traits.
+. Trường là **riêng tư** với bên ngoài module trừ khi có `pub`. Nhờ vậy `Account` giữ được điều kiện của nó: bên ngoài chỉ đổi số dư qua `deposit`. ||| Fields are **private** outside the module unless marked `pub`. That lets `Account` keep its promises: outside code can only change the balance through `deposit`.
+. Kiểu bọc một trường (`struct Metres(f64);`) không tốn thêm bộ nhớ, mà làm cho việc cộng nhầm mét với giây thành lỗi dịch. ||| A one-field wrapper (`struct Metres(f64);`) uses no extra memory and turns adding metres to seconds into a compile error.
+> cb_doi_tuong ru_enum ru_trait
+? Phương thức nào làm đối tượng không dùng được nữa sau khi gọi? ||| After calling which method can the object no longer be used?
++ `fn close(self)`
+~ `fn show(&self)`
+~ `fn reset(&mut self)`
+= Nhận `self` là lấy quyền sở hữu. ||| Taking `self` takes ownership.
+? `#[derive(Debug)]` cho phép điều gì? ||| What does `#[derive(Debug)]` allow?
++ In bằng `{:?}` ||| Printing with `{:?}`
+~ Chạy trong trình gỡ lỗi ||| Running in a debugger
+~ So sánh bằng `==` ||| Comparing with `==`
+= So sánh cần `PartialEq`. ||| Comparing needs `PartialEq`.
+
+# ru_enum | Enum, match và Option | Enums, match and Option | rust_book rust_std rust_ref | rs:enum
+. **Enum** là kiểu có vài dạng, và mỗi dạng mang được dữ liệu riêng. `match` xét từng dạng; bỏ sót một dạng thì không dịch được. ||| An **enum** is a type with several forms, and each form can carry its own data. `match` handles each form; leaving one out does not compile.
+```rs chay
+enum Shape {
+    Circle(f64),
+    Rect { w: f64, h: f64 },
+    Point,
+}
+
+fn area(s: &Shape) -> f64 {
+    match s {
+        Shape::Circle(r) => std::f64::consts::PI * r * r,
+        Shape::Rect { w, h } => w * h,
+        Shape::Point => 0.0,
+    }
+}
+
+fn describe(n: i32) -> &'static str {
+    match n {
+        0 => "zero",
+        1..=9 => "one digit",
+        x if x < 0 => "negative",
+        _ => "large",                       // everything else
+    }
+}
+
+fn main() {
+    for s in [Shape::Circle(1.0), Shape::Rect { w: 2.0, h: 3.5 }, Shape::Point] {
+        println!("{:.2}", area(&s));
+    }
+    println!("{} {} {} {}", describe(0), describe(7), describe(-3), describe(50));
+}
+```
+```ra
+3.14
+7.00
+0.00
+zero one digit negative large
+```
+## Option thay cho null ||| Option instead of null
+. Rust không có `null`. Giá trị có thể vắng mặt mang kiểu `Option<T>`: hoặc `Some(x)`, hoặc `None`. Bạn phải xử lý `None` trước khi lấy được `x`. ||| Rust has no `null`. A value that may be missing has the type `Option<T>`: either `Some(x)` or `None`. You must deal with `None` before you get at `x`.
+```rs chay
+fn find(names: &[&str], wanted: &str) -> Option<usize> {
+    names.iter().position(|n| *n == wanted)
+}
+
+fn report(names: &[&str], who: &str) -> String {
+    let Some(i) = find(names, who) else {         // let-else: leave early when it is None
+        return format!("{who} is not here");
+    };
+    format!("{who} is number {}", i + 1)
+}
+
+fn main() {
+    let names = ["An", "Binh", "Chi"];
+    println!("{}\n{}", report(&names, "Chi"), report(&names, "Dung"));
+
+    if let Some(i) = find(&names, "An") { println!("index {i}"); }
+    println!("{}", find(&names, "X").unwrap_or(99));
+    println!("{:?}", names.first().map(|n| n.len()));
+}
+```
+```ra
+Chi is number 3
+Dung is not here
+index 0
+99
+Some(2)
+```
+. `unwrap()` lấy giá trị ra và **dừng chương trình** nếu là `None`. Hợp với ví dụ và kiểm thử; trong chương trình thật, `expect("lý do")` ít nhất cũng nói được vì sao bạn chắc chắn. ||| `unwrap()` takes the value out and **stops the program** on `None`. It suits examples and tests; in a real program `expect("reason")` at least says why you were sure.
+! Viết nhánh `_` cho một enum của chính bạn. Sau này thêm dạng mới, trình biên dịch không nhắc được chỗ cần sửa nữa. ||| Writing a `_` arm for your own enum. When you add a form later, the compiler can no longer point at the places to update.
+> ru_struct ru_loi nh_c_fsm
+? Quên một dạng trong `match` thì sao? ||| What if a `match` misses one form?
++ Không dịch được ||| It does not compile
+~ Bỏ qua dạng đó lúc chạy ||| That form is skipped at run time
+~ Trả về 0 ||| It returns 0
+= `match` phải đủ mọi trường hợp. ||| A `match` must cover every case.
+? `Option<T>` dùng để làm gì? ||| What is `Option<T>` for?
++ Giá trị có thể vắng mặt ||| A value that may be missing
+~ Tham số tuỳ chọn của `cargo` ||| Optional flags of `cargo`
+~ Lỗi có kèm lời báo ||| An error with a message
+= Lỗi có lời báo thì dùng `Result`. ||| Errors with a message use `Result`.

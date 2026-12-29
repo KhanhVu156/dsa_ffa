@@ -2,7 +2,7 @@
 Cú pháp (bản Anh đứng sau |||; không có ||| thì hai thứ tiếng dùng chung):
   # khoá | tên | tên tiếng Anh | mã nguồn ở nguon.py, cách nhau dấu cách | mục nguồn đã phủ (xem phu.py)
   ## tiêu đề      . đoạn văn      - gạch đầu dòng      ! hay nhầm      | ô | ô (dòng đầu là đầu bảng)      > khoá các bài liên quan
-  ```c chay … ```  mã chạy được trong trang (c, cpp, py); không có chữ chay thì chỉ để đọc; ```ra … ``` là kết quả của khối ngay trước
+  ```c chay … ```  mã chạy được trong trang (c, cpp, py, rs); không có chữ chay thì chỉ để đọc; ```ra … ``` là kết quả của khối ngay trước
   ? câu hỏi, rồi + đáp án đúng, ~ đáp án sai, = lời giải thích
 Trong câu: `mã`, **đậm**, x_{dưới}, x^{trên}."""
 import re
@@ -101,6 +101,9 @@ NHOM_DOC = {
         ("Biến, phép tính và rẽ nhánh", "Variables, operations and branching", "cb_bien.txt"),
         ("Vòng lặp, hàm và dữ liệu", "Loops, functions and data", "cb_ham.txt"),
         ("Làm việc như một lập trình viên", "Working like a programmer", "cb_nghe.txt")))],
+    "rust": [("Lập trình Rust", "Rust programming", _chuong(
+        ("Rust từ đầu", "Rust from the start", "rs_co_ban.txt"),
+        ("Rust thực dụng", "Practical Rust", "rs_nang_cao.txt")))],
     "phong-van": [("Khoa học máy tính và phỏng vấn", "Computer science and interviews", _chuong(
         ("Phân tích thuật toán và cấu trúc dữ liệu", "Algorithm analysis and data structures", "pv_ctdl.txt"),
         ("Cây, đồ thị và chủ đề nâng cao", "Trees, graphs and advanced topics", "pv_nang_cao.txt"),
@@ -116,6 +119,8 @@ NHOM_DOC = {
             ("C cho nhúng: kỹ thuật nâng cao", "Embedded C: advanced techniques", "nh_c2.txt"),
             ("C++ cho người làm nhúng", "C++ for embedded developers", "nh_cpp.txt"),
             ("Cấu trúc dữ liệu trong phần mềm nhúng", "Data structures in embedded software", "nh_ctdl.txt"))),
+        ("Rust cho nhúng", "Embedded Rust", _chuong(
+            ("Rust trên vi điều khiển", "Rust on microcontrollers", "nh_rust.txt"))),
         ("Vi điều khiển", "Microcontrollers", _chuong(
             ("8051 và AVR", "8051 and AVR", "nh_8051.txt"),
             ("Lõi ARM Cortex-M", "The ARM Cortex-M core", "nh_arm.txt"),

@@ -1,4 +1,4 @@
-"""Mạch mô phỏng gắn vào từng bài lập trình nhúng: mach.txt gồm các mạch mẫu ("@ tên" rồi chữ mạch) và mã Arduino C++ của từng bài ("# khoá | mạch mẫu | giây | nhìn gì ||| tiếng Anh")."""
+"""Mạch mô phỏng gắn vào từng bài lập trình nhúng: mach.txt gồm các mạch mẫu ("@ tên" rồi chữ mạch) và mã Arduino C++, Rust, hoặc dòng "firmware tên" của từng bài ("# khoá | mạch mẫu | giây | nhìn gì ||| tiếng Anh")."""
 from pathlib import Path
 
 
@@ -17,5 +17,10 @@ def doc():
             o.append(dong)
     for b in bai.values():
         b["ma"] = "\n".join(b.pop("dong")).strip() + "\n"
+        if b["ma"].startswith("firmware "):                 # chạy tệp dựng sẵn ở static/firmware/
+            b["ma"] = b["ma"].split()[1]
+            b["nn"] = "fw"
+        else:
+            b["nn"] = "rs" if "use bo::" in b["ma"] else "ino"
         b["bo"] = b["mach"].split("bo=")[1].split()[0]
     return bai

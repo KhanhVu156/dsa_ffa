@@ -52,8 +52,23 @@ int main(void) {
 - `Age` và `age` là hai biến khác nhau. ||| `Age` and `age` are two different variables.
 - Tên nói lên ý nghĩa: `total_price` tốt hơn `tp` hay `x1`. ||| Let the name say what it means: `total_price` beats `tp` or `x1`.
 - Thói quen của Python: `chu_thuong_noi_bang_gach_duoi` cho biến và hàm, `CHU_HOA` cho hằng số. ||| Python custom: `lowercase_with_underscores` for variables and functions, `UPPERCASE` for constants.
+## Trong Rust, biến đứng yên trừ khi có `mut` ||| In Rust, variables stay put unless marked `mut`
+. Trình biên dịch tự đoán kiểu, nhưng kiểu vẫn cố định. Quên `mut` mà gán lại thì không dịch được. ||| The compiler works out the type, but the type is still fixed. Assigning again without `mut` does not compile.
+```rs chay
+fn main() {
+    let price = 15_000;          // never changes
+    let mut quantity = 3;        // mut: may change
+    println!("{}", price * quantity);
+    quantity += 1;
+    println!("{}", price * quantity);
+}
+```
+```ra
+45000
+60000
+```
 ! Đừng đặt tên biến là `print`, `list`, `sum`, `input`… Python cho phép, nhưng sau đó hàm cùng tên bị che mất. ||| Do not name a variable `print`, `list`, `sum`, `input`… Python allows it, but the function with that name is then hidden.
-> cb_kieu py_bien c_kieu
+> cb_kieu py_bien c_kieu ru_bien
 ? Sau `x = 5`, `y = x`, `x = 9` thì `y` bằng? ||| After `x = 5`, `y = x`, `x = 9`, what is `y`?
 + 5 ||| 5
 ~ 9 ||| 9
@@ -124,8 +139,25 @@ int: -2147483648 to 2147483647
 255 + 1 in one byte = 0
 ```
 . Con số giới hạn tuỳ máy; đây là kết quả với `int` 32 bit, loại phổ biến nhất. Kiểu không dấu vượt giới hạn thì quay vòng về 0; `int` có dấu tính tràn là **hành vi không xác định**, C không hứa kết quả nào cả. ||| The exact limits depend on the machine; this is a 32-bit `int`, the most common. Unsigned types wrap around to 0; overflow in signed `int` arithmetic is **undefined behaviour**, and C promises no result at all.
+## Trong Rust, đổi kiểu luôn phải nói ra ||| In Rust, conversions are always spelled out
+. Rust không tự trộn số nguyên với số thực: `7 + 0.5` không dịch được. Đổi chữ ra số có thể hỏng, nên `parse` trả về `Ok` hoặc `Err`. ||| Rust never mixes whole numbers and fractions by itself: `7 + 0.5` does not compile. Turning text into a number can fail, so `parse` gives `Ok` or `Err`.
+```rs chay
+fn main() {
+    let age: i32 = 7;
+    println!("{}", age as f64 + 0.5);
+    println!("{:?}", "42".parse::<i32>());
+    println!("{}", "4x".parse::<i32>().is_err());
+    println!("{:?}", 255_u8.checked_add(1));   // does not fit in one byte
+}
+```
+```ra
+7.5
+Ok(42)
+true
+None
+```
 ! Dữ liệu người dùng gõ vào luôn là **chữ**. Muốn tính toán phải đổi sang số trước. ||| What a user types is always **text**. Convert it to a number before calculating.
-> cb_phep_tinh cb_vao_ra c_kieu kt_bu_hai
+> cb_phep_tinh cb_vao_ra c_kieu kt_bu_hai ru_bien
 ? `"5" + "3"` cho kết quả? ||| What does `"5" + "3"` give?
 + `"53"` ||| `"53"`
 ~ `8` ||| `8`
@@ -194,6 +226,24 @@ True
 30
 ```
 . Máy lưu số thực ở hệ hai với số chữ số có hạn. 1/10 trong hệ hai kéo dài vô hạn, giống 1/3 = 0.333… trong hệ mười, nên bị làm tròn một chút. Đây không phải lỗi của Python: C, Java, JavaScript đều vậy. ||| The machine stores fractions in base two with a limited number of digits. 1/10 in base two never ends, like 1/3 = 0.333… in base ten, so it is rounded slightly. This is not a Python bug: C, Java and JavaScript do the same.
+## Trong Rust ||| In Rust
+. Chia hai số nguyên bỏ phần lẻ như C. Chia cho 0 với số nguyên thì chương trình dừng có báo lỗi; trong C đó là hành vi không xác định. ||| Dividing whole numbers drops the fraction, as in C. Integer division by zero stops the program with a message; in C it is undefined behaviour.
+```rs chay
+fn main() {
+    println!("{} {}", 7 / 2, 7 % 2);
+    println!("{} {}", -7 / 2, -7 % 2);
+    println!("{}", 7.0 / 2.0);
+    println!("{} {}", 2_i32.pow(10), 2.0_f64.sqrt());
+    println!("{:?}", 7_i32.checked_div(0));
+}
+```
+```ra
+3 1
+-3 -1
+3.5
+1024 1.4142135623730951
+None
+```
 ! Không so sánh hai số thực bằng `==`. Tính tiền thì dùng số nguyên (đồng, xu) hoặc thư viện `decimal`. ||| Do not compare two floats with `==`. For money use whole numbers of the smallest unit, or the `decimal` library.
 > cb_so_sanh py_bieu_thuc c_toan_tu
 ? Có 50 cái kẹo chia cho 8 bạn. Mỗi bạn được mấy cái và dư mấy cái? ||| 50 sweets are shared by 8 friends. How many each, and how many left over?
@@ -251,8 +301,28 @@ C:\new
 C:\new
 ```
 . Python dùng Unicode nên chữ có dấu, chữ Hán hay biểu tượng cảm xúc đều là ký tự bình thường. Từ bản 3.15, Python cũng mặc định đọc và ghi tệp bằng UTF-8 trên mọi hệ điều hành. ||| Python uses Unicode, so accented letters, Chinese characters and emoji are ordinary characters. Since version 3.15 Python also reads and writes files as UTF-8 by default on every operating system.
+## Trong Rust ||| In Rust
+. `&str` là chuỗi để đọc, `String` là chuỗi sửa và nối được. Độ dài `len()` tính bằng byte, còn `chars()` đếm ký tự. ||| `&str` is text for reading, `String` is text you can change and extend. `len()` counts bytes, `chars()` counts characters.
+```rs chay
+fn main() {
+    let name = "  Lan Anh ";
+    let mut s = String::from(name.trim());
+    s.push_str(" Nguyen");
+    println!("{s} {}", s.len());
+    println!("{} {}", s.to_lowercase(), s.replace("Lan", "Mai"));
+    let words: Vec<&str> = s.split(' ').collect();
+    println!("{words:?} {}", words.join("_"));
+    println!("{}", s.chars().rev().collect::<String>());
+}
+```
+```ra
+Lan Anh Nguyen 14
+lan anh nguyen Mai Anh Nguyen
+["Lan", "Anh", "Nguyen"] Lan_Anh_Nguyen
+neyugN hnA naL
+```
 ! Chuỗi không sửa tại chỗ được: `word[0] = "J"` báo `TypeError`. Hãy tạo chuỗi mới, ví dụ `word = "J" + word[1:]`. ||| Strings cannot be edited in place: `word[0] = "J"` raises `TypeError`. Build a new one, such as `word = "J" + word[1:]`.
-> cb_vao_ra py_chuoi c_chuoi pv_unicode
+> cb_vao_ra py_chuoi c_chuoi pv_unicode ru_chuoi
 ? `"hello"[1]` là gì? ||| What is `"hello"[1]`?
 + `"e"` ||| `"e"`
 ~ `"h"` ||| `"h"`
@@ -308,6 +378,23 @@ int main(void) {
 sum = 42, average = 21.0
 ```
 . `&a` nghĩa là "địa chỉ của `a`", để hàm biết ghi vào đâu. Giá trị trả về là số ô đọc được; bỏ qua nó thì khi người dùng gõ chữ, biến sẽ chứa rác. ||| `&a` means "the address of `a`", so the function knows where to write. It returns how many items were read; ignore that and, when the user types letters, the variables hold garbage.
+## Trong Rust ||| In Rust
+. `read_line` nối thêm dòng vừa đọc vào một `String`, kể cả dấu xuống dòng, nên cần `trim()`. ||| `read_line` appends the line, newline included, to a `String`, so call `trim()`.
+```rs chay
+use std::io;
+
+fn main() {
+    let mut line = String::new();
+    io::stdin().read_line(&mut line).expect("cannot read");
+    let n: u32 = line.trim().parse().unwrap_or(10);    // 10 when the input is not a number
+    println!("{n} squared is {}", n * n);
+    println!("{:.2} {:>6} {:<4}|", 3.14159, n, "ab");
+}
+```
+```ra
+10 squared is 100
+3.14     10 ab  |
+```
 ! Người dùng sẽ gõ sai. `int("mười")` báo `ValueError`; bài Ngoại lệ chỉ cách xử lý. ||| Users will type wrong things. `int("ten")` raises `ValueError`; the lesson on exceptions shows how to handle it.
 > cb_ngoai_le py_nhap py_khuon c_nhap
 ? `x = input()` và người dùng gõ 5. `x * 2` là gì? ||| `x = input()` and the user types 5. What is `x * 2`?
@@ -366,6 +453,23 @@ int main(void) {
 ```ra
 1
 0
+```
+## Trong Rust ||| In Rust
+. Viết `&&`, `||`, `!` như C. Điều kiện phải đúng là `bool`: số và chuỗi không tự thành đúng hay sai. ||| Write `&&`, `||`, `!` as in C. A condition must really be a `bool`: numbers and strings do not turn into true or false.
+```rs chay
+fn main() {
+    let (age, member) = (20, false);
+    println!("{} {}", age >= 18 && !member, age < 12 || member);
+    println!("{}", (18..65).contains(&age));
+    println!("{}", "apple" < "banana");
+    println!("{}", (0.1_f64 + 0.2 - 0.3).abs() < 1e-9);
+}
+```
+```ra
+true false
+true
+true
+true
 ```
 ! `if x == 1 or 2:` luôn đúng, vì máy hiểu là `(x == 1) or (2)` và số 2 được coi là đúng. Viết `if x == 1 or x == 2:` hoặc `if x in (1, 2):`. ||| `if x == 1 or 2:` is always true, because it means `(x == 1) or (2)` and 2 counts as true. Write `if x == 1 or x == 2:` or `if x in (1, 2):`.
 ! Trong C, `if (x = 5)` là phép **gán** nên luôn đúng; trình biên dịch chỉ cảnh báo khi bạn bật `-Wall`. Trong C, `13 <= age <= 19` cũng biên dịch được nhưng luôn đúng, vì nó so 0 hoặc 1 với 19. ||| In C, `if (x = 5)` is an **assignment** and always true; the compiler warns only with `-Wall`. In C, `13 <= age <= 19` also compiles but is always true, because it compares 0 or 1 with 19.
@@ -439,8 +543,29 @@ int main(void) {
 afternoon
 ```
 . Trong C điều kiện phải nằm trong ngoặc tròn. Hãy luôn viết `{ }`, kể cả khi chỉ có một lệnh: thêm lệnh thứ hai mà quên ngoặc thì lệnh đó luôn chạy. ||| In C the condition needs round brackets. Always write `{ }`, even for one statement: add a second one without braces and it will always run.
+## Trong Rust ||| In Rust
+. Không cần ngoặc tròn quanh điều kiện, còn ngoặc nhọn thì bắt buộc. `if` trả về giá trị nên gán thẳng được. Nhiều nhánh theo giá trị thì `match` gọn hơn. ||| No round brackets around the condition, but the braces are required. `if` gives a value, so you can assign it. For many branches on one value, `match` is neater.
+```rs chay
+fn main() {
+    let score = 7;
+    let result = if score >= 5 { "pass" } else { "fail" };
+    println!("{result}");
+
+    let level = match score {
+        9.. => "excellent",
+        7 | 8 => "good",
+        5..7 => "average",
+        _ => "weak",
+    };
+    println!("{level}");
+}
+```
+```ra
+pass
+good
+```
 ! Lồng `if` ba bốn tầng rất khó đọc. Xử lý trường hợp sai trước rồi `return` luôn, như nhánh "invalid" ở trên, phần còn lại sẽ phẳng. ||| Three or four nested `if`s are hard to read. Handle the bad case first and `return`, as with "invalid" above; the rest stays flat.
-> cb_while py_if c_if c_switch
+> cb_while py_if c_if c_switch ru_dieu_khien
 ? Với `x = 10`, đoạn `if x > 5: print("A")` rồi dòng mới `if x > 8: print("B")` in gì? ||| With `x = 10`, `if x > 5: print("A")` followed by a new line `if x > 8: print("B")` prints?
 + A và B ||| A and B
 ~ Chỉ A ||| Only A

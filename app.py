@@ -159,8 +159,20 @@ def chan_gui_don_dap():
 JS_DUNG_MACH = ("bo_mach", "linh_kien", "mach", "mach_ve", "may_do", "ma_mach", "mach_mau", "dung_mach")
 JS_GIAI_MACH = ("bo_mach", "linh_kien", "mach", "chay_mach")
 app.jinja_env.globals.update(JS_DUNG_MACH=JS_DUNG_MACH, JS_GIAI_MACH=JS_GIAI_MACH)
-CDN_MAY_CHAY = {'/static/js/chay_python.js': 'https://cdn.jsdelivr.net/pyodide/',
-                '/static/js/chay_c.js': 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/'}
+# tệp worker -> (nơi tải máy chạy, nơi được nối tới). Rust dịch ở Rust Playground của Dự án Rust, wabt chỉ đổi chữ thành WebAssembly
+CDN_MAY_CHAY = {'/static/js/chay_python.js': ('https://cdn.jsdelivr.net/pyodide/',) * 2,
+                '/static/js/chay_c.js': ('https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/',) * 2,
+                '/static/js/chay_rust.js': ('https://cdn.jsdelivr.net/npm/wabt@1.0.39/', 'https://play.rust-lang.org'),
+                '/static/js/chay_firmware.js': ('https://cdn.jsdelivr.net/npm/avr8js@0.21.2/', "'none'")}
+JS_FIRMWARE = ('may_arm', 'stm32f1')
+
+def may_chay(sqlite=False):
+    """Địa chỉ worker của từng ngôn ngữ, cho JavaScript."""
+    return {'py': url_for('static', filename='js/chay_python.js', _anchor='sqlite3' if sqlite else None),
+            'c': url_for('static', filename='js/chay_c.js'), 'rs': url_for('static', filename='js/chay_rust.js'),
+            'fw': url_for('static', filename='js/chay_firmware.js'), 'fwKem': [url_for('static', filename=f'js/{t}.js') for t in JS_FIRMWARE],
+            'fwKho': '/static/firmware/'}
+app.jinja_env.globals['may_chay'] = may_chay
 
 @app.after_request
 def tieu_de_bao_mat(tra_loi):
@@ -169,8 +181,8 @@ def tieu_de_bao_mat(tra_loi):
         "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     cdn = CDN_MAY_CHAY.get(request.path)
     if cdn:                                             # worker có CSP riêng: mã người học chạy ở đây, chỉ nối được tới CDN của máy chạy đó và nạp được các tệp giải mạch
-        tep = " ".join(f"{request.host}/static/js/{t}.js" for t in JS_GIAI_MACH)
-        tra_loi.headers['Content-Security-Policy'] = f"default-src 'none'; script-src {cdn} {tep} 'wasm-unsafe-eval'; connect-src {cdn}"
+        tep = " ".join(f"{request.host}/static/js/{t}.js" for t in JS_GIAI_MACH + (JS_FIRMWARE if 'firmware' in request.path else ()))
+        tra_loi.headers['Content-Security-Policy'] = f"default-src 'none'; script-src {cdn[0]} {tep} 'wasm-unsafe-eval'; connect-src {cdn[1]}"
     tra_loi.headers['X-Content-Type-Options'] = 'nosniff'
     tra_loi.headers['Referrer-Policy'] = 'same-origin'
     if tra_loi.mimetype == 'text/html' and session.get('uid'):

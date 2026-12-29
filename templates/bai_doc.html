@@ -94,15 +94,15 @@
     {% endfor %}
     <script nonce="{{ g.nonce }}">
       trangBaiDoc({ khoa: {{ khoa|tojson }}, chu: {{ chu_chay|tojson }}, dung: {{ t("Đúng.")|tojson }}, sai: {{ t("Chưa đúng, thử lại.")|tojson }},
-        urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }} });
+        urlWorker: {{ may_chay()|tojson }} });
       {% if bo_phan %}mayTinh.dung(document.getElementById("may-tinh"), {{ bo_phan|tojson }});{% endif %}
       {% if mach %}document.getElementById("mo-mach").addEventListener("click", ({ currentTarget: nut }) => {
         const o = document.getElementById("dung-mach");
         nut.hidden = true; o.hidden = false;
         dungMach.dung(o, {
-          urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
+          urlWorker: {{ may_chay()|tojson }},
           tep: [{% for tep in JS_GIAI_MACH %}{{ url_for('static', filename='js/' ~ tep ~ '.js')|tojson }}{{ ', ' if not loop.last }}{% endfor %}],
-          mau: {{ {'mach': mach.mach, 'nn': 'ino', 'giay': mach.giay, 'ma': mach.ma}|tojson }},
+          mau: {{ {'mach': mach.mach, 'nn': mach.nn, 'giay': mach.giay, 'ma': mach.ma}|tojson }},
         });
         o.querySelectorAll("select.field").forEach(tuVeChon);
       });{% endif %}

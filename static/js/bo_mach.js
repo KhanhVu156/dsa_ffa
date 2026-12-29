@@ -9,7 +9,7 @@ globalThis.boMach = (() => {
   const ESP = { vdd: 3.3, rh: 33, rl: 35, keo: 45e3, keoXuong: 1, vil: 0.825, vih: 2.475, vMin: -0.3, vMax: 3.6, iNen: [0.02, 0.02], iMax: [0.04, 0.028], tre: 1e-6, treAdc: 40e-6 };
   const BO = {
     uno: {
-      ten: "Arduino Uno R3", chip: "ATmega328P", ngon: ["ino"],
+      ten: "Arduino Uno R3", chip: "ATmega328P", ngon: ["ino", "rs", "fw"],
       trai: ["5V", "3V3", "GND", "A0", "A1", "A2", "A3", "A4", "A5"], phai: day(13, 0).map((n) => "D" + n),
       so: (t) => (t[0] === "A" ? 14 : 0) + +t.slice(1),
       vdd: 5, rh: 45, rl: 40, keo: 35e3, keoXuong: 0, vil: 1.5, vih: 3, vMin: -0.5, vMax: 5.5, iNen: [0.02, 0.02], iMax: [0.04, 0.04], tong: 0.2,
@@ -17,7 +17,7 @@ globalThis.boMach = (() => {
       nguon: "ATmega328P 7810D: 28.1, 28.2, 28.9",
     },
     bluepill: {
-      ten: "Blue Pill", chip: "STM32F103C8T6", ngon: ["ino"],
+      ten: "Blue Pill", chip: "STM32F103C8T6", ngon: ["ino", "rs", "fw"],
       trai: ["PB12", "PB13", "PB14", "PB15", "PA8", "PA9", "PA10", "PA11", "PA12", "PA15", "PB3", "PB4", "PB5", "PB6", "PB7", "PB8", "PB9", "5V", "GND", "3V3"],
       phai: ["PB11", "PB10", "PB1", "PB0", ...day(7, 0).map((n) => "PA" + n), "PC15", "PC14", "PC13"],
       so: (t) => "ABC".indexOf(t[1]) * 16 + +t.slice(2),
@@ -26,19 +26,19 @@ globalThis.boMach = (() => {
       chiu5V: /^P(A(8|9|1\d)|B([346-9]|1\d))$/, yeu: /^PC/, nguon: "ST DS5319 Rev 20: 5, 6, 7, 36, 37, 47",
     },
     s3: {
-      ...ESP, ten: "ESP32-S3-DevKitC-1", chip: "ESP32-S3", ngon: ["py", "ino"],
+      ...ESP, ten: "ESP32-S3-DevKitC-1", chip: "ESP32-S3", ngon: ["py", "ino", "rs"],
       trai: ["3V3", ...io(4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14), "5V", "GND"], phai: io(43, 44, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47, 21, 20, 19),
       so: (t) => +t.slice(2), tong: 1.5, adc: [12, 2.9], dai: [0.85, 1.1, 1.6, 2.9], coAdc: /^IO([1-9]|1\d|20)$/, coPwm: /^IO/,
       khoiDong: { IO0: ["cao", 1], IO45: ["thap", -1], IO46: ["", -1], IO3: ["", 0] }, usb: [19, 20], uart: [43, 44], nguon: "Espressif ESP32-S3 v2.2: 2-1, 2-8, 3-1, 3-3, 5-1, 5-4, 5-6",
     },
     c3: {
-      ...ESP, ten: "ESP32-C3-DevKitM-1", chip: "ESP32-C3", ngon: ["py", "ino"],
+      ...ESP, ten: "ESP32-C3-DevKitM-1", chip: "ESP32-C3", ngon: ["py", "ino", "rs"],
       trai: ["3V3", ...io(2, 3, 0, 1, 10), "5V", "GND"], phai: io(21, 20, 9, 8, 7, 6, 5, 4, 18, 19),
       so: (t) => +t.slice(2), tong: 1, adc: [12, 2.5], dai: [0.75, 1.05, 1.3, 2.5], coAdc: /^IO[0-5]$/, coPwm: /^IO/,
       khoiDong: { IO9: ["cao", 1], IO8: ["", 0], IO2: ["", 0] }, usb: [18, 19], uart: [21, 20], nguon: "Espressif ESP32-C3 v2.5: 2-1, 2-6, 3-1, 3-3, 5-1, 5-4, 5-6",
     },
     c5: {
-      ...ESP, ten: "ESP32-C5-DevKitC-1", chip: "ESP32-C5", ngon: ["py", "ino"],
+      ...ESP, ten: "ESP32-C5-DevKitC-1", chip: "ESP32-C5", ngon: ["py", "ino", "rs"],
       trai: ["3V3", ...io(2, 3, 0, 1, 6, 7, 8, 9, 10, 26, 25), "5V", "GND"], phai: io(11, 12, 24, 23, 27, 4, 5, 28, 14, 13),
       so: (t) => +t.slice(2), adc: [12, 3.3], dai: [1, 1.3, 1.9, 3.3], coAdc: /^IO[1-6]$/, coPwm: /^IO/,
       khoiDong: { IO28: ["cao", 1], IO27: ["", 1], IO26: ["", 0], IO25: ["", 0], IO7: ["", 0], IO2: ["", 0], IO3: ["", 0] }, usb: [13, 14], uart: [11, 12], nguon: "Espressif ESP32-C5 v1.5: 2-1, 2-7, 3-1, 3-3, 5-4, 5-6",
@@ -50,9 +50,9 @@ globalThis.boMach = (() => {
   const THEM = {
     uno: { noiTiep: [1, 0], i2c: [18, 19], spi: [13, 12, 11], dien: { chay: 9.2e-3, nhe: 1.9e-3, sau: 66e-6, v: 5 } },
     bluepill: { noiTiep: [9, 10], i2c: [23, 22], spi: [5, 6, 7], dien: { chay: 36e-3, nhe: 14.4e-3, sau: 14e-6, v: 3.3 } },
-    s3: { noiTiep: [43, 44], i2c: [8, 9], spi: [12, 13, 11], dien: { chay: 66.2e-3, nhe: 240e-6, sau: 7e-6, v: 3.3 } },
-    c3: { noiTiep: [21, 20], i2c: [8, 9], spi: [4, 5, 6], dien: { chay: 28e-3, nhe: 130e-6, sau: 5e-6, v: 3.3 } },
-    c5: { noiTiep: [11, 12], i2c: [0, 1], spi: [10, 9, 8], dien: { chay: 26e-3, nhe: 250e-6, sau: 12e-6, v: 3.3 } },
+    s3: { noiTiep: [43, 44], i2c: [8, 9], spi: [12, 13, 11], dien: { chay: 66.2e-3, wifi: 95e-3, nhe: 240e-6, sau: 7e-6, v: 3.3 } },
+    c3: { noiTiep: [21, 20], i2c: [8, 9], spi: [4, 5, 6], dien: { chay: 28e-3, wifi: 84e-3, nhe: 130e-6, sau: 5e-6, v: 3.3 } },
+    c5: { noiTiep: [11, 12], i2c: [0, 1], spi: [10, 9, 8], dien: { chay: 26e-3, wifi: 100e-3, nhe: 250e-6, sau: 12e-6, v: 3.3 } },
   };
   for (const [k, b] of Object.entries(BO)) {
     Object.assign(b, THEM[k]);
@@ -80,7 +80,7 @@ globalThis.boMach = (() => {
   const khungUart = (c, t) => { for (const [t0, b] of c.byte) { const u = (t - t0) * c.baud; if (u >= 0 && u < 10) return [t0, b, u]; } return null; };
   const mucUart = (c, t) => { const k = khungUart(c, t); if (!k) return 1; const n = Math.floor(k[2]); return n === 0 ? 0 : n > 8 ? 1 : k[1] >> (n - 1) & 1; };
   function canhUart(c, t) {
-    t += 1e-9;
+    t += 1e-12 + t * 1e-12;                       // cùng sai số với các nguồn khác trong mach.js: rộng hơn thì bỏ sót cạnh khi đồng hồ dừng ngay trước nó
     const k = khungUart(c, t);
     if (k) for (let n = Math.floor(k[2]) + 1, m = mucUart(c, t); n < 10; n++) if (mucUart(c, k[0] + (n + 0.5) / c.baud) !== m) return k[0] + n / c.baud;
     let som = Infinity;

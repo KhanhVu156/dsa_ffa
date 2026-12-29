@@ -169,7 +169,22 @@
     transform: translateY(8px);
   }
 }
+@keyframes canh-ra-ngang {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--huong) * -16px));
+  }
+}
+@keyframes canh-vao-ngang {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--huong) * 24px));
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .tu-hien main { /* trình duyệt chưa chuyển cảnh giữa hai trang (Firefox): phần nội dung tự hiện dần */
+    animation: canh-vao 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   @view-transition {
     navigation: auto;
   }
@@ -181,11 +196,29 @@
       view-transition-name: danh-muc;
     }
   }
+  ::view-transition { /* nền trang giữ nguyên trong lúc trang cũ đã tắt mà trang mới chưa hiện */
+    background: var(--color-white);
+  }
+  .dark::view-transition {
+    background: var(--color-slate-950);
+  }
   ::view-transition-old(root) {
     animation: canh-ra 0.09s ease-in both;
   }
   ::view-transition-new(root) {
     animation: canh-vao 0.22s 0.09s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  :root:active-view-transition-type(toi) {
+    --huong: 1;
+  }
+  :root:active-view-transition-type(lui) {
+    --huong: -1;
+  }
+  :root:active-view-transition-type(toi, lui)::view-transition-old(root) {
+    animation-name: canh-ra-ngang;
+  }
+  :root:active-view-transition-type(toi, lui)::view-transition-new(root) {
+    animation-name: canh-vao-ngang;
   }
   ::view-transition-group(dau-trang),
   ::view-transition-group(danh-muc),
@@ -1293,6 +1326,9 @@
   }
   .dm-nho {
     @apply mt-4 text-xs leading-relaxed text-slate-600 dark:text-slate-400;
+  }
+  .dm-fw-nhac {
+    @apply mt-2 list-disc space-y-1 pl-5 text-sm text-amber-800 dark:text-amber-300;
   }
   .dm-nhom {
     @apply mb-2 max-w-full overflow-x-auto;

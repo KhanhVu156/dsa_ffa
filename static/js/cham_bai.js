@@ -30,6 +30,14 @@ int main(void) {
     return 0;
 }
 `,
+  rs: `use std::io;
+
+fn main() {
+    let input = io::read_to_string(io::stdin()).unwrap();
+    let mut it = input.split_whitespace();
+    
+}
+`,
   cpp: `#include <bits/stdc++.h>
 using namespace std;
 
@@ -42,7 +50,7 @@ int main() {
 
 // Ô soạn mã #ma (nhớ bản nháp, tô màu) và máy chạy trong Web Worker; dùng ở trang bài tập và trang CTF.
 // han: số mili giây cho mỗi lần chạy. khungSql: khung chạy khi chọn ngôn ngữ SQL (trang trình biên dịch).
-// urlWorker: {py, c}. khung: {loai, ma} khi bài làm là SQL, lệnh Git hay Dockerfile (xem bai_tap_it.py). Trang có nhóm nút #ngon-ngu thì chọn được Python, C, C++; không có thì chỉ Python.
+// urlWorker: {py, c, rs}. khung: {loai, ma} khi bài làm là SQL, lệnh Git hay Dockerfile (xem bai_tap_it.py). Trang có nhóm nút #ngon-ngu thì chọn được Python, C, C++, Rust; không có thì chỉ Python.
 // Phím trong ô soạn mã: Tab lùi vào, Enter giữ lề. nn() trả về ngôn ngữ, rỗng thì không tự lùi thêm sau dấu mở khối
 function phimSoan(o, nn) {
   let thoat = false;                       // Esc rồi Tab để rời ô soạn mã bằng bàn phím
@@ -65,11 +73,11 @@ function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
   const o = document.getElementById("ma"), nhom = document.getElementById("ngon-ngu"), HAN_DICH = 60000;
   const doc = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const ghi = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const nhap = () => "nhap-" + khoa + (nn === "py" ? "" : "-" + nn), banDau = () => KHUNG_MA[nn] ?? o.defaultValue;
+  const nhap = () => "nhap-" + khoa + (nn === "py" ? "" : "-" + nn), banDau = () => (nn === "rs" && o.dataset.rs) || (KHUNG_MA[nn] ?? o.defaultValue);
   const nho = nhom && doc("ngon-ngu-ma");
-  // Bài nhúng mở sẵn C; người quen viết C++ vẫn được giữ C++.
+  // Bài nhúng mở sẵn C; người quen viết C++ hay Rust vẫn được giữ ngôn ngữ đó, còn bài Rust luôn mở Rust.
   const goc = nhom?.querySelector(":checked").value ?? "py";
-  let nn = (goc === "c" ? ["cpp"] : ["py", "c", "cpp"]).includes(nho) ? nho : goc;
+  let nn = { py: ["py", "c", "cpp", "rs"], c: ["cpp", "rs"], rs: [] }[goc].includes(nho) ? nho : goc;
   o.value = doc(nhap()) ?? banDau();
   const ve = toMau.gan(o, () => khung?.loai ?? nn);
   function doi(moi, ma) {
@@ -92,12 +100,12 @@ function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
 
   const hong = (loi, chiTiet) => Object.assign(new Error(loi), { chiTiet });
   let may = null, san = null, loaiMay = null, huy = null;
-  const loaiCan = () => (nn === "c" || nn === "cpp" ? "c" : "py");
+  const loaiCan = () => ({ c: "c", cpp: "c", rs: "rs" }[nn] ?? "py");
   function moMay() {
     if (may && loaiMay === loaiCan()) return san;
     tat();
     loaiMay = loaiCan();
-    const m = may = new Worker(urlWorker[loaiMay], loaiMay === "c" ? { type: "module" } : {}), loi = loaiMay === "c" ? chu.hongTaiC : chu.hongTai;
+    const m = may = new Worker(urlWorker[loaiMay], loaiMay === "c" ? { type: "module" } : {}), loi = ({ c: chu.hongTaiC, rs: chu.hongTaiRs }[loaiMay] ?? chu.hongTai);
     san = new Promise((xong, hongTai) => {
       huy = () => { tat(); hongTai(hong(chu.daDung)); };             // bấm dừng khi còn đang tải
       m.onmessage = ({ data }) => data.san ? xong() : hongTai(hong(loi));
@@ -115,16 +123,17 @@ function oSoanMa({ khoa, urlWorker, chu, khung, khungSql, han: HAN = 5000 }) {
       const dat = () => { hen = setTimeout(() => { tat(); moiTest(i, { ra: "", loi: chu.quaLau }); xong(); }, HAN); };
       may.onmessage = ({ data }) => {
         clearTimeout(hen);
+        if (data.hong) return nem(hong(chu.hongTaiRs, data.hong));
         if (data.dich) return data.loi ? nem(hong(chu.loiDich, data.loi)) : dat();
         moiTest(data.i, data);
         i = data.i + 1;
         if (i === cacVao.length) xong(); else dat();
       };
-      if (loaiMay === "c") hen = setTimeout(() => { tat(); nem(hong(chu.dichLau)); }, HAN_DICH); else dat();
+      if (loaiMay !== "py") hen = setTimeout(() => { tat(); nem(hong(chu.dichLau)); }, HAN_DICH); else dat();
       may.postMessage({ ma, cacVao, tep, nn, khung: khung?.ma ?? (nn === "sql" ? khungSql : undefined) });
     });
   }
-  return { o, chay, dung: () => huy?.(), daMo: () => !!may && loaiMay === loaiCan(), nn: () => nn, doi };
+  return { o, chay, dung: () => huy?.(), daMo: () => !!may && loaiMay === loaiCan() && loaiMay !== "rs", nn: () => nn, doi };
 }
 
 // Các lần chấm của một bài, mới nhất đứng đầu, chỉ lưu trong trình duyệt: [{luc, nn, dung, tong, ma}]
@@ -173,7 +182,7 @@ function trangBaiTap({ khoa, url, urlWorker, chu, khung }) {
     if (!o.value.trim()) { trangThai.textContent = chu.chuaCoMa; return; }
     cacNut.forEach((n) => (n.disabled = true));
     ketQua.replaceChildren();
-    trangThai.textContent = daMo() ? chu.dangChay : nn() === "py" ? chu.dangTai : chu.dangTaiC;
+    trangThai.textContent = daMo() ? chu.dangChay : ({ py: chu.dangTai, rs: chu.dangTaiRs }[nn()] ?? chu.dangTaiC);
     try { await viec(); } catch (e) {
       trangThai.textContent = e.message;
       if (e.chiTiet) ketQua.append(khoi(chu.loi, e.chiTiet));
@@ -204,7 +213,7 @@ function trangBaiTap({ khoa, url, urlWorker, chu, khung }) {
     veLichSu();
   }));
 
-  const TEN = { py: { sql: "SQL", git: "Git", docker: "Dockerfile" }[khung?.loai] ?? "Python", c: "C", cpp: "C++" };
+  const TEN = { py: { sql: "SQL", git: "Git", docker: "Dockerfile" }[khung?.loai] ?? "Python", c: "C", cpp: "C++", rs: "Rust" };
   function veLichSu() {
     const ds = lichSuNop.doc(khoa);
     $("da-nop").hidden = !ds.length;

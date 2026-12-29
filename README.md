@@ -2,7 +2,7 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Ba mảng: **IT**, **An ninh mạng** và **Electrical Engineering**. Gồm **290 bài học có mã**: 40 bài về **SQL, Git, Docker và hệ điều hành**, 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **254 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần điện tử có **136 bài** (từ nhập môn mạch điện tới vi mạch) mô phỏng bằng mạch điện (không phải mã) và **134 bài tập** tính mạch. Có thêm **237 bài đọc có mã chạy ngay trên trang**: 27 bài **lập trình từ con số 0**, 52 bài **khoa học máy tính và phỏng vấn**, 128 bài **lập trình nhúng** (mỗi bài có mã C/C++ và mạch mô phỏng), 30 bài **TinyML**; và **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Ba mảng: **IT**, **An ninh mạng** và **Electrical Engineering**. Gồm **290 bài học có mã**: 40 bài về **SQL, Git, Docker và hệ điều hành**, 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **366 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần điện tử có **136 bài** (từ nhập môn mạch điện tới vi mạch) mô phỏng bằng mạch điện (không phải mã) và **134 bài tập** tính mạch. Có thêm **266 bài đọc có mã chạy ngay trên trang**: 19 bài **Rust**, 27 bài **lập trình từ con số 0**, 52 bài **khoa học máy tính và phỏng vấn**, 138 bài **lập trình nhúng** (mỗi bài có mã C/C++ hoặc Rust và mạch mô phỏng, trong đó 10 bài **Rust cho nhúng**), 30 bài **TinyML**; và **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://dsa-ffa.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -21,7 +21,7 @@
 - **Lớp:** D24CQDT01-N
 - **Tên dự án:** IT - Electrical Engineering FFA
 - **Nguồn gốc:** Phát triển từ đồ án mã đề DT035 "Liệt kê chỉnh hợp không lặp chập k của n phần tử". Bài gốc nay là bài "Chỉnh hợp không lặp" ở Chương 3 (có ràng buộc và nhảy thẳng tới dãy thứ m); địa chỉ cũ `/chinh-hop` tự chuyển sang bài đó.
-- **Hướng dẫn cài đặt IDE và môi trường (`/cai-dat`):** hướng dẫn cho Windows, Ubuntu và macOS: VS Code, extension, MSYS2/GCC/Clang, Python, Miniconda, STM32 và ESP-IDF; mỗi lệnh có nút chép. **Tài liệu tham khảo (`/tai-lieu`):** tên đầy đủ của các sách viết tắt và những bài học dùng từng sách.
+- **Hướng dẫn cài đặt IDE và môi trường (`/cai-dat`):** hướng dẫn cho Windows, Ubuntu và macOS: VS Code, extension, MSYS2/GCC/Clang, Rust, Python, Miniconda, STM32 và ESP-IDF; mỗi lệnh có nút chép. **Tài liệu tham khảo (`/tai-lieu`):** tên đầy đủ của các sách viết tắt và những bài học dùng từng sách.
 - **Căn cứ nội dung:** Giáo trình Cấu trúc dữ liệu và Giải thuật INT1306 (viết tắt **GT**, đủ 7 chương) và Algorithms Notes for Professionals (viết tắt **AN**). Phần SQL, Git, Docker, hệ điều hành theo tài liệu chính thức của PostgreSQL 19, SQLite, Git, Docker và OSTEP 1.10; nhập môn mạch điện theo James Fiore (DC 1.0.14, AC 1.1.13) và Tony Kuphaldt (bản 5). Phần nhập môn theo Learn Python The Hard Way, bản 3 (**LP**) và Learn C the Hard Way (**LC**); Python nâng cao theo Python Crash Course, bản 3 (**PC**) và Serious Python (**SP**); C++ hiện đại theo A Tour of C++, bản 2 (**TC**) và Effective Modern C++ (**EM**); kiến trúc máy tính theo Patterson & Hennessy (**PH**) và Patt & Patel (**PP**); phần bài tập theo "300 bài code thiếu nhi". Lời giảng và đề bài được viết lại, không chép từ sách. Mỗi bài đều ghi rõ mục tham chiếu trong sách.
 
 ### 2. Môi trường
@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 3974 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 5572 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
@@ -98,10 +98,11 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - 25 bài cho người mới và khoa học máy tính: bộ đệm LRU, trie, mã Huffman, UTF-8, luồng cực đại, Raft, băm nhất quán…
 - 20 bài an ninh mạng, đều là đọc dữ liệu, tính toán và phòng thủ: chấm điểm CVSS 3.1, OTP, soát JWT, tường lửa, chính sách IAM, giới hạn tốc độ, đọc gói DNS, cây Merkle…
 - 33 bài nhúng: thanh ghi, CRC, máy trạng thái, I2C, CAN, MQTT, bộ lọc FIR, Goertzel, giải điều chế 2-FSK, LUT4, FIFO mã Gray, ngắt NVIC, lập lịch RM, tuổi thọ pin, đo bằng bộ đếm chu kỳ. Trang mở sẵn ngôn ngữ C và có lời giải mẫu cả C lẫn Python.
+- 34 bài **Rust**: quyền sở hữu, mượn, trait, vòng đời, iterator, `Rc<RefCell>`, luồng, executor async, thanh ghi kiểu PAC, driver I2C generic, hàng đợi ngắt… Ô soạn có sẵn mã mở đầu; 7 bài cho mã không biên dịch được để người học đọc lỗi (E0382, E0502…) rồi sửa. Mọi bài tập viết mã khác (300 bài) cũng có lời giải mẫu bằng Rust.
 - 6 bài vá lỗ hổng: sửa một chương trình có sẵn lỗi (SQL injection, thoát thư mục, XSS, tiêm lệnh, IDOR, SSRF).
 - **CTF (`/ctf`):** 21 thử thách đọc nhật ký, mật mã và ứng dụng web giả lập; dữ liệu và cờ sinh riêng cho từng người từ `SECRET_KEY`, máy chủ không lưu gì.
 - 137 bài từ "300 bài code thiếu nhi", mỗi bài có đề, mô tả input/output, ví dụ và bộ test ngẫu nhiên.
-- **Viết Python, C hoặc C++ tại chỗ:** Mã chạy ngay trong trình duyệt (Web Worker riêng, có giới hạn thời gian), không gửi lên máy chủ. Python dùng Pyodide, lần đầu tải khoảng 10 MB; C17 và C++20 dùng Clang bản WebAssembly, lần đầu tải khoảng 25 MB. Các bài vá lỗ hổng chỉ có Python.
+- **Viết Python, C, C++ hoặc Rust tại chỗ:** Python, C và C++ chạy ngay trong trình duyệt (Web Worker riêng, có giới hạn thời gian), không gửi lên máy chủ. Python dùng Pyodide, lần đầu tải khoảng 10 MB; C17 và C++20 dùng Clang bản WebAssembly, lần đầu tải khoảng 25 MB. Rust được gửi tới Rust Playground (`play.rust-lang.org`, của Dự án Rust) để dịch và chạy, vì chưa có rustc bản web đủ tin cậy; trang có ghi rõ điều này. Các bài vá lỗ hổng chỉ có Python.
 - **Ô soạn mã có tô màu**, nhớ bản nháp theo từng ngôn ngữ và giữ 20 lần chấm gần nhất để mở lại.
 - **Ngôn ngữ khác:** Lấy bộ input của trang, chạy trên máy của bạn rồi dán output vào để so. Trang chỉ ra dòng sai đầu tiên.
 
@@ -110,7 +111,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
 - Trang chủ có nút **Học tiếp bài gần nhất**.
 - **Học thử:** Khách học được cả 290 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
-- **Lộ trình (`/lo-trinh`):** 12 lộ trình: IT (Người mới, Thi cuối kỳ INT1306, Phỏng vấn, Công cụ của lập trình viên), An ninh mạng (An toàn thông tin), Electrical Engineering (Nhập môn mạch điện, Vi điều khiển, Lập trình nhúng, TinyML, Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
+- **Lộ trình (`/lo-trinh`):** 14 lộ trình: IT (Người mới, Rust từ đầu, Thi cuối kỳ INT1306, Phỏng vấn, Công cụ của lập trình viên), An ninh mạng (An toàn thông tin), Electrical Engineering (Nhập môn mạch điện, Vi điều khiển, Lập trình nhúng, Rust cho nhúng, TinyML, Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
 - **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chỉ xoá khi Brevo xác nhận thư báo trước **đã tới hộp thư**; không tới được (gõ sai email) thì giữ tới 180 ngày.
 - **Xác minh email:** đăng ký xong nhận liên kết xác minh. Chưa xác minh thì trang nào cũng hiện dòng nhắc, sửa được email ở `/tai-khoan`.
 - **Đăng nhập bằng Google** (tuỳ chọn, cần khoá OAuth).
@@ -126,11 +127,13 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 ### 6. Electrical Engineering, công cụ và tiếng Anh
 
 - **Tìm kiếm:** ô tìm kiếm ở đầu mọi trang (phím `/` hoặc `Ctrl + K`), gõ có dấu hay không dấu, tiếng Việt hay tiếng Anh đều ra. Mã ở `tim_kiem.py`.
-- **Trình biên dịch (`/trinh-bien-dich`):** viết và chạy Python, C, C++, SQL. **Xem thuật toán chạy (`/xem-thuat-toan`):** dán mã Python, xem từng dòng kèm hình vẽ dữ liệu. Mã của người học chỉ chạy trong trình duyệt, không gửi lên máy chủ.
-- **Dựng mạch điện (`/dung-mach`):** đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện, điện áp; chép liên kết để chia sẻ mạch. Đặt được bo Arduino Uno R3, STM32F103 (Blue Pill), ESP32-S3, ESP32-C3, ESP32-C5 và viết mã cho bo bằng C++ kiểu Arduino hoặc MicroPython (chỉ ESP32). Mã chạy trong trình duyệt với đồng hồ ảo; đây không phải giả lập firmware thật, chưa có FreeRTOS, HAL hay Wi-Fi, và đồng hồ ảo không đúng tới từng chu kỳ nên không dùng để đo tốc độ mã. Số liệu chân lấy từ datasheet, nằm ở `static/js/bo_mach.js`.
+- **Trình biên dịch (`/trinh-bien-dich`):** viết và chạy Python, C, C++, Rust, SQL. **Xem thuật toán chạy (`/xem-thuat-toan`):** dán mã Python, xem từng dòng kèm hình vẽ dữ liệu. Mã của người học không bao giờ chạy trên máy chủ của trang.
+- **Dựng mạch điện (`/dung-mach`):** đặt linh kiện, nối dây, đổi giá trị rồi xem dòng điện, điện áp; chép liên kết để chia sẻ mạch. Đặt được bo Arduino Uno R3, STM32F103 (Blue Pill), ESP32-S3, ESP32-C3, ESP32-C5 và viết mã cho bo bằng C++ kiểu Arduino, Rust hoặc MicroPython (chỉ ESP32). Mã đó chạy trong trình duyệt với đồng hồ ảo, không đúng tới từng chu kỳ. Số liệu chân lấy từ datasheet, nằm ở `static/js/bo_mach.js`.
   - **Linh kiện số và cảm biến:** LCD 16×2 và OLED qua I2C, MPU6050, EEPROM, DHT22, HC-SR04, encoder, servo, động cơ DC, LED WS2812, LED 7 đoạn, 74HC595, DAC, ADC SPI MCP3004, GPS, biến trở, bộ trộn tần cho SDR, cổng logic, flip-flop, bộ đếm và LUT4 cho FPGA. Mã nguồn ở `static/js/linh_kien.js`.
   - **Dao động ký 4 kênh:** chỉnh thời gian và biên độ, trigger, AC/DC, phổ FFT, chế độ X–Y, tự đo tần số, độ rộng xung, đỉnh – đỉnh. **Virtual terminal:** xem UART dạng chữ hoặc hệ 16, gõ gửi ngược lại cho bo, báo lỗi khung khi sai tốc độ baud.
-  - **17 mạch mẫu** chạy được ngay, ở `static/js/mach_mau.js`.
+  - **Firmware thật:** Uno chạy tệp `.hex` trên bộ giả lập ATmega328P (avr8js), Blue Pill chạy `.hex`, `.elf`, `.bin` trên bộ giả lập Cortex-M3 và ngoại vi STM32F103 viết riêng (`static/js/may_arm.js`, `stm32f1.js`). Có 11 firmware dựng sẵn kèm mã nguồn: thanh ghi, HAL, FreeRTOS, đo chu kỳ bằng DWT, HardFault và watchdog, Rust (stm32f1xx-hal, ngắt, RTIC, Embassy). Mở được firmware của bạn, tối đa 8 MB. Chưa giả lập USB, CAN, RTC của STM32 và firmware ESP32.
+  - **Wi-Fi ảo cho ESP32:** quét mạng, HTTP, HTTPS, MQTT và ngủ sâu bằng C++ hoặc MicroPython; mọi thứ nằm trong trang, không có gói tin nào ra Internet.
+  - **25 mạch mẫu** chạy được ngay, ở `static/js/mach_mau.js`.
 - **Bản đồ kiến thức (`/ban-do`):** sơ đồ tư duy của mọi môn và chương, mở ra thu vào được, bấm vào bài là tới.
 - **Bên trong máy tính (`/mo-hinh-may-tinh`):** 8 mô hình 2D (bo mạch, CPU, ALU, RAM, cache, đường ống, ổ đĩa, ngắt) chạy từng bước. Mã ở `static/js/may_tinh.js`.
 - **Bài đọc (`bai_doc/`):** mỗi tệp `.txt` là một chương, song ngữ; `nguon.py` là danh sách nguồn kiểm chứng, `mach.txt` là mạch và mã Arduino của từng bài nhúng. `tests/test_bai_doc.py` giữ bảng đối chiếu với tài liệu gốc để không sót mục nào.
@@ -147,6 +150,8 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 
 - Chế độ sáng/tối, dùng được trên điện thoại và máy tính, có danh mục bài theo chương.
 - **Song ngữ:** Nút **English / Tiếng Việt** ở đầu trang đổi toàn bộ nội dung bài học, câu hỏi, kết quả và chú thích trong mã Python. Tên biến và dữ liệu mẫu giữ nguyên tiếng Việt.
+- **Chuyển trang:** Trang cũ mờ hẳn rồi trang mới mới hiện, nên hai trang không chồng bóng; đầu trang và danh mục đứng yên. Bài sau vào từ bên phải, bài trước vào từ bên trái. Rê chuột vào liên kết thì trình duyệt tải trước trang đó (Chrome, Edge). Máy đang bật giảm chuyển động thì không có hiệu ứng.
+- **Giấy phép của firmware mẫu:** FreeRTOS (MIT), HAL của ST (BSD-3), CMSIS (Apache 2.0), lõi Arduino (LGPL 2.1), crate Rust (MIT/Apache); xem `static/firmware/GIAY-PHEP.txt`.
 - **Phong cách thiết kế:** Theo `DESIGN.md` (bản mô tả phong cách Mintlify trong [awesome-design-md](https://github.com/VoltAgent/awesome-design-md), giấy phép MIT), phông Inter và Geist Mono đặt sẵn trong `static/fonts/` (giấy phép OFL).
 - **Redis Cloud Caching (tuỳ chọn):** Lưu đệm kết quả tới 24 giờ. Nếu lúc khởi động không có `REDIS_URL` hoặc không kết nối được, ứng dụng dùng `SimpleCache` (RAM nội bộ).
 
@@ -224,6 +229,8 @@ chinh_hop_app/
 │       ├── theme.js            # Bật/tắt chế độ tối
 │       ├── chay_python.js      # Chạy mã Python của người học trong Web Worker (Pyodide)
 │       ├── chay_c.js           # Dịch và chạy C/C++ của người học trong Web Worker (Clang WebAssembly)
+│       ├── chay_rust.js        # Gửi mã Rust tới Rust Playground để dịch và chạy
+│       ├── may_arm.js, stm32f1.js, chay_firmware.js  # Giả lập Cortex-M3 và STM32F103, chạy tệp .hex/.elf/.bin
 │       ├── to_mau.js           # Tô màu mã trong ô soạn
 │       ├── cham_bai.js         # So output, chấm bài tập, lịch sử chấm
 │       ├── chon.js             # Ô chọn tự vẽ thay cho <select>
@@ -247,6 +254,9 @@ chinh_hop_app/
 ├── mon.py                      # Ba môn: IT, An ninh mạng, Electrical Engineering
 ├── mach_ic/                    # 136 bài mạch điện, 134 bài tập tính mạch
 ├── tieng_anh_ky_su.py          # 12 bài tiếng Anh cho kĩ sư
+├── bai_doc/                    # 266 bài đọc: *.txt, mạch kèm bài (mach.txt), nguồn (nguon.py)
+├── firmware/                   # Mã Rust, cấu hình và script dịch lại các firmware mẫu
+├── static/firmware/            # Firmware mẫu đã dịch (.hex) kèm mã nguồn
 ├── thuat_toan/                 # Gói 290 bài học
 │   ├── __init__.py             # Gộp danh mục các chương, chay_thuat_toan()
 │   ├── bai_giang.py            # Ý tưởng, độ phức tạp, điểm cần nhớ của từng bài; trích mã nguồn
@@ -254,6 +264,8 @@ chinh_hop_app/
 │   ├── mo_phong.py             # Mô phỏng từng dòng mã đang chạy và giá trị biến
 │   ├── hinh.py                 # Dữ liệu hình 2D của các biến cho mô phỏng
 │   ├── ma_khac/                # Bản C++ và Rust: <khoá>.cpp, <khoá>.rs; phần lập trình: .c, .cpp, .py
+│   ├── bai_tap_rust.py         # 34 bài tập Rust
+│   ├── bai_tap_rs/             # Lời giải Rust của mọi bài viết mã; .dau.rs là mã mở đầu
 │   ├── buoc/                   # Các bước chạy đã ghi của bản C, C++, Rust
 │   ├── dich.py                 # Dịch sang tiếng Anh theo từ điển
 │   ├── tieng_anh.json          # Từ điển Việt – Anh
@@ -284,6 +296,8 @@ chinh_hop_app/
 │   ├── test_ma_khac.py         # Chạy bản C++, Rust, C và chương trình Python đầy đủ
 │   ├── test_bai_tap.py         # Bài tập: ví dụ, lời giải độc lập, trang, bộ so output
 │   ├── test_bai_tap_nc.py      # 78 bài mới: đối chiếu độc lập, dịch lời giải C bằng gcc
+│   ├── test_bai_tap_rust.py    # Mọi lời giải Rust dịch được, đúng output (cần rustc)
+│   ├── test_firmware.py        # Lõi Cortex-M3, ngoại vi STM32F103, các firmware mẫu
 │   ├── test_linh_kien.py       # Linh kiện số, dao động ký, virtual terminal
 │   ├── test_bai_tap_tt.py, test_ctf.py  # Bài theo thuật toán (đối chiếu vét cạn), CTF và bài vá
 │   ├── test_tieng_anh_va_hinh.py  # Bản tiếng Anh và dữ liệu mô hình 2D

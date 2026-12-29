@@ -568,3 +568,324 @@ W 28,6 34,6
 W 28,12 31,12 31,7 34,7
 W 4,5 4,3 32,3 32,8 34,8`, { giay: 0.004 }],
 ];
+// Mẫu Rust chạy trên đúng mạch của một mẫu ở trên (tìm theo tên tiếng Anh hoặc tiếng Việt)
+for (const [vi, en, goc, giay, ma, nhap] of [
+  ["Rust, Uno: đọc lệnh từ cổng nối tiếp", "Rust, Uno: read commands from the serial port", "UART", 5, `use bo::prelude::*;
+use std::fmt::Write;
+
+fn main() -> ! {
+    let mut led = Output::new(D8, Level::Low);
+    let mut uart = Uart::new(0, 9600, -1, -1);
+    let mut line = String::new();
+    writeln!(uart, "Type on, off or toggle").unwrap();
+
+    loop {
+        let Some(byte) = uart.read_byte() else { continue };
+        if byte != b'\\n' {
+            line.push(byte as char);
+            continue;
+        }
+        let answer = match line.trim() {
+            "on" => { led.set_high(); "LED ON" }
+            "off" => { led.set_low(); "LED OFF" }
+            "toggle" => { led.toggle(); "LED toggled" }
+            _ => "unknown command",
+        };
+        writeln!(uart, "{answer}").unwrap();
+        line.clear();
+    }
+}
+`, { VT1: [[1, "on\n"], [2, "hi\n"], [3, "off\n"]] }],
+  ["Rust, ESP32-S3: driver MPU6050 viết trên trait I2c", "Rust, ESP32-S3: an MPU6050 driver over the I2c trait", "MPU6050", 2, `use bo::prelude::*;
+use bo::embedded_hal::i2c::I2c as I2cBus;
+
+/// Works on any chip whose I2C driver implements the embedded-hal trait.
+struct Mpu6050<I2C> {
+    i2c: I2C,
+}
+
+impl<I2C: I2cBus> Mpu6050<I2C> {
+    const ADDR: u8 = 0x68;
+
+    fn new(mut i2c: I2C) -> Result<Self, I2C::Error> {
+        i2c.write(Self::ADDR, &[0x6B, 0x00])?; // leave sleep mode
+        Ok(Self { i2c })
+    }
+
+    fn accel(&mut self) -> Result<[i16; 3], I2C::Error> {
+        let mut b = [0; 6];
+        self.i2c.write_read(Self::ADDR, &[0x3B], &mut b)?;
+        Ok([0, 2, 4].map(|i| i16::from_be_bytes([b[i], b[i + 1]])))
+    }
+}
+
+fn main() -> Result<(), I2cError> {
+    let i2c = I2c::new(GPIO8, GPIO9, 400_000);
+    let mut sensor = Mpu6050::new(i2c)?;
+    loop {
+        let [_, y, z] = sensor.accel()?;
+        println!("{:.1}", (y as f32).atan2(z as f32).to_degrees());
+        delay_ms(100);
+    }
+}
+`],
+  ["Rust, ESP32-C3: đọc ADC MCP3004 qua SPI", "Rust, ESP32-C3: read an MCP3004 ADC over SPI", "MCP3004", 0.1, `use bo::prelude::*;
+
+fn read(spi: &mut impl SpiBus, cs: &mut impl OutputPin, channel: u8) -> u16 {
+    let mut frame = [1, (8 | channel) << 4, 0];
+    cs.set_low().unwrap();
+    spi.transfer_in_place(&mut frame).unwrap();
+    cs.set_high().unwrap();
+    u16::from(frame[1] & 3) << 8 | u16::from(frame[2])
+}
+
+fn main() {
+    let mut cs = Output::new(GPIO7, Level::High);
+    let mut spi = Spi::new(GPIO4, GPIO5, GPIO6, 500_000, 0);
+    loop {
+        let raw = read(&mut spi, &mut cs, 0);
+        println!("{raw} {:.2} V", f32::from(raw) * 3.3 / 1024.0);
+        delay_ms(20);
+    }
+}
+`],
+  ["Rust, ESP32-C3: giải câu NMEA của GPS", "Rust, ESP32-C3: parse GPS NMEA sentences", "NMEA", 5, `use bo::prelude::*;
+
+#[derive(Debug)]
+enum NmeaError {
+    NoChecksum,
+    BadChecksum,
+    MissingField,
+}
+
+fn check(line: &str) -> Result<&str, NmeaError> {
+    let (body, sum) = line.strip_prefix('$').and_then(|s| s.split_once('*')).ok_or(NmeaError::NoChecksum)?;
+    let sum = u8::from_str_radix(sum.trim(), 16).map_err(|_| NmeaError::NoChecksum)?;
+    if body.bytes().fold(0, |a, b| a ^ b) == sum { Ok(body) } else { Err(NmeaError::BadChecksum) }
+}
+
+fn degrees(field: &str) -> Option<f64> {
+    let v: f64 = field.parse().ok()?;
+    let d = (v / 100.0).floor();
+    Some(d + (v - d * 100.0) / 60.0)
+}
+
+fn position(line: &str) -> Result<(f64, f64), NmeaError> {
+    let mut f = check(line)?.split(',').skip(3);
+    let lat = f.next().and_then(degrees).ok_or(NmeaError::MissingField)?;
+    let lon = f.nth(1).and_then(degrees).ok_or(NmeaError::MissingField)?;
+    Ok((lat, lon))
+}
+
+fn main() {
+    let mut gps = Uart::new(1, 9600, GPIO20, -1);
+    let mut line = String::new();
+    loop {
+        match gps.read_byte() {
+            Some(b'\\n') => {
+                match position(&line) {
+                    Ok((lat, lon)) => println!("{lat:.5} {lon:.5}"),
+                    Err(e) => println!("{e:?}"),
+                }
+                line.clear();
+            }
+            Some(b) => line.push(b as char),
+            None => {}
+        }
+    }
+}
+`],
+  ["Rust, Blue Pill: ngắt và biến nguyên tử đếm encoder", "Rust, Blue Pill: count an encoder with an interrupt and atomics", "encoder", 2, `use bo::prelude::*;
+use std::sync::atomic::{AtomicI32, Ordering};
+
+static COUNT: AtomicI32 = AtomicI32::new(0);
+
+extern "C" fn on_edge() {
+    let a = Input::new(PA1, Pull::None).is_high();
+    let b = Input::new(PA2, Pull::None).is_high();
+    COUNT.fetch_add(if a == b { -1 } else { 1 }, Ordering::Relaxed);
+}
+
+fn main() {
+    let mut a = Input::new(PA1, Pull::None);
+    a.listen(Event::AnyEdge, on_edge);
+    let mut last = 0;
+    loop {
+        delay_ms(200);
+        let now = COUNT.load(Ordering::Relaxed);
+        println!("{now} {:.0} rpm", (now - last) as f32 / 40.0 / 0.2 * 60.0);
+        last = now;
+    }
+}
+`],
+  ["Rust, ESP32-S3: dải LED WS2812 chạy màu", "Rust, ESP32-S3: a rainbow on a WS2812 strip", "WS2812", 2, `use bo::prelude::*;
+
+fn wheel(p: u8) -> [u8; 3] {
+    match p {
+        0..85 => [255 - p * 3, p * 3, 0],
+        85..170 => [0, 255 - (p - 85) * 3, (p - 85) * 3],
+        _ => [(p - 170) * 3, 0, 255 - (p - 170) * 3],
+    }
+}
+
+fn main() {
+    let mut start = 0u8;
+    loop {
+        let leds: [[u8; 3]; 8] = std::array::from_fn(|i| wheel(start.wrapping_add(i as u8 * 32)));
+        ws2812_write(GPIO48, &leds);
+        start = start.wrapping_add(8);
+        delay_ms(50);
+    }
+}
+`],
+]) machMau.push([T(vi, en), machMau.find(([t]) => t.includes(goc))[1], { nn: "rs", giay, ma, nhap }]);
+
+// Mạch mẫu chạy tệp firmware thật (static/firmware/)
+{
+  const BP = "VDK U1 6,3 bo=bluepill\nW 6,21 3,21 3,22\nGND G1 3,22\nW 14,6 18,6\nR R1 18,6 22,6 R=150\nD D1 22,6 22,10 nn=2 is=1.5e-19 nhan=LED\nGND G2 22,10\nW 14,14 18,14\nSW B1 18,14 18,18 tu=0.3 den=0.6 nay=8m ky=1\nGND G3 18,18\nW 6,8 4,8\nNOI TX 4,8\nW 6,9 4,9\nNOI RX 4,9\nLK VT1 28,16 kieu=vt baud=115200\nNOI TX 28,16 t\nNOI RX 28,17 t";
+  for (const [vi, en, ma, giay] of [
+    ["Firmware thật, STM32: HAL của ST ở 72 MHz", "Real firmware, STM32: ST HAL at 72 MHz", "bp_hal", 2],
+    ["Firmware thật, STM32: FreeRTOS có hàng đợi và mutex", "Real firmware, STM32: FreeRTOS with a queue and a mutex", "bp_freertos", 2],
+    ["Firmware thật, STM32: Rust với Embassy", "Real firmware, STM32: Rust with Embassy", "bp_embassy", 2],
+    ["Firmware thật, STM32: HardFault và watchdog", "Real firmware, STM32: HardFault and watchdog", "bp_loi", 2],
+  ]) machMau.push([T(vi, en), BP, { nn: "fw", giay, ma }]);
+}
+
+// ESP32: ngủ sâu bằng C++, Wi-Fi và MQTT trong mạng ảo (mangAo ở chay_mach.js)
+{
+  // chân 4 của DevKitM-1 nối LED
+  const MACH_C3 = "VDK U1 6,3 bo=c3\nW 6,10 4,10\nGND G1 4,10\nW 14,10 18,10\nR R1 18,10 22,10 R=150\nD D1 22,10 22,14 nn=2 is=1.5e-19 nhan=LED\nGND G2 22,14";
+  machMau.push(
+    [T("ESP32-C3: ngủ sâu bằng C++, biến trong RTC", "ESP32-C3: deep sleep in C++ with an RTC variable"), MACH_C3, { nn: "ino", giay: 5, ma: `RTC_DATA_ATTR int wakes = 0;                 // kept during deep sleep
+int normal = 0;                              // lost: deep sleep powers RAM off
+
+const int LED = 4;
+
+void setup() {
+  Serial.begin(115200);
+  wakes++;
+  normal++;
+  bool timer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+  Serial.printf("wake %d, normal %d, %s\\n", wakes, normal, timer ? "timer" : "power on");
+
+  pinMode(LED, OUTPUT);
+  digitalWrite(LED, HIGH);
+  delay(100);
+
+  esp_sleep_enable_timer_wakeup(900 * 1000ULL);   // microseconds
+  esp_deep_sleep_start();                         // never returns: the chip restarts at setup()
+}
+
+void loop() {}
+` }],
+    [T("ESP32-C3: gửi số đo qua Wi-Fi bằng HTTP", "ESP32-C3: send a reading over Wi-Fi with HTTP"), MACH_C3, { nn: "ino", giay: 5, ma: `#include <HTTPClient.h>
+#include <WiFi.h>
+
+const char *SSID_NAME = "FFA-Lab", *PASSWORD = "hocnhung123";   // the virtual network of this page
+
+bool connectWifi(uint32_t limit) {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(SSID_NAME, PASSWORD);
+  uint32_t start = millis();
+  while (WiFi.status() != WL_CONNECTED) {
+    if (millis() - start > limit) return false;   // never wait forever
+    delay(100);
+  }
+  return true;
+}
+
+void setup() {
+  Serial.begin(115200);
+  if (!connectWifi(5000)) {
+    Serial.println("no Wi-Fi");
+    return;
+  }
+  Serial.println(WiFi.localIP());
+
+  HTTPClient http;
+  http.begin("http://api.ffa.test/readings");
+  http.addHeader("Content-Type", "application/json");
+  int code = http.POST("{\\"temperature\\": 27.5}");
+  Serial.printf("POST %d %s\\n", code, http.getString().c_str());
+  http.end();
+
+  http.begin("http://api.ffa.test/readings");
+  code = http.GET();
+  Serial.printf("GET %d %s\\n", code, http.getString().c_str());
+  http.end();
+}
+
+void loop() { delay(1000); }
+` }],
+    [T("ESP32-C3: điều khiển LED qua MQTT", "ESP32-C3: control an LED over MQTT"), MACH_C3, { nn: "ino", giay: 5, ma: `#include <PubSubClient.h>
+#include <WiFi.h>
+
+const int LED = 4;
+WiFiClient net;
+PubSubClient mqtt(net);
+
+void onMessage(char *topic, byte *data, unsigned int length) {
+  bool on = length == 2 && memcmp(data, "on", 2) == 0;     // data has no ending zero
+  digitalWrite(LED, on);
+  mqtt.publish("ffa/led/state", on ? "on" : "off", true);
+  Serial.printf("%s = %.*s\\n", topic, (int)length, (char *)data);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED, OUTPUT);
+  WiFi.begin("FFA-Lab", "hocnhung123");
+  mqtt.setServer("mqtt.ffa.test", 1883);
+  mqtt.setCallback(onMessage);
+}
+
+void loop() {
+  static uint32_t next = 0;
+  if (WiFi.status() == WL_CONNECTED && !mqtt.connected() && millis() >= next) {
+    next = millis() + 2000;                                // wait between attempts
+    if (mqtt.connect("lamp-1")) mqtt.subscribe("ffa/led/set");
+    else Serial.printf("MQTT error %d\\n", mqtt.state());
+  }
+  mqtt.loop();
+  delay(10);
+}
+` }],
+    [T("ESP32-C3: MicroPython với Wi-Fi, HTTP và MQTT", "ESP32-C3: MicroPython with Wi-Fi, HTTP and MQTT"), MACH_C3, { nn: "py", giay: 5, ma: `from time import sleep_ms, ticks_diff, ticks_ms
+
+import network
+import requests
+from machine import Pin
+from umqtt.simple import MQTTClient
+
+led = Pin(4, Pin.OUT)
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("FFA-Lab", "hocnhung123")
+
+start = ticks_ms()
+while not wlan.isconnected():
+    if ticks_diff(ticks_ms(), start) > 5000:
+        raise SystemExit("no Wi-Fi")
+    sleep_ms(100)
+print(wlan.ifconfig()[0])
+
+reply = requests.get("http://api.ffa.test/weather")
+print(reply.status_code, reply.json()["temperature"])
+reply.close()
+
+
+def on_message(topic, data):
+    led.value(data == b"on")
+    print(topic, data)
+
+
+mqtt = MQTTClient("lamp-2", "mqtt.ffa.test")
+mqtt.set_callback(on_message)
+mqtt.connect()
+mqtt.subscribe(b"ffa/led/set")
+while True:
+    mqtt.check_msg()
+    sleep_ms(20)
+` }],
+  );
+}

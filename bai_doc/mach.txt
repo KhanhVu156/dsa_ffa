@@ -149,6 +149,25 @@ W 14,14 18,14
 SW B1 18,14 18,18 tu=0.3 den=0.6 nay=8m ky=1
 GND G3 18,18
 
+@ bpvt
+VDK U1 6,3 bo=bluepill
+W 6,21 3,21 3,22
+GND G1 3,22
+W 14,6 18,6
+R R1 18,6 22,6 R=150
+D D1 22,6 22,10 nn=2 is=1.5e-19 nhan=LED
+GND G2 22,10
+W 14,14 18,14
+SW B1 18,14 18,18 tu=0.3 den=0.6 nay=8m ky=1
+GND G3 18,18
+W 6,8 4,8
+NOI TX 4,8
+W 6,9 4,9
+NOI RX 4,9
+LK VT1 28,16 kieu=vt baud=115200
+NOI TX 28,16 t
+NOI RX 28,17 t
+
 @ bpcb
 VDK U1 6,3 bo=bluepill
 W 6,21 3,21 3,22
@@ -1507,3 +1526,138 @@ void setup() {
   Serial.println("lamp seen on in steps 1, 2 or both -> line 1, 2 or 3");
 }
 void loop() { delay(10); }
+
+# nh_ru_vi_sao | bpled | 3 | Bài nháy LED bằng Rust: chân là một đối tượng, hướng của chân nằm trong kiểu. Đổi 500 rồi chạy lại. ||| Blinking an LED in Rust: the pin is an object and its direction is part of the type. Change 500 and run again.
+use bo::prelude::*;
+
+fn main() -> ! {
+    let mut led = Output::new(PB0, Level::Low);
+    let mut delay = Delay::new();
+    let mut on = 0u32;
+    loop {
+        led.toggle();
+        if led.is_set_high() { on += 1; println!("on {on}"); }
+        delay.delay_ms(500);
+    }
+}
+
+# nh_ru_no_std | c3 | 3 | Hàng đợi vòng có sức chứa cố định, không dùng heap: bên đọc nhanh hơn bên in nên hàng đợi đầy và báo. ||| A ring with a fixed capacity and no heap: the reader is faster than the printer, so the ring fills up and says so.
+use bo::prelude::*;
+
+struct Ring<const N: usize> { data: [u16; N], head: usize, len: usize }
+
+impl<const N: usize> Ring<N> {
+    fn push(&mut self, x: u16) -> Result<(), u16> {
+        if self.len == N { return Err(x); }
+        self.data[(self.head + self.len) % N] = x;
+        self.len += 1;
+        Ok(())
+    }
+    fn pop(&mut self) -> Option<u16> {
+        if self.len == 0 { return None; }
+        let x = self.data[self.head];
+        self.head = (self.head + 1) % N;
+        self.len -= 1;
+        Some(x)
+    }
+}
+
+fn main() -> ! {
+    let mut sensor = Adc::new(GPIO1);
+    let mut full = Output::new(GPIO7, Level::Low);
+    let mut ring = Ring::<4> { data: [0; 4], head: 0, len: 0 };
+    let mut t = 0u32;
+    loop {
+        full.set_level(ring.push(sensor.read()).is_err().into());   // lamp on: a sample was lost
+        t += 1;
+        if t % 3 == 0 && let Some(x) = ring.pop() { println!("{x}, {} waiting", ring.len); }
+        delay_ms(100);
+    }
+}
+
+# nh_ru_pac | bpvt | 2 | Firmware thật ghi thẳng thanh ghi STM32, dịch từ C không thư viện: đây là việc mà PAC gói lại bằng tên. ||| Real firmware writing STM32 registers directly, built from C with no library: this is the work a PAC wraps in names.
+firmware bp_thanh_ghi
+
+# nh_ru_hal | bpvt | 3 | Firmware thật viết bằng stm32f1xx-hal. Mã nguồn đầy đủ hiện bên dưới; nhấn nút thì đèn đổi. ||| Real firmware written with stm32f1xx-hal. The full source is shown below; pressing the button toggles the lamp.
+firmware bp_rust
+
+# nh_ru_ngat | bpvt | 3 | Firmware thật: ngắt EXTI đếm cạnh xuống. Một lần nhấn ra nhiều cạnh vì tiếp điểm dội. ||| Real firmware: the EXTI interrupt counts falling edges. One press gives several because the contact bounces.
+firmware bp_rust_ngat
+
+# nh_ru_rtic | bpvt | 3 | Firmware RTIC thật: tác vụ đếm ngắt được tác vụ nháy đèn; số bị nhảy cóc là lần in bị bỏ. ||| Real RTIC firmware: the counting task preempts the blinking task; skipped numbers are dropped messages.
+firmware bp_rtic
+
+# nh_ru_async | bpvt | 3 | Firmware Embassy thật: hai tác vụ async và một kênh, CPU ngủ khi cả hai cùng chờ. ||| Real Embassy firmware: two async tasks and a channel; the CPU sleeps while both wait.
+firmware bp_embassy
+
+# nh_ru_esp | c3 | 4 | ESP32-C3 đọc cảm biến và đổi độ sáng bằng PWM. Tên hàm theo kiểu esp-hal. ||| An ESP32-C3 reads a sensor and dims a lamp with PWM. The names follow esp-hal.
+use bo::prelude::*;
+
+fn main() -> ! {
+    let mut sensor = Adc::new(GPIO1);
+    let mut lamp = Pwm::new(GPIO7, 1_000);
+    loop {
+        let raw = sensor.read();                                // 12 bits: 0 to 4095
+        let percent = (raw as u32 * 100 / 4095) as u8;
+        lamp.set_duty_cycle_percent(percent).unwrap();
+        println!("{raw} -> {percent} %");
+        delay_ms(400);
+    }
+}
+
+# nh_ru_go_loi | bpnut | 4 | Bộ chống dội đã kiểm thử trên máy tính nay chạy trên mạch: mỗi lần nhấn chỉ báo một lần. Đổi need thành 1 để thấy dội. ||| The debouncer tested on a computer now runs on the circuit: one report per press. Set need to 1 to see the bounce.
+use bo::prelude::*;
+
+struct Debounce { stable: bool, count: u8, need: u8 }
+
+impl Debounce {
+    fn update(&mut self, level: bool) -> Option<bool> {
+        if level == self.stable { self.count = 0; return None; }
+        self.count += 1;
+        if self.count < self.need { return None; }
+        self.stable = level;
+        self.count = 0;
+        Some(level)
+    }
+}
+
+fn main() -> ! {
+    let button = Input::new(PA0, Pull::Up);
+    let mut led = Output::new(PB0, Level::Low);
+    let mut filter = Debounce { stable: false, count: 0, need: 5 };
+    let mut presses = 0;
+    loop {
+        match filter.update(button.is_low()) {
+            Some(true) => { presses += 1; led.set_high(); println!("press {presses}"); }
+            Some(false) => led.set_low(),
+            None => {}
+        }
+        delay_ms(2);
+    }
+}
+
+# nh_ru_ffi | bpcb | 4 | Hàm viết theo quy ước của C, nhận con trỏ và độ dài, được gọi như từ mã C cũ. ||| A function with C's calling convention, taking a pointer and a length, called the way old C code would.
+use bo::prelude::*;
+
+/// # Safety
+/// `items` must point at `count` samples.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn average(items: *const u16, count: usize) -> i32 {
+    if items.is_null() || count == 0 { return -1; }
+    // SAFETY: not null, and the caller promises the length.
+    let list = unsafe { core::slice::from_raw_parts(items, count) };
+    list.iter().map(|&x| i32::from(x)).sum::<i32>() / count as i32
+}
+
+fn main() -> ! {
+    let mut sensor = Adc::new(PA0);
+    let mut led = Output::new(PB0, Level::Low);
+    loop {
+        let mut samples = [0u16; 8];
+        for s in &mut samples { *s = sensor.read(); delay_ms(10); }
+        let mean = unsafe { average(samples.as_ptr(), samples.len()) };
+        led.set_level((mean > 2048).into());
+        println!("mean {mean}, null gives {}", unsafe { average(core::ptr::null(), 3) });
+        delay_ms(320);
+    }
+}

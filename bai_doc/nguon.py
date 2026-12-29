@@ -364,4 +364,31 @@ vishay_moc | onsemi: MOC3041M triac driver | https://www.onsemi.com/products/opt
 vishay_ntc | Vishay: NTC thermistors | https://www.vishay.com/en/thermistors/ntc/
 w25q | Winbond: Serial NOR flash | https://www.winbond.com/hq/product/code-storage-flash-memory/serial-nor-flash/
 zephyr_doc | Zephyr Project documentation | https://docs.zephyrproject.org/latest/kernel/services/index.html
+rust_book | The Rust Programming Language | https://doc.rust-lang.org/book/
+rust_ref | The Rust Reference | https://doc.rust-lang.org/reference/
+rust_std | The Rust Standard Library | https://doc.rust-lang.org/std/
+rust_edition | The Rust Edition Guide | https://doc.rust-lang.org/edition-guide/
+rust_example | Rust by Example | https://doc.rust-lang.org/rust-by-example/
+rust_nomicon | The Rustonomicon | https://doc.rust-lang.org/nomicon/
+rust_platform | The rustc book: Platform support | https://doc.rust-lang.org/rustc/platform-support.html
+rust_async | Asynchronous Programming in Rust | https://rust-lang.github.io/async-book/
+rust_api | Rust API Guidelines | https://rust-lang.github.io/api-guidelines/
+rust_atomics | Mara Bos: Rust Atomics and Locks | https://mara.nl/atomics/
+cargo_book | The Cargo Book | https://doc.rust-lang.org/cargo/
+clippy | Clippy documentation | https://doc.rust-lang.org/clippy/
+rust_embedded | The Embedded Rust Book | https://docs.rust-embedded.org/book/
+rust_embedded_c | The Embedded Rust Book: A little Rust with your C | https://docs.rust-embedded.org/book/interoperability/rust-with-c.html
+cortex_m_rt | cortex-m-rt documentation | https://docs.rs/cortex-m-rt/latest/cortex_m_rt/
+svd2rust | svd2rust documentation | https://docs.rs/svd2rust/latest/svd2rust/
+embedded_hal | embedded-hal documentation | https://docs.rs/embedded-hal/latest/embedded_hal/
+stm32f1_hal | stm32f1xx-hal documentation | https://docs.rs/stm32f1xx-hal/latest/stm32f1xx_hal/
+critical_section | critical-section documentation | https://docs.rs/critical-section/latest/critical_section/
+rtic_book | Real-Time Interrupt-driven Concurrency (RTIC) book | https://rtic.rs/2/book/en/
+embassy_book | Embassy Book | https://embassy.dev/book/
+embassy_docs | Embassy API documentation | https://docs.embassy.dev/
+esp_rust | The Rust on ESP Book | https://docs.espressif.com/projects/rust/book/
+esp_hal | Espressif: esp-hal documentation | https://docs.espressif.com/projects/rust/esp-hal/latest/
+probe_rs | probe-rs documentation | https://probe.rs/docs/
+defmt_book | defmt book | https://defmt.ferrous-systems.com/
+bindgen | The bindgen User Guide | https://rust-lang.github.io/rust-bindgen/
 """.strip().splitlines())}

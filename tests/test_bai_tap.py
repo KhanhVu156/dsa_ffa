@@ -198,6 +198,9 @@ def test_ma_nguoi_hoc_bi_cach_ly(c):
     worker, trang = (c.get(u).headers["Content-Security-Policy"] for u in ("/static/js/chay_python.js", "/bai-tap/bt25"))
     assert "default-src 'none'" in worker and re.findall(r"https?://\S+?(?=[;\s]|$)", worker) == ["https://cdn.jsdelivr.net/pyodide/"] * 2 and "'self'" not in worker
     assert "wasm-unsafe-eval" not in trang and "jsdelivr" not in trang
+    for ten, nguon in (("chay_rust", ["https://cdn.jsdelivr.net/npm/wabt@1.0.39/", "https://play.rust-lang.org"]), ("chay_firmware", ["https://cdn.jsdelivr.net/npm/avr8js@0.21.2/"])):
+        csp = c.get(f"/static/js/{ten}.js").headers["Content-Security-Policy"]
+        assert re.findall(r"https?://\S+?(?=[;\s]|$)", csp) == nguon and "'self'" not in csp and ("may_arm" in csp) == (ten == "chay_firmware")
 
 
 def test_luu_duoc_tien_trinh_bai_tap():

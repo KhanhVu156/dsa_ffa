@@ -114,6 +114,7 @@ never used: 112 of 128 words
 . Sơn ngăn xếp bằng `0xA5` rồi đếm phần còn nguyên chính là cách `uxTaskGetStackHighWaterMark` hoạt động. ||| Painting the stack with `0xA5` and counting what is intact is exactly how `uxTaskGetStackHighWaterMark` works.
 - Dùng FPU thì phải cất thêm S16–S31: ngăn xếp cần nhiều hơn. ||| With the FPU, S16–S31 must be saved too, so stacks need more room.
 - Tác vụ đổi khi: có tác vụ ưu tiên cao hơn sẵn sàng, tác vụ tự chặn, hết lượt, hoặc tự nhường (`taskYIELD`). ||| Switches happen when a higher-priority task becomes ready, a task blocks, its turn ends, or it yields (`taskYIELD`).
+. Muốn thấy nhân FreeRTOS thật đổi tác vụ bằng SVC, PendSV và SysTick: mở trang Dựng mạch, chọn mạch mẫu "Firmware thật, STM32: FreeRTOS có hàng đợi và mutex", rồi bấm Chạy mã. ||| To watch the real FreeRTOS kernel switch tasks with SVC, PendSV and SysTick, open the circuit builder, pick the sample "Real firmware, STM32: FreeRTOS with a queue and a mutex" and press Run code.
 ! Để hàm tác vụ chạy tới dấu `}`: không có chỗ nào để quay về. Kết thúc bằng `vTaskDelete(NULL)`. ||| Letting a task function reach its closing `}`: there is nowhere to return. End with `vTaskDelete(NULL)`.
 ? Vì sao PendSV có ưu tiên thấp nhất? ||| Why does PendSV have the lowest priority?
 + Để chỉ đổi tác vụ khi không còn ngắt nào đang chạy ||| So tasks switch only when no other handler is active

@@ -1,4 +1,4 @@
-// Tô màu mã Python, C/C++, SQL, lệnh Git và Dockerfile trong ô soạn: một <pre> nằm dưới <textarea> chữ trong suốt, cuộn theo nó.
+// Tô màu mã Python, C/C++, Rust, SQL, lệnh Git và Dockerfile trong ô soạn: một <pre> nằm dưới <textarea> chữ trong suốt, cuộn theo nó.
 const toMau = (() => {
   const TU = {
     py: ["and as assert async await break class continue def del elif else except False finally for from global if import in is lambda match case None nonlocal not or pass raise return True try while with yield",
@@ -7,6 +7,8 @@ const toMau = (() => {
       "bool char double float int int8_t int16_t int32_t int64_t long short signed size_t string uint8_t uint16_t uint32_t uint64_t unsigned void vector map set pair queue stack deque printf scanf puts malloc calloc realloc free cin cout endl std"],
   };
   Object.assign(TU, {
+    rs: ["as async await break const continue crate dyn else enum extern false fn for if impl in let loop macro_rules match mod move mut pub ref return self Self static struct super trait true type union unsafe use where while",
+      "bool char str u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize f32 f64 String Vec Option Some None Result Ok Err Box Rc Arc RefCell Cell Mutex HashMap HashSet BTreeMap VecDeque Iterator Drop Copy Clone Debug Default"],
     sql: ["add all alter and as asc begin between by case check commit constraint create cross default delete desc distinct drop else end except exists explain foreign from full group having if in index inner insert intersect into is join key lag left like limit natural not null offset on or order outer over partition plan preceding primary query recursive references right rollback row rows select set table then transaction unbounded union unique update using values view when where window with",
       "abs avg bigint cast coalesce count date dense_rank first_value integer int last_value lead length lower max min numeric nullif rank real round row_number sum substr text total trim upper varchar"],
     git: ["git echo rm lam", "add bisect branch checkout cherry-pick commit diff log merge rebase reflog reset restore revert show status switch"],
@@ -17,6 +19,8 @@ const toMau = (() => {
     new RegExp(`(?<ct>${chuThich})|(?<xau>${xau})|${them}${SO}|(?<khoa>\\b(?:${khoa.replaceAll(" ", "|")})\\b)|(?<san>\\b(?:${san.replaceAll(" ", "|")})\\b)`, co);
   const MAU = {
     py: tao(String.raw`#.*`, String.raw`(?:\b[rbfuRBFU]{1,2})?(?:"""[^]*?(?:"""|$(?![^]))|'''[^]*?(?:'''|$(?![^]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)`, TU.py),
+    // vòng đời ("'a) không phải ký tự nên chỉ nhận 'x' đóng đủ hai dấu; r#"…"# là xâu thô
+    rs: tao(String.raw`\/\/.*|\/\*[^]*?(?:\*\/|$(?![^]))`, String.raw`b?r(?<rao>#*)"[^]*?(?:"\k<rao>|$(?![^]))|b?"(?:\\[^]|[^"\\])*"?|b?'(?:\\(?:u\{[^}]*\}|x..|.)|[^'\\\n])'`, TU.rs, String.raw`(?<tien>#!?\[[^\]\n]*\]|\b\w+!(?=\s*[([{]))|`),
     c: tao(String.raw`\/\/.*|\/\*[^]*?(?:\*\/|$(?![^]))`, String.raw`"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?`, TU.c, String.raw`(?<tien>^[ \t]*#[ \t]*\w+(?:[ \t]*<[^>\n]*>)?)|`),
     sql: tao(String.raw`--.*|\/\*[^]*?(?:\*\/|$(?![^]))`, String.raw`'(?:''|[^'])*'?`, TU.sql, "", "gim"),
     git: tao(String.raw`#.*`, String.raw`"(?:\\.|[^"\\\n])*"?|'[^'\n]*'?`, TU.git),
@@ -28,7 +32,7 @@ const toMau = (() => {
     let cuoi = 0;
     for (const m of ma.matchAll(MAU[nn] ?? MAU.c)) {
       if (m.index > cuoi) ra.push(["", ma.slice(cuoi, m.index)]);
-      ra.push([Object.keys(m.groups).find((k) => m.groups[k] !== undefined), m[0]]);
+      ra.push([Object.keys(m.groups).find((k) => k !== "rao" && m.groups[k] !== undefined), m[0]]);
       cuoi = m.index + m[0].length;
     }
     if (cuoi < ma.length) ra.push(["", ma.slice(cuoi)]);

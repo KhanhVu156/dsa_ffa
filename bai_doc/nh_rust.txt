@@ -1,0 +1,527 @@
+# nh_ru_vi_sao | Vì sao dùng Rust cho vi điều khiển | Why Rust on a microcontroller | rust_embedded rust_platform esp_rust | rs:nhung
+. Phần lớn firmware viết bằng C, và phần lớn lỗi khó tìm trong firmware là lỗi bộ nhớ hoặc tranh chấp giữa ngắt và vòng lặp chính. Rust chặn hai loại đó lúc dịch, mà không cần bộ dọn rác, không cần hệ điều hành, và mã sinh ra có kích thước gần với C. ||| Most firmware is written in C, and most hard-to-find firmware bugs are memory errors or races between an interrupt and the main loop. Rust stops both at compile time, with no garbage collector and no operating system, and with code size close to C.
+| | C | Rust ||| | C | Rust
+| Hai chỗ cùng dùng một ngoại vi | tự quy ước với nhau | ngoại vi có một chủ, dùng hai lần là lỗi dịch ||| Two places using one peripheral | a gentlemen's agreement | a peripheral has one owner; a second use does not compile
+| Quên bật chân sang chế độ ra | chạy sai trong im lặng | chân ở chế độ vào không có hàm `set_high` ||| Forgetting to make a pin an output | fails silently | an input pin has no `set_high`
+| Biến dùng chung với ngắt | nhớ `volatile` và tắt ngắt | phải bọc bằng `Mutex` hoặc kiểu nguyên tử ||| A variable shared with an interrupt | remember `volatile` and masking | must be wrapped in a `Mutex` or be atomic
+| Đọc ngoài mảng | hành vi không xác định | dừng có kiểm soát ||| Reading past an array | undefined behaviour | a controlled stop
+| Thư viện của hãng | đầy đủ nhất | tuỳ dòng chip ||| Vendor libraries | the most complete | depends on the chip family
+| Công cụ cho chuẩn an toàn | nhiều, lâu đời | mới hơn; Ferrocene đã được chứng nhận cho ISO 26262 và IEC 61508 ||| Tools for safety standards | many, long established | newer; Ferrocene is qualified for ISO 26262 and IEC 61508
+## Chip nào dùng được ||| Which chips work
+| Chip | Đích biên dịch ||| Chip | Compile target
+| Cortex-M0, M0+ (STM32F0, RP2040) | `thumbv6m-none-eabi` ||| Cortex-M0, M0+ (STM32F0, RP2040) | `thumbv6m-none-eabi`
+| Cortex-M3 (STM32F103, bo Blue Pill) | `thumbv7m-none-eabi` ||| Cortex-M3 (STM32F103, the Blue Pill) | `thumbv7m-none-eabi`
+| Cortex-M4F, M7F (STM32F4, nRF52) | `thumbv7em-none-eabihf` ||| Cortex-M4F, M7F (STM32F4, nRF52) | `thumbv7em-none-eabihf`
+| Cortex-M33 (RP2350, STM32U5) | `thumbv8m.main-none-eabihf` ||| Cortex-M33 (RP2350, STM32U5) | `thumbv8m.main-none-eabihf`
+| ESP32-C3 | `riscv32imc-unknown-none-elf` ||| ESP32-C3 | `riscv32imc-unknown-none-elf`
+| ESP32, ESP32-S3 (lõi Xtensa) | cần bộ công cụ riêng, cài bằng `espup` ||| ESP32, ESP32-S3 (Xtensa cores) | need a separate toolchain, installed with `espup`
+. Thêm đích bằng `rustup target add thumbv7m-none-eabi`. AVR (Arduino Uno) cũng có đích riêng, nhưng còn phải dùng bản nightly. ||| Add a target with `rustup target add thumbv7m-none-eabi`. AVR (Arduino Uno) has a target as well, but still needs a nightly toolchain.
+. Mạch dưới đây viết bằng Rust, dùng mô-đun `bo` của trang này; tên hàm theo thư viện `esp-hal` và `embedded-hal`. ||| The circuit below runs Rust with this site's `bo` module, whose names follow the `esp-hal` and `embedded-hal` libraries.
+! Viết lại cả một sản phẩm đang chạy tốt chỉ để đổi ngôn ngữ. Bắt đầu bằng một mô-đun mới, nối với mã C cũ. ||| Rewriting a working product just to change language. Start with one new module linked to the existing C code.
+> ru_so_huu nh_ru_no_std nh_c_volatile
+? Rust chặn được lỗi nào lúc dịch? ||| Which bug does Rust catch at compile time?
++ Vòng lặp chính và ngắt cùng ghi một biến không bảo vệ ||| The main loop and an interrupt writing one unprotected variable
+~ Chọn sai điện trở ||| The wrong resistor
+~ Đọc nhầm datasheet ||| A misread datasheet
+= Trình biên dịch đòi biến dùng chung phải có kiểu an toàn. ||| The compiler demands a safe type for shared data.
+? Đích của Blue Pill (Cortex-M3) là? ||| The target for a Blue Pill (Cortex-M3) is?
++ `thumbv7m-none-eabi`
+~ `thumbv7em-none-eabihf`
+~ `x86_64-unknown-linux-gnu`
+= Cortex-M3 không có bộ xử lý số thực, nên không dùng loại `eabihf`. ||| A Cortex-M3 has no floating-point unit, so not an `eabihf` target.
+
+# nh_ru_no_std | no_std, khởi động và panic | no_std, start-up and panics | rust_embedded cortex_m_rt rust_platform | rs:no_std
+. Thư viện chuẩn `std` cần hệ điều hành: tệp, luồng, mạng, heap. Trên vi điều khiển ta khai báo `#![no_std]` và chỉ dùng `core`: `Option`, `Result`, iterator, số học, chuỗi định dạng vẫn còn đủ. ||| The standard library `std` needs an operating system: files, threads, network, heap. On a microcontroller we declare `#![no_std]` and use only `core`: `Option`, `Result`, iterators, arithmetic and formatting are all still there.
+```rs
+#![no_std]
+#![no_main]                       // no operating system calls main for us
+
+use cortex_m_rt::entry;
+use panic_halt as _;              // what to do on panic: stop
+
+#[entry]
+fn main() -> ! {                  // -> !: never returns, there is nowhere to return to
+    loop {
+        cortex_m::asm::wfi();
+    }
+}
+```
+. Dự án cần thêm hai tệp nhỏ. `memory.x` nói bộ nhớ của chip nằm ở đâu, `.cargo/config.toml` chọn đích và script liên kết: ||| The project needs two small files. `memory.x` says where the chip's memory is, and `.cargo/config.toml` picks the target and the linker script:
+```txt
+MEMORY {
+  FLASH : ORIGIN = 0x08000000, LENGTH = 64K
+  RAM   : ORIGIN = 0x20000000, LENGTH = 20K
+}
+```
+```toml
+[build]
+target = "thumbv7m-none-eabi"
+
+[target.thumbv7m-none-eabi]
+rustflags = ["-C", "link-arg=-Tlink.x"]
+runner = "probe-rs run --chip STM32F103C8"
+```
+. Crate `cortex-m-rt` làm phần mà tệp khởi động hợp ngữ làm trong C: bảng vector, chép `.data`, xoá `.bss`, rồi gọi `main`. Có dòng `runner` thì `cargo run --release` tự nạp chip và chạy. ||| The `cortex-m-rt` crate does what the assembly start-up file does in C: vector table, copying `.data`, zeroing `.bss`, then calling `main`. With the `runner` line, `cargo run --release` flashes the chip and runs it.
+## Khi panic ||| On a panic
+| Crate | Khi panic thì ||| Crate | On a panic
+| `panic-halt` | đứng yên trong vòng lặp ||| `panic-halt` | stops in an endless loop
+| `panic-probe` | in lời báo qua đầu dò rồi dừng; hợp lúc phát triển ||| `panic-probe` | prints the message through the probe and stops; good while developing
+| tự viết `#[panic_handler]` | đưa đầu ra về trạng thái an toàn, ghi lỗi, khởi động lại; hợp cho sản phẩm ||| your own `#[panic_handler]` | puts outputs in a safe state, records the error, resets; fit for a product
+. Không có heap thì dùng vùng nhớ cố định. Crate `heapless` có `Vec`, `String`, hàng đợi với sức chứa ghi ngay trong kiểu, và báo khi đầy thay vì xin thêm. ||| Without a heap, use fixed storage. The `heapless` crate offers `Vec`, `String` and queues whose capacity is part of the type; they report when full instead of asking for more.
+```rs chay
+struct Ring<T, const N: usize> { data: [Option<T>; N], head: usize, len: usize }   // N is part of the type
+
+impl<T: Copy, const N: usize> Ring<T, N> {
+    const fn new() -> Self { Ring { data: [None; N], head: 0, len: 0 } }
+    fn push(&mut self, x: T) -> Result<(), T> {
+        if self.len == N { return Err(x); }              // full: give the value back
+        self.data[(self.head + self.len) % N] = Some(x);
+        self.len += 1;
+        Ok(())
+    }
+    fn pop(&mut self) -> Option<T> {
+        let x = self.data[self.head].take()?;
+        self.head = (self.head + 1) % N;
+        self.len -= 1;
+        Some(x)
+    }
+}
+
+fn main() {
+    let mut r: Ring<u8, 3> = Ring::new();
+    for x in 1..=4 { println!("{x} {:?}", r.push(x)); }
+    println!("{:?} {:?}", r.pop(), r.push(9));
+    println!("{:?} {:?} {:?} {:?}", r.pop(), r.pop(), r.pop(), r.pop());
+}
+```
+```ra
+1 Ok(())
+2 Ok(())
+3 Ok(())
+4 Err(4)
+Some(1) Ok(())
+Some(2) Some(3) Some(9) None
+```
+! Nạp bản không có `--release`. Mã gỡ lỗi lớn hơn nhiều lần, có khi không vừa flash, và quá chậm cho giao tiếp cần đúng nhịp. ||| Flashing a build without `--release`. Debug code is many times larger, may not fit in flash, and is too slow for timing-critical buses.
+> nh_khoi_dong nh_ru_pac ru_module nh_ring
+? `#![no_std]` bỏ đi thứ gì? ||| What does `#![no_std]` remove?
++ Phần cần hệ điều hành như tệp, luồng, mạng ||| The parts needing an operating system: files, threads, network
+~ `Option` và `Result` ||| `Option` and `Result`
+~ Kiểm tra mượn ||| Borrow checking
+= `core` vẫn còn đủ `Option`, `Result` và iterator. ||| `core` still provides `Option`, `Result` and iterators.
+? Vì sao `main` có kiểu trả về `!`? ||| Why does `main` return `!`?
++ Không có hệ điều hành để quay về ||| There is no operating system to return to
+~ Để báo lỗi ||| To report errors
+~ Vì `main` là macro ||| Because `main` is a macro
+= Kiểu `!` nghĩa là hàm không bao giờ kết thúc. ||| The type `!` means the function never finishes.
+
+# nh_ru_pac | Thanh ghi và ngoại vi: PAC và quyền sở hữu | Registers and peripherals: PACs and ownership | rust_embedded svd2rust cs_st_rm | rs:pac
+. Hãng chip phát hành tệp **SVD** mô tả mọi thanh ghi. Công cụ `svd2rust` biến tệp đó thành một **PAC** (peripheral access crate), như `stm32f1`. Bạn gọi thanh ghi bằng tên thay vì địa chỉ. ||| Chip makers publish an **SVD** file describing every register. The tool `svd2rust` turns it into a **PAC** (peripheral access crate), such as `stm32f1`. You use register names instead of addresses.
+| Tầng | Ví dụ | Bạn viết ||| Layer | Example | You write
+| PAC | `stm32f1` | từng trường của thanh ghi ||| PAC | `stm32f1` | individual register fields
+| HAL | `stm32f1xx-hal`, `embassy-stm32`, `esp-hal` | "chân ra", "UART 115200 baud" ||| HAL | `stm32f1xx-hal`, `embassy-stm32`, `esp-hal` | "output pin", "UART at 115200 baud"
+| Trait chung | `embedded-hal` | driver chạy trên mọi chip ||| Shared traits | `embedded-hal` | drivers that run on any chip
+```rs
+let dp = pac::Peripherals::take().unwrap();       // Some the first time, None afterwards
+dp.RCC.apb2enr().modify(|_, w| w.iopben().set_bit());
+dp.GPIOB.crl().modify(|_, w| w.mode0().output2().cnf0().push_pull());
+dp.GPIOB.bsrr().write(|w| w.bs0().set_bit());     // set PB0 in one write
+```
+- `read` đọc, `write` ghi cả thanh ghi (trường không nhắc tới về giá trị sau reset), `modify` đọc rồi sửa rồi ghi. ||| `read` reads, `write` writes the whole register (fields you do not mention take their reset value), `modify` reads, changes and writes back.
+- Mọi lần đọc ghi đều là `volatile`, trình biên dịch không được bỏ hay gộp. ||| Every access is `volatile`, so the compiler may not drop or merge it.
+- `take()` chỉ thành công một lần. Ai giữ `dp.GPIOB` thì chỉ người đó dùng được, và trình biên dịch theo dõi điều này. ||| `take()` succeeds only once. Whoever holds `dp.GPIOB` is the only user, and the compiler keeps track.
+## Bên trong có gì ||| What is underneath
+. Bản tự viết dưới đây chạy trên máy tính, dùng một biến thường làm thanh ghi: ||| This hand-written version runs on a computer, with an ordinary variable as the register:
+```rs chay
+use std::ptr::{read_volatile, write_volatile};
+
+struct Reg(*mut u32);
+
+impl Reg {
+    fn read(&self) -> u32 { unsafe { read_volatile(self.0) } }        // SAFETY: made from a live variable
+    fn write(&mut self, v: u32) { unsafe { write_volatile(self.0, v) } }
+    fn modify(&mut self, f: impl FnOnce(u32) -> u32) { let v = f(self.read()); self.write(v); }
+}
+
+fn main() {
+    let mut memory = 0x4444_4444_u32;                 // the reset value of GPIOB_CRL
+    let mut crl = Reg(&mut memory);
+    crl.modify(|v| (v & !0xF) | 0x2);                 // PB0: output, 2 MHz, push-pull
+    println!("{:#010x}", crl.read());
+    crl.write(0x2);                                   // write: every other pin changes too
+    println!("{:#010x}", crl.read());
+}
+```
+```ra
+0x44444442
+0x00000002
+```
+! `modify` không nguyên tử. Ngắt chen vào giữa lúc đọc và lúc ghi, rồi cũng sửa thanh ghi đó, thì thay đổi của ngắt bị mất. Với GPIO hãy ghi `BSRR`; chỗ khác thì dùng vùng găng. ||| `modify` is not atomic. If an interrupt lands between the read and the write and changes the same register, its change is lost. For GPIO write `BSRR`; elsewhere use a critical section.
+> nh_gpio nh_arm_bo_nho nh_ru_hal nh_ru_ngat ru_unsafe
+? `Peripherals::take()` gọi lần thứ hai trả về gì? ||| What does a second `Peripherals::take()` return?
++ `None`
+~ Một bản nữa ||| Another copy
+~ Lỗi dịch ||| A compile error
+= Nhờ vậy không có hai chủ của cùng một khối thanh ghi. ||| So there are never two owners of one register block.
+? Chỉ muốn đổi một trường, giữ các trường khác thì dùng? ||| To change one field and keep the others, use?
++ `modify`
+~ `write`
+~ `read`
+= `write` đưa các trường còn lại về giá trị sau reset. ||| `write` returns the other fields to their reset value.
+
+# nh_ru_hal | HAL, embedded-hal 1.0 và driver dùng chung | HALs, embedded-hal 1.0 and portable drivers | embedded_hal rust_embedded stm32f1_hal | rs:hal
+. **HAL** gói thanh ghi thành những thứ dễ dùng. Nét hay của HAL trong Rust là **trạng thái nằm trong kiểu**: `into_push_pull_output()` nuốt chân kiểu "vào" và trả về chân kiểu "ra". Gọi `set_high()` trên chân vào không dịch được, vì hàm đó không tồn tại. ||| A **HAL** wraps registers into friendlier things. What is special in Rust HALs is that **the state is in the type**: `into_push_pull_output()` consumes a pin of type "input" and returns one of type "output". Calling `set_high()` on an input does not compile, because no such function exists.
+```rs chay
+use std::marker::PhantomData;
+
+struct Input;                       // two empty types: they exist only for the compiler
+struct Output;
+struct Pin<Mode> { number: u8, _mode: PhantomData<Mode> }
+
+impl Pin<Input> {
+    fn new(number: u8) -> Self { Pin { number, _mode: PhantomData } }
+    fn into_output(self) -> Pin<Output> { Pin { number: self.number, _mode: PhantomData } }
+}
+impl Pin<Output> {
+    fn set_high(&mut self) { println!("pin {} high", self.number); }
+}
+
+fn main() {
+    let pin = Pin::new(13);
+    // pin.set_high();              // error[E0599]: no method named `set_high` for `Pin<Input>`
+    let mut led = pin.into_output();
+    led.set_high();
+    println!("{} byte", size_of::<Pin<Output>>());      // the state costs nothing
+}
+```
+```ra
+pin 13 high
+1 byte
+```
+## Một driver cho mọi chip ||| One driver for every chip
+. Crate `embedded-hal` 1.0 chỉ chứa trait: `digital::OutputPin`, `i2c::I2c`, `spi::SpiDevice`, `pwm::SetDutyCycle`, `delay::DelayNs`. HAL của từng chip cài đặt chúng; driver cảm biến chỉ dựa vào trait. Vì thế một driver viết một lần chạy được trên STM32, ESP32 hay RP2040, và **kiểm thử được trên máy tính** bằng thiết bị giả: ||| The `embedded-hal` 1.0 crate holds only traits: `digital::OutputPin`, `i2c::I2c`, `spi::SpiDevice`, `pwm::SetDutyCycle`, `delay::DelayNs`. Each chip's HAL implements them; a sensor driver depends only on the traits. A driver written once then runs on STM32, ESP32 or RP2040, and can be **tested on a computer** with a fake device:
+```rs chay
+trait I2c {                                            // a shortened embedded_hal::i2c::I2c
+    type Error: std::fmt::Debug;
+    fn write_read(&mut self, address: u8, out: &[u8], input: &mut [u8]) -> Result<(), Self::Error>;
+}
+
+struct Tmp102<B> { bus: B }
+
+impl<B: I2c> Tmp102<B> {
+    fn celsius(&mut self) -> Result<f32, B::Error> {
+        let mut raw = [0; 2];
+        self.bus.write_read(0x48, &[0x00], &mut raw)?;
+        Ok((i16::from_be_bytes(raw) >> 4) as f32 * 0.0625)    // 12 bits, left aligned, signed
+    }
+}
+
+struct Fake([u8; 2]);
+impl I2c for Fake {
+    type Error = &'static str;
+    fn write_read(&mut self, address: u8, _: &[u8], input: &mut [u8]) -> Result<(), &'static str> {
+        if address != 0x48 { return Err("no answer"); }
+        input.copy_from_slice(&self.0);
+        Ok(())
+    }
+}
+
+fn main() {
+    for raw in [[0x19, 0x00], [0xE7, 0x00]] {
+        println!("{:?}", Tmp102 { bus: Fake(raw) }.celsius());
+    }
+}
+```
+```ra
+Ok(25.0)
+Ok(-25.0)
+```
+- `SpiBus` là cả đường bus; `SpiDevice` là một thiết bị cùng chân chọn của nó. Driver nên nhận `SpiDevice` để nhiều thiết bị dùng chung bus. ||| `SpiBus` is the whole bus; `SpiDevice` is one device with its chip-select. A driver should take a `SpiDevice` so that several devices can share the bus.
+- Bản bất đồng bộ nằm ở crate `embedded-hal-async`, cùng tên trait. ||| The async versions live in the `embedded-hal-async` crate under the same trait names.
+! Tìm thư viện mà không xem phiên bản: driver viết cho `embedded-hal` 0.2 không ghép được với HAL chỉ hỗ trợ 1.0. ||| Picking a library without checking versions: a driver written for `embedded-hal` 0.2 does not fit a HAL that only supports 1.0.
+> ru_trait nh_i2c nh_cam_bien_so nh_ru_ngat
+? Vì sao gọi `set_high()` trên chân vào không dịch được? ||| Why does `set_high()` on an input pin not compile?
++ Kiểu của chân vào không có hàm đó ||| The input pin's type has no such function
+~ Phần cứng báo lỗi ||| The hardware reports an error
+~ Thiếu `unsafe` ||| `unsafe` is missing
+= Chế độ của chân là một phần của kiểu. ||| The pin's mode is part of its type.
+? Driver cảm biến nên phụ thuộc vào gì? ||| What should a sensor driver depend on?
++ Trait của `embedded-hal` ||| The `embedded-hal` traits
+~ HAL của STM32 ||| The STM32 HAL
+~ Địa chỉ thanh ghi ||| Register addresses
+= Nhờ vậy đổi chip không phải sửa driver. ||| Then changing the chip leaves the driver alone.
+
+# nh_ru_ngat | Ngắt và dữ liệu dùng chung | Interrupts and shared data | rust_embedded critical_section cortex_m_rt | rs:ngat
+. Hàm ngắt không nhận tham số, nên muốn trao đổi với vòng lặp chính phải qua biến `static`. Trong C đó là chỗ hay có lỗi nhất. Rust bắt bạn chọn một trong các cách an toàn. ||| An interrupt handler takes no parameters, so talking to the main loop means a `static` variable. In C that is where bugs gather. Rust makes you choose one of the safe ways.
+| Dữ liệu | Dùng ||| Data | Use
+| Cờ, bộ đếm, một con số | `AtomicBool`, `AtomicU32` ||| A flag, a counter, one number | `AtomicBool`, `AtomicU32`
+| Ngoại vi, struct | `critical_section::Mutex<RefCell<Option<T>>>` ||| A peripheral, a struct | `critical_section::Mutex<RefCell<Option<T>>>`
+| Dòng dữ liệu từ ngắt ra ngoài | hàng đợi một ghi một đọc `heapless::spsc::Queue` ||| A stream out of the interrupt | the single-producer queue `heapless::spsc::Queue`
+```rs
+static BUTTON: Mutex<RefCell<Option<PA0<Input<PullUp>>>>> = Mutex::new(RefCell::new(None));
+static PRESSES: AtomicU32 = AtomicU32::new(0);
+
+#[interrupt]
+fn EXTI0() {
+    critical_section::with(|cs| {                          // interrupts are off in here
+        if let Some(button) = BUTTON.borrow_ref_mut(cs).as_mut() {
+            button.clear_interrupt_pending_bit();          // or the interrupt fires again at once
+        }
+    });
+    PRESSES.fetch_add(1, Ordering::Relaxed);
+}
+```
+. `Mutex` ở đây không phải khoá chờ như trên máy tính. Nó chỉ cho mượn dữ liệu khi bạn đưa ra `cs`, bằng chứng rằng ngắt đang tắt. `Option` là `None` lúc đầu, vì chân chỉ có sau khi `main` cấu hình xong. ||| This `Mutex` is not a waiting lock as on a computer. It lends the data only when you show `cs`, the proof that interrupts are off. The `Option` starts as `None` because the pin exists only after `main` has configured it.
+. Mạch bên dưới chạy **firmware thật**, dịch từ mã đầy đủ với `stm32f1xx-hal`. Xem số trong cửa sổ Serial: một lần nhấn tạo nhiều cạnh xuống vì tiếp điểm bị dội. ||| The circuit below runs **real firmware**, compiled from the full program with `stm32f1xx-hal`. Look at the counts in the Serial window: one press makes several falling edges because the contact bounces.
+- Cortex-M0 không có lệnh đọc-sửa-ghi nguyên tử, nên `fetch_add` không có ở đó. Dùng `load` và `store`, hoặc crate `portable-atomic`. ||| The Cortex-M0 has no atomic read-modify-write instructions, so `fetch_add` is missing there. Use `load` and `store`, or the `portable-atomic` crate.
+- Giữ vùng găng ngắn: trong lúc đó mọi ngắt đều phải đợi. ||| Keep critical sections short: every interrupt waits meanwhile.
+! Dùng `static mut`. Từ ấn bản 2024, lấy tham chiếu tới `static mut` bị chặn mặc định, vì gần như không thể dùng đúng. ||| Using `static mut`. Since the 2024 edition, taking a reference to a `static mut` is denied by default, because it is nearly impossible to use correctly.
+> nh_exti nh_c_volatile nh_ru_rtic ru_song_song
+? Tham số `cs` chứng minh điều gì? ||| What does the parameter `cs` prove?
++ Ngắt đang tắt ||| Interrupts are off
+~ Nút đang được nhấn ||| The button is pressed
+~ Luồng đã khoá ||| A thread holds the lock
+= Không có `cs` thì không mượn được dữ liệu trong `Mutex`. ||| Without `cs` the data in the `Mutex` cannot be borrowed.
+? Một bộ đếm tăng trong ngắt, đọc ở `main`, trên Cortex-M3. Gọn nhất là? ||| A counter raised in an interrupt and read in `main`, on a Cortex-M3. The neatest choice?
++ `AtomicU32`
+~ `static mut`
+~ `Rc<Cell<u32>>`
+= Khỏi tắt ngắt, và `Rc` không đặt vào `static` được. ||| No masking needed, and an `Rc` cannot go into a `static`.
+
+# nh_ru_rtic | RTIC: tác vụ chạy bằng ngắt | RTIC: tasks driven by interrupts | rtic_book arm_nvic | rs:rtic
+. **RTIC** biến bộ điều khiển ngắt NVIC thành bộ lập lịch. Bạn khai báo tác vụ, mức ưu tiên và dữ liệu mỗi tác vụ dùng. Lúc dịch, RTIC tính ra **trần ưu tiên** của từng dữ liệu rồi sinh mã khoá vừa đủ. ||| **RTIC** turns the NVIC interrupt controller into a scheduler. You declare tasks, priorities and the data each task uses. At compile time RTIC works out the **priority ceiling** of each piece of data and generates just enough locking.
+```rs
+#[task(binds = EXTI0, priority = 2, shared = [presses], local = [button])]
+fn pressed(mut cx: pressed::Context) {
+    cx.local.button.clear_interrupt_pending_bit();
+    let n = cx.shared.presses.lock(|p| { *p += 1; *p });
+    report::spawn(n).ok();                      // printing is slow: leave it to a low-priority task
+}
+
+#[task(priority = 1, local = [serial])]
+async fn report(cx: report::Context, n: u32) {
+    writeln!(cx.local.serial, "press {n}\r").ok();
+}
+```
+- `local`: chỉ một tác vụ dùng, không cần khoá. `shared`: nhiều tác vụ dùng, phải qua `lock`. ||| `local`: used by one task, no lock needed. `shared`: used by several, reached through `lock`.
+- `lock` không tắt mọi ngắt. Trên Cortex-M3 trở lên nó nâng `BASEPRI` tới trần, nên ngắt ưu tiên cao hơn vẫn vào được. ||| `lock` does not mask every interrupt. On Cortex-M3 and up it raises `BASEPRI` to the ceiling, so more urgent interrupts still get in.
+- Mọi tác vụ dùng chung một ngăn xếp. Lý thuyết của nó (Stack Resource Policy) bảo đảm **không có bế tắc**, và mỗi tác vụ bị việc ưu tiên thấp chặn nhiều nhất một lần. ||| All tasks share one stack. The theory behind it (the Stack Resource Policy) guarantees **no deadlock**, and that a task is blocked by lower-priority work at most once.
+. Mạch bên dưới chạy firmware RTIC thật. Để ý trong Serial: có số bị nhảy cóc. Lúc đó `report` còn đang in, nên `spawn` trả về lỗi và lần báo ấy bị bỏ. Bộ đếm vẫn đúng. ||| The circuit below runs real RTIC firmware. Watch the Serial window: some numbers are skipped. `report` was still printing, so `spawn` returned an error and that message was dropped. The count itself is right.
+| | RTIC | Embassy | FreeRTOS ||| | RTIC | Embassy | FreeRTOS
+| Bộ lập lịch | phần cứng NVIC | executor bất đồng bộ | nhân phần mềm ||| Scheduler | the NVIC hardware | an async executor | a software kernel
+| Ngăn xếp | một, dùng chung | một, dùng chung | mỗi tác vụ một cái ||| Stack | one, shared | one, shared | one per task
+| Hợp với | phản ứng nhanh, thời gian chặt | nhiều việc chờ ngoại vi | mã C có sẵn, nhiều thư viện ||| Suits | fast response, tight timing | many jobs waiting on peripherals | existing C code, many libraries
+! Đặt mọi tác vụ cùng mức ưu tiên cao nhất. Khi đó chúng xếp hàng chờ nhau và không còn thời gian thực nữa. ||| Giving every task the highest priority. They then queue behind each other and nothing is real-time any more.
+> nh_arm_ngat nh_rtos_dao_uu_tien nh_ru_async
+? Trong RTIC, ai chọn tác vụ chạy tiếp? ||| In RTIC, what picks the next task?
++ Phần cứng NVIC theo mức ưu tiên ||| The NVIC hardware, by priority
+~ Một vòng lặp trong `main` ||| A loop in `main`
+~ Ngắt SysTick mỗi 1 ms ||| A SysTick interrupt each 1 ms
+= Vì vậy chuyển tác vụ rất nhanh. ||| That is why switching is so fast.
+? `lock` trong RTIC trên Cortex-M3 chặn những gì? ||| What does `lock` block in RTIC on a Cortex-M3?
++ Các ngắt có ưu tiên tới mức trần của dữ liệu ||| Interrupts up to the data's ceiling priority
+~ Mọi ngắt ||| All interrupts
+~ Không ngắt nào ||| No interrupts
+= Ngắt gấp hơn và không đụng tới dữ liệu đó vẫn chạy. ||| More urgent interrupts that never touch that data still run.
+
+# nh_ru_async | Embassy: async trên vi điều khiển | Embassy: async on a microcontroller | embassy_book embassy_docs rust_async | rs:embassy
+. **Embassy** chạy các hàm `async` trên vi điều khiển. Mỗi tác vụ trông như một vòng lặp chờ bình thường. Lúc chờ, nó nhường CPU; hết việc thì CPU ngủ bằng `WFE`. ||| **Embassy** runs `async` functions on a microcontroller. Each task looks like an ordinary waiting loop. While waiting it gives up the CPU; with nothing to do, the CPU sleeps in `WFE`.
+```rs
+#[embassy_executor::task]
+async fn blink(mut led: Output<'static>) {
+    loop {
+        led.toggle();
+        Timer::after_millis(200).await;
+    }
+}
+
+#[embassy_executor::task]
+async fn watch(mut button: ExtiInput<'static, embassy_stm32::mode::Async>) {
+    loop {
+        button.wait_for_falling_edge().await;      // an interrupt wakes this task
+        PRESSES.send(Instant::now().as_millis()).await;
+        Timer::after_millis(50).await;             // ignore contact bounce
+    }
+}
+```
+. Trình biên dịch biến mỗi hàm `async` thành một máy trạng thái có kích thước biết trước, đặt trong vùng nhớ tĩnh. Không có heap, không có ngăn xếp riêng cho từng tác vụ. ||| The compiler turns each `async` function into a state machine of known size, kept in static memory. There is no heap and no separate stack per task.
+- `Channel` chuyển dữ liệu giữa các tác vụ; `Signal` giữ giá trị mới nhất; `Mutex` cho ngoại vi dùng chung. ||| `Channel` moves data between tasks; `Signal` keeps the latest value; `Mutex` shares a peripheral.
+- Chờ hai việc cùng lúc bằng `select(a, b)`; đặt hạn chót bằng `with_timeout`. ||| Wait for two things at once with `select(a, b)`; set a deadline with `with_timeout`.
+- Driver UART, SPI, I2C bất đồng bộ dùng DMA, nên truyền dữ liệu không chiếm CPU. ||| Async UART, SPI and I2C drivers use DMA, so transfers do not occupy the CPU.
+. Mạch bên dưới chạy firmware Embassy thật. Hai lần nhấn cách nhau vài chục mili giây trong Serial là cạnh do nút dội khi **nhả**, vì 50 ms chỉ che được lúc nhấn. ||| The circuit below runs real Embassy firmware. The second line of each pair in the Serial window comes from the bounce when the button is **released**, since the 50 ms pause covers only the press.
+! Tính toán lâu trong một tác vụ async. Các tác vụ cùng executor đứng chờ, vì không ai cắt ngang được. Đưa việc gấp sang executor chạy bằng ngắt có ưu tiên cao hơn. ||| Computing for a long time in an async task. The other tasks of that executor wait, because nothing can preempt it. Put urgent work on an interrupt executor with a higher priority.
+> ru_async nh_ru_rtic nh_rtos_la_gi
+? Trong lúc `Timer::after_millis(200).await`, CPU làm gì? ||| What does the CPU do during `Timer::after_millis(200).await`?
++ Chạy tác vụ khác, hoặc ngủ ||| Runs another task, or sleeps
+~ Đếm vòng lặp ||| Counts in a loop
+~ Đứng yên không nhận ngắt ||| Stops and ignores interrupts
+= `await` là chỗ nhường CPU. ||| `await` is where the CPU is given up.
+? Embassy có cần heap không? ||| Does Embassy need a heap?
++ Không, kích thước tác vụ biết lúc dịch ||| No, task sizes are known at compile time
+~ Có, mỗi tác vụ một vùng ||| Yes, a block per task
+~ Chỉ khi có hơn hai tác vụ ||| Only with more than two tasks
+= Tác vụ nằm trong bộ nhớ tĩnh. ||| Tasks live in static memory.
+
+# nh_ru_esp | Rust trên ESP32 | Rust on the ESP32 | esp_rust esp_hal | rs:esp
+. Espressif duy trì chính thức thư viện Rust cho chip của họ. Có hai đường: ||| Espressif officially maintains Rust libraries for its chips. There are two routes:
+| | `esp-hal` (không std) | `esp-idf-hal` (có std) ||| | `esp-hal` (no std) | `esp-idf-hal` (with std)
+| Nền | chạy thẳng trên chip | trên ESP-IDF và FreeRTOS ||| Runs on | the bare chip | ESP-IDF and FreeRTOS
+| Có `std::thread`, `std::net` | không | có ||| `std::thread`, `std::net` | no | yes
+| Wi-Fi | crate `esp-radio` | của ESP-IDF ||| Wi-Fi | the `esp-radio` crate | from ESP-IDF
+| Hợp với | mã nhỏ, thời gian chặt, async với Embassy | ứng dụng mạng, tận dụng thành phần C ||| Suits | small code, tight timing, async with Embassy | network applications, reusing C components
+```rs
+#![no_std]
+#![no_main]
+
+use esp_backtrace as _;
+use esp_hal::{
+    gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull},
+    main,
+    time::{Duration, Instant},
+};
+use esp_println::println;
+
+esp_bootloader_esp_idf::esp_app_desc!();   // tells the bootloader about this image
+
+#[main]
+fn main() -> ! {
+    let p = esp_hal::init(esp_hal::Config::default());
+    let mut led = Output::new(p.GPIO4, Level::Low, OutputConfig::default());
+    let button = Input::new(p.GPIO9, InputConfig::default().with_pull(Pull::Up));
+    loop {
+        if button.is_low() {
+            led.toggle();
+            println!("toggled");
+        }
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(100) {}
+    }
+}
+```
+. Mã này dịch được với `esp-hal` 1.3. Từ bản 1.0, phần lõi (GPIO, UART, SPI, I2C, khởi tạo) đã ổn định; phần còn lại nằm sau cờ `unstable` và có thể đổi giữa các bản, kể cả mô-đun `delay`. ||| This compiles with `esp-hal` 1.3. Since 1.0 the core (GPIO, UART, SPI, I2C, initialization) is stable; the rest sits behind the `unstable` feature and may change between releases, the `delay` module included.
+- Tạo dự án: `cargo install esp-generate --locked`, rồi `esp-generate --chip esp32c3 ten-du-an`. ||| Create a project: `cargo install esp-generate --locked`, then `esp-generate --chip esp32c3 my-project`.
+- Nạp và xem Serial: `cargo run --release`, nhờ `espflash`. ||| Flash and watch Serial: `cargo run --release`, through `espflash`.
+- ESP32-C3, C5, C6, H2 là RISC-V nên dùng Rust thường. ESP32 và S3 là Xtensa, cần `espup install`. ||| The ESP32-C3, C5, C6 and H2 are RISC-V and use stock Rust. The ESP32 and S3 are Xtensa and need `espup install`.
+! Dùng GPIO9 của ESP32-C3 làm đầu ra. Đây là chân chọn chế độ khởi động; bị kéo xuống lúc bật nguồn thì chip vào chế độ nạp. ||| Using GPIO9 of the ESP32-C3 as an output. It is a boot-mode pin; held low at power-on, the chip enters download mode.
+> nh_ru_async nh_iot_mqtt nh_esp_mpy
+? Chip nào cần bộ công cụ Rust riêng? ||| Which chip needs a separate Rust toolchain?
++ ESP32-S3
+~ ESP32-C3
+~ ESP32-C6
+= Lõi Xtensa chưa có trong Rust chính thức. ||| Xtensa is not in stock Rust yet.
+? Muốn dùng `std::net` trên ESP32 thì chọn? ||| To use `std::net` on an ESP32, choose?
++ `esp-idf-hal` với std ||| `esp-idf-hal` with std
+~ `esp-hal`
+~ Không làm được ||| It cannot be done
+= Phần `std` dựa trên ESP-IDF. ||| The `std` part is built on ESP-IDF.
+
+# nh_ru_go_loi | Gỡ lỗi và kiểm thử firmware Rust | Debugging and testing Rust firmware | probe_rs defmt_book rust_embedded | rs:go_loi
+. Bộ công cụ hay dùng là **probe-rs**. Cắm mạch nạp ST-Link, J-Link hoặc CMSIS-DAP rồi gõ `cargo run`: nó nạp chip, chạy, và hiện log ngay trong terminal. ||| The usual tool is **probe-rs**. Plug in an ST-Link, J-Link or CMSIS-DAP probe and type `cargo run`: it flashes the chip, runs it and shows the log in the terminal.
+| Công cụ | Để làm gì ||| Tool | What for
+| `probe-rs run`, `probe-rs attach` | nạp và chạy; nối vào chip đang chạy ||| `probe-rs run`, `probe-rs attach` | flash and run; attach to a running chip
+| `defmt` + RTT | ghi log nhẹ: chip chỉ gửi số hiệu của chuỗi, máy tính mới ghép chữ ||| `defmt` + RTT | light logging: the chip sends only a string number, the computer builds the text
+| `cargo size --release`, `cargo bloat` | xem flash và RAM đi đâu ||| `cargo size --release`, `cargo bloat` | see where flash and RAM go
+| `flip-link` | đặt ngăn xếp ở đáy RAM: tràn thì gặp lỗi phần cứng thay vì đè lên biến ||| `flip-link` | puts the stack at the bottom of RAM: an overflow faults instead of overwriting variables
+| `embedded-test` | chạy `#[test]` ngay trên chip ||| `embedded-test` | runs `#[test]` on the chip itself
+## Tách phần tính toán ra khỏi phần cứng ||| Keep the logic apart from the hardware
+. Phần lớn lỗi nằm ở tính toán, không nằm ở thanh ghi. Đặt chúng trong hàm thường, không đụng phần cứng, thì `cargo test` chạy trên máy tính trong vài mili giây: ||| Most bugs are in the logic, not the registers. Put it in plain functions that never touch hardware, and `cargo test` runs on your computer in milliseconds:
+```rs chay
+/// Reports a press only after the level has been stable for `need` samples.
+struct Debounce { stable: bool, count: u8, need: u8 }
+
+impl Debounce {
+    fn update(&mut self, level: bool) -> Option<bool> {
+        if level == self.stable { self.count = 0; return None; }
+        self.count += 1;
+        if self.count < self.need { return None; }
+        self.stable = level;
+        self.count = 0;
+        Some(level)
+    }
+}
+
+fn main() {
+    let mut d = Debounce { stable: false, count: 0, need: 3 };
+    let samples = [0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0, 0];
+    let events: Vec<_> = samples.iter().enumerate().filter_map(|(t, s)| d.update(*s == 1).map(|e| (t, e))).collect();
+    println!("{events:?}");
+    assert_eq!(events, [(5, true), (11, false)]);
+}
+```
+```ra
+[(5, true), (11, false)]
+```
+- Driver viết theo `embedded-hal` kiểm thử được bằng crate `embedded-hal-mock`: khai trước các giao dịch I2C, SPI mong đợi. ||| Drivers written against `embedded-hal` can be tested with `embedded-hal-mock`: you list the I2C and SPI transactions you expect.
+- Trình mô phỏng: QEMU chạy được lõi Cortex-M, Renode chạy cả bo, còn mục Firmware ở trang Dựng mạch của web này chạy tệp `.hex`, `.elf` cho STM32F103 và ATmega328P. ||| Simulators: QEMU runs Cortex-M cores, Renode runs whole boards, and the Firmware option on this site's circuit builder runs `.hex` and `.elf` files for the STM32F103 and ATmega328P.
+! Dùng `unwrap()` khắp nơi trong firmware. Mỗi chỗ là một lần thiết bị có thể đứng im ngoài hiện trường, và chuỗi báo lỗi còn chiếm flash. ||| Scattering `unwrap()` through firmware. Each one is a way for the device to freeze in the field, and the panic strings take flash.
+> nh_debug_cong_cu nh_kiem_thu ru_module
+? Vì sao `defmt` tốn ít flash và thời gian? ||| Why is `defmt` light on flash and time?
++ Chuỗi định dạng ở lại máy tính, chip chỉ gửi số hiệu và dữ liệu ||| Format strings stay on the computer; the chip sends an index and raw data
+~ Nó nén chữ trên chip ||| It compresses text on the chip
+~ Nó chỉ gửi khi có lỗi ||| It only sends on errors
+= Việc ghép chữ làm ở máy tính. ||| The text is assembled on the computer.
+? Nên kiểm thử bộ chống dội nút ở đâu trước? ||| Where should you test a debouncer first?
++ Trên máy tính, với mảng mẫu có sẵn ||| On a computer, with an array of samples
+~ Trên bo thật ||| On the real board
+~ Không cần kiểm thử ||| No test is needed
+= Chạy nhanh và lặp lại được y hệt. ||| It is fast and exactly repeatable.
+
+# nh_ru_ffi | Ghép Rust với mã C có sẵn | Combining Rust with existing C code | rust_nomicon rust_embedded_c bindgen | rs:ffi
+. Bạn hiếm khi được bắt đầu từ số không. Rust gọi được C và C gọi được Rust, vì cả hai cùng theo quy ước gọi hàm của nền tảng (**C ABI**). ||| You rarely get to start from zero. Rust can call C and C can call Rust, since both can follow the platform's calling convention (the **C ABI**).
+## C gọi Rust ||| C calling Rust
+. Mô-đun mới viết bằng Rust, dịch thành thư viện tĩnh `.a` (`crate-type = ["staticlib"]`), rồi liên kết vào dự án C như mọi thư viện khác: ||| Write the new module in Rust, build it as a static library `.a` (`crate-type = ["staticlib"]`), and link it into the C project like any other library:
+```rs chay
+#[repr(C)]                                     // same field layout as in C
+#[derive(Clone, Copy)]
+pub struct Reading { id: u8, value: i16 }
+
+/// Average of `count` readings; writes to `out` and returns 0, or a negative error code.
+///
+/// # Safety
+/// `items` must point at `count` readings and `out` at one i16.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn average(items: *const Reading, count: usize, out: *mut i16) -> i32 {
+    if items.is_null() || out.is_null() { return -1; }
+    if count == 0 { return -2; }
+    // SAFETY: not null, and the caller promises the length.
+    let list = unsafe { std::slice::from_raw_parts(items, count) };
+    let sum: i32 = list.iter().map(|r| i32::from(r.value)).sum();
+    unsafe { *out = (sum / count as i32) as i16 };
+    0
+}
+
+fn main() {
+    let data = [Reading { id: 1, value: 20 }, Reading { id: 2, value: 31 }];
+    let mut out = 0;
+    let code = unsafe { average(data.as_ptr(), data.len(), &mut out) };
+    println!("{code} {out}");
+    println!("{}", unsafe { average(std::ptr::null(), 3, &mut out) });
+    println!("{} bytes, id {}", size_of::<Reading>(), data[0].id);
+}
+```
+```ra
+0 25
+-1
+4 bytes, id 1
+```
+. Phía C chỉ cần khai báo: `int32_t average(const reading_t *items, size_t count, int16_t *out);`. Công cụ `cbindgen` sinh tệp `.h` này từ mã Rust. ||| The C side needs only a declaration: `int32_t average(const reading_t *items, size_t count, int16_t *out);`. The tool `cbindgen` generates that header from the Rust code.
+## Rust gọi C ||| Rust calling C
+. `bindgen` đọc tệp `.h` của hãng và sinh khai báo Rust; crate `cc` dịch tệp `.c` trong `build.rs`. Sau đó bọc lại bằng hàm an toàn, kiểm tra mọi mã lỗi. ||| `bindgen` reads the vendor's `.h` and generates Rust declarations; the `cc` crate compiles `.c` files from `build.rs`. Then wrap them in safe functions that check every error code.
+| Qua ranh giới | Quy tắc ||| Across the border | Rule
+| Struct | có `#[repr(C)]`, nếu không Rust tự sắp lại các trường ||| Structs | need `#[repr(C)]`, otherwise Rust may reorder the fields
+| Enum | nhận số nguyên từ C rồi đổi bằng `match`; giá trị lạ trong enum là hành vi không xác định ||| Enums | take an integer from C and convert with `match`; an unknown value inside an enum is undefined behaviour
+| Con trỏ | kiểm tra null, nói rõ ai giải phóng ||| Pointers | check for null, state who frees them
+| Panic | không được bay qua ranh giới; ở `extern "C"` nó làm dừng cả chương trình ||| Panics | must not cross the border; in `extern "C"` they abort the program
+| Chuỗi | C kết thúc bằng byte 0: dùng `CStr`, viết hằng là `c"text"` ||| Strings | C ends them with a 0 byte: use `CStr`, write literals as `c"text"`
+! Cấp phát ở phía này rồi giải phóng ở phía kia. Hai bên có thể dùng hai bộ cấp phát khác nhau. ||| Allocating on one side and freeing on the other. The two sides may use different allocators.
+> ru_unsafe nh_c_struct nh_lien_ket
+? `#[repr(C)]` dùng để làm gì? ||| What is `#[repr(C)]` for?
++ Giữ thứ tự và khoảng trống của các trường như trong C ||| Keeping field order and padding as in C
+~ Dịch struct sang mã C ||| Translating the struct into C
+~ Làm struct nhỏ hơn ||| Making the struct smaller
+= Mặc định Rust được phép sắp lại các trường. ||| By default Rust may reorder fields.
+? Cách tốt để đưa Rust vào sản phẩm C đang chạy? ||| A good way to bring Rust into a working C product?
++ Viết một mô-đun mới rồi liên kết vào ||| Write one new module and link it in
+~ Viết lại tất cả ||| Rewrite everything
+~ Dịch tự động toàn bộ mã ||| Convert all the code automatically
+= Rủi ro nhỏ, và học được cách làm trước khi mở rộng. ||| The risk is small, and you learn the process before going further.

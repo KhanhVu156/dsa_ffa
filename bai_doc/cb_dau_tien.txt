@@ -116,8 +116,18 @@ python3 hello.py          # Python; on Windows: py hello.py
 gcc hello.c -o hello      # C: compile...
 ./hello                   # ...then run; on Windows: hello.exe
 ```
+## Cùng chương trình đó bằng Rust ||| The same program in Rust
+. Rust cũng biên dịch như C, nhưng trình biên dịch kiểm tra kỹ hơn nhiều. `println!` có dấu `!` vì nó là macro. ||| Rust is compiled like C, but its compiler checks far more. `println!` has a `!` because it is a macro.
+```rs chay
+fn main() {
+    println!("Hello, world!");
+}
+```
+```ra
+Hello, world!
+```
 ! Phân biệt chữ hoa và chữ thường: `Print` khác `print`. Dùng dấu ngoặc thẳng `"`, không dùng ngoặc cong mà trình soạn văn bản tự đổi. ||| Upper and lower case differ: `Print` is not `print`. Use straight quotes `"`, not the curly ones word processors insert.
-> cb_cau_truc cb_cai_dat c_printf
+> cb_cau_truc cb_cai_dat c_printf ru_bat_dau
 ? `print("2 + 3")` in ra gì? ||| What does `print("2 + 3")` print?
 + 2 + 3 ||| 2 + 3
 ~ 5 ||| 5
@@ -215,6 +225,8 @@ I ran from a file
 ```
 ## Hỏi đáp trực tiếp với Python ||| Talking to Python directly
 . Gõ `python3` không kèm tên tệp sẽ mở **chế độ tương tác**: dấu nhắc `>>>` hiện ra, bạn gõ từng dòng và thấy kết quả ngay. Gõ `quit()` để thoát. Chỗ này tiện để thử, còn chương trình thật thì lưu vào tệp. ||| Typing `python3` with no file name opens **interactive mode**: the `>>>` prompt appears, you type a line and see the result at once. Type `quit()` to leave. It is handy for trying things; keep real programs in files.
+## Cài Rust ||| Installing Rust
+. Tải `rustup` ở rust-lang.org. Sau đó `cargo new hello`, `cd hello`, `cargo run` là đủ để tạo, dịch và chạy một chương trình. Trên Windows, `rustup` sẽ nhắc cài thêm công cụ C++ của Visual Studio vì nó cần trình liên kết. ||| Get `rustup` from rust-lang.org. Then `cargo new hello`, `cd hello`, `cargo run` create, compile and run a program. On Windows `rustup` asks for the Visual Studio C++ tools, because it needs their linker.
 ! "command not found" hoặc "is not recognized" nghĩa là hệ điều hành không tìm thấy chương trình đó, chưa phải lỗi trong mã của bạn. "No such file or directory" thường là do bạn đang đứng sai thư mục: gõ `ls` để kiểm tra. ||| "command not found" or "is not recognized" means the operating system cannot find that program; your code is not at fault. "No such file or directory" usually means you are in the wrong folder: check with `ls`.
 > cb_hello cb_module git_ba_vung
 ? Bạn gõ `>>>` cùng với lệnh khi chép ví dụ và bị lỗi. Vì sao? ||| You typed `>>>` together with a command from an example and got an error. Why?
@@ -273,6 +285,8 @@ pritn("hi")    NameError
 int("abc")     ValueError
 [1, 2][5]      IndexError
 ```
+## Lỗi trong Rust ||| Errors in Rust
+. Rust tìm phần lớn lỗi trước khi chạy. Lời báo có mã (như `E0308`), chỉ đúng chỗ sai và thường gợi ý cách sửa. Đọc từ dòng `error` **đầu tiên**, vì các lỗi sau hay là hệ quả. Gõ `rustc --explain E0308` để xem giải thích dài. ||| Rust finds most errors before running. The message has a code (such as `E0308`), points at the exact place and often suggests a fix. Read from the **first** `error`, since later ones are often consequences. Type `rustc --explain E0308` for a long explanation.
 ! Đừng sửa bừa cho tới khi hết báo lỗi. Hãy nói được thành câu "lỗi này xảy ra vì…" rồi mới sửa. ||| Do not change things at random until the error disappears. Be able to say "this happens because…" before you fix it.
 > cb_go_loi cb_ngoai_le
 ? Chương trình tính trung bình của 4 và 6 in ra 7.0 và không báo lỗi. Đây là lỗi gì? ||| A program averaging 4 and 6 prints 7.0 with no message. Which kind of bug?

@@ -97,17 +97,19 @@ def _chay(m):
     with tempfile.TemporaryDirectory() as t:
         tep, ra = Path(t) / f"a.{m['nn']}", str(Path(t) / "a")
         tep.write_text(m["ma"], encoding="utf-8")
-        lenh = ["gcc", "-std=c2x"] if m["nn"] == "c" else ["g++", "-std=c++20"]
-        d = subprocess.run([*lenh, "-O1", "-Wall", "-Wextra", "-Wno-unused-parameter", str(tep), "-o", ra, "-lm"], capture_output=True, text=True)
+        lenh = {"c": ["gcc", "-std=c2x"], "cpp": ["g++", "-std=c++20"]}.get(m["nn"])
+        lenh = [*lenh, "-O1", "-Wall", "-Wextra", "-Wno-unused-parameter", str(tep), "-o", ra, "-lm"] if lenh else ["rustc", "--edition", "2024", "-Copt-level=1", str(tep), "-o", ra]
+        d = subprocess.run(lenh, capture_output=True, text=True)
         if d.returncode or d.stderr:
             return "", d.stderr
-        r = subprocess.run([ra], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([ra], input="", capture_output=True, text=True, timeout=60)
         return r.stdout, r.stderr
 
 
-@pytest.mark.parametrize("nn", [pytest.param("py"), pytest.param("c", marks=pytest.mark.skipif(not shutil.which("g++"), reason="cần gcc và g++"))])
+@pytest.mark.parametrize("nn", [pytest.param("py"), pytest.param("c", marks=pytest.mark.skipif(not shutil.which("g++"), reason="cần gcc và g++")),
+                                pytest.param("rs", marks=pytest.mark.skipif(not shutil.which("rustc"), reason="cần rustc"))])
 def test_ma_trong_bai_ra_dung_ket_qua(nn):
-    ds = [(k, m) for k, m in KHOI if m["chay"] and (m["nn"] == "py") == (nn == "py")]
+    ds = [(k, m) for k, m in KHOI if m["chay"] and {"cpp": "c"}.get(m["nn"], m["nn"]) == nn]
     with ThreadPoolExecutor(4) as e:
         for (k, m), (ra, loi) in zip(ds, e.map(lambda x: _chay(x[1]), ds)):
             assert not loi and ra.rstrip() == (m["ra"] or "").rstrip(), f"{k}: {loi[:300] or ra[:300]}"
@@ -117,7 +119,9 @@ def test_ma_trong_bai_ra_dung_ket_qua(nn):
 @pytest.mark.parametrize("phan", range(4))
 def test_mach_va_ma_cua_bai_nhung(phan):
     khoa = list(MACH)[phan::4]
-    for k, r in nhung.chay({k: (MACH[k]["mach"], MACH[k]["giay"], MACH[k]["bo"], MACH[k]["ma"]) for k in khoa}).items():
+    goi = {nn: {k: (MACH[k]["mach"], MACH[k]["giay"], MACH[k]["bo"], MACH[k]["ma"]) for k in khoa if MACH[k]["nn"] == nn} for nn in ("ino", "rs", "fw")}
+    kq = {**nhung.chay(goi["ino"]), **(nhung.chay_rs(goi["rs"]) if shutil.which("rustc") else {}), **nhung.chay_fw(goi["fw"])}
+    for k, r in kq.items():
         assert not r["loi"] and not r["canh"] and (r["ra"] or r["doi"]), (k, r["loi"], r["canh"])      # chạy hết, không cảnh báo, có điều để nhìn
 
 

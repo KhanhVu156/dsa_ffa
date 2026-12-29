@@ -40,6 +40,14 @@ LO_TRINH = {
         ("Chạy song song an toàn", "hdh_tranh_chap os_tranh_chap hdh_semaphore os_bo_dem hdh_be_tac os_be_tac"),
         ("Đóng gói bằng Docker", "dk_lop dc_don_rac dk_bo_dem dc_python dk_nhieu_tang dc_go dk_bo_qua dc_bo_qua dk_mang dc_cong dk_compose dc_compose dk_gioi_han dc_quyen"),
     ]),
+    "rust": ("Rust từ đầu", "Đã viết được chương trình nhỏ bằng một ngôn ngữ bất kỳ. Đi từ cargo và quyền sở hữu tới trait, iterator, luồng và async; sau mỗi bài có bài tập chấm ngay.", [
+        ("Làm quen", "ru_bat_dau ru_bien rs_tran_so ru_dieu_khien rs_collatz"),
+        ("Quyền sở hữu", "ru_so_huu rs_so_huu ru_muon rs_muon rs_cua_so ru_chuoi rs_utf8"),
+        ("Tự tạo kiểu dữ liệu", "ru_struct rs_kho ru_enum rs_robot rs_option ru_loi rs_cau_hinh"),
+        ("Viết như người dùng Rust", "ru_bo_suu_tap rs_nhat_ky ru_trait rs_hinh rs_min_stack ru_vong_doi rs_vong_doi ru_lap rs_lap rs_iterator"),
+        ("Bộ nhớ, luồng và async", "ru_con_tro rs_cay rs_vi_chung ru_song_song rs_luong ru_async rs_executor"),
+        ("Dự án thật và thuật toán", "ru_module rs_module ru_unsafe rs_hai_nua ru_thuat_toan rs_dem_nho rs_dijkstra"),
+    ]),
     "an-toan-thong-tin": ("An toàn thông tin", "Muốn hiểu cách hệ thống bị tấn công trong phòng thí nghiệm và cách bảo vệ nó.", [
         ("Nền tảng Linux và Python", "py_chuoi py_tu_dien py_tep hk_lenh hk_duong_dan hk_quyen hk_tien_trinh"),
         ("Mạng máy tính", "hk_mang_con hk_tcp hk_goi_ip hk_dns hk_arp hk_tuong_lua hk_quet_cong ctf_goi_tin"),
@@ -57,6 +65,12 @@ LO_TRINH = {
         ("Dựng, nạp và gỡ lỗi", "nh_lien_ket nh_khoi_dong nh_make nh_git_nhung nh_debug_cong_cu nh_debug_ky_thuat nh_kiem_thu nh_boot_vi_sao nh_boot_nhay"),
         ("RTOS và sản phẩm thật", "nh_rtos_la_gi nh_rtos_ngu_canh nh_rtos_dong_bo nh_rtos_dao_uu_tien nh_rtos_hang_doi nh_iot_mqtt nh_an_toan"),
         ("Linux nhúng", "nh_k_tong_quan nh_k_tien_trinh nh_k_ngat nh_d_module nh_d_ky_tu nh_d_dt nh_y_yocto nh_y_cau_do"),
+    ]),
+    "rust-nhung": ("Rust cho nhúng", "Đã biết Rust cơ bản và một chút vi điều khiển. Viết firmware STM32 và ESP32 bằng Rust, từ thanh ghi tới RTIC và Embassy.", [
+        ("Nền tảng", "nh_ru_vi_sao nh_c_bit mc_thanh_ghi nh_ru_no_std rs_no_std"),
+        ("Phần cứng qua kiểu dữ liệu", "nh_ru_pac rs_modify rs_trang_thai nh_ru_hal rs_driver"),
+        ("Ngắt và nhiều việc cùng lúc", "nh_ru_ngat rs_vong_dem nh_ru_rtic rs_uu_tien nh_ru_async rs_nut_nhan"),
+        ("Lên bo thật", "nh_ru_esp rs_ket_noi_lai nh_ru_go_loi rs_varint nh_ru_ffi rs_repr_c"),
     ]),
     "tinyml": ("TinyML", "Đã biết Python và một chút C. Đưa một mạng nơ-ron từ máy tính xuống vi điều khiển.", [
         ("Hiểu mô hình", "ml_la_gi ml_quy_trinh ml_no_ron ml_cnn ml_attention ml_bo_chay"),

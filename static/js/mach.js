@@ -471,7 +471,7 @@ const mach = (() => {
         while (tDen - t > 1e-12) {
           const ke = suKien(t), het = Math.min(tDen, ke);
           if (yen) { ghi(t, het, x, i, false); tCu = t; t = het; if (henLk(t)) doi(); } else if (kyCang && nhay && het - t > 1.5e-6) buoc(1e-6); else { const con = het - t, dai = coNho || nguonLien.length ? h : con; buoc(con <= dai * 1.01 ? con : Math.min(dai, con / 2)); }
-          if (ke - t < 1e-12) doi();
+          if (ke - t < 2e-12 + t * 2e-12) doi();
           if (dung?.()) return;
         }
       }

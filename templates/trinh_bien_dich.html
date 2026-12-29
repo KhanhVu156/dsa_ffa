@@ -3,19 +3,19 @@
   <head>
     {% include "_dau_html.html" %}
     <title>{{ t("Trình biên dịch trực tuyến") }} · {{ ten_trang }}</title>
-    <meta name="description" content="{{ t("Viết và chạy Python, C, C++ và SQL ngay trên trình duyệt, không cần cài gì và không cần tài khoản.") }}" />
+    <meta name="description" content="{{ t("Viết và chạy Python, C, C++, Rust và SQL ngay trên trình duyệt, không cần cài gì và không cần tài khoản.") }}" />
   </head>
   <body>
     {% include "_dau_trang.html" %}
     <main class="mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
       <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t("Trình biên dịch trực tuyến") }}</h1>
-      <p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Mã chạy trong trình duyệt của bạn, không gửi lên máy chủ, và bản nháp được giữ lại cho lần sau.") }}</p>
+      <p class="mt-2 max-w-[72ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t("Python, C, C++ và SQL chạy trong trình duyệt của bạn, không gửi đi đâu; riêng Rust chạy ở Rust Playground. Bản nháp được giữ lại cho lần sau.") }}</p>
 
       <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section class="card min-w-0 p-4 sm:p-6">
           <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
             <fieldset id="ngon-ngu"><legend class="label">{{ t("Ngôn ngữ") }}</legend>
-              <div class="toc-do">{% for ma_nn, ten in [('py', 'Python'), ('c', 'C'), ('cpp', 'C++'), ('sql', 'SQL')] %}<label><input type="radio" name="ngon-ngu" value="{{ ma_nn }}" class="sr-only"{% if ma_nn == 'py' %} checked{% endif %} />{{ ten }}</label>{% endfor %}</div>
+              <div class="toc-do">{% for ma_nn, ten in [('py', 'Python'), ('c', 'C'), ('cpp', 'C++'), ('rs', 'Rust'), ('sql', 'SQL')] %}<label><input type="radio" name="ngon-ngu" value="{{ ma_nn }}" class="sr-only"{% if ma_nn == 'py' %} checked{% endif %} />{{ ten }}</label>{% endfor %}</div>
             </fieldset>
             <div class="w-full sm:ml-auto sm:w-64"><label class="label" for="vi-du">{{ t("Mở chương trình mẫu") }}</label>
               <select id="vi-du" class="field" data-hoi="{{ t('Thay mã đang soạn bằng chương trình mẫu?') }}"><option value="">{{ t("Chọn một mẫu") }}</option>{% for v in vi_du %}<option value="{{ loop.index0 }}">{{ v.ten }}</option>{% endfor %}</select></div>
@@ -34,13 +34,14 @@ print("Hello,", ten)
         </section>
 
         <section class="card min-w-0 p-4 sm:p-6 lg:sticky lg:top-20">
-          <div data-nn="py c cpp"><label class="label" for="vao">{{ t("Dữ liệu nhập (input)") }}</label>
+          <div data-nn="py c cpp rs"><label class="label" for="vao">{{ t("Dữ liệu nhập (input)") }}</label>
             <textarea id="vao" class="field" rows="4" spellcheck="false">An</textarea></div>
           <p id="trang-thai" role="status" class="mt-4 min-h-6 text-sm font-medium text-slate-900 dark:text-white">{{ t("Bấm Chạy để xem kết quả ở đây.") }}</p>
           <h2 class="label mt-2">{{ t("Kết quả in ra") }}</h2>
           <pre id="ra" tabindex="0" class="ma-khoi max-h-[28rem] min-h-40"></pre>
           <pre id="loi" tabindex="0" class="ma-khoi mt-3 max-h-80 border-rose-200 text-rose-700 dark:border-rose-900 dark:text-rose-300" hidden></pre>
           <p class="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400" data-nn="c cpp" hidden>{{ t("Bản Clang này theo chuẩn C17 và C++20, không có luồng, tệp và mạng; ngoại lệ (throw) bị tắt.") }}</p>
+          <p class="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400" data-nn="rs" hidden>{{ t("Rust bản ổn định mới nhất, edition 2024. Khi bạn bấm Chạy, mã được gửi tới play.rust-lang.org của Dự án Rust để dịch và chạy, nên đừng để mật khẩu hay dữ liệu riêng trong mã.") }}</p>
           <p class="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400" data-nn="py">{{ t("Muốn xem mã chạy từng dòng? Dùng") }} <a class="font-semibold text-brand-700 hover:underline dark:text-brand-300" href="{{ url_for('xem_thuat_toan') }}">{{ t("Xem thuật toán chạy") }}</a>.</p>
           <p class="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400" data-nn="sql" hidden>{{ t("SQL chạy trên SQLite trong bộ nhớ: mỗi lần chạy bắt đầu từ cơ sở dữ liệu trống, nên hãy để cả lệnh tạo bảng trong mã.") }}</p>
         </section>
@@ -53,7 +54,7 @@ print("Hello,", ten)
     <script src="{{ url_for('static', filename='js/chon.js') }}"></script>
     <script nonce="{{ g.nonce }}">
       trangBienDich({
-        urlWorker: {{ {'py': url_for('static', filename='js/chay_python.js', _anchor='sqlite3'), 'c': url_for('static', filename='js/chay_c.js')}|tojson }},
+        urlWorker: {{ may_chay(true)|tojson }},
         viDu: {{ vi_du|tojson }},
         chu: {{ chu_chay|tojson }},
       });

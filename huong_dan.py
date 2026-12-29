@@ -111,6 +111,30 @@ MUC = [
             ("lenh", "Terminal", "clang++ --version\nlldb --version\ncmake --version"),
         ],
     }),
+    ("rust", "Rust", "rustup cài và cập nhật trình biên dịch rustc, trình quản lý gói cargo, clippy và rustfmt.", {
+        "windows": [
+            ("chu", "Rust trên Windows cần bộ liên kết của Microsoft: chọn `Desktop development with C++` khi cài Visual Studio Build Tools."),
+            ("lenh", "PowerShell", "winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override \"--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended\"\nwinget install -e --id Rustlang.Rustup"),
+            ("chu", "`cargo new` tạo dự án, `cargo run` dịch rồi chạy. Cập nhật Rust bằng `rustup update`."),
+            ("lenh", "PowerShell", "rustc --version\ncargo new hello\ncd hello\ncargo run"),
+            ("chu", "Rust cho vi điều khiển: thêm đích dịch của chip rồi cài công cụ. Dòng thứ nhất cho STM32F103, dòng thứ hai cho ESP32-C3."),
+            ("lenh", "PowerShell", "rustup target add thumbv7m-none-eabi\nrustup target add riscv32imc-unknown-none-elf\ncargo install --locked flip-link espflash esp-generate"),
+        ],
+        "linux": [
+            ("lenh", "Terminal", "sudo apt install -y build-essential curl\ncurl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh\n. \"$HOME/.cargo/env\""),
+            ("chu", "`cargo new` tạo dự án, `cargo run` dịch rồi chạy. Cập nhật Rust bằng `rustup update`."),
+            ("lenh", "Terminal", "rustc --version\ncargo new hello\ncd hello\ncargo run"),
+            ("chu", "Rust cho vi điều khiển: thêm đích dịch của chip rồi cài công cụ. Dòng thứ nhất cho STM32F103, dòng thứ hai cho ESP32-C3."),
+            ("lenh", "Terminal", "rustup target add thumbv7m-none-eabi\nrustup target add riscv32imc-unknown-none-elf\ncargo install --locked flip-link espflash esp-generate"),
+        ],
+        "macos": [
+            ("lenh", "Terminal", "xcode-select --install\ncurl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh\n. \"$HOME/.cargo/env\""),
+            ("chu", "`cargo new` tạo dự án, `cargo run` dịch rồi chạy. Cập nhật Rust bằng `rustup update`."),
+            ("lenh", "Terminal", "rustc --version\ncargo new hello\ncd hello\ncargo run"),
+            ("chu", "Rust cho vi điều khiển: thêm đích dịch của chip rồi cài công cụ. Dòng thứ nhất cho STM32F103, dòng thứ hai cho ESP32-C3."),
+            ("lenh", "Terminal", "rustup target add thumbv7m-none-eabi\nrustup target add riscv32imc-unknown-none-elf\ncargo install --locked flip-link espflash esp-generate"),
+        ],
+    }),
     ("python", "Python", "Bản Python cơ bản. Nếu bạn cài Miniconda ở mục sau thì đã có sẵn Python và bỏ qua được mục này.", {
         "windows": [
             ("chu", "Cài Python install manager, bộ cài mới của python.org, rồi dùng nó để cài Python."),
@@ -166,7 +190,7 @@ MUC = [
             ("Remote - SSH", "ms-vscode-remote.remote-ssh", "Sửa mã trên máy chủ hoặc Raspberry Pi"),
             *([("WSL", "ms-vscode-remote.remote-wsl", "Dùng Ubuntu ngay trong Windows; cài WSL bằng `wsl --install`")] if he == "windows" else []),
             *([("CodeLLDB", "vadimcn.vscode-lldb", "Gỡ lỗi C++ và Rust bằng LLDB, hợp với macOS")] if he == "macos" else []),
-            ("rust-analyzer", "rust-lang.rust-analyzer", "Học các bản mã Rust trên trang này"),
+            ("rust-analyzer", "rust-lang.rust-analyzer", "Gợi ý mã, báo lỗi ngay khi gõ và xem kiểu dữ liệu trong Rust"),
             ("Serial Monitor", "ms-vscode.vscode-serial-monitor", "Đọc cổng COM của mạch"),
             ("Code Spell Checker", "streetsidesoftware.code-spell-checker", "Bắt lỗi chính tả tiếng Anh trong mã"),
         ]),
@@ -237,7 +261,7 @@ MUC = [
 ]
 
 # Mục tiêu học -> các mục cần cài
-CAN_CAI = [("Học Python", ["vscode", "miniconda", "tien-ich"]), ("Học C, C++ và thuật toán", ["vscode", "cpp", "tien-ich"]),
+CAN_CAI = [("Học Python", ["vscode", "miniconda", "tien-ich"]), ("Học C, C++ và thuật toán", ["vscode", "cpp", "tien-ich"]), ("Học Rust", ["vscode", "rust", "tien-ich"]),
            ("Lập trình STM32", ["vscode", "stm32"]), ("Lập trình ESP32", ["vscode", "esp32"])]
 
 # Viết tắt -> (tên sách, tác giả, ghi chú). Viết tắt là chữ đứng đầu cột nguồn trong DANH_MUC.
@@ -247,16 +271,16 @@ SACH = {
         "AN": ("Algorithms Notes for Professionals", "GoalKicker", "Sách mở, tổng hợp từ Stack Overflow"),
     },
     "Lập trình": {
-        "LP": ("Learn Python The Hard Way", "Zed A. Shaw", "Bản 3"),
+        "LP": ("Learn Python The Hard Way", "Zed A. Shaw", "Bản 3 (mới nhất: bản 5, 2024)"),
         "PC": ("Python Crash Course", "Eric Matthes", "Bản 3"),
         "SP": ("Serious Python", "Julien Danjou", ""),
         "LC": ("Learn C the Hard Way", "Zed A. Shaw", ""),
-        "TC": ("A Tour of C++", "Bjarne Stroustrup", "Bản 2"),
+        "TC": ("A Tour of C++", "Bjarne Stroustrup", "Bản 2 (mới nhất: bản 3, 2022)"),
         "EM": ("Effective Modern C++", "Scott Meyers", ""),
     },
     "Kiến trúc máy tính": {
-        "PH": ("Computer Organization and Design", "David A. Patterson, John L. Hennessy", "Bản 4"),
-        "PP": ("Introduction to Computing Systems", "Yale N. Patt, Sanjay J. Patel", "Bản 2"),
+        "PH": ("Computer Organization and Design", "David A. Patterson, John L. Hennessy", "Bản 4 (mới nhất: bản 6, 2020)"),
+        "PP": ("Introduction to Computing Systems", "Yale N. Patt, Sanjay J. Patel", "Bản 2 (mới nhất: bản 3, 2020)"),
     },
     "Cơ sở dữ liệu, Git, Docker, hệ điều hành": {
         "PG": ("PostgreSQL 19 Documentation", "PostgreSQL Global Development Group", ""),
@@ -293,7 +317,7 @@ SACH = {
         "RZ": ("Design of Analog CMOS Integrated Circuits", "Behzad Razavi", ""),
         "WK": ("Digital Design: Principles and Practices, 5th ed.", "John F. Wakerly", ""),
         "FL": ("Digital Fundamentals, 11th ed.", "Thomas L. Floyd", ""),
-        "GR": ("Analysis and Design of Analog Integrated Circuits, 5th ed.", "Paul R. Gray, Paul J. Hurst, Stephen H. Lewis, Robert G. Meyer", ""),
+        "GR": ("Analysis and Design of Analog Integrated Circuits", "Paul R. Gray, Paul J. Hurst, Stephen H. Lewis, Robert G. Meyer", "Bản 5 (mới nhất: bản 6, 2024)"),
     },
     "Vi điều khiển": {
         "ST": ("STM32F103x8, STM32F103xB datasheet (DS5319 Rev 20)", "STMicroelectronics", "2025"),
@@ -324,7 +348,7 @@ DOC_TAI = {
 
 TRANG_CHINH_THUC = [
     ("VS Code", "https://code.visualstudio.com/docs/setup/setup-overview"), ("MSYS2", "https://www.msys2.org/"),
-    ("Python", "https://docs.python.org/3/using/index.html"), ("Miniconda", "https://www.anaconda.com/docs/getting-started/miniconda/install"),
+    ("Python", "https://docs.python.org/3/using/index.html"), ("Rust", "https://rust-lang.org/tools/install/"), ("Miniconda", "https://www.anaconda.com/docs/getting-started/miniconda/install"),
     ("Homebrew", "https://brew.sh/"), ("STM32CubeMX", "https://www.st.com/en/development-tools/stm32cubemx.html"),
     ("ESP-IDF", "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/index.html"),
     ("Driver CP210x", "https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers"), ("Driver CH340", "https://www.wch-ic.com/downloads/CH341SER_EXE.html"),
