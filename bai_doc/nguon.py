@@ -484,4 +484,48 @@ camel_paper | Debenedetti et al., Defeating Prompt Injections by Design, CaMeL (
 lethal_trifecta | Simon Willison: The lethal trifecta for AI agents | https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
 otel_genai | OpenTelemetry: Semantic conventions for generative AI | https://github.com/open-telemetry/semantic-conventions-genai
 openai_caching | OpenAI: Prompt caching | https://developers.openai.com/api/docs/guides/prompt-caching
+prompt_report | Schulhoff et al., The Prompt Report (arXiv 2406.06608) | https://arxiv.org/abs/2406.06608
+openai_prompt | OpenAI: Prompt engineering | https://developers.openai.com/api/docs/guides/prompt-engineering
+openai_latest | OpenAI: Using the latest model | https://developers.openai.com/api/docs/guides/latest-model
+openai_reasoning | OpenAI: Reasoning models | https://developers.openai.com/api/docs/guides/reasoning
+gemini_prompt | Google AI: Prompt design strategies | https://aistudio.google.com/docs/prompting-strategies
+format_sensitivity | Sclar et al., Sensitivity to spurious features in prompt design (arXiv 2310.11324) | https://arxiv.org/abs/2310.11324
+dspy_docs | DSPy documentation | https://dspy.ai/current/
+dspy_paper | Khattab et al., DSPy (arXiv 2310.03714) | https://arxiv.org/abs/2310.03714
+gepa_paper | Agrawal et al., GEPA: Reflective prompt evolution (arXiv 2507.19457) | https://arxiv.org/abs/2507.19457
+ace_paper | Zhang et al., Agentic Context Engineering (arXiv 2510.04618) | https://arxiv.org/abs/2510.04618
+codex_best | OpenAI Codex: Best practices | https://learn.chatgpt.com/guides/best-practices
+codex_agents | OpenAI Codex: Custom instructions with AGENTS.md | https://learn.chatgpt.com/docs/agent-configuration/agents-md
+claude_code_best | Claude Code: Best practices | https://code.claude.com/docs/en/best-practices
+claude_code_memory | Claude Code: Memory and CLAUDE.md | https://code.claude.com/docs/en/memory
+copilot_prompt | GitHub Docs: Prompt engineering for Copilot | https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering
+agents_md | AGENTS.md: an open format for coding agents | https://agents.md/
+spec_kit | GitHub Spec Kit | https://github.com/github/spec-kit
+pkg_hallucination | Spracklen et al., Package hallucinations in code LLMs (arXiv 2406.10279) | https://arxiv.org/abs/2406.10279
+copilot_vuln | Pearce et al., Asleep at the Keyboard? (arXiv 2108.09293) | https://arxiv.org/abs/2108.09293
+verilog_eval2 | Pinckney et al., Revisiting VerilogEval (arXiv 2408.11053) | https://arxiv.org/abs/2408.11053
+cvdp_paper | Pinckney et al., CVDP benchmark (arXiv 2506.14074) | https://arxiv.org/abs/2506.14074
+agentic_verilog | Yubeaton et al., Exploring the agentic frontier of Verilog (arXiv 2603.19347) | https://arxiv.org/abs/2603.19347
+chipverilog_paper | Tan et al., ChipVerilog (arXiv 2607.13079) | https://arxiv.org/abs/2607.13079
+chipchat_paper | Blocklove et al., Chip-Chat (arXiv 2305.13243) | https://arxiv.org/abs/2305.13243
+chateda_paper | Wu et al., ChatEDA (arXiv 2308.10204) | https://arxiv.org/abs/2308.10204
+autobench_paper | Qiu et al., AutoBench (arXiv 2407.03891) | https://arxiv.org/abs/2407.03891
+correctbench_paper | Qiu et al., CorrectBench (arXiv 2411.08510) | https://arxiv.org/abs/2411.08510
+assertllm_paper | Fang et al., AssertLLM (arXiv 2402.00386) | https://arxiv.org/abs/2402.00386
+assertllm2_paper | Wu et al., AssertLLM2 benchmark (arXiv 2605.27472) | https://arxiv.org/abs/2605.27472
+uvmarvel_paper | Ye et al., UVMarvel (arXiv 2605.04704) | https://arxiv.org/abs/2605.04704
+dvbench_paper | Qian et al., DVBench (arXiv 2611.25066) | https://arxiv.org/abs/2611.25066
+llm_eda_survey | Zheng et al., A Survey on LLM-Integrated Hardware Design Verification (arXiv 2610.10580) | https://arxiv.org/abs/2610.10580
+eda_handoff_survey | Liu et al., Agentic EDA: A Handoff Perspective (arXiv 2606.19795) | https://arxiv.org/abs/2606.19795
+analogcoder_paper | Lai et al., AnalogCoder (arXiv 2405.14918) | https://arxiv.org/abs/2405.14918
+analogcoder_pro | Lai et al., AnalogCoder-Pro (arXiv 2508.02518) | https://arxiv.org/abs/2508.02518
+lowrisc_style | lowRISC Verilog coding style guide | https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md
+ieee1800 | IEEE 1800-2023, SystemVerilog standard | https://ieeexplore.ieee.org/document/10458102
+verilator_warn | Verilator: Errors and warnings | https://verilator.org/guide/latest/warnings.html
+sby_docs | SymbiYosys (SBY) documentation | https://yosyshq.readthedocs.io/projects/sby/en/latest/
+cocotb_docs | cocotb documentation | https://docs.cocotb.org/en/stable/
+opensta_docs | OpenSTA static timing verifier | https://github.com/The-OpenROAD-Project/OpenSTA
+openroad_docs | OpenROAD documentation | https://openroad.readthedocs.io/en/latest/
+ngspice_manual | ngspice documentation and manual | https://ngspice.sourceforge.io/docs.html
+sky130_pdk | SkyWater SKY130 open PDK | https://skywater-pdk.readthedocs.io/en/main/
 """.strip().splitlines())}

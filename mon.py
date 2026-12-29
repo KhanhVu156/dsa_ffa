@@ -29,13 +29,13 @@ CHUONG_TAT = _doc["co-ban"] + _doc["rust"] + CHUONG + _doc["phong-van"] + _CHUON
 MON = {
     "it": ("IT", them("Lập trình Python, C, C++, Rust, thuật toán, kiến trúc máy tính, SQL, Git, Docker và hệ điều hành. Mỗi bài có mô phỏng từng bước chạy với dữ liệu của bạn.",
                       "Python, C, C++ and Rust programming, algorithms, computer architecture, SQL, Git, Docker and operating systems. Every lesson has a step-by-step simulation that runs on your data."),
-           _doc["co-ban"] + _doc["rust"] + [c for c in CHUONG if not c[0].startswith("Hacking")] + _doc["phong-van"], ["nguoi-moi", "rust", "int1306", "phong-van", "lap-trinh-vien"]),
+           _doc["co-ban"] + _doc["rust"] + [c for c in CHUONG if not c[0].startswith("Hacking")] + _doc["phong-van"], ["nguoi-moi", "rust", "int1306", "phong-van", "lap-trinh-vien", "prompt-engineering"]),
     "an-ninh-mang": ("An ninh mạng", them("Linux, mạng, mật mã, lỗ hổng web và cách phòng thủ. Mọi cuộc tấn công ở đây chạy trên dữ liệu giả lập trong bộ nhớ, không chạm tới máy thật.",
                                           "Linux, networks, cryptography, web vulnerabilities and how to defend against them. Every attack here runs on simulated data in memory and never touches a real machine."),
                      [c for c in CHUONG if c[0].startswith("Hacking")], ["an-toan-thong-tin"]),
     "electrical-engineering": ("Electrical Engineering", them("Nhập môn mạch điện, mạch số và Verilog, op-amp, mạch CMOS tương tự, transistor lưỡng cực, đáp ứng tần số và nhiễu. Mỗi bài là một mạch chạy được: đổi giá trị linh kiện, nhìn dòng điện và so với công thức.",
                                                               "Introductory circuits, digital circuits and Verilog, op amps, analog CMOS, bipolar transistors, frequency response and noise. Every lesson is a working circuit: change the component values, watch the current and compare with the formula."),
-                               _CHUONG_IC, ["mach-dien", "vi-dieu-khien", "mach-so", "mach-tuong-tu", "vi-mach-cmos"]),
+                               _CHUONG_IC, ["mach-dien", "vi-dieu-khien", "mach-so", "mach-tuong-tu", "vi-mach-cmos", "prompt-engineering"]),
     "lap-trinh-nhung": (them("Lập trình nhúng", "Embedded programming"), them("Từ điện tử cơ bản, ngôn ngữ C, Rust và thanh ghi vi điều khiển tới RTOS, bootloader, AUTOSAR, IoT và Linux nhúng. Mã C, Rust và Python trong bài sửa và chạy được ngay trên trang.",
                                                                                 "From basic electronics, C, Rust and microcontroller registers to RTOS, bootloaders, AUTOSAR, IoT and embedded Linux. The C, Rust and Python code in the lessons can be edited and run on the page."),
                         _doc["nhung"], ["vi-dieu-khien", "lap-trinh-nhung", "rust-nhung"]),
@@ -44,7 +44,7 @@ MON = {
                _doc["tinyml"], ["tinyml"]),
     "ky-su-ai": (them("Kỹ sư AI", "AI engineering"), them("Xây ứng dụng trên mô hình ngôn ngữ lớn: Transformer, prompt, RAG, công cụ, MCP, tác tử, tinh chỉnh, suy diễn, đánh giá, an toàn và chi phí. Mã Python trong bài chạy ngay trên trang với mô hình giả lập, không cần khoá API.",
                                                         "Build applications on large language models: Transformers, prompts, RAG, tools, MCP, agents, fine-tuning, inference, evals, safety and cost. The Python code in the lessons runs on the page with simulated models, no API key needed."),
-                 _doc["ky-su-ai"], ["ky-su-ai"]),
+                 _doc["ky-su-ai"], ["ky-su-ai", "prompt-engineering"]),
 }
 MON_CUA_BAI = {k: ma for ma, (_, _, chuong, _) in MON.items() for _, ds in chuong for k in ds}
 

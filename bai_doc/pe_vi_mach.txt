@@ -1,0 +1,502 @@
+# pe_rtl | Prompt sinh RTL từ đặc tả | Prompting for RTL from a specification | verilog_eval2 lowrisc_style ieee1800 chipverilog_paper | 
+. Mã phần mềm sai thì vá. RTL sai mà lọt tới lúc chế tạo thì phải làm lại mặt nạ. Vì vậy prompt cho phần cứng phải khoá những chỗ mà phần mềm hay để mở: chu kỳ nào, bit nào, reset kiểu gì. ||| Wrong software gets a patch. Wrong RTL that reaches manufacturing needs new masks. A hardware prompt therefore pins down what software prompts leave open: which cycle, which bit, what kind of reset.
+| Điều phải ghi | Bỏ trống thì mô hình đoán | Lỗi thường gặp ||| State this | Otherwise the model guesses | Typical bug
+| Bảng cổng: tên, hướng, độ rộng, có dấu hay không | độ rộng, kiểu wire hay reg | không biên dịch được, cắt mất bit ||| Port table: name, direction, width, signedness | widths, wire or reg | does not compile, bits cut off
+| Clock và reset: sườn nào, đồng bộ hay không, mức tích cực | thường chọn reset đồng bộ mức cao | reset sai loại ||| Clock and reset: edge, sync or async, active level | often a synchronous active-high reset | wrong kind of reset
+| Độ trễ: kết quả ra sau mấy chu kỳ | 0 hoặc 1 chu kỳ | lệch một nhịp ||| Latency: cycles until the result | 0 or 1 cycle | off by one cycle
+| Ưu tiên khi hai tín hiệu cùng bật | theo thứ tự nó viết | đúng ở ca thường, sai ở ca trùng ||| Priority when two inputs are high | whatever order it writes | right in normal cases, wrong when they coincide
+| Tràn: quay vòng hay bão hoà | quay vòng | sai số lớn đột ngột ||| Overflow: wrap or saturate | wrap | sudden large errors
+| Bảng chu kỳ có số cụ thể | tự hiểu lời văn | đọc sai ý ||| A cycle table with concrete numbers | reads the prose its own way | misread intent
+. Bộ đo VerilogEval v2 xếp riêng hai nhóm lỗi hay gặp: lỗi lúc biên dịch (thiếu clock ở cổng, khai báo reg thành wire) và lỗi lúc chạy (reset phải đồng bộ mà lại viết không đồng bộ, mô phỏng không dừng). Sáu dòng trên nhắm đúng các lỗi đó. ||| The VerilogEval v2 benchmark sorts failures into two groups: compile time (clock missing from the ports, a reg declared as a wire) and run time (a reset that should be synchronous written as asynchronous, a simulation that never ends). The six rows above target exactly those.
+## Một prompt đủ dùng ||| A complete prompt
+```txt
+Write one synthesizable SystemVerilog module. Return only the code, in one file.
+
+Module: sat_acc, an accumulator that saturates.
+Ports:
+  clk_i    in   1   rising edge
+  rst_ni   in   1   asynchronous reset, active low
+  clear_i  in   1   synchronous, wins over valid_i
+  valid_i  in   1   data_i is taken in this cycle
+  data_i   in   8   unsigned
+  sum_o    out  10  registered, unsigned
+  sat_o    out  1   registered, sticky until clear_i or reset
+Behaviour: when valid_i is 1, sum_o increases by data_i one cycle later. A result above 1023
+  becomes 1023 and sets sat_o.
+Cycle table (outputs are the values after the clock edge):
+  clear valid data | sum  sat
+    0     1   250  |  250  0
+    0     0    99  |  250  0      valid is low, data ignored
+    0     1   255  |  505  0
+    1     1     7  |    0  0      clear wins
+Style: always_ff with <=, always_comb with =, no latch, no #delay, no initial block,
+  no vendor primitive, 2-space indent, _i and _o suffixes.
+Before the code, list any point in this spec that can be read two ways. If there is one, stop and ask.
+```
+. Đây là mã đạt đặc tả trên. Nó đã được chạy với Icarus Verilog trên 2000 chu kỳ ngẫu nhiên so với một mô hình tham chiếu, và tổng hợp bằng Yosys ra 11 flip-flop, không có chốt. ||| This code meets the spec. It was run in Icarus Verilog for 2,000 random cycles against a reference model, and Yosys synthesised it to 11 flip-flops and no latch.
+```verilog
+module sat_acc (
+  input  logic       clk_i,
+  input  logic       rst_ni,   // asynchronous, active low
+  input  logic       clear_i,  // wins over valid_i
+  input  logic       valid_i,
+  input  logic [7:0] data_i,   // unsigned
+  output logic [9:0] sum_o,
+  output logic       sat_o     // sticky until clear or reset
+);
+  logic [10:0] next;
+  assign next = {1'b0, sum_o} + {3'b000, data_i};
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      sum_o <= '0;
+      sat_o <= 1'b0;
+    end else if (clear_i) begin
+      sum_o <= '0;
+      sat_o <= 1'b0;
+    end else if (valid_i) begin
+      sum_o <= next[10] ? 10'd1023 : next[9:0];
+      sat_o <= sat_o | next[10];
+    end
+  end
+endmodule
+```
+- Mười một flip-flop khớp với đặc tả: 10 bit tổng cộng 1 bit báo tràn. Tự đếm trước rồi so với báo cáo tổng hợp là phép kiểm tra rẻ nhất. ||| Eleven flip-flops match the spec: 10 sum bits plus 1 flag. Count them yourself first and compare with the synthesis report; it is the cheapest check there is.
+- Phép cộng làm trên 11 bit để bit nhớ không mất trước khi so tràn. ||| The addition uses 11 bits so the carry survives until the overflow test.
+## Bảng chu kỳ là đặc tả chạy được ||| The cycle table is an executable spec
+```py chay
+TABLE = [((0, 1, 250), (250, 0)), ((0, 0, 99), (250, 0)), ((0, 1, 255), (505, 0)), ((1, 1, 7), (0, 0))]
+
+def model(clear_first, saturate):
+    total = flag = 0
+    while True:
+        clear, valid, data = yield total, flag
+        if clear and (clear_first or not valid): total = flag = 0
+        elif valid:
+            total += data
+            if total > 1023: total, flag = (1023, 1) if saturate else (total % 1024, flag)
+
+def run(steps, **kind):
+    m = model(**kind); next(m)
+    return [m.send(s) for s in steps]
+
+variants = {"as specified": dict(clear_first=True, saturate=True), "valid wins": dict(clear_first=False, saturate=True),
+            "wraps": dict(clear_first=True, saturate=False)}
+extra = [((0, 1, 255), None)] * 5
+for name, kind in variants.items():
+    got = run([s for s, _ in TABLE], **kind)
+    bad = [i for i, (g, (_, want)) in enumerate(zip(got, TABLE)) if g != want]
+    print(f"{name:13} table: {'pass' if not bad else f'fails at row {bad[0]}'}   after 5 x 255: {run([s for s, _ in extra], **kind)[-1]}")
+```
+```ra
+as specified  table: pass   after 5 x 255: (1023, 1)
+valid wins    table: fails at row 3   after 5 x 255: (1023, 1)
+wraps         table: pass   after 5 x 255: (251, 0)
+```
+. Biến thể quay vòng vẫn **đạt** bảng, vì bảng bốn dòng chưa có dòng nào tràn. Thêm một dòng cho mỗi quy tắc trong đặc tả, nhất là quy tắc hiếm xảy ra. ||| The wrapping variant still **passes** the table, because none of the four rows overflows. Add one row for every rule in the spec, above all the rare ones.
+## Khi thiết kế lớn ||| When the design is large
+- Chia theo giao diện: chốt bảng cổng và giao thức của từng khối trước, rồi mỗi phiên sinh một khối. ||| Split along interfaces: fix each block's ports and protocol first, then generate one block per session.
+- Đưa một khối có sẵn của nhóm làm mẫu phong cách, thay vì mô tả phong cách bằng lời. ||| Give an existing block from your team as the style example instead of describing the style.
+- Bộ đo ChipVerilog, lấy từ các lõi OpenCores có mục tiêu dài trên 1000 dòng, cho thấy RTL cỡ lớn vẫn khó, nhất là thiết kế nhiều tầng và nhiều mô-đun nối nhau. ||| The ChipVerilog benchmark, built from OpenCores designs with some targets above 1,000 lines, shows that large RTL remains hard, above all hierarchical designs with several connected modules.
+! Viết "một FIFO chuẩn". Không có FIFO chuẩn: còn đọc trễ mấy nhịp, cờ đầy tính thế nào, đọc và ghi cùng lúc khi đầy ra sao. ||| Asking for "a standard FIFO". There is none: read latency, how full is computed, and read plus write while full all differ.
+? RTL đúng ở mọi ca thường nhưng sai khi `clear_i` và `valid_i` cùng bằng 1. Đặc tả thiếu gì? ||| The RTL is right in every normal case but wrong when `clear_i` and `valid_i` are both 1. What was missing from the spec?
++ Thứ tự ưu tiên giữa hai tín hiệu ||| The priority between the two signals
+~ Tần số clock ||| The clock frequency
+~ Tên mô-đun ||| The module name
+? Đặc tả có 10 bit tổng và 1 bit cờ. Tổng hợp báo 21 flip-flop. Nghĩ tới gì trước? ||| The spec has a 10-bit sum and a 1-bit flag. Synthesis reports 21 flip-flops. What do you suspect first?
++ Có thanh ghi thừa, có thể kèm một nhịp trễ thừa ||| Extra registers, perhaps with an extra cycle of latency
+~ Công cụ tổng hợp hỏng ||| The synthesis tool is broken
+~ Thiết kế nhanh gấp đôi ||| The design is twice as fast
+> vl_ff vl_fsm vl_chot pe_vong_eda
+
+# pe_vong_eda | Vòng lặp lint, mô phỏng, tổng hợp | The lint, simulate, synthesize loop | agentic_verilog verilator_warn lowrisc_style llm_eda_survey cvdp_paper | 
+. Nghiên cứu năm 2026 về tác tử viết Verilog thấy hai điều. Bọc mô hình trong một vòng lặp công cụ sơ sài có thể làm kết quả **kém hơn** gọi một lần với prompt tốt. Quy trình cố định gồm tìm tệp, lập kế hoạch, sửa, kiểm chứng thì lấy lại và có khi vượt mức đó. ||| A 2026 study of Verilog agents found two things. Wrapping a model in a naive tool loop can do **worse** than a single call with a good prompt. A fixed sequence of finding files, planning, editing and verifying recovers that loss and sometimes beats it.
+- Thêm Yosys và Verilator chỉ giúp chút ít; dùng mô phỏng là thói quen gắn nhất với kết quả đúng. Có tương quan không có nghĩa là nguyên nhân, nhưng đó là chỗ nên bắt đầu. ||| Adding Yosys and Verilator helped only a little; running a simulation was the habit most linked to correct results. A link is not a cause, but it is the place to start.
+```txt
+Work in this order and do not skip a step.
+1. Read spec.md, the port list and any file it names. List what you will change.
+2. Plan: state elements, their widths and reset values; expected flip-flop count.
+3. Edit only rtl/[block].sv. Never edit tb/ or spec.md.
+4. Run `make lint`, then `make sim`, then `make synth`. Stop at the first failing step.
+5. Fix the first error only, then start step 4 again. At most 6 rounds.
+Report: commands, last output of each, flip-flop count against the plan, latches (must be 0),
+open questions. If you stop at the limit, say what is still failing. Do not claim success.
+```
+## Đọc cảnh báo cho mô hình ||| Turning warnings into instructions
+| Cảnh báo Verilator | Nghĩa | Câu nên đưa lại ||| Verilator warning | Meaning | What to tell the model
+| `LATCH` | có nhánh không gán giá trị | "Gán giá trị mặc định ở đầu khối always_comb" ||| `LATCH` | some path assigns no value | "Assign a default at the top of the always_comb block"
+| `CASEINCOMPLETE` | thiếu nhánh trong case | "Liệt kê trạng thái còn thiếu và nói rõ nó nên làm gì" ||| `CASEINCOMPLETE` | a case item is missing | "List the missing states and what each should do"
+| `WIDTHTRUNC` | vế phải rộng hơn vế trái | "Bit nào bị bỏ? Chứng minh không mất dữ liệu, hoặc nới độ rộng" ||| `WIDTHTRUNC` | the right side is wider than the left | "Which bits are dropped? Show that nothing is lost, or widen it"
+| `BLKSEQ` | dùng `=` trong khối tuần tự | "Dùng <= trong always_ff" ||| `BLKSEQ` | `=` in a sequential block | "Use <= in always_ff"
+| `MULTIDRIVEN` | hai khối cùng lái một tín hiệu | "Chọn một khối duy nhất sở hữu tín hiệu" ||| `MULTIDRIVEN` | two blocks drive one signal | "Pick one block that owns the signal"
+| `UNOPTFLAT` | có thể là vòng tổ hợp | "Vẽ đường vòng, chỉ ra thanh ghi cắt nó" ||| `UNOPTFLAT` | possibly a combinational loop | "Trace the loop and name the register that breaks it"
+. Cấm mô hình thêm `lint_off` để làm im cảnh báo. Mỗi lần tắt phải có người ký và một câu lý do. ||| Forbid the model from adding `lint_off` to silence a warning. Every waiver needs a person's name and a reason.
+```py chay
+import re
+log = """%Warning-WIDTHTRUNC: rtl/alu.sv:41:14: Operator ASSIGNW expects 8 bits on the Assign RHS, but generates 9 bits.
+%Warning-LATCH: rtl/dec.sv:3:3: Latch inferred for signal 'dec.y_o' (not all control paths of combinational always assign a value)
+%Warning-UNUSEDSIGNAL: rtl/alu.sv:12:15: Signal is not used: 'dbg'
+%Warning-LATCH: rtl/dec.sv:3:3: Latch inferred for signal 'dec.y_o' (not all control paths of combinational always assign a value)
+"""
+LEVEL = {"MULTIDRIVEN": 0, "LATCH": 0, "UNOPTFLAT": 0, "WIDTHTRUNC": 1, "CASEINCOMPLETE": 1, "BLKSEQ": 1}
+ASK = {"LATCH": "assign a default at the top of the block", "WIDTHTRUNC": "say which bits are dropped and why that is safe"}
+
+found = dict.fromkeys(re.findall(r"^%(?:Warning|Error)-(\w+): (\S+?):(\d+):\d+: (.*)$", log, re.M))
+for kind, path, line, text in sorted(found, key=lambda w: (LEVEL.get(w[0], 9), w[1], int(w[2]))):
+    print(f"[{LEVEL.get(kind, 9)}] {path}:{line} {kind}: {ASK.get(kind, 'explain or remove')}")
+```
+```ra
+[0] rtl/dec.sv:3 LATCH: assign a default at the top of the block
+[1] rtl/alu.sv:41 WIDTHTRUNC: say which bits are dropped and why that is safe
+[9] rtl/alu.sv:12 UNUSEDSIGNAL: explain or remove
+```
+## Lệch dạng sóng: đưa đúng một đoạn ||| Waveform mismatch: send only a slice
+. Đừng dán cả tệp VCD. Đưa chu kỳ lệch **đầu tiên**, vài chu kỳ ngay trước đó, và giá trị mong đợi. Mọi lệch phía sau có thể chỉ là hậu quả. ||| Do not paste the whole VCD. Send the **first** mismatching cycle, a few cycles before it, and the expected value. Everything after may be a consequence.
+```txt
+sum_o differs from the reference first at cycle 27 (expected 1023, got 167).
+cycle  clear valid data | sum_o want
+  25     0     1   201  |  834   834
+  26     0     1   178  | 1012  1012
+  27     0     1   179  |  167  1023
+Explain which rule of the spec is broken and which line causes it, before you change anything.
+```
+! Cho tác tử quyền sửa cả testbench. Khi mô phỏng hỏng, cách dễ nhất là đổi giá trị mong đợi. ||| Letting the agent edit the testbench too. When the simulation fails, the easiest fix is to change the expected value.
+? Mô phỏng đạt, lint sạch, tổng hợp xong. Kết luận nào đúng? ||| Simulation passes, lint is clean, synthesis finishes. What follows?
++ Công cụ chấp nhận mã; đúng đặc tả thì còn tuỳ bộ thử mạnh tới đâu ||| The tools accept the code; whether it meets the spec depends on how strong the tests are
+~ Thiết kế chắc chắn đúng ||| The design is certainly correct
+~ Có thể gửi đi chế tạo ||| It can go to manufacturing
+? Vì sao nên dừng ở lỗi đầu tiên? ||| Why stop at the first error?
++ Các lỗi sau thường do lỗi đầu gây ra ||| Later errors are often caused by the first
+~ Để tiết kiệm điện ||| To save power
+~ Vì công cụ chỉ báo một lỗi ||| Because tools report only one error
+> vl_chot vl_gan ai_tac_tu pe_kiem_chung
+
+# pe_kiem_chung | Testbench, assertion và hình thức | Testbenches, assertions and formal | autobench_paper correctbench_paper assertllm_paper assertllm2_paper uvmarvel_paper dvbench_paper sby_docs cocotb_docs | 
+. Nếu cùng một mô hình đọc sai đặc tả rồi viết cả RTL lẫn testbench, hai bên sẽ sai giống nhau và mô phỏng vẫn đạt. Nguyên tắc: **bằng chứng phải đến từ một nguồn khác với mã**. ||| If one model misreads the spec and then writes both the RTL and the testbench, both are wrong in the same way and the simulation passes. The principle: **evidence must come from a different source than the code**.
+- Viết testbench từ đặc tả, trong phiên mới, không cho xem RTL. ||| Write the testbench from the spec, in a fresh session that never sees the RTL.
+- Chốt mô hình tham chiếu trước (thường viết bằng Python), có người duyệt. ||| Settle the reference model first (often in Python) and have a person review it.
+- Kiểm tra chính testbench: cài lỗi vào RTL và xem nó có báo không. ||| Test the testbench: plant bugs in the RTL and see whether it complains.
+## Prompt viết testbench ||| A testbench prompt
+```txt
+Input: spec.md only. You will not see the RTL.
+1. List the scenarios. For each: the rule it checks (R1, R2, ...), stimulus, expected result.
+   Include reset during activity, both controls high at once, minimum and maximum values.
+2. Wait for my approval of the list.
+3. Write a self-checking testbench: a reference model, random stimulus with a printed seed,
+   comparison every cycle with !==, a timeout, one PASS or FAIL line, non-zero exit on failure.
+4. For each rule, give one small RTL change that breaks it and that this testbench must catch.
+```
+- Dùng `!==` thay vì `!=`: so với X bằng `!=` cho ra X, và `if (X)` coi như sai, nên lỗi bị bỏ qua. ||| Use `!==`, not `!=`: comparing with X using `!=` yields X, and `if (X)` counts as false, so the error is skipped.
+| Hệ thống nghiên cứu | Cách tạo niềm tin vào bộ thử | Kết quả tác giả công bố ||| Research system | How it builds trust in the tests | Result reported by its authors
+| AutoBench | sinh kịch bản, bộ lái và bộ chấm Python riêng, rồi tự sửa | tỉ lệ đạt hơn cách sinh trực tiếp 57% ||| AutoBench | generates scenarios, a driver and a separate Python checker, then self-corrects | 57% better pass rate than direct generation
+| CorrectBench | cho nhiều RTL do mô hình sinh bỏ phiếu để thẩm định testbench | 70,13% việc đạt, so với 52,18% của AutoBench ||| CorrectBench | lets many generated RTL versions vote to validate the testbench | 70.13% of tasks, against 52.18% for AutoBench
+| AssertLLM | ba bước: đọc văn bản, đọc sóng, viết SVA | 89% assertion đúng cú pháp và chức năng ||| AssertLLM | three steps: read the text, read the waveforms, write SVA | 89% of assertions correct in syntax and function
+| UVMarvel | tự dựng môi trường UVM cho khối theo bus | độ phủ mã trung bình 95,65% ||| UVMarvel | builds UVM environments for bus-based blocks | 95.65% average code coverage
+. Đối chiếu với DVBench (95 việc dựng UVM trọn vẹn): cấu hình tốt nhất chỉ đạt 50,53%, và tiêu chí hay trượt nhất là không bắt hết các lỗi cài sẵn. ||| Compare DVBench (95 end-to-end UVM tasks): the best setup reaches only 50.53%, and the criterion missed most often is catching all the planted bugs.
+## Assertion đạt mà không kiểm tra gì ||| An assertion that passes without checking
+. `req |-> ##1 gnt` đọc là: nếu `req` lên thì nhịp sau `gnt` phải lên. Nếu `req` không bao giờ lên thì assertion **đạt rỗng**. Mỗi assertion cần một `cover` chứng minh vế trái có xảy ra. ||| `req |-> ##1 gnt` says: if `req` is high, `gnt` must be high one cycle later. If `req` never goes high the assertion passes **vacuously**. Pair every assertion with a `cover` that shows the left side happens.
+```py chay
+def implies(trace, a, b, delay):
+    """a |-> ##delay b, checked at every cycle; returns (times triggered, failing cycles)"""
+    hits = [i for i, s in enumerate(trace) if s[a] and i + delay < len(trace)]
+    return len(hits), [i for i in hits if not trace[i + delay][b]]
+
+def arbiter(reqs, bug=None):
+    out, last = [], 0
+    for r in reqs:
+        out.append({"req": r, "gnt": last})
+        last = {None: r, "stuck low": 0, "stuck high": 1}[bug]
+    return out
+
+idle, busy = [0] * 8, [0, 1, 0, 0, 1, 1, 0, 0]
+for name, reqs in (("idle test", idle), ("busy test", busy)):
+    for bug in (None, "stuck low", "stuck high"):
+        n, bad = implies(arbiter(reqs, bug), "req", "gnt", 1)
+        verdict = "FAIL" if bad else "vacuous" if not n else "pass"
+        print(f"{name}  bug={str(bug):10}  triggered {n}  {verdict}")
+```
+```ra
+idle test  bug=None        triggered 0  vacuous
+idle test  bug=stuck low   triggered 0  vacuous
+idle test  bug=stuck high  triggered 0  vacuous
+busy test  bug=None        triggered 3  pass
+busy test  bug=stuck low   triggered 3  FAIL
+busy test  bug=stuck high  triggered 3  pass
+```
+. Lỗi "stuck high" vẫn đạt ở cả hai bộ thử: assertion này chỉ cấm thiếu `gnt`, chưa cấm `gnt` thừa. Cần thêm chiều ngược lại: có `gnt` thì nhịp trước phải có `req`. ||| The "stuck high" bug passes both tests: this assertion forbids a missing `gnt` but not an extra one. Add the reverse: a `gnt` needs a `req` in the previous cycle.
+## Kiểm chứng hình thức với công cụ mở ||| Formal checks with open tools
+. SymbiYosys chạy ba kiểu: `bmc` tìm lỗi trong N nhịp đầu, `prove` chứng minh cho mọi thời điểm, `cover` tìm một đường đi tới trạng thái mong muốn. Bản mở đọc được assertion tức thời; SVA đồng thời như `|->` cần bộ đọc Verific trong bản thương mại. Hãy nói điều này trong prompt, nếu không mô hình sẽ viết cú pháp mà công cụ của bạn không đọc. ||| SymbiYosys has three modes: `bmc` looks for bugs in the first N cycles, `prove` covers all time, `cover` finds a path to a wanted state. The open version reads immediate assertions; concurrent SVA such as `|->` needs the Verific front end in the commercial suite. Say so in the prompt, or the model will write syntax your tool cannot read.
+```verilog
+// inside sat_acc, before endmodule; yosys: read_verilog -formal -sv
+`ifdef FORMAL
+  logic past_ok = 1'b0;
+  always @(posedge clk_i) begin
+    past_ok <= 1'b1;
+    if (past_ok && rst_ni && $past(rst_ni)) begin
+      if ($past(clear_i))               assert (sum_o == 0 && !sat_o);
+      if ($past(sat_o && !clear_i))     assert (sat_o);
+      cover (sat_o && !$past(sat_o));   // proves the interesting case is reachable
+    end
+  end
+`endif
+```
+. Đoạn trên được Yosys chứng minh bằng quy nạp cho `sat_acc`. Khi cố ý bỏ tính giữ của cờ, chứng minh thất bại, đúng như mong đợi. ||| Yosys proves this for `sat_acc` by induction. With the sticky flag deliberately broken, the proof fails, as it should.
+! Đưa RTL cho mô hình và bảo "viết assertion cho mã này". Nó sẽ mô tả lại đúng những gì mã đang làm, kể cả lỗi. ||| Giving the model the RTL and asking for "assertions for this code". It will restate what the code does, bugs included.
+? Vì sao cài lỗi vào RTL trước khi tin testbench? ||| Why plant bugs in the RTL before trusting a testbench?
++ Testbench không báo lỗi khi RTL hỏng thì việc nó đạt không có giá trị ||| If it stays silent on broken RTL, its PASS means nothing
+~ Để RTL chạy nhanh hơn ||| To make the RTL faster
+~ Để tăng độ phủ dòng lệnh ||| To raise line coverage
+? Assertion đạt 100% nhưng `cover` của vế trái bằng 0. Nghĩa là gì? ||| An assertion passes 100% but the `cover` of its left side is 0. What does that mean?
++ Đạt rỗng, chưa kiểm tra được gì ||| It passed vacuously and checked nothing
+~ Thiết kế hoàn hảo ||| The design is perfect
+~ Công cụ bị lỗi ||| The tool is broken
+> vl_kiem ai_danh_gia pe_dinh_thoi
+
+# pe_dinh_thoi | Ràng buộc SDC, Tcl và báo cáo định thời | SDC constraints, Tcl and timing reports | opensta_docs openroad_docs chateda_paper llm_eda_survey | 
+. Mô hình viết Tcl khá tốt, nhưng SDC sai thì công cụ vẫn chạy và báo **đạt**. Đây là loại lỗi nguy hiểm nhất: ràng buộc nới lỏng làm mất vi phạm chứ không sửa vi phạm. ||| Models write Tcl fairly well, but with a wrong SDC the tool still runs and reports **met**. That is the most dangerous kind of mistake: a loose constraint hides a violation instead of fixing it.
+## Prompt viết SDC ||| A prompt for SDC
+```txt
+Write an SDC file for block [name]. Facts:
+  clk_core  500 MHz on port clk_i, uncertainty 0.10 ns for setup, 0.03 ns for hold
+  clk_spi   50 MHz on port sck_i, asynchronous to clk_core
+  inputs    arrive 0.6 ns after clk_core, outputs need 0.5 ns before the next edge
+Units are ns and pF. Do not invent numbers; write TODO and ask for each missing one.
+Every set_false_path or set_multicycle_path needs a comment: the RTL structure that justifies it.
+After the file, list each port and register group that has no constraint.
+```
+```tcl
+create_clock -name clk_core -period 2.000 [get_ports clk_i]
+create_clock -name clk_spi  -period 20.000 [get_ports sck_i]
+set_clock_uncertainty -setup 0.10 [get_clocks clk_core]
+set_clock_uncertainty -hold  0.03 [get_clocks clk_core]
+# asynchronous: every crossing goes through a two-flop synchronizer in rtl/sync2.sv
+set_clock_groups -asynchronous -group {clk_core} -group {clk_spi}
+set data_in [remove_from_collection [all_inputs] [get_ports {clk_i sck_i rst_ni}]]
+set_input_delay  0.6 -clock clk_core $data_in
+set_output_delay 0.5 -clock clk_core [all_outputs]
+```
+. `set_clock_groups` chỉ bảo công cụ **đừng kiểm tra** các đường qua hai miền. Mạch đồng bộ hoá phải có thật trong RTL; hãy kiểm tra bằng công cụ CDC hoặc đọc mã. `remove_from_collection` có trong nhiều công cụ thương mại nhưng không phải công cụ nào cũng có, nên luôn ghi tên và phiên bản công cụ vào prompt. ||| `set_clock_groups` only tells the tool **not to check** paths between the domains. The synchronizer must really exist in the RTL; confirm it with a CDC tool or by reading the code. `remove_from_collection` exists in many commercial tools but not in all, so always name the tool and its version in the prompt.
+## Đọc báo cáo: để mã tính, mô hình giải thích ||| Reading reports: code computes, the model explains
+. Với đường thiết lập: slack = thời điểm yêu cầu − thời điểm tới = (T − t_{setup} − độ bất định) − (t_{clk→q} + t_{logic}). Slack âm là vi phạm. **WNS** là slack xấu nhất, **TNS** là tổng các slack âm. ||| For a setup path: slack = required time − arrival time = (T − t_{setup} − uncertainty) − (t_{clk→q} + t_{logic}). Negative slack is a violation. **WNS** is the worst slack and **TNS** the sum of the negative ones.
+```py chay
+T, SETUP, UNCERTAINTY, CLK_Q = 2.000, 0.060, 0.100, 0.120
+paths = {   # endpoint: delay of every cell on the way, ns
+    "alu/res_q[31]": [("adder carry", 1.31), ("mux", 0.22), ("buffers", 0.35)],
+    "dec/op_q[2]": [("decode", 0.71), ("mux", 0.18)],
+    "lsu/addr_q[9]": [("adder", 0.92), ("mux", 0.20), ("wire", 0.63)],
+}
+slacks = {}
+for end, cells in paths.items():
+    slack = slacks[end] = T - SETUP - UNCERTAINTY - CLK_Q - sum(d for _, d in cells)
+    worst, d = max(cells, key=lambda c: c[1])
+    print(f"{end:14} slack {slack:+.3f}  {'VIOLATED' if slack < 0 else 'met':8}  largest part: {worst} {d / sum(d for _, d in cells):.0%}")
+print(f"WNS {min(slacks.values()):+.3f}  TNS {sum(s for s in slacks.values() if s < 0):+.3f}")
+```
+```ra
+alu/res_q[31]  slack -0.160  VIOLATED  largest part: adder carry 70%
+dec/op_q[2]    slack +0.830  met       largest part: decode 80%
+lsu/addr_q[9]  slack -0.030  VIOLATED  largest part: adder 53%
+WNS -0.160  TNS -0.190
+```
+```txt
+Here are the 3 worst setup paths, already parsed (endpoint, slack, delay per cell).
+For each: name the largest contributor, then propose up to 2 fixes in this order of preference:
+RTL restructuring, retiming, synthesis option, cell sizing. State the latency or area cost.
+Do not propose false paths, multicycle paths or a slower clock. If the constraint itself looks
+wrong, say why and which document would confirm it.
+```
+- Hai đường vi phạm trên có nguyên nhân khác nhau: một bên do chuỗi nhớ của bộ cộng, bên kia có phần dây dẫn lớn. Cách sửa cũng khác nhau. ||| The two violating paths differ: one is dominated by the adder's carry chain, the other has a large wire delay. Their fixes differ too.
+- Với multicycle 2 chu kỳ cho setup, thường phải kèm dòng hold: `set_multicycle_path 2 -setup` đi với `set_multicycle_path 1 -hold`. Mô hình hay quên dòng thứ hai. ||| A 2-cycle setup multicycle usually needs its hold line: `set_multicycle_path 2 -setup` goes with `set_multicycle_path 1 -hold`. Models often forget the second.
+- ChatEDA cho thấy mô hình có thể chia một yêu cầu bằng lời thành các bước rồi gọi API của công cụ. Muốn làm vậy, hãy đưa danh sách lệnh được phép; đừng để nó nhớ lệnh theo trí nhớ. ||| ChatEDA shows a model can split a spoken request into steps and call a tool's API. To do the same, give it the list of allowed commands instead of trusting its memory.
+! Slack âm biến mất sau khi mô hình "sửa SDC". Hãy so tệp SDC trước và sau: thêm một `set_false_path` là đủ làm mất vi phạm. ||| Negative slack disappears after the model "fixed the SDC". Compare the SDC before and after: one added `set_false_path` is enough to hide it.
+? WNS từ −0,16 ns thành 0,00 ns mà RTL và netlist không đổi. Kiểm tra gì trước? ||| WNS goes from −0.16 ns to 0.00 ns with no change in RTL or netlist. What do you check first?
++ Phần thay đổi của tệp SDC ||| The diff of the SDC file
+~ Nhiệt độ phòng ||| The room temperature
+~ Phiên bản mô hình ||| The model version
+? Hai miền clock không đồng bộ được khai báo bằng `set_clock_groups`. Việc này có làm mạch an toàn không? ||| Two asynchronous clock domains are declared with `set_clock_groups`. Does that make the circuit safe?
++ Không, vẫn cần mạch đồng bộ hoá trong RTL ||| No, the RTL still needs synchronizers
+~ Có, công cụ tự thêm ||| Yes, the tool adds them
+~ Có, nếu slack dương ||| Yes, if slack is positive
+> ic_dinh_thoi ic_ban_on ai_cong_cu pe_tuong_tu
+
+# pe_tuong_tu | Mạch tương tự: netlist, kích thước và góc công nghệ | Analog: netlists, sizing and corners | analogcoder_paper analogcoder_pro ngspice_manual sky130_pdk | 
+. Mạch tương tự khó hơn cho mô hình ngôn ngữ: dữ liệu mẫu ít, kết quả là số liên tục, và một dây nối sai vẫn cho ra netlist chạy được. Cách làm có kết quả là để mô hình **chọn cấu trúc và viết kịch bản**, còn trình mô phỏng và bộ tối ưu **tìm con số**. ||| Analog is harder for language models: few examples exist, results are continuous numbers, and a wrong connection still gives a netlist that runs. What works is letting the model **choose the topology and write scripts** while a simulator and an optimiser **find the numbers**.
+- AnalogCoder viết mạch bằng Python với PySpice vì mô hình quen Python hơn SPICE. Nó buộc lập kế hoạch linh kiện trước, gửi lỗi mô phỏng về để sửa, và giữ thư viện các khối đã chạy đúng. Nó giải được 20 trong 24 mạch thử. ||| AnalogCoder writes circuits in Python with PySpice, because models know Python better than SPICE. It demands a component plan first, feeds simulation errors back, and keeps a library of blocks that worked. It solved 20 of 24 test circuits.
+- AnalogCoder-Pro cho mô hình xem thêm ảnh dạng sóng và giao việc chỉnh kích thước cho tối ưu Bayes. ||| AnalogCoder-Pro also shows the model waveform images and hands the sizing to Bayesian optimisation.
+## Đơn vị SPICE là cái bẫy đầu tiên ||| SPICE units are the first trap
+. Trong SPICE, `M` và `m` đều là **mili**. Mêga phải viết `Meg`. Chạy thử với ngspice: nguồn 1 V trên `R1 a 0 1M` cho dòng 1000 A, còn `1Meg` cho 1 µA. ||| In SPICE both `M` and `m` mean **milli**. Mega is written `Meg`. Tried in ngspice: 1 V across `R1 a 0 1M` draws 1000 A, while `1Meg` draws 1 µA.
+```spice
+* RC low-pass, target fc = 1 kHz
+V1 in 0 DC 0 AC 1
+R1 in out 1.6k
+C1 out 0 100n
+.ac dec 100 10 100k
+.meas ac fc when vdb(out)=-3.0103 fall=1
+.save v(out)
+.end
+```
+. ngspice đo được fc = 994,7 Hz, khớp với 1/(2πRC) = 994,7 Hz. Luôn yêu cầu mô hình viết phép tính tay cạnh kết quả mô phỏng; hai số lệch nhau thì một trong hai đang sai. ||| ngspice measures fc = 994.7 Hz, matching 1/(2πRC) = 994.7 Hz. Always ask for the hand calculation next to the simulated value; if they disagree, one of them is wrong.
+## Prompt thiết kế có bảng chỉ tiêu ||| A design prompt with a spec table
+```txt
+Design a [two-stage op amp]. Process: [open PDK name and version]. Tool: ngspice [version].
+Spec (all corners tt ss ff sf fs, -40 27 125 C, supply 1.62 1.8 1.98 V):
+  gain >= 60 dB | GBW >= 10 MHz | phase margin >= 60 deg | power <= 300 uW | CL = 2 pF
+1. Compare 2 topologies in one table and pick one. Show the hand equations with units.
+2. List every device with its role, inversion level or overdrive, L, and bias current.
+3. Write the netlist with named parameters, plus one testbench per spec line using .meas.
+4. Give parameter ranges for an optimiser. Do not claim final W and L; the simulator decides.
+Units: write 1Meg for 1e6. Bulk of every device must be stated.
+Report each spec as: worst value, corner where it happens, pass or fail.
+```
+. PDK mở Sky130 vẫn được nhóm làm ra nó ghi là bản thử nghiệm, chưa dành cho sản xuất. Nó tốt để học và làm chip thử. ||| The team behind the open Sky130 PDK still calls it an experimental preview, not meant for production. It is good for learning and test chips.
+## Soi netlist trước khi mô phỏng ||| Check the netlist before simulating
+```py chay
+from collections import defaultdict
+PINS = {"R": 2, "C": 2, "L": 2, "V": 2, "I": 2, "M": 4}
+
+def check(netlist):
+    use = defaultdict(list)
+    for line in netlist.strip().splitlines():
+        name, *rest = line.split()
+        for pin, node in enumerate(rest[:PINS[name[0].upper()]]): use[node].append((name, pin))
+        if name[0].upper() == "R" and rest[2].upper().endswith("M"): yield f"{name} = {rest[2]} is milliohms; did you mean {rest[2]}eg?"
+    if "0" not in use: yield "no ground node 0"
+    for node, pins in use.items():
+        if len(pins) == 1: yield f"node {node} touches only {pins[0][0]}"
+        elif node != "0" and all(n[0] in "Mm" and p == 1 for n, p in pins): yield f"node {node} drives only gates, no DC path"
+
+draft = """
+VDD vdd 0 1.8
+M1 out in 0 0 nch W=2u L=0.18u
+M2 out bias vdd vdd pch W=4u L=0.18u
+M3 x bias vdd vdd pch W=4u L=0.18u
+RF out in 1M
+CL out 0 2p
+"""
+for problem in check(draft): print("-", problem)
+```
+```ra
+- RF = 1M is milliohms; did you mean 1Meg?
+- node bias drives only gates, no DC path
+- node x touches only M3
+```
+. Dòng `bias` lộ ra vì thiếu mạch tạo phân cực, còn `x` là cực máng để hở. Mô phỏng có thể vẫn chạy và cho ra những con số trông hợp lý. ||| `bias` shows up because the bias circuit is missing, and `x` is a drain left open. The simulator may still run and print plausible numbers.
+! Tin con số W và L mà mô hình nói ra. Nó chưa chạy mô phỏng nào, và công nghệ của bạn không nằm trong đầu nó. ||| Trusting W and L values a model states. It has run no simulation, and it does not have your process in its head.
+? `C1 out 0 10M` trong SPICE là bao nhiêu? ||| What is `C1 out 0 10M` in SPICE?
++ 10 milifara ||| 10 millifarads
+~ 10 mêgafara ||| 10 megafarads
+~ 10 micrôfara ||| 10 microfarads
+? Ai nên quyết định W cuối cùng của transistor? ||| Who should decide the final W of a transistor?
++ Bộ tối ưu cùng trình mô phỏng qua mọi góc ||| An optimiser with a simulator across all corners
+~ Mô hình ngôn ngữ, trong một lần trả lời ||| The language model in one reply
+~ Ví dụ trong prompt ||| The example in the prompt
+> mos_iv mos_gm op_hai op_bu pe_bao_mat_ip
+
+# pe_bao_mat_ip | Giữ bí mật PDK, IP và biết giới hạn | Protecting PDKs and IP, and knowing the limits | eda_handoff_survey llm_eda_survey cvdp_paper dvbench_paper agentic_verilog sky130_pdk | 
+. PDK của xưởng đúc, IP mua về và netlist của khách thường đi kèm thoả thuận bảo mật (NDA). Dán một đoạn luật thiết kế hay một mô hình SPICE vào dịch vụ bên ngoài có thể đã là vi phạm, dù chỉ để hỏi một câu. ||| A foundry's PDK, licensed IP and customer netlists usually come under a non-disclosure agreement (NDA). Pasting a design rule or a SPICE model into an outside service may already be a breach, even for one question.
+| Dữ liệu | Dịch vụ công cộng | Trước khi dùng ||| Data | Public service | Before you use it
+| Sách, chuẩn công khai, PDK mở, mã nguồn mở | được | kiểm tra giấy phép ||| Books, public standards, open PDKs, open source | yes | check the licence
+| RTL nội bộ | theo quy định công ty | hợp đồng với nhà cung cấp, thời gian lưu dữ liệu ||| Internal RTL | company policy | the vendor contract and data retention
+| PDK, mô hình SPICE, luật thiết kế có NDA | không | hỏi pháp chế; dùng mô hình chạy trong công ty ||| PDK, SPICE models and rules under NDA | no | ask legal; use a model hosted in the company
+| Báo cáo từ công cụ thương mại | xem điều khoản của hãng | có hãng cấm công bố kết quả so sánh ||| Reports from commercial tools | read the vendor's terms | some forbid publishing benchmark results
+. Thay tên thật bằng tên giả giúp giảm lộ khi được phép gửi. Nó không biến dữ liệu bị cấm thành được phép: cấu trúc mạch và con số vẫn còn nguyên. ||| Replacing real names reduces exposure when sending is allowed. It does not turn forbidden data into permitted data: the structure and the numbers are still there.
+```py chay
+import re
+
+def hide(text, secrets):
+    names = {}
+    def swap(m): return names.setdefault(m[0], f"NAME_{len(names) + 1}")
+    pattern = r"(?<![\w$])(?:" + "|".join(sorted(map(re.escape, secrets), key=len, reverse=True)) + r")(?![\w$])"
+    return re.sub(pattern, swap, text), names
+
+def restore(text, names):
+    back = {v: k for k, v in names.items()}
+    return re.sub(r"NAME_\d+", lambda m: back.get(m[0], m[0]), text)
+
+report = "Path in falcon_npu/u_mac: slack -0.12 through SVT_X4 cell at 0.72 V; falcon_npu_tb is clean"
+safe, names = hide(report, ["falcon_npu", "SVT_X4"])
+print(safe)
+print(restore("Resize NAME_2 in NAME_1/u_mac", names))
+print("still visible:", re.findall(r"-?\d+\.\d+(?: V)?", safe), "falcon" in safe)
+```
+```ra
+Path in NAME_1/u_mac: slack -0.12 through NAME_2 cell at 0.72 V; falcon_npu_tb is clean
+Resize SVT_X4 in falcon_npu/u_mac
+still visible: ['-0.12', '0.72 V'] True
+```
+. Hai thứ vẫn lộ: điện áp nguồn gợi ra công nghệ, và `falcon_npu_tb` không nằm trong danh sách nên giữ nguyên. Luôn đọc lại bản đã che trước khi gửi. ||| Two things still leak: the supply voltage hints at the process, and `falcon_npu_tb` was not on the list, so it stayed. Always read the masked text before sending it.
+## Mô hình làm được tới đâu? ||| How far do models get?
+| Bộ đo | Đo gì | Kết quả tốt nhất trong bài báo ||| Benchmark | What it measures | Best result in the paper
+| VerilogEval v2 (2024, sửa 2025) | bài nhỏ từ đặc tả ra RTL | GPT-4o đạt 63% ||| VerilogEval v2 (2024, revised 2025) | small spec-to-RTL problems | GPT-4o reaches 63%
+| CVDP (2025) | 783 bài do kỹ sư viết, 13 loại, có cả kiểm chứng | không quá 34% khi sinh mã ||| CVDP (2025) | 783 engineer-written problems in 13 categories, verification included | at most 34% on code generation
+| DVBench (12/2026) | 95 môi trường UVM trọn vẹn | 50,53% ||| DVBench (December 2026) | 95 complete UVM environments | 50.53%
+- Không so các con số này với nhau: đề bài và mô hình khác nhau. Mô hình mới hơn có thể cao hơn trên bộ cũ, một phần vì đề đã xuất hiện trên mạng. ||| Do not compare these numbers with each other: the tasks and models differ. Newer models may score higher on old sets, partly because the problems are online.
+- Một tổng quan năm 2026 về kiểm chứng phần cứng kết luận mô hình có ích nhất ở vai trò suy luận, tìm kiếm và điều phối, còn trình mô phỏng, bộ chứng minh hình thức và công cụ đo độ phủ cung cấp bằng chứng. **Công cụ chấp nhận chưa phải là đúng.** ||| A 2026 survey of hardware verification concludes that models help most with reasoning, search and orchestration, while simulators, formal engines and coverage tools supply the evidence. **Accepted by a tool is not the same as correct.**
+- Người ký duyệt vẫn là kỹ sư. Hãy giữ lại prompt, phiên bản mô hình và kết quả công cụ như hồ sơ thiết kế. ||| An engineer still signs off. Keep the prompt, the model version and the tool output as part of the design record.
+! Nghĩ rằng gói trả phí thì mặc nhiên được gửi dữ liệu NDA. Điều quyết định là hợp đồng với chủ dữ liệu, không phải gói dịch vụ. ||| Assuming a paid plan makes NDA data fine to send. What decides is your contract with the data's owner, not the plan.
+? Bạn cần hỏi về một luật DRC trong PDK có NDA. Cách nào ổn? ||| You need help with a DRC rule from a PDK under NDA. What is acceptable?
++ Hỏi bằng ví dụ từ PDK mở, hoặc dùng mô hình nội bộ được công ty cho phép ||| Ask with an example from an open PDK, or use an internal model the company allows
+~ Chụp màn hình thay vì chép chữ ||| Send a screenshot instead of text
+~ Đổi tên lớp rồi dán nguyên luật ||| Rename the layers and paste the rule
+? Một mô hình đạt 63% ở bộ này và 34% ở bộ kia. Nghĩa là gì? ||| One model scores 63% on one benchmark, another 34% on a different one. What does that tell you?
++ Chưa so được, vì hai bộ có độ khó khác nhau ||| They cannot be compared; the sets differ in difficulty
+~ Mô hình sau tệ gần gấp đôi ||| The second is almost twice as bad
+~ Cả hai đều dùng được cho sản xuất ||| Both are ready for production
+> ai_an_toan pe_an_toan_ma pe_du_an
+
+# pe_du_an | Dự án: từ đặc tả tới bằng chứng | Project: from specification to evidence | claude_code_best agentic_verilog llm_eda_survey chipchat_paper | 
+. Hai dự án dưới đây dùng lại mọi bài trước. Chọn một, làm trọn trong một cuối tuần. Kết quả nộp là **mã kèm bằng chứng**, không phải ảnh chụp cuộc trò chuyện. ||| These two projects reuse every earlier lesson. Pick one and finish it in a weekend. The deliverable is **code with evidence**, not a screenshot of a chat.
+| Bước | Lập trình viên: dịch vụ rút gọn liên kết | Vi mạch: bộ truyền UART ||| Step | Coder: a link shortener | Chip designer: a UART transmitter
+| 1. Phỏng vấn | mã trùng, liên kết hết hạn, giới hạn tốc độ | tốc độ baud, bit chẵn lẻ, khi nào nhận byte mới ||| 1. Interview | duplicate codes, expiry, rate limits | baud rate, parity, when a new byte is accepted
+| 2. Đặc tả | SPEC.md, mỗi yêu cầu một ví dụ | bảng cổng, bảng chu kỳ, một dòng cho mỗi quy tắc ||| 2. Spec | SPEC.md, one example per requirement | port table, cycle table, one row per rule
+| 3. Luật kho mã | AGENTS.md, hook định dạng | AGENTS.md, cấm sửa `tb/` ||| 3. Repository rules | AGENTS.md, a formatting hook | AGENTS.md, `tb/` is off limits
+| 4. Bộ thử độc lập | test từ SPEC.md, phiên riêng | testbench từ đặc tả, phiên riêng, cài 5 lỗi ||| 4. Independent tests | tests from SPEC.md, separate session | testbench from the spec, separate session, 5 planted bugs
+| 5. Sinh mã | từng việc một, test xanh sau mỗi việc | lint, mô phỏng, tổng hợp, tối đa 6 vòng ||| 5. Generate | one task at a time, green after each | lint, simulate, synthesize, at most 6 rounds
+| 6. Duyệt | phiên mới đối chiếu với đặc tả, quét gói | số flip-flop, không có chốt, slack dương ||| 6. Review | a fresh session against the spec, package scan | flip-flop count, no latch, positive slack
+| 7. Đo prompt | hai cách viết trên 20 việc | hai cách viết trên 20 khối nhỏ ||| 7. Measure | two wordings on 20 tasks | two wordings on 20 small blocks
+. Chip-Chat (2023) đi con đường này với một bộ xử lý 8 bit, thiết kế qua trò chuyện với mô hình và gửi đi chế tạo trên Sky130. Người kỹ sư vẫn dẫn dắt và kiểm tra từng bước. ||| Chip-Chat (2023) followed this path for an 8-bit processor designed in conversation with a model and sent to manufacturing on Sky130. An engineer still led and checked every step.
+## Bằng chứng phải khớp với bản đang giao ||| Evidence must match what you ship
+. Lỗi hay gặp ở cuối dự án: test đạt, rồi có thêm "một sửa đổi nhỏ" mà không ai chạy lại. Gắn mã băm của mã nguồn vào từng kết quả thì phát hiện được ngay. ||| A common last-day mistake: the tests pass, then comes "one small edit" that nobody re-tests. Stamp each result with a hash of the source and you see it at once.
+```py chay
+import hashlib
+def stamp(files): return hashlib.sha256("".join(f"{n}\0{t}\0" for n, t in sorted(files.items())).encode()).hexdigest()[:8]
+
+def ready(files, results, needed=("lint", "sim", "synth")):
+    now = stamp(files)
+    for step in needed:
+        ok, seen = results.get(step, (None, None))
+        if ok is None: yield f"{step}: never ran"
+        elif seen != now: yield f"{step}: ran on {seen}, the source is now {now}"
+        elif not ok: yield f"{step}: failed"
+
+files = {"rtl/uart_tx.sv": "module uart_tx; endmodule", "spec.md": "R1 ..."}
+old = stamp(files)
+results = {"lint": (True, old), "sim": (True, old)}
+print(list(ready(files, results)))
+results["synth"] = (True, old)
+print(list(ready(files, results)) or "ready for review")
+files["rtl/uart_tx.sv"] += " // small edit"
+print(*ready(files, results), sep="\n")
+```
+```ra
+['synth: never ran']
+ready for review
+lint: ran on 95cad89b, the source is now e3637fcd
+sim: ran on 95cad89b, the source is now e3637fcd
+synth: ran on 95cad89b, the source is now e3637fcd
+```
+## Bản nộp ||| What to hand in
+- Đặc tả, mã, bộ thử, và một lệnh duy nhất chạy lại tất cả. ||| The spec, the code, the tests, and one command that re-runs everything.
+- Bảng yêu cầu: mã yêu cầu, test tương ứng, kết quả, mã băm. ||| A requirement table: ID, matching test, result, hash.
+- Tên mô hình, phiên bản, các prompt đã dùng, và chỗ bạn phải tự sửa tay. ||| Model name and version, the prompts used, and where you had to fix things by hand.
+- Danh sách điều chưa kiểm tra. Bản nộp nào cũng có; giấu đi thì người sau trả giá. ||| A list of what was not checked. Every project has one; hiding it makes someone else pay.
+! Bỏ bước 7 vì "prompt chạy được rồi". Bạn sẽ mang một thói quen chưa đo sang dự án sau. ||| Skipping step 7 because "the prompt already works". You carry an unmeasured habit into the next project.
+? Mô phỏng đạt lúc 9 giờ, RTL sửa một dòng lúc 10 giờ. Trạng thái của kết quả mô phỏng? ||| Simulation passed at 9:00 and one RTL line changed at 10:00. What is the simulation result worth?
++ Đã cũ, phải chạy lại ||| It is stale and must be re-run
+~ Vẫn dùng được vì chỉ sửa một dòng ||| Still valid, only one line changed
+~ Tuỳ mô hình dùng để sửa ||| It depends on the model that made the edit
+? Ai chịu trách nhiệm cho lỗi trong mã do AI viết và bạn đã gộp? ||| Who is responsible for a bug in AI-written code that you merged?
++ Người gộp và nhóm của họ ||| The person who merged it and their team
+~ Nhà cung cấp mô hình ||| The model vendor
+~ Không ai cả ||| Nobody
+> pe_dac_ta pe_kiem_chung ai_du_an vl_kiem

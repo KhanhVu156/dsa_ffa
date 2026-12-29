@@ -89,6 +89,14 @@ LO_TRINH = {
         ("Huấn luyện và nén", "ai_tinh_chinh lm_lora ai_can_chinh lm_dpo lm_grpo ai_chung_cat lm_loc_du_lieu ai_moe lm_moe ai_luong_tu lm_int4 ai_da_phuong_thuc lm_anh lm_ngat_loi"),
         ("Dự án cuối", "ai_du_an lm_tro_ly"),
     ]),
+    "prompt-engineering": ("Prompt engineering cho lập trình viên và vi mạch", "Đã dùng trợ lý AI để viết mã. Học cách giao việc rõ, đo kết quả và bắt lỗi. Lập trình viên và người thiết kế vi mạch có phần riêng sau hai chặng đầu.", [
+        ("Viết prompt cho đúng", "pe_ban_do lm_bo_qua pe_cau_truc lm_xep_prompt pe_ky_thuat lm_chuoi_prompt ai_prompt lm_mau_prompt"),
+        ("Đo và tối ưu prompt", "pe_do lm_so_prompt ai_danh_gia lm_hoi_quy"),
+        ("Giao việc cho trợ lý viết mã", "pe_giao_viec lm_bon_phan pe_mau_viec lm_cat_log pe_tep_luat lm_agents_md pe_dac_ta lm_truy_vet pe_an_toan_ma lm_goi_la"),
+        ("Vi mạch số: từ đặc tả tới định thời", "vl_ff vl_chot pe_rtl lm_cong_rtl pe_vong_eda lm_lech_dau pe_kiem_chung lm_khang_dinh lm_dot_bien ic_dinh_thoi pe_dinh_thoi lm_slack lm_soi_sdc"),
+        ("Mạch tương tự và bảo mật dữ liệu", "pe_tuong_tu lm_don_vi_spice pe_bao_mat_ip lm_an_danh"),
+        ("Dự án có bằng chứng", "pe_du_an lm_bang_chung"),
+    ]),
     "mach-dien": ("Nhập môn mạch điện", "Chưa học mạch điện bao giờ. Đi từ định luật Ohm tới bộ nguồn chỉnh lưu và transistor đóng cắt.", [
         ("Điện áp, dòng điện, điện trở", "md_ohm ib_ohm md_noi_tiep ib_chia_ap md_song_song ib_chia_dong md_hon_hop ib_hon_hop"),
         ("Giải mạch có nhiều nhánh", "md_kirchhoff ib_kirchhoff md_nut ib_nut md_vong ib_vong md_chong_chat ib_chong_chat"),

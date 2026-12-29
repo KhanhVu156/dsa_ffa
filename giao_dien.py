@@ -67,6 +67,10 @@ them_nhieu(
     ("Đã viết được Python. Đi từ cách mô hình sinh chữ tới một ứng dụng AI có đánh giá, an toàn và chạy được lâu dài.", "You can write Python. Go from how a model generates text to an AI application with evals, safety and a long life in production."),
     ("Hiểu mô hình ngôn ngữ", "Understand language models"), ("Điều khiển đầu ra", "Control the output"), ("Tìm đúng tài liệu", "Find the right documents"), ("Công cụ và tác tử", "Tools and agents"),
     ("Đánh giá và an toàn", "Evals and safety"), ("Phục vụ nhanh và rẻ", "Fast and cheap serving"), ("Huấn luyện và nén", "Train and compress"), ("Dự án cuối", "Capstone"),
+    ("Prompt engineering cho lập trình viên và vi mạch", "Prompt engineering for programmers and chip designers"),
+    ("Đã dùng trợ lý AI để viết mã. Học cách giao việc rõ, đo kết quả và bắt lỗi. Lập trình viên và người thiết kế vi mạch có phần riêng sau hai chặng đầu.", "You have used an AI assistant to write code. Learn to hand over work clearly, measure the results and catch mistakes. Programmers and chip designers each get their own part after the first two stages."),
+    ("Viết prompt cho đúng", "Write prompts properly"), ("Đo và tối ưu prompt", "Measure and optimise prompts"), ("Giao việc cho trợ lý viết mã", "Hand work to a coding assistant"),
+    ("Vi mạch số: từ đặc tả tới định thời", "Digital chips: from spec to timing"), ("Mạch tương tự và bảo mật dữ liệu", "Analog circuits and data protection"), ("Dự án có bằng chứng", "A project with evidence"),
     ("Hiểu mô hình", "Understand the model"), ("Bốn dự án", "Four projects"), ("Lượng tử hoá", "Quantization"), ("Nhanh hơn, nhỏ hơn", "Faster and smaller"), ("Nhiều thiết bị và quyền riêng tư", "Many devices and privacy"),
     # tìm kiếm
     ("Tìm bài học, bài tập…", "Search lessons and exercises…"), ("Không tìm thấy bài nào.", "Nothing found."), ("Xem tất cả {n} kết quả", "See all {n} results"),

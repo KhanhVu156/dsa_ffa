@@ -158,6 +158,10 @@ NHOM_DOC = {
         ("Xây ứng dụng", "Building applications", _chuong(
             ("RAG và tìm kiếm", "RAG and search", "ai_rag.txt"),
             ("Công cụ, MCP và tác tử", "Tools, MCP and agents", "ai_tac_tu.txt"))),
+        ("Prompt engineering chuyên sâu", "Prompt engineering in depth", _chuong(
+            ("Nền tảng prompt engineering", "Prompt engineering foundations", "pe_nen.txt"),
+            ("Prompt cho lập trình viên", "Prompting for programmers", "pe_coder.txt"),
+            ("Prompt cho người thiết kế vi mạch", "Prompting for chip designers", "pe_vi_mach.txt"))),
         ("Huấn luyện và nén mô hình", "Training and compressing models", _chuong(
             ("Tinh chỉnh, căn chỉnh và lượng tử hoá", "Fine-tuning, alignment and quantization", "ai_huan_luyen.txt"))),
         ("Đưa vào vận hành", "Going to production", _chuong(

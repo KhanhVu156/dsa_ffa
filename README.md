@@ -2,7 +2,7 @@
 
 > **Đồ án môn học Cấu trúc Dữ liệu và Giải thuật (INT13185)**  
 > Học viện Công nghệ Bưu chính Viễn thông (PTIT)  
-> Sáu môn: **IT**, **An ninh mạng**, **Electrical Engineering**, **Lập trình nhúng**, **TinyML** và **Kỹ sư AI**. Gồm **290 bài học có mã**: 40 bài về **SQL, Git, Docker và hệ điều hành**, 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **410 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần điện tử có **136 bài** (từ nhập môn mạch điện tới vi mạch) mô phỏng bằng mạch điện (không phải mã) và **134 bài tập** tính mạch. Có thêm **298 bài đọc có mã chạy ngay trên trang**: 19 bài **Rust**, 27 bài **lập trình từ con số 0**, 52 bài **khoa học máy tính và phỏng vấn**, 138 bài **lập trình nhúng** (mỗi bài có mã C/C++ hoặc Rust và mạch mô phỏng, trong đó 10 bài **Rust cho nhúng**), 30 bài **TinyML**, 32 bài **kỹ sư AI** (LLM, RAG, tác tử, MCP, tinh chỉnh, suy diễn, đánh giá, an toàn, chi phí; mã chạy với mô hình giả lập, kèm 44 bài tập chấm tự động); và **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
+> Sáu môn: **IT**, **An ninh mạng**, **Electrical Engineering**, **Lập trình nhúng**, **TinyML** và **Kỹ sư AI**. Gồm **290 bài học có mã**: 40 bài về **SQL, Git, Docker và hệ điều hành**, 62 bài lập trình **Python**, **C** và **C++** từ nhập môn tới nâng cao, 15 bài **kiến trúc máy tính**, 112 bài thuật toán bám theo giáo trình INT1306 và Algorithms Notes for Professionals (có mã **Python, C++ và Rust**), và 61 bài **Hacking** (Linux, mạng, bảo mật và các chuẩn 2025–2026; chỉ mô phỏng, không có công cụ tấn công thật). Mỗi bài có mã giả, **mô phỏng từng dòng mã kèm mô hình 2D**, phần chạy thử, kiểm tra tính đúng và câu hỏi luyện tập. Thêm **428 bài tập** tự viết mã, chấm ngay trên trình duyệt, và **21 thử thách CTF** trên ứng dụng giả lập. Phần điện tử có **136 bài** (từ nhập môn mạch điện tới vi mạch) mô phỏng bằng mạch điện (không phải mã) và **134 bài tập** tính mạch. Có thêm **314 bài đọc có mã chạy ngay trên trang**: 19 bài **Rust**, 27 bài **lập trình từ con số 0**, 52 bài **khoa học máy tính và phỏng vấn**, 138 bài **lập trình nhúng** (mỗi bài có mã C/C++ hoặc Rust và mạch mô phỏng, trong đó 10 bài **Rust cho nhúng**), 30 bài **TinyML**, 32 bài **kỹ sư AI** (LLM, RAG, tác tử, MCP, tinh chỉnh, suy diễn, đánh giá, an toàn, chi phí; mã chạy với mô hình giả lập, kèm 44 bài tập chấm tự động), 16 bài **prompt engineering cho lập trình viên và người thiết kế vi mạch** (kèm 18 bài tập); và **12 bài tiếng Anh cho kĩ sư**. Giao diện và nội dung có **tiếng Việt và tiếng Anh**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-brightgreen)](https://dsa-ffa.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 5794 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 5886 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
 
@@ -110,7 +110,7 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - Bấm **Đánh dấu đã học** ở cuối bài: danh mục hiện dấu ✓ và số bài đã học của từng chương.
 - Trang chủ có nút **Học tiếp bài gần nhất**.
 - **Học thử:** Khách học được cả 290 bài không cần tài khoản; tiến trình lưu trong trình duyệt (`localStorage`), không gửi lên máy chủ.
-- **Lộ trình (`/lo-trinh`):** 15 lộ trình: IT (Người mới, Rust từ đầu, Thi cuối kỳ INT1306, Phỏng vấn, Công cụ của lập trình viên), An ninh mạng (An toàn thông tin), Electrical Engineering (Nhập môn mạch điện, Vi điều khiển, Lập trình nhúng, Rust cho nhúng, TinyML, Kỹ sư AI, Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
+- **Lộ trình (`/lo-trinh`):** 16 lộ trình: IT (Người mới, Rust từ đầu, Thi cuối kỳ INT1306, Phỏng vấn, Công cụ của lập trình viên), An ninh mạng (An toàn thông tin), Electrical Engineering (Nhập môn mạch điện, Vi điều khiển, Lập trình nhúng, Rust cho nhúng, TinyML, Kỹ sư AI, Prompt engineering, Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
 - **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chỉ xoá khi Brevo xác nhận thư báo trước **đã tới hộp thư**; không tới được (gõ sai email) thì giữ tới 180 ngày.
 - **Xác minh email:** đăng ký xong nhận liên kết xác minh. Chưa xác minh thì trang nào cũng hiện dòng nhắc, sửa được email ở `/tai-khoan`.
 - **Đăng nhập bằng Google** (tuỳ chọn, cần khoá OAuth).
@@ -253,7 +253,7 @@ chinh_hop_app/
 ├── mon.py                      # Sáu môn: IT, An ninh mạng, Electrical Engineering, Lập trình nhúng, TinyML, Kỹ sư AI
 ├── mach_ic/                    # 136 bài mạch điện, 134 bài tập tính mạch
 ├── tieng_anh_ky_su.py          # 12 bài tiếng Anh cho kĩ sư
-├── bai_doc/                    # 298 bài đọc: *.txt, mạch kèm bài (mach.txt), nguồn (nguon.py)
+├── bai_doc/                    # 314 bài đọc: *.txt, mạch kèm bài (mach.txt), nguồn (nguon.py)
 ├── firmware/                   # Mã Rust, cấu hình và script dịch lại các firmware mẫu
 ├── static/firmware/            # Firmware mẫu đã dịch (.hex) kèm mã nguồn
 ├── thuat_toan/                 # Gói 290 bài học
@@ -264,6 +264,7 @@ chinh_hop_app/
 │   ├── hinh.py                 # Dữ liệu hình 2D của các biến cho mô phỏng
 │   ├── ma_khac/                # Bản C++ và Rust: <khoá>.cpp, <khoá>.rs; phần lập trình: .c, .cpp, .py
 │   ├── bai_tap_ai.py           # 44 bài tập kỹ sư AI
+│   ├── bai_tap_prompt.py       # 18 bài tập prompt engineering
 │   ├── bai_tap_rust.py         # 34 bài tập Rust
 │   ├── bai_tap_rs/             # Lời giải Rust của mọi bài viết mã; .dau.rs là mã mở đầu
 │   ├── buoc/                   # Các bước chạy đã ghi của bản C, C++, Rust
@@ -388,7 +389,7 @@ Docker/Render không cần Node.js vì dùng sẵn `static/css/app.css`.
 
 > ⚠️ Lưu ý: Cần kích hoạt môi trường ảo (Conda/Venv) đã cài đủ thư viện trước khi chạy test.
 
-**1. Chạy toàn bộ kiểm thử (290 bài học có mã, 136 bài mạch điện, 332 bài tập viết mã, 134 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
+**1. Chạy toàn bộ kiểm thử (290 bài học có mã, 136 bài mạch điện, 428 bài tập viết mã, 134 bài tập mạch, 21 CTF, đối chiếu số liệu giáo trình):**
 
 ```bash
 python -m pytest tests/ -q
