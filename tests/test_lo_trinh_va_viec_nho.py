@@ -89,4 +89,4 @@ def test_tep_xac_minh_google():
     tep = "google2d4199f4563e00ff.html"
     r = c.get(f"/{tep}")
     assert (r.status_code, r.text) == (200, f"google-site-verification: {tep}")
-    assert f"Allow: /{tep}\n" in c.get("/robots.txt").text       # "Disallow: /google" chặn cả tệp này nếu không mở riêng
+    assert "Disallow: /google" not in c.get("/robots.txt").text

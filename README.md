@@ -53,7 +53,7 @@
 
 ### 5. Minh chứng
 
-- **Kiểm thử tự động:** 5887 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
+- **Kiểm thử tự động:** 5876 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
 
@@ -113,7 +113,6 @@ Mô phỏng được ghi lại từ chính lần chạy thật của mã Python 
 - **Lộ trình (`/lo-trinh`):** 16 lộ trình: IT (Người mới, Rust từ đầu, Thi cuối kỳ INT1306, Phỏng vấn, Công cụ của lập trình viên), An ninh mạng (An toàn thông tin), Electrical Engineering (Nhập môn mạch điện, Vi điều khiển, Lập trình nhúng, Rust cho nhúng, TinyML, Kỹ sư AI, Prompt engineering, Mạch số, Op-amp và mạch tương tự, Thiết kế vi mạch CMOS tương tự), bài nên học trước ở mỗi bài học và danh sách nên ôn lại.
 - **Xoá tài khoản (`/tai-khoan`):** chủ tài khoản tự xoá bằng mật khẩu. Tài khoản không đăng nhập 30 ngày bị xoá tự động: email báo thứ nhất ở ngày 23, thứ hai ở ngày 29, mỗi email có nút giữ lại. Chỉ xoá khi Brevo xác nhận thư báo trước **đã tới hộp thư**; không tới được (gõ sai email) thì giữ tới 180 ngày.
 - **Xác minh email:** đăng ký xong nhận liên kết xác minh. Chưa xác minh thì trang nào cũng hiện dòng nhắc, sửa được email ở `/tai-khoan`.
-- **Đăng nhập bằng Google** (tuỳ chọn, cần khoá OAuth).
 - **Hỏi đáp (`/hoi-dap`):** đặt câu hỏi gắn với bài học, bài tập hoặc CTF; mỗi người tối đa 20 bài một ngày; người viết và người quản trị xoá được.
 - **Bảng xếp hạng CTF (`/ctf/xep-hang`):** chỉ tính cờ do máy chủ kiểm tra, và chỉ hiện người đã tự đặt tên hiển thị. Bài tập chấm trong trình duyệt nên không tính điểm.
 - **Quản trị (`/quan-tri`):** lỗi JavaScript trên máy người học, lỗi máy chủ (gộp lỗi giống nhau, email báo tối đa một lần mỗi ngày cho mỗi lỗi), tin báo lỗi, tải bản sao lưu.
@@ -307,7 +306,7 @@ chinh_hop_app/
 │   ├── test_ghi_buoc.py        # Bước đã ghi khớp với mã C, C++, Rust
 │   ├── test_mach_ic.py, mach_ic.js  # Mạch điện khớp công thức và ví dụ trong sách (cần Node.js)
 │   ├── test_tieng_anh_ky_su.py # Bài tiếng Anh cho kĩ sư
-│   ├── test_cong_dong.py       # Xác minh email, Google, hỏi đáp, xếp hạng, sao lưu, ghi lỗi
+│   ├── test_cong_dong.py       # Xác minh email, hỏi đáp, xếp hạng, sao lưu, ghi lỗi
 │   ├── test_lo_trinh_va_viec_nho.py  # Lộ trình, báo lỗi, riêng tư, sitemap
 │   ├── test_lich_hoc.py        # Lịch học, xác nhận và email nhắc
 │   ├── test_chiu_tai.py        # Trần CPU/RAM, hàng đợi, giới hạn theo IP, SQL injection, XSS
@@ -472,7 +471,6 @@ Render miễn phí xoá ổ đĩa mỗi lần web ngủ và chặn cổng SMTP, 
 | `BREVO_API_KEY` | API key của Brevo |
 | `EMAIL_GUI` | Địa chỉ người gửi đã xác minh ở Brevo |
 | `QUAN_TRI` | Email tài khoản của người quản trị (đã xác minh trên web), mở được `/quan-tri` và nhận email báo lỗi |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Tuỳ chọn. Tạo OAuth client loại *Web application* ở [Google Cloud](https://console.cloud.google.com/apis/credentials), Authorized redirect URI là `https://<tên-miền>/google/ve` |
 
 ### Sao lưu và khôi phục
 
@@ -493,7 +491,7 @@ Phần `chinh-hop-app` trong địa chỉ `onrender.com` cố định từ lúc 
 1. **Tạo service mới** trên Render với tên mong muốn, nối cùng kho GitHub và chép toàn bộ biến môi trường. Web mới chạy ổn thì đặt `DIA_CHI_WEB` ở service cũ là địa chỉ mới để liên kết cũ tự chuyển sang, vài tuần sau xoá service cũ.
 2. **Gắn tên miền riêng**: mua tên miền, vào service → **Settings → Custom Domains → Add Custom Domain**, thêm bản ghi DNS theo hướng dẫn rồi bấm **Verify**.
 
-Mở được địa chỉ mới rồi mới đặt `DIA_CHI_WEB` là địa chỉ đó (từ lúc này địa chỉ `onrender.com` tự chuyển sang), sửa redirect URI ở Google Cloud và các liên kết trong tệp này. Triển khai ngoài Render cũng đặt `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
+Mở được địa chỉ mới rồi mới đặt `DIA_CHI_WEB` là địa chỉ đó (từ lúc này địa chỉ `onrender.com` tự chuyển sang) và sửa các liên kết trong tệp này. Triển khai ngoài Render cũng đặt `DIA_CHI_WEB` (ví dụ `https://ten-mien.vn`) để email có liên kết đúng.
 
 ## 👨‍💻 Tác giả
 

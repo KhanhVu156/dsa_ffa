@@ -10,8 +10,6 @@ import re
 import secrets
 import threading
 import time
-import urllib.request
-import base64
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -143,7 +141,7 @@ def tham_so(khoa):
 @app.before_request
 def chan_gui_don_dap():
     g.nonce = secrets.token_urlsafe(16)
-    # Đã đổi tên miền: địa chỉ onrender.com cũ dẫn sang DIA_CHI_WEB. Ở lại địa chỉ cũ thì đăng nhập Google hỏng vì cookie nằm ở tên miền khác
+    # Đã đổi tên miền: địa chỉ onrender.com cũ dẫn sang DIA_CHI_WEB. Cookie đăng nhập nằm ở tên miền mới
     moi = os.environ.get('DIA_CHI_WEB', '').strip().rstrip('/')
     if moi and request.method == 'GET' and request.host == os.environ.get('RENDER_EXTERNAL_HOSTNAME') != urlsplit(moi).netloc:
         return redirect(moi + request.full_path.rstrip('?'))
@@ -256,13 +254,12 @@ def ngu_canh_ngon_ngu():
 # TÀI KHOẢN
 # ==============================================================================
 TRANG_TAI_KHOAN = {'dang_ky', 'dang_nhap', 'dang_xuat', 'quen_mat_khau', 'dat_lai_mat_khau', 'api_tien_trinh', 'trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan',
-                   'xac_minh', 'vao_google', 'google_ve', 'bang_xep_hang', 'hoi_dap', 'chu_de', 'xoa_bai_viet', 'quan_tri', 'api_loi_js'}
+                   'xac_minh', 'bang_xep_hang', 'hoi_dap', 'chu_de', 'xoa_bai_viet', 'quan_tri', 'api_loi_js'}
 HAN_DAT_LAI = 3600                                  # giây hiệu lực của liên kết đặt lại mật khẩu
 ky_dat_lai = URLSafeTimedSerializer(app.secret_key, salt='dat-lai-mat-khau')
 ky_nhac_lich = URLSafeSerializer(app.secret_key, salt='nhac-lich')
 ky_giu = URLSafeTimedSerializer(app.secret_key, salt='giu-tai-khoan')
 ky_xac_minh = URLSafeTimedSerializer(app.secret_key, salt='xac-minh')
-GOOGLE_ID, GOOGLE_SECRET = (os.environ.get(ten, '').strip() for ten in ('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'))     # thiếu thì ẩn nút Google
 QUAN_TRI = os.environ.get('QUAN_TRI', '').strip().lower()       # email của người quản trị; phải là tài khoản đã xác minh
 
 def nguoi_dung():
@@ -276,7 +273,7 @@ def nguoi_dung():
 
 @app.context_processor
 def ngu_canh_tai_khoan():
-    bien = {'co_tai_khoan': app.config['TAI_KHOAN'], 'nguoi_dung': None, 'dong_bo': None, 'co_google': bool(GOOGLE_ID and GOOGLE_SECRET), 'nhac_xac_minh': False}
+    bien = {'co_tai_khoan': app.config['TAI_KHOAN'], 'nguoi_dung': None, 'dong_bo': None, 'nhac_xac_minh': False}
     if app.config['TAI_KHOAN']:
         try:
             nd = bien['nguoi_dung'] = nguoi_dung()
@@ -377,45 +374,6 @@ def xac_minh():
         g.pop('nguoi_dung', None)
         return trang(email=moi, chu='Đã xác minh email:')
     return trang(email=moi, chu='Xác nhận đây là email của bạn:', nut='Xác minh email')
-
-# ---------- Đăng nhập bằng Google (OpenID Connect, luồng authorization code) ----------
-def dia_chi_ve_google():
-    return (cau_hinh_email()[0] or request.host_url.rstrip('/')) + url_for('google_ve')
-
-@app.route('/google')
-def vao_google():
-    if not (GOOGLE_ID and GOOGLE_SECRET):
-        abort(404)
-    session['google'] = [secrets.token_urlsafe(16), secrets.token_urlsafe(16)]
-    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
-        'client_id': GOOGLE_ID, 'redirect_uri': dia_chi_ve_google(), 'response_type': 'code', 'scope': 'openid email',
-        'state': session['google'][0], 'nonce': session['google'][1], 'prompt': 'select_account'}))
-
-def doi_ma_google(ma):
-    """Đổi mã lấy thông tin trong id_token. Token đến thẳng từ Google qua HTTPS nên không cần kiểm tra lại chữ ký."""
-    than = urlencode({'code': ma, 'client_id': GOOGLE_ID, 'client_secret': GOOGLE_SECRET, 'redirect_uri': dia_chi_ve_google(), 'grant_type': 'authorization_code'})
-    with urllib.request.urlopen('https://oauth2.googleapis.com/token', than.encode(), timeout=10) as r:
-        phan = json.load(r)['id_token'].split('.')[1]
-    return json.loads(base64.urlsafe_b64decode(phan + '=' * (-len(phan) % 4)))
-
-@app.route('/google/ve')
-def google_ve():
-    trang_thai, nonce = session.pop('google', None) or (None, None)
-    if not (GOOGLE_ID and GOOGLE_SECRET):
-        abort(404)
-    han_che(ip_khach(), 1)
-    loi = 'Không đăng nhập được bằng Google. Hãy thử lại.'
-    if not trang_thai or not hmac.compare_digest(trang_thai.encode(), request.args.get('state', '').encode()) or 'code' not in request.args:
-        return trang_tai_khoan('dang_nhap', 'Đăng nhập', 'Đăng nhập', loi)
-    try:
-        nguoi = doi_ma_google(request.args['code'])
-        dung = (nguoi['aud'] == GOOGLE_ID and nguoi['iss'] in ('https://accounts.google.com', 'accounts.google.com')
-                and nguoi['nonce'] == nonce and nguoi['exp'] > time.time() and nguoi['email_verified'] is True)
-        email = nguoi['email'].strip().lower()
-    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
-        app.logger.warning('Google từ chối đăng nhập', exc_info=True)
-        dung = False
-    return vao_tai_khoan(tai_khoan.vao_bang_google(email)) if dung else trang_tai_khoan('dang_nhap', 'Đăng nhập', 'Đăng nhập', loi)
 
 def gui_lien_ket(email, lien_ket, lang):
     try:
@@ -604,7 +562,7 @@ def co_mat_khau(nd):
     return not nd['mat_khau'].startswith(tai_khoan.KHONG_MAT_KHAU)
 
 def dung_la_chu(nd):
-    """Xác nhận trước việc quan trọng: mật khẩu, hoặc gõ lại email nếu tài khoản chỉ vào bằng Google."""
+    """Xác nhận trước việc quan trọng: mật khẩu, hoặc gõ lại email nếu tài khoản chưa có mật khẩu (tạo bằng Google trước đây)."""
     if not co_mat_khau(nd):
         return request.form.get('mat_khau', '').strip().lower() == nd['email']
     han_che(('dang-nhap', ip_khach(), nd['email']), 6)
@@ -948,8 +906,8 @@ def xac_minh_google():
 
 @app.route('/robots.txt')
 def robots():
-    cam = ''.join(f'Disallow: {url_for(e)}\n' for e in ('trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan', 'quen_mat_khau', 'dat_lai_mat_khau', 'xac_minh', 'vao_google', 'bao_loi'))
-    return Response(f'User-agent: *\nDisallow: /api/\n{cam}Allow: /{TEP_GOOGLE}\nSitemap: {dia_chi_goc()}/sitemap.xml\n', mimetype='text/plain')
+    cam = ''.join(f'Disallow: {url_for(e)}\n' for e in ('trang_lich_hoc', 'nhac_lich', 'tai_khoan_cua_toi', 'giu_tai_khoan', 'quen_mat_khau', 'dat_lai_mat_khau', 'xac_minh', 'bao_loi'))
+    return Response(f'User-agent: *\nDisallow: /api/\n{cam}Sitemap: {dia_chi_goc()}/sitemap.xml\n', mimetype='text/plain')
 
 @app.route('/sitemap.xml')
 def sitemap():

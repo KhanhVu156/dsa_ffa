@@ -1,4 +1,4 @@
-"""Xác minh và đổi email, đăng nhập Google, xếp hạng, hỏi đáp, trang quản trị, ghi lỗi, sao lưu."""
+"""Xác minh và đổi email, xếp hạng, hỏi đáp, trang quản trị, ghi lỗi, sao lưu."""
 import base64
 import io
 import json
@@ -8,7 +8,6 @@ import time
 import uuid
 import zipfile
 from datetime import date
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -78,71 +77,18 @@ def test_hai_nguoi_cung_xin_mot_email(capsys):
     assert may().post(x).status_code == 200 and may().post(y).status_code == 400 and tai_khoan.tim(moi)["id"] == a[1]
 
 
-# ---------- Google ----------
-@pytest.fixture
-def google(monkeypatch):
-    monkeypatch.setattr(ung_dung, "GOOGLE_ID", "id-cua-toi")
-    monkeypatch.setattr(ung_dung, "GOOGLE_SECRET", "bi-mat")
-
-    def vao(c, email, **sua):
-        q = parse_qs(urlsplit(c.get("/google").location).query)
-        assert q["redirect_uri"] == ["http://localhost/google/ve"]
-        tin = {"aud": "id-cua-toi", "iss": "https://accounts.google.com", "nonce": q["nonce"][0], "exp": time.time() + 60, "email": email, "email_verified": True, **sua}
-        monkeypatch.setattr(ung_dung, "doi_ma_google", lambda ma: tin)
-        return c.get("/google/ve", query_string={"code": "x", "state": q["state"][0]})
-    return vao
-
-
-def test_google_tao_va_vao_lai(google):
+def test_tai_khoan_google_cu_dat_duoc_mat_khau(capsys):
+    """Nút Google đã gỡ; người từng vào bằng Google vẫn giữ tài khoản và vào lại qua trang quên mật khẩu."""
     email = f"{uuid.uuid4().hex}@example.com"
+    uid = tai_khoan._chay("INSERT INTO nguoi_dung (email, mat_khau, lan_cuoi, da_xac_minh) VALUES (?, ?, ?, ?) RETURNING *", email, tai_khoan.KHONG_MAT_KHAU + "a1b2", int(time.time()), 1)["id"]
     c = may()
-    assert google(c, email.upper()).status_code == 302
-    nd = tai_khoan.tim(email)
-    assert nd["da_xac_minh"] and not tai_khoan.dung_mat_khau(nd, nd["mat_khau"]) and email in c.get("/").text
-    assert google(may(), email).status_code == 302 and tai_khoan.tim(email)["id"] == nd["id"]
-    assert gui(c, "/tai-khoan", viec="xoa", mat_khau="khac@example.com").status_code == 400
-    assert gui(c, "/tai-khoan", viec="xoa", mat_khau=email).status_code == 200 and not tai_khoan.tim(email)
-
-
-def test_google_giu_mat_khau_neu_da_xac_minh_va_duoi_ke_dang_ky_truoc(google):
-    c, uid, email = nguoi()
-    google(may(), email)
-    assert gui(may(), "/dang-nhap", email=email, mat_khau=MK).status_code == 302
-    ke_gian, uid, email = nguoi(xac_minh=False)                               # chưa chứng minh được là chủ email
-    google(may(), email)
-    assert tai_khoan.tim(email)["id"] == uid and ke_gian.get("/tai-khoan").status_code == 302
-    assert gui(may(), "/dang-nhap", email=email, mat_khau=MK).status_code == 400
-
-
-@pytest.mark.parametrize("sua", [{"aud": "khac"}, {"iss": "https://evil.example"}, {"nonce": "khac"}, {"exp": 1}, {"email_verified": False}, {"email_verified": "true"}])
-def test_google_tu_choi_token_sai(google, sua):
-    email = f"{uuid.uuid4().hex}@example.com"
-    assert google(may(), email, **sua).status_code == 400 and not tai_khoan.tim(email)
-
-
-def test_google_doi_ma(monkeypatch):
-    """Phần gọi Google thật: đúng địa chỉ, đủ tham số, đọc được id_token không có dấu = ở cuối."""
-    monkeypatch.setattr(ung_dung, "GOOGLE_ID", "id"), monkeypatch.setattr(ung_dung, "GOOGLE_SECRET", "bi-mat")
-    than = base64.urlsafe_b64encode(json.dumps({"email": "đ@example.com"}).encode()).decode().rstrip("=")
-    da_goi = []
-    monkeypatch.setattr(ung_dung.urllib.request, "urlopen", lambda url, du, timeout: da_goi.append((url, parse_qs(du.decode()))) or io.BytesIO(json.dumps({"id_token": f"a.{than}.c"}).encode()))
-    with app.test_request_context():
-        assert ung_dung.doi_ma_google("ma/1") == {"email": "đ@example.com"}
-    (url, q), = da_goi
-    assert url == "https://oauth2.googleapis.com/token"
-    assert q == {"code": ["ma/1"], "client_id": ["id"], "client_secret": ["bi-mat"], "redirect_uri": ["http://localhost/google/ve"], "grant_type": ["authorization_code"]}
-
-
-def test_google_state(google):
-    c = may()
-    c.get("/google")
-    assert c.get("/google/ve?code=x&state=sai").status_code == 400
-    assert may().get("/google/ve?code=x").status_code == 400
-
-
-def test_nut_google_o_ca_hai_khung(monkeypatch):
-    monkeypatch.setattr(ung_dung, "GOOGLE_ID", "id"), monkeypatch.setattr(ung_dung, "GOOGLE_SECRET", "bi-mat")
-    assert all('href="/google"' in may().get(u).text for u in ("/dang-nhap", "/dang-ky"))
+    assert c.get("/google").status_code == c.get("/google/ve").status_code == 404 and "Google" not in c.get("/dang-nhap?lang=vi").text
+    assert gui(c, "/dang-nhap", email=email, mat_khau="google:a1b2").status_code == 400
+    capsys.readouterr()
+    gui(c, "/quen-mat-khau", email=email)
+    duong_dan = re.search(r"/dat-lai-mat-khau\?ma=\S+", capsys.readouterr().out)[0]
+    assert gui(c, duong_dan, mat_khau=MK).status_code == 302
+    assert gui(may(), "/dang-nhap", email=email, mat_khau=MK).status_code == 302 and tai_khoan.tim(email)["id"] == uid
 
 
 def test_dia_chi_cu_dan_sang_ten_mien_moi(monkeypatch):
@@ -155,10 +101,6 @@ def test_dia_chi_cu_dan_sang_ten_mien_moi(monkeypatch):
     assert lay("moi.example").status_code == 200
     monkeypatch.setenv("DIA_CHI_WEB", "https://cu.onrender.com")
     assert lay("cu.onrender.com").status_code == 200                              # không tự dẫn vòng về chính nó
-
-
-def test_khong_cau_hinh_google_thi_an():
-    assert may().get("/google").status_code == 404 and "Google" not in may().get("/dang-nhap?lang=vi").text
 
 
 # ---------- Tên hiển thị, xếp hạng ----------

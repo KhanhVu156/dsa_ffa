@@ -82,4 +82,4 @@ def test_chuyen_trang():
     html = app.test_client().get('/bai-tap').get_data(as_text=True)
     luat = json.loads(re.search(r'type="speculationrules"[^>]*>(.*?)</script>', html, re.S)[1])
     chan = luat['prefetch'][0]['where']['and'][2]['not']['selector_matches']
-    assert all(x in chan for x in ("'?'", '/dang-', '/google', '/tai-khoan', '/quan-tri', '[download]'))
+    assert all(x in chan for x in ("'?'", '/dang-', '/tai-khoan', '/quan-tri', '[download]'))

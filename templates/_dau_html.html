@@ -56,7 +56,7 @@
 {# Rê chuột hoặc chạm vào liên kết thì tải trước trang đó. Bỏ liên kết có ? (đổi ngôn ngữ, bộ lọc) và trang tài khoản: mở chúng có tác dụng phụ #}
 <script type="speculationrules" nonce="{{ g.nonce }}">
   {"prefetch": [{"where": {"and": [{"selector_matches": ".danh-muc a, #dau-trang a, main a"}, {"href_matches": "/*"},
-    {"not": {"selector_matches": "[href*='?'], [href*='/dang-'], [href*='/google'], [href*='/tai-khoan'], [href*='/quan-tri'], [href*='/static/'], [download], [target]"}}]}, "eagerness": "moderate"}]}
+    {"not": {"selector_matches": "[href*='?'], [href*='/dang-'], [href*='/tai-khoan'], [href*='/quan-tri'], [href*='/static/'], [download], [target]"}}]}, "eagerness": "moderate"}]}
 </script>
 <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/dau_trang.js') }}" defer></script>

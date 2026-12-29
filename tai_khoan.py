@@ -187,17 +187,7 @@ def xac_minh(ma, email_cu, email_moi):
         return False
 
 
-KHONG_MAT_KHAU = 'google:'                           # tài khoản vào bằng Google: phần sau là chuỗi ngẫu nhiên, không khớp mật khẩu nào
-
-
-def vao_bang_google(email):
-    """Tài khoản của email đã được Google xác nhận, tạo mới nếu chưa có."""
-    nay, khong = int(time.time()), KHONG_MAT_KHAU + secrets.token_hex(16)
-    nd = _chay('INSERT INTO nguoi_dung (email, mat_khau, lan_cuoi, da_xac_minh) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING *', email, khong, nay, nay) or tim(email)
-    if nd and not nd['da_xac_minh']:
-        # Người khác có thể đã đăng ký trước bằng email này: bỏ mật khẩu cũ để họ không vào chung được
-        nd = _chay('UPDATE nguoi_dung SET mat_khau = ?, da_xac_minh = ? WHERE id = ? RETURNING *', khong, nay, nd['id'])
-    return nd
+KHONG_MAT_KHAU = 'google:'                           # tài khoản chưa có mật khẩu: tạo bằng nút Google đã gỡ, hoặc khôi phục từ bản sao lưu. Muốn vào thì đặt mật khẩu ở trang quên mật khẩu
 
 
 def doi_mat_khau(ma, mat_khau):
