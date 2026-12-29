@@ -21,4 +21,9 @@ jobs:
           pip install -r requirements.txt
       - name: Test with pytest
         run: |
-          pytest tests/
+          set -o pipefail
+          pytest tests/ -q --tb=short 2>&1 | tee kq.txt || {
+            # ghi phép thử hỏng ra trang kết quả để khỏi phải mở nhật ký
+            grep -E '^(FAILED|ERROR|E  )' kq.txt | cut -c1-300 | head -9 | sed 's/^/::error::/'
+            exit 1
+          }
