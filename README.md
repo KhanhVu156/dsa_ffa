@@ -55,7 +55,6 @@
 
 - **Kiểm thử tự động:** 5794 ca kiểm thử trong `tests/`, đối chiếu với số liệu in trong sách, thư viện chuẩn và cách vét cạn. 224 chương trình C++ và Rust, 19 chương trình C, 12 chương trình C++ hiện đại và 31 chương trình Python của phần lập trình, cùng lời giải Rust của mọi bài tập viết mã, được chạy và so kết quả. GitHub Actions chạy lại toàn bộ mỗi khi đẩy lên `main`.
 - **Kiểm tra trên web:** Nút **Chạy kiểm tra** ở mỗi bài chạy thuật toán trên dữ liệu ngẫu nhiên và so với một cách tính độc lập.
-- **Ảnh của đồ án gốc:** `docs/anh_ket_qua/` (14 ảnh về bài toán chỉnh hợp).
 - **Phiên bản nộp của đồ án gốc:** commit `735da82`.
 
 ---
@@ -289,8 +288,6 @@ chinh_hop_app/
 │   ├── hacking_ceh.py          # Hacking: tấn công và phòng thủ theo CEH v13 (mô phỏng)
 │   └── hacking_moi.py          # Hacking: rủi ro và chuẩn bảo mật 2025–2026 (mô phỏng)
 ├── cong_cu/ghi_buoc.py         # Ghi các bước chạy của bản C, C++, Rust bằng gdb
-├── docs/
-│   └── anh_ket_qua/            # 14 ảnh của đồ án gốc
 ├── tests/
 │   ├── test_logic.py           # Phần chỉnh hợp (logic.py)
 │   ├── test_ch1_co_ban.py … test_ch7_cay.py, test_an_bo_sung.py
