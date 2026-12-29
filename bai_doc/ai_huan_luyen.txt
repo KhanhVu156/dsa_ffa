@@ -1,0 +1,335 @@
+# ai_tinh_chinh | Fine-tuning: toàn phần, LoRA, QLoRA | Fine-tuning: full, LoRA, QLoRA | lora_paper qlora_paper hf_peft hf_trl | ai:18
+. **Fine-tuning** huấn luyện tiếp một mô hình có sẵn trên dữ liệu của bạn. Nó dạy **cách làm** (định dạng, giọng văn, nhãn riêng) rất tốt, dạy **dữ kiện mới** thì kém và mau lỗi thời. ||| **Fine-tuning** continues training an existing model on your data. It is very good at teaching **how** (format, tone, your labels), and poor at teaching **new facts**, which also go stale.
+| Cách | Học phần nào | Bộ nhớ | Dùng khi ||| Method | What is trained | Memory | Use when
+| Toàn phần | mọi trọng số | lớn nhất: trọng số, gradient, trạng thái Adam | nhiều dữ liệu, đổi hành vi sâu ||| Full | every weight | largest: weights, gradients, Adam state | lots of data, deep changes
+| LoRA | hai ma trận nhỏ A, B cộng vào mỗi lớp | nhỏ | lựa chọn mặc định ||| LoRA | two small matrices A, B added to each layer | small | the default choice
+| QLoRA | như LoRA, mô hình gốc nén 4 bit | nhỏ nhất | một GPU phổ thông ||| QLoRA | like LoRA, with the base model in 4 bits | smallest | one ordinary GPU
+. **LoRA** giữ nguyên W và học thêm ΔW = B·A·(α/r), với A cỡ r×d, B cỡ d×r. B bắt đầu bằng 0 nên lúc đầu mô hình y như cũ. Học xong có thể cộng thẳng vào W, nên chạy không chậm hơn. ||| **LoRA** freezes W and learns ΔW = B·A·(α/r), with A of size r×d and B of size d×r. B starts at zero, so the model is unchanged at first. After training it can be merged into W, so inference is no slower.
+```py chay
+import random
+def matmul(a, b): return [[sum(x * y for x, y in zip(r, c)) for c in zip(*b)] for r in a]
+d, r, rng = 6, 1, random.Random(0)
+u, v = [rng.gauss(0, 1) for _ in range(d)], [rng.gauss(0, 1) for _ in range(d)]
+target = [[a * b for b in v] for a in u]                       # the change we want happens to have rank 1
+A = [[rng.gauss(0, .3) for _ in range(d)]]; B = [[0.0] for _ in range(d)]
+def loss():
+    m = matmul(B, A); return sum((m[i][j] - target[i][j]) ** 2 for i in range(d) for j in range(d))
+for step in range(101):
+    if step % 25 == 0: print(f"step {step:3} loss {loss():8.4f}")
+    e = [[x - y for x, y in zip(p, q)] for p, q in zip(matmul(B, A), target)]
+    gB = [[2 * sum(e[i][j] * A[0][j] for j in range(d))] for i in range(d)]
+    gA = [[2 * sum(e[i][j] * B[i][0] for i in range(d)) for j in range(d)]]
+    B = [[b[0] - .02 * g[0]] for b, g in zip(B, gB)]; A = [[a - .02 * g for a, g in zip(A[0], gA[0])]]
+print("trained numbers:", d * r * 2, "instead of", d * d)
+
+def gb(n, bits): return n * bits / 8 / 1e9
+n = 8e9; lora = 32 * 4 * 2 * 4096 * 16                         # 32 layers, 4 matrices each, rank 16, all taken as 4096 x 4096
+print(f"\n8B model, LoRA r=16 trains {lora / 1e6:.0f}M numbers ({lora / n:.2%})")
+print(f"full, 16-bit weights + gradients + Adam in 32-bit: {gb(n, 16) * 2 + gb(n, 32) * 2:5.0f} GB")
+print(f"LoRA, 16-bit base + adapter in 32-bit:             {gb(n, 16) + gb(lora, 32) * 4:5.0f} GB")
+print(f"QLoRA, 4-bit base + adapter in 32-bit:             {gb(n, 4) + gb(lora, 32) * 4:5.0f} GB")
+print("(activations and overhead come on top)")
+```
+```ra
+step   0 loss  17.3580
+step  25 loss   0.2464
+step  50 loss   0.0001
+step  75 loss   0.0000
+step 100 loss   0.0000
+trained numbers: 12 instead of 36
+
+8B model, LoRA r=16 trains 17M numbers (0.21%)
+full, 16-bit weights + gradients + Adam in 32-bit:    96 GB
+LoRA, 16-bit base + adapter in 32-bit:                16 GB
+QLoRA, 4-bit base + adapter in 32-bit:                 4 GB
+(activations and overhead come on top)
+```
+## Dữ liệu quyết định gần hết ||| Data decides almost everything
+- Vài trăm tới vài nghìn mẫu **sạch, đa dạng, đúng định dạng thật** hơn hẳn hàng chục nghìn mẫu lẫn rác. ||| A few hundred to a few thousand **clean, varied samples in the real format** beat tens of thousands of noisy ones.
+- Bỏ trùng, bỏ dữ liệu cá nhân, soát nhãn bằng hai người, giữ riêng tập kiểm thử **trước** khi sinh thêm dữ liệu. ||| Remove duplicates and personal data, have two people check labels, and set the test set aside **before** generating more data.
+- Dùng đúng mẫu hội thoại (chat template) của mô hình. Sai mẫu này là lỗi im lặng hay gặp nhất. ||| Use the model's own chat template. Getting it wrong is the most common silent failure.
+```py
+# pip install trl peft ; check the current TRL docs, the API moves quickly
+from datasets import load_dataset
+from peft import LoraConfig
+from trl import SFTConfig, SFTTrainer
+data = load_dataset("json", data_files="train.jsonl", split="train").train_test_split(0.1, seed=0)
+trainer = SFTTrainer(model="<base-model>", train_dataset=data["train"], eval_dataset=data["test"],
+                     peft_config=LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, target_modules="all-linear"),
+                     args=SFTConfig(output_dir="out", num_train_epochs=2, learning_rate=2e-4, eval_strategy="epoch"))
+trainer.train()
+```
+## Quên kiến thức cũ ||| Catastrophic forgetting
+. Học việc mới quá mạnh thì mô hình kém đi ở việc cũ: hết biết từ chối, viết mã kém, nói lẫn ngôn ngữ. Luôn đo **cả** bộ thử việc mới lẫn bộ thử năng lực chung. ||| Train too hard on a new task and the model gets worse at old ones: it stops refusing, codes badly, mixes languages. Always measure **both** the new task and general ability.
+- Cách giảm: tốc độ học nhỏ, ít vòng, dùng LoRA, trộn 5–20% dữ liệu chung vào, dừng sớm khi điểm trên tập kiểm định thôi tăng. ||| To reduce it: a small learning rate, few epochs, LoRA, 5–20% general data mixed in, early stopping when validation stops improving.
+## Khi nào đáng làm? ||| When is it worth it?
+- Đã thử prompt tốt, few-shot, RAG, và **đo** được là vẫn thiếu. ||| Good prompts, few-shot and RAG have been tried, and **measurements** show a gap.
+- Việc lặp lại nhiều, ổn định; mô hình nhỏ đã chỉnh thay được mô hình lớn để giảm tiền và độ trễ. ||| The task is frequent and stable, and a small tuned model can replace a large one to cut cost and latency.
+- Có người chịu trách nhiệm làm lại khi mô hình gốc bị thay. ||| Someone will own redoing it when the base model is replaced.
+! Fine-tune để "nạp" tài liệu công ty. Mô hình sẽ nói đúng giọng nhưng bịa chi tiết. Dữ kiện thì dùng RAG. ||| Fine-tuning to "load" company documents. The model picks up the tone and invents the details. Use RAG for facts.
+? Vì sao B của LoRA khởi tạo bằng 0? ||| Why does LoRA start B at zero?
++ Để ban đầu ΔW = 0, mô hình y như bản gốc ||| So that ΔW = 0 at first and the model equals the original
+~ Để tiết kiệm bộ nhớ ||| To save memory
+~ Để B không bao giờ thay đổi ||| So that B never changes
+? QLoRA nén phần nào xuống 4 bit? ||| Which part does QLoRA store in 4 bits?
++ Mô hình gốc bị đóng băng ||| The frozen base model
+~ Dữ liệu huấn luyện ||| The training data
+~ Gradient ||| The gradients
+> ai_can_chinh ai_chung_cat ai_luong_tu ai_rag
+
+# ai_can_chinh | Sau huấn luyện: SFT, RLHF, DPO, GRPO | Post-training: SFT, RLHF, DPO, GRPO | instructgpt dpo_paper grpo_paper deepseek_r1 reward_overopt hf_trl | ai:19
+. Mô hình vừa huấn luyện xong chỉ biết viết tiếp văn bản. **Post-training** dạy nó làm theo chỉ dẫn, hữu ích, an toàn và biết suy luận. ||| A freshly pretrained model only continues text. **Post-training** teaches it to follow instructions, to be helpful and safe, and to reason.
+| Bước | Dữ liệu | Ý tưởng ||| Step | Data | Idea
+| **SFT** | câu hỏi và câu trả lời mẫu | bắt chước ||| **SFT** | prompts with model answers | imitate
+| **RLHF** | cặp trả lời, người chọn cái hơn | học mô hình thưởng, rồi tối ưu theo nó bằng PPO ||| **RLHF** | pairs of answers ranked by people | train a reward model, then optimize against it with PPO
+| **DPO** | cùng loại cặp đó | bỏ mô hình thưởng, tối ưu thẳng từ cặp ||| **DPO** | the same pairs | skip the reward model, optimize directly from pairs
+| **GRPO** | câu hỏi có đáp án kiểm được | lấy nhiều lời giải, thưởng cái hơn mức trung bình của nhóm ||| **GRPO** | questions with checkable answers | sample several solutions, reward those above the group average
+. **DPO** giảm hàm −log σ(β·[(chọn − chọn gốc) − (bỏ − bỏ gốc)]), với mỗi số là log xác suất của cả câu trả lời dưới mô hình đang học và mô hình gốc. β lớn thì kéo sát về mô hình gốc hơn. ||| **DPO** minimizes −log σ(β·[(chosen − chosen_ref) − (rejected − rejected_ref)]), where each number is the log-probability of a whole answer under the model being trained and under the reference. A larger β keeps the model closer to the reference.
+```py chay
+import math
+def dpo(chosen, rejected, chosen_ref, rejected_ref, beta=.1):
+    margin = beta * ((chosen - chosen_ref) - (rejected - rejected_ref))
+    return math.log1p(math.exp(-margin))
+print("DPO at the start (same as reference):", round(dpo(-20, -18, -20, -18), 4), "= ln 2")
+print("DPO after learning the preference   :", round(dpo(-15, -30, -20, -18), 4))
+print("DPO after learning it backwards     :", round(dpo(-30, -12, -20, -18), 4))
+
+def grpo(rewards):
+    m = sum(rewards) / len(rewards); sd = math.sqrt(sum((r - m) ** 2 for r in rewards) / len(rewards))
+    return [round((r - m) / (sd + 1e-4), 2) for r in rewards]
+print("\nGRPO, 8 solutions to one problem")
+print("hard problem, 2 right:", grpo([1, 0, 0, 0, 1, 0, 0, 0]))
+print("easy problem, 7 right:", grpo([1, 1, 1, 1, 0, 1, 1, 1]))
+print("all right, no signal :", grpo([1] * 8))
+```
+```ra
+DPO at the start (same as reference): 0.6931 = ln 2
+DPO after learning the preference   : 0.1678
+DPO after learning it backwards     : 1.7839
+
+GRPO, 8 solutions to one problem
+hard problem, 2 right: [1.73, -0.58, -0.58, -0.58, 1.73, -0.58, -0.58, -0.58]
+easy problem, 7 right: [0.38, 0.38, 0.38, 0.38, -2.64, 0.38, 0.38, 0.38]
+all right, no signal : [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+```
+. GRPO không cần mạng ước lượng giá trị như PPO: chính nhóm lời giải làm mốc so sánh. Với phần thưởng kiểm được bằng máy (đáp án đúng, bộ thử đạt), cách này dạy được khả năng suy luận, như DeepSeek-R1 cho thấy. ||| GRPO needs no value network as PPO does: the group itself is the baseline. With rewards a machine can check (right answer, tests pass) this teaches reasoning, as DeepSeek-R1 showed.
+## Lách phần thưởng ||| Reward hacking
+. Mô hình tối ưu đúng thứ bạn **đo**, không phải thứ bạn **muốn**. Đẩy càng mạnh, hai thứ càng tách xa. ||| The model optimizes what you **measure**, not what you **want**. The harder you push, the further the two drift apart.
+```py chay
+answers = {"correct and short": ("The answer is 12.", 12), "wrong but long and polite": ("Great question! " * 6 + "The answer is 13.", 13),
+           "right, no work shown": ("12", 12), "prints every number": (" ".join(map(str, range(20))), None)}
+proxies = {"longer is better": lambda t, v: min(1, len(t) / 80), "contains '12'": lambda t, v: float("12" in t.split() or "12." in t.split()),
+           "final value equals 12": lambda t, v: float(v == 12)}
+for name, f in proxies.items():
+    s = {k: f(*a) for k, a in answers.items()}; top = max(s.values())
+    print(f"{name:22} rewards:", [k for k in s if s[k] == top])
+```
+```ra
+longer is better       rewards: ['wrong but long and polite']
+contains '12'          rewards: ['correct and short', 'right, no work shown', 'prints every number']
+final value equals 12  rewards: ['correct and short', 'right, no work shown']
+```
+- Dấu hiệu: điểm thưởng tăng mà người chấm lại chê; câu trả lời dài ra, tâng bốc hơn; mã sửa bộ thử thay vì sửa lỗi. ||| Signs: reward rises while people like the output less; answers get longer and more flattering; code edits the tests instead of the bug.
+- Cách giảm: chấm bằng nhiều tiêu chí, dùng bộ kiểm khó lách, giữ một bộ đánh giá **không** dùng để huấn luyện, phạt khi đi quá xa mô hình gốc (KL), đọc mẫu đầu ra bằng mắt. ||| Reduce it with several criteria, verifiers that are hard to fool, an evaluation set **never** used in training, a penalty for drifting from the reference (KL), and reading samples yourself.
+- **Chọn cách nào**: có câu mẫu tốt → SFT. Có cặp hơn/kém → DPO. Có bộ kiểm tự động → GRPO. Thường làm SFT trước rồi mới tới hai cách sau. ||| **Which one**: good examples → SFT. Better/worse pairs → DPO. An automatic checker → GRPO. SFT usually comes first.
+! Lấy "thích" của người dùng làm phần thưởng duy nhất. Mô hình sẽ học nịnh thay vì học đúng. ||| Using thumbs-up as the only reward. The model learns to flatter rather than to be right.
+? DPO bỏ được thành phần nào so với RLHF? ||| What does DPO remove compared with RLHF?
++ Mô hình thưởng riêng và vòng học tăng cường ||| The separate reward model and the reinforcement learning loop
+~ Dữ liệu so sánh cặp ||| The preference pairs
+~ Mô hình gốc để tham chiếu ||| The reference model
+? Trong GRPO, nếu cả 8 lời giải đều đúng thì sao? ||| In GRPO, what if all 8 solutions are correct?
++ Lợi thế đều bằng 0, bài đó không dạy được gì ||| All advantages are 0, so the problem teaches nothing
+~ Mô hình được thưởng tối đa ||| The model gets the maximum push
+~ Huấn luyện bị lỗi ||| Training crashes
+> ai_tinh_chinh ai_suy_luan ai_chung_cat ai_danh_gia
+
+# ai_chung_cat | Chưng cất và dữ liệu tổng hợp | Distillation and synthetic data | distill_paper self_instruct deepseek_r1 | ai:20
+. **Chưng cất** dạy một mô hình nhỏ (trò) bắt chước mô hình lớn (thầy). Trò học từ **cả phân phối xác suất** của thầy, không chỉ đáp án: "mèo 0,7, hổ 0,25, xe 0,001" dạy rằng mèo giống hổ hơn giống xe. ||| **Distillation** teaches a small model (the student) to imitate a large one (the teacher). It learns from the teacher's **whole probability distribution**, not only the answer: "cat 0.7, tiger 0.25, car 0.001" says a cat is more like a tiger than a car.
+```py chay
+import math
+def soft(z, T): m = max(z); e = [math.exp((v - m) / T) for v in z]; s = sum(e); return [v / s for v in e]
+names, teacher = ["cat", "tiger", "car"], [6.0, 4.0, -1.0]
+for T in (1, 2, 5): print(f"T={T}", {n: round(p, 3) for n, p in zip(names, soft(teacher, T))})
+
+def train(target, T, steps=400, lr=.5):
+    z = [0.0, 0.0, 0.0]
+    for _ in range(steps):
+        p = soft(z, T); z = [a - lr * T * (q - t) for a, q, t in zip(z, p, target)]     # gradient of T*T*KL(target || student)
+    return soft(z, 1)
+print("student from the hard label :", [round(p, 3) for p in train([1, 0, 0], 1)])
+print("student from soft targets   :", [round(p, 3) for p in train(soft(teacher, 3), 3)])
+print("teacher                     :", [round(p, 3) for p in soft(teacher, 1)])
+```
+```ra
+T=1 {'cat': 0.88, 'tiger': 0.119, 'car': 0.001}
+T=2 {'cat': 0.715, 'tiger': 0.263, 'car': 0.022}
+T=5 {'cat': 0.522, 'tiger': 0.35, 'car': 0.129}
+student from the hard label : [0.997, 0.002, 0.002]
+student from soft targets   : [0.88, 0.119, 0.001]
+teacher                     : [0.88, 0.119, 0.001]
+```
+. Nhiệt độ T làm phẳng phân phối để các xác suất nhỏ cũng dạy được điều gì đó. Khi chỉ có API của thầy, không có xác suất, ta chưng cất qua **văn bản**: thầy viết câu trả lời, trò học SFT trên đó. ||| Temperature T flattens the distribution so that small probabilities also teach something. With only API access to the teacher and no probabilities, distill through **text**: the teacher writes answers, the student is trained on them with SFT.
+## Dữ liệu tổng hợp ||| Synthetic data
+. Quy trình: hạt giống từ người viết → thầy sinh thêm câu hỏi → thầy trả lời → **lọc** → SFT cho trò. Khâu lọc quyết định chất lượng. ||| The pipeline: human-written seeds → the teacher generates more questions → the teacher answers → **filter** → SFT for the student. The filter decides the quality.
+```py chay
+import re
+raw = [("What is 7 * 8?", "56"), ("What is 7 * 8 ?", "56"), ("What is 9 * 6?", "56"), ("Add 12 and 30.", "42"),
+       ("Tell me about it", "Sure! As an AI language model..."), ("What is 15 - 4?", "11"), ("What is 100 / 8?", "12.5")]
+TEST_SET = {"what is 15 4"}                                        # must never leak into training
+def norm(q): return " ".join(re.findall(r"[a-z0-9]+", q.lower()))
+def solve(q):
+    m = re.search(r"(\d+) ([*/-]) (\d+)", q)
+    if m: a, op, b = int(m[1]), m[2], int(m[3]); return {"*": a * b, "-": a - b, "/": a / b}[op]
+    m = re.match(r"Add (\d+) and (\d+)", q); return int(m[1]) + int(m[2]) if m else None
+seen, keep = set(), []
+for q, a in raw:
+    n, truth = norm(q), solve(q)
+    why = ("duplicate" if n in seen else "in the test set" if n in TEST_SET else "boilerplate" if "As an AI" in a
+           else "cannot verify" if truth is None else "wrong answer" if float(a) != truth else None)
+    seen.add(n); print(f"{why or 'KEEP':16}{q!r} -> {a!r}")
+    if not why: keep.append((q, a))
+print(len(keep), "of", len(raw), "kept")
+```
+```ra
+KEEP            'What is 7 * 8?' -> '56'
+duplicate       'What is 7 * 8 ?' -> '56'
+wrong answer    'What is 9 * 6?' -> '56'
+KEEP            'Add 12 and 30.' -> '42'
+boilerplate     'Tell me about it' -> 'Sure! As an AI language model...'
+in the test set 'What is 15 - 4?' -> '11'
+KEEP            'What is 100 / 8?' -> '12.5'
+3 of 7 kept
+```
+| Rủi ro | Cách phòng ||| Risk | Prevention
+| Sai của thầy thành sai của trò | kiểm đáp án bằng máy khi có thể, chấm mẫu bằng người ||| The teacher's mistakes are copied | verify by machine where possible, review samples by hand
+| Mẫu na ná nhau | đa dạng hoá chủ đề, độ khó, vai người hỏi; lọc trùng theo embedding ||| Samples all look alike | vary topic, difficulty and persona; deduplicate by embedding
+| Rò rỉ tập kiểm thử | tách tập kiểm thử trước, so trùng trước khi học ||| Test set leakage | split it off first, check overlap before training
+| Huấn luyện nhiều đời trên dữ liệu máy sinh | luôn trộn dữ liệu thật do người viết ||| Generations trained on machine output | always mix in real human data
+| Vi phạm điều khoản | đọc giấy phép: nhiều nhà cung cấp cấm dùng đầu ra để làm mô hình cạnh tranh ||| Breaking the terms | read the licence: many providers forbid using outputs to build competing models
+- Trò thường đạt gần bằng thầy ở **một việc hẹp**, không phải ở mọi việc. Hãy chọn một việc, đo, rồi mới mở rộng. ||| A student usually gets close to its teacher on **one narrow task**, not on everything. Pick one task, measure, then expand.
+! Chỉ báo điểm trên dữ liệu tổng hợp. Trò có thể đạt 98% ở đó và 70% với khách thật. Tập kiểm thử phải là dữ liệu thật. ||| Reporting only scores on synthetic data. The student may reach 98% there and 70% with real users. The test set must be real data.
+? Nhiệt độ T lớn khi chưng cất để làm gì? ||| Why use a high temperature T in distillation?
++ Làm lộ quan hệ giữa các đáp án sai ||| To reveal how the wrong answers relate to each other
+~ Làm GPU chạy nhanh hơn ||| To make the GPU faster
+~ Để trò chỉ học đáp án đúng ||| So the student learns only the right answer
+? Bước nào quan trọng nhất trong tạo dữ liệu tổng hợp? ||| Which step matters most in synthetic data?
++ Lọc và kiểm chứng ||| Filtering and verification
+~ Sinh càng nhiều càng tốt ||| Generating as much as possible
+~ Đặt tên tệp ||| Naming the files
+> ml_chung_cat ai_tinh_chinh ai_can_chinh ai_luong_tu
+
+# ai_moe | Mixture of Experts: chỉ chạy phần cần dùng | Mixture of Experts: running only what is needed | switch_paper mixtral_paper deepseek_v3 | ai:21
+. Trong khối Transformer thường, mạng truyền thẳng chạy hết cho mọi token. **MoE** thay nó bằng nhiều mạng nhỏ hơn (**chuyên gia**) và một **router** chọn vài chuyên gia cho từng token. Tham số nhiều để chứa kiến thức, nhưng mỗi token chỉ chạm một phần. ||| In an ordinary Transformer block, the whole feed-forward network runs for every token. **MoE** replaces it with several smaller networks (**experts**) and a **router** that picks a few of them per token. Many parameters store knowledge, but each token touches only some.
+```py chay
+import math, random
+r = random.Random(4)
+E, TOP, D = 8, 2, 6
+router = [[r.gauss(0, 1) for _ in range(D)] for _ in range(E)]
+router[3] = [2 * v for v in router[3]]                              # expert 3 shouts louder than the rest
+def soft(z): m = max(z); e = [math.exp(v - m) for v in z]; s = sum(e); return [v / s for v in e]
+def route(x, bias):
+    score = [sum(a * b for a, b in zip(w, x)) for w in router]
+    top = sorted(range(E), key=lambda i: -(score[i] + bias[i]))[:TOP]
+    return dict(zip(top, soft([score[i] for i in top])))            # weights of the chosen experts sum to 1
+tokens = [[r.gauss(0, 1) for _ in range(D)] for _ in range(2000)]
+print("one token ->", {k: round(v, 2) for k, v in route(tokens[0], [0] * E).items()})
+
+def load(bias):
+    n = [0] * E
+    for t in tokens:
+        for i in route(t, bias): n[i] += 1
+    return n
+bias = [0.0] * E; before = load(bias)
+for _ in range(60):                                                 # push busy experts down, idle ones up
+    n = load(bias); bias = [b + .05 * (1 if v < sum(n) / E else -1) for b, v in zip(bias, n)]
+after = load(bias)
+for name, n in (("before", before), ("after", after)): print(f"{name:7}{n}  busiest / average = {max(n) / (sum(n) / E):.2f}")
+```
+```ra
+one token -> {3: 0.77, 2: 0.23}
+before [413, 392, 677, 769, 422, 498, 539, 290]  busiest / average = 1.54
+after  [474, 519, 492, 500, 494, 497, 507, 517]  busiest / average = 1.04
+```
+. **Cân bằng tải**: nếu router dồn token vào vài chuyên gia, số còn lại không học được gì, và GPU chứa chuyên gia bận thành nút cổ chai. Có hai cách: thêm một phần phạt vào loss (Switch Transformer), hoặc chỉnh độ lệch của router theo tải như ví dụ trên (DeepSeek-V3). ||| **Load balancing**: if the router sends most tokens to a few experts, the rest learn nothing, and the GPU holding the busy expert becomes a bottleneck. Two remedies: add a penalty to the loss (Switch Transformer), or adjust a router bias by load as in the example (DeepSeek-V3).
+## Tham số tổng và tham số chạy ||| Total and active parameters
+```py chay
+models = {"Mixtral 8x7B": (46.7, 12.9), "DeepSeek-V3": (671, 37), "dense 70B": (70, 70)}
+bandwidth = 1000                                                    # GB/s, one imaginary accelerator, 8-bit weights
+print(f"{'model':14}{'stored GB':>10}{'read per token GB':>19}{'upper limit tokens/s':>22}")
+for name, (total, active) in models.items(): print(f"{name:14}{total:10}{active:19}{bandwidth / active:22.0f}")
+```
+```ra
+model          stored GB  read per token GB  upper limit tokens/s
+Mixtral 8x7B        46.7               12.9                    78
+DeepSeek-V3          671                 37                    27
+dense 70B             70                 70                    14
+```
+. Khi sinh từng token, thời gian chủ yếu là **đọc trọng số từ bộ nhớ**. MoE chỉ đọc phần được chọn nên nhanh và rẻ như mô hình nhỏ, trong khi chất lượng gần mô hình lớn. Nhưng **toàn bộ** tham số vẫn phải nằm trong bộ nhớ. ||| When generating token by token, most of the time goes into **reading weights from memory**. MoE reads only the chosen part, so it is as quick and cheap as a small model with quality closer to a large one. But **all** parameters must still sit in memory.
+| | Được | Mất ||| | Gain | Loss
+| Tính toán mỗi token | ít hơn nhiều | thêm chút việc định tuyến ||| Compute per token | far less | a little routing work
+| Bộ nhớ | không giảm | phải chứa hết, thường trên nhiều GPU ||| Memory | no saving | everything must fit, often over several GPUs
+| Lô nhỏ | có lợi rõ | lô lớn thì gần như chuyên gia nào cũng bị gọi ||| Small batches | clear benefit | in large batches almost every expert gets used
+| Huấn luyện | rẻ hơn ở cùng chất lượng | khó ổn định, dễ lệch tải ||| Training | cheaper for the same quality | harder to stabilize, load can skew
+! Tưởng "8x7B" là tám mô hình 7B cộng lại, hay mỗi chuyên gia giỏi một môn như toán, luật. Chuyên gia chỉ là phần truyền thẳng trong từng lớp, và thường chuyên về kiểu token hơn là chủ đề. ||| Thinking "8x7B" is eight separate 7B models, or that each expert masters a subject such as law. Experts are only the feed-forward parts inside each layer, and they tend to specialize in kinds of tokens rather than topics.
+? Mô hình MoE 671 tỉ tham số, mỗi token dùng 37 tỉ. Bộ nhớ cần chứa bao nhiêu? ||| An MoE model has 671 billion parameters and uses 37 billion per token. How many must memory hold?
++ Cả 671 tỉ ||| All 671 billion
+~ 37 tỉ ||| 37 billion
+~ Một nửa ||| Half
+? Vì sao phải cân bằng tải giữa các chuyên gia? ||| Why balance the load between experts?
++ Để chuyên gia nào cũng học được và không GPU nào thành nút cổ chai ||| So every expert learns and no GPU becomes a bottleneck
+~ Để mọi token dùng mọi chuyên gia ||| So every token uses every expert
+~ Để giảm tổng số tham số ||| To reduce the total parameters
+> ai_transformer ai_suy_dien ai_luong_tu
+
+# ai_luong_tu | Lượng tử hoá: FP16, FP8, INT8, INT4, AWQ, GPTQ | Quantization: FP16, FP8, INT8, INT4, AWQ, GPTQ | gptq_paper awq_paper fp8_paper kbit_scaling vllm_quant | ai:22
+. **Lượng tử hoá** lưu mỗi trọng số bằng ít bit hơn. Mô hình nhỏ lại, và vì sinh chữ bị giới hạn bởi tốc độ đọc bộ nhớ, nó còn **nhanh hơn**. ||| **Quantization** stores each weight in fewer bits. The model shrinks, and since generation is limited by memory reads, it also gets **faster**.
+| Kiểu | Bit | Đặc điểm | Dùng cho ||| Format | Bits | Character | Used for
+| BF16 / FP16 | 16 | BF16 có dải rộng như FP32, ít chữ số hơn FP16 | huấn luyện, chuẩn so sánh ||| BF16 / FP16 | 16 | BF16 has the range of FP32 with fewer digits than FP16 | training, the reference
+| FP8 (E4M3) | 8 | số thực 8 bit, chịu được giá trị ngoại lai tốt | chạy và cả huấn luyện trên GPU mới ||| FP8 (E4M3) | 8 | 8-bit floats, tolerant of outliers | inference and even training on recent GPUs
+| INT8 | 8 | 256 mức cách đều | chạy trên hầu hết phần cứng ||| INT8 | 8 | 256 even levels | inference on most hardware
+| INT4 | 4 | 16 mức, chia nhóm nhỏ, mỗi nhóm một thang | GPU ít RAM, máy cá nhân ||| INT4 | 4 | 16 levels, small groups with their own scale | GPUs with little memory, laptops
+```py chay
+import math, random
+r = random.Random(2)
+w = [r.gauss(0, .02) for _ in range(4096)]
+for i in (7, 900, 3000): w[i] = .5                                    # a few outliers, as in real layers
+def quant(xs, bits):
+    top = 2 ** (bits - 1) - 1; s = max(map(abs, xs)) / top
+    return [max(-top - 1, min(top, round(x / s))) * s for x in xs]
+def grouped(xs, bits, g): return [v for i in range(0, len(xs), g) for v in quant(xs[i:i + g], bits)]
+def err(a, b): return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)) / sum(x * x for x in a))
+print("relative error")
+for bits in (8, 4, 3):
+    print(f"  INT{bits}: one scale {err(w, quant(w, bits)):6.1%}   groups of 128 {err(w, grouped(w, bits, 128)):6.1%}   groups of 32 {err(w, grouped(w, bits, 32)):6.1%}")
+
+print("\nmodel      FP16    INT8  INT4+scales   (GB, weights only)")
+for n in (8, 70):
+    print(f"{n:3}B    {n * 2:7.1f} {n * 1.0:7.1f} {n * (4 + 16 / 32) / 8:12.1f}")
+```
+```ra
+relative error
+  INT8: one scale   4.7%   groups of 128   1.5%   groups of 32   0.8%
+  INT4: one scale  73.6%   groups of 128  24.7%   groups of 32  13.6%
+  INT3: one scale  82.6%   groups of 128  33.6%   groups of 32  22.1%
+
+model      FP16    INT8  INT4+scales   (GB, weights only)
+  8B       16.0     8.0          4.5
+ 70B      140.0    70.0         39.4
+```
+. Vài giá trị ngoại lai kéo giãn thang đo, làm cả nghìn số nhỏ bị dồn về 0. Chia nhóm khiến mỗi ngoại lai chỉ làm hỏng nhóm của nó, đổi lại phải lưu thêm một thang cho mỗi nhóm. ||| A few outliers stretch the scale and crush thousands of small values to 0. Grouping limits the damage of an outlier to its own group, at the price of one extra scale per group.
+## GPTQ và AWQ ||| GPTQ and AWQ
+- **GPTQ**: nén lần lượt từng cột, rồi chỉnh các cột chưa nén để bù sai số vừa gây ra, dựa trên một ít dữ liệu hiệu chỉnh. ||| **GPTQ**: quantizes column by column and adjusts the remaining columns to make up for the error just made, using a little calibration data.
+- **AWQ**: nhận ra khoảng 1% kênh trọng số quan trọng nhất là những kênh nhận **kích hoạt lớn**. Nó phóng to các kênh đó trước khi nén để giữ chúng chính xác. ||| **AWQ**: notes that the roughly 1% of weight channels that matter most are those receiving **large activations**. It scales them up before quantizing so they stay accurate.
+- Cả hai chỉ nén **trọng số**; phép tính vẫn chạy ở 16 bit (gọi là W4A16). FP8 và INT8 W8A8 nén cả kích hoạt. ||| Both compress only the **weights**; the arithmetic stays in 16 bits (called W4A16). FP8 and INT8 W8A8 compress activations too.
+- Bắt đầu từ đâu: GPU mới thì FP8; thiếu bộ nhớ thì INT4 AWQ hoặc GPTQ; máy cá nhân thì GGUF của llama.cpp. ||| Where to start: FP8 on a recent GPU; INT4 AWQ or GPTQ when memory is short; llama.cpp's GGUF on a laptop.
+- **KV cache** cũng nén được, và với ngữ cảnh dài nó đáng kể không kém trọng số. ||| The **KV cache** can be compressed too, and with long contexts it matters as much as the weights.
+! Chỉ thử vài câu chat rồi kết luận bản 4 bit "như nhau". Chỗ tụt thường nằm ở toán, mã, ngôn ngữ ít gặp, ngữ cảnh dài. Chạy đúng bộ đánh giá của bạn trên cả hai bản. ||| Trying a few chats and declaring the 4-bit version "the same". Losses hide in maths, code, rarer languages and long contexts. Run your own evaluation on both versions.
+? Mô hình 70 tỉ tham số ở INT8 cần khoảng bao nhiêu GB cho trọng số? ||| About how many GB do the weights of a 70-billion-parameter model need in INT8?
++ 70
+~ 140
+~ 35
+? AWQ bảo vệ những trọng số nào? ||| Which weights does AWQ protect?
++ Trọng số của các kênh có kích hoạt lớn ||| Those of channels with large activations
+~ Trọng số có giá trị nhỏ nhất ||| The smallest weights
+~ Trọng số của lớp cuối ||| Those of the last layer
+> ml_lt_co_ban ai_suy_dien ai_moe ai_tinh_chinh

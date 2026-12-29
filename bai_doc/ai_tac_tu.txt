@@ -1,0 +1,402 @@
+# ai_cong_cu | Gọi công cụ: schema, song song, thử lại | Tool calling: schemas, parallel calls, retries | claude_tools json_schema agents_guide aws_backoff | ai:12
+. Mô hình không tự chạy được gì. Bạn đưa danh sách công cụ kèm JSON Schema; mô hình trả về **yêu cầu** gọi: tên và tham số. Mã của bạn kiểm tra, chạy, rồi gửi kết quả lại. Quyền quyết định cuối cùng luôn nằm ở mã của bạn. ||| The model cannot run anything itself. You give it a list of tools with JSON Schemas; it returns a **request**: a name and arguments. Your code validates, runs, and sends the result back. The final say always belongs to your code.
+```json
+{"name": "get_order",
+ "description": "Look up one order by its ID. Use it when the user mentions an order number. Returns status and delivery date. Does not change anything.",
+ "input_schema": {"type": "object",
+   "properties": {"order_id": {"type": "string", "description": "Format A-1234, as printed on the receipt"}},
+   "required": ["order_id"], "additionalProperties": false}}
+```
+- **Mô tả** là phần quan trọng nhất: làm gì, khi nào dùng, khi nào không, trả về gì. Viết như cho một đồng nghiệp mới. ||| The **description** matters most: what it does, when to use it, when not to, what it returns. Write it as for a new colleague.
+- **Ít công cụ, ranh giới rõ**. Nếu chính bạn còn phân vân giữa hai công cụ thì mô hình cũng vậy. ||| **Few tools, clear boundaries**. If you hesitate between two of them, so will the model.
+- **Kết quả gọn**: trả đúng trường cần, có phân trang. Đừng đổ 5.000 dòng JSON vào ngữ cảnh. ||| **Compact results**: only the fields needed, with paging. Do not pour 5,000 lines of JSON into the context.
+```py chay
+import json
+ORDERS = {"A-1001": {"status": "shipped", "days": 2}}
+def get_order(order_id): return ORDERS[order_id] if order_id in ORDERS else {"error": f"no order {order_id!r}; ask the user to check the number"}
+def get_weather(city): return {"city": city, "rain": True}
+TOOLS = {"get_order": (get_order, {"order_id": str}), "get_weather": (get_weather, {"city": str})}
+
+def run(call):
+    try:
+        if call["name"] not in TOOLS: raise ValueError(f"unknown tool; available: {sorted(TOOLS)}")
+        fn, args = TOOLS[call["name"]]
+        if set(call["args"]) != set(args): raise ValueError(f"expected arguments {sorted(args)}")
+        for k, t in args.items():
+            if not isinstance(call["args"][k], t): raise ValueError(f"{k} must be {t.__name__}")
+        out, bad = fn(**call["args"]), False
+    except Exception as e: out, bad = {"error": str(e)}, True
+    return {"id": call["id"], "is_error": bad, "content": json.dumps(out)}
+
+calls = [{"id": "c1", "name": "get_order", "args": {"order_id": "A-1001"}},      # one model turn may ask for several tools
+         {"id": "c2", "name": "get_weather", "args": {"city": "Hue"}},
+         {"id": "c3", "name": "get_order", "args": {"order_id": 1001}},
+         {"id": "c4", "name": "cancel_all", "args": {}}]
+for r in map(run, calls): print(r)                      # on a server: ThreadPoolExecutor or asyncio.gather
+```
+```ra
+{'id': 'c1', 'is_error': False, 'content': '{"status": "shipped", "days": 2}'}
+{'id': 'c2', 'is_error': False, 'content': '{"city": "Hue", "rain": true}'}
+{'id': 'c3', 'is_error': True, 'content': '{"error": "order_id must be str"}'}
+{'id': 'c4', 'is_error': True, 'content': '{"error": "unknown tool; available: [\'get_order\', \'get_weather\']"}'}
+```
+. Lỗi được trả về **như dữ liệu**, không ném ra ngoài. Đọc thông báo rõ ràng, mô hình thường tự sửa ở lượt sau. Mỗi yêu cầu phải có đúng một kết quả cùng `id`, kể cả khi hỏng. ||| Errors go back **as data**, not as exceptions. Given a clear message the model usually corrects itself next turn. Every request must get exactly one result with the same `id`, even on failure.
+- **Song song** chỉ cho việc độc lập và chỉ đọc. Việc sau cần kết quả của việc trước, hoặc cùng ghi một chỗ, thì chạy lần lượt. ||| **Parallel** only for independent, read-only work. If one call needs another's result, or both write to the same place, run them in order.
+## Khi API bên ngoài chập chờn ||| When external APIs are flaky
+```py chay
+import random
+class Flaky(Exception): pass
+class Payment:                                         # the server remembers keys, so a repeat is harmless
+    def __init__(self): self.done, self.calls = {}, 0
+    def charge(self, amount, key):
+        self.calls += 1
+        if key not in self.done: self.done[key] = f"receipt-{len(self.done) + 1} for {amount}"
+        if self.calls < 3: raise Flaky("timeout after the charge went through")
+        return self.done[key]
+def retry(fn, tries=4, base=.5, cap=8, rng=random.Random(1)):
+    for n in range(tries):
+        try: return fn()
+        except Flaky as e:
+            if n == tries - 1: raise
+            wait = rng.uniform(0, min(cap, base * 2 ** n))     # exponential backoff with full jitter
+            print(f"try {n + 1}: {e}; wait up to {min(cap, base * 2 ** n)}s, chose {wait:.2f}s")
+p = Payment()
+print(retry(lambda: p.charge(20, key="order-1001")), "| charged", len(p.done), "time")
+```
+```ra
+try 1: timeout after the charge went through; wait up to 0.5s, chose 0.07s
+try 2: timeout after the charge went through; wait up to 1.0s, chose 0.85s
+receipt-1 for 20 | charged 1 time
+```
+| Lỗi | Thử lại? | Làm gì ||| Error | Retry? | What to do
+| Hết giờ, 502, 503 | có, giãn dần | kèm khoá chống trùng nếu là thao tác ghi ||| Timeout, 502, 503 | yes, with backoff | use an idempotency key for writes
+| 429 quá nhiều yêu cầu | có | chờ đúng `Retry-After` nếu có ||| 429 too many requests | yes | honour `Retry-After` if present
+| 400 sai tham số | không | gửi lỗi cho mô hình sửa ||| 400 bad arguments | no | send the error to the model to fix
+| 401, 403 | không | dừng, báo người vận hành ||| 401, 403 | no | stop and alert an operator
+| Hỏng liên tục | không | ngắt mạch, dùng phương án dự phòng ||| Keeps failing | no | open the circuit breaker, use a fallback
+! Thử lại một thao tác ghi mà không có khoá chống trùng (idempotency key). Hết giờ không có nghĩa là chưa thực hiện: khách có thể bị trừ tiền hai lần. ||| Retrying a write without an idempotency key. A timeout does not mean it did not happen: the customer may be charged twice.
+? Công cụ báo lỗi "sai định dạng ngày". Nên làm gì? ||| A tool fails with "wrong date format". What next?
++ Trả lỗi đó cho mô hình để nó gọi lại với tham số đúng ||| Return the error to the model so it can call again correctly
+~ Thử lại y nguyên 5 lần ||| Retry the same call 5 times
+~ Giấu lỗi và trả về rỗng ||| Hide the error and return nothing
+? Hai lệnh nào chạy song song an toàn? ||| Which two calls are safe to run in parallel?
++ Tra thời tiết và tra đơn hàng ||| Looking up the weather and looking up an order
+~ Tạo đơn rồi thanh toán chính đơn đó ||| Creating an order and paying for that order
+~ Hai lệnh cùng sửa một tệp ||| Two edits of the same file
+> ai_co_cau ai_mcp ai_tac_tu ai_chi_phi
+
+# ai_mcp | MCP: một chuẩn chung để nối công cụ | MCP: one standard for connecting tools | mcp_spec mcp_arch mcp_changes mcp_security | ai:13
+. Có M ứng dụng AI và N hệ thống thì phải viết M×N đoạn mã nối riêng. **Model Context Protocol** thay bằng một giao thức chung: mỗi hệ thống viết **một** server, mỗi ứng dụng viết **một** client, còn M+N. ||| With M AI applications and N systems you would write M×N custom integrations. The **Model Context Protocol** replaces them with a shared protocol: each system writes **one** server, each application **one** client, leaving M+N.
+| Vai | Là gì | Ví dụ ||| Role | What it is | Example
+| Host | ứng dụng AI, quản lý các client và hỏi ý người dùng | trình soạn mã, ứng dụng chat ||| Host | the AI application; manages clients and asks the user | a code editor, a chat app
+| Client | một kết nối tới một server, nằm trong host | mỗi server một client ||| Client | one connection to one server, inside the host | one client per server
+| Server | chương trình cung cấp khả năng | server cho GitHub, cho cơ sở dữ liệu ||| Server | a program that offers capabilities | a server for GitHub, for a database
+- **Tools**: hàm mô hình gọi được. **Resources**: dữ liệu để đọc, như tệp hay bảng. **Prompts**: mẫu soạn sẵn cho người dùng chọn. ||| **Tools**: functions the model can call. **Resources**: data to read, such as files or tables. **Prompts**: templates the user can pick.
+- **Đường truyền**: `stdio` cho server chạy trên cùng máy, **Streamable HTTP** cho server ở xa, xác thực bằng OAuth. ||| **Transports**: `stdio` for a server on the same machine, **Streamable HTTP** for remote ones, with OAuth for authorization.
+## Bản 2026-07-28: không còn trạng thái ||| The 2026-07-28 revision: stateless
+. Tin nhắn theo JSON-RPC 2.0. Bản **2026-07-28** bỏ bước bắt tay `initialize` và phiên làm việc: mỗi yêu cầu tự mang phiên bản và khả năng của client trong `_meta`. Muốn biết server có gì trước thì gọi `server/discover`. Rất nhiều bài trên mạng vẫn dạy kiểu bắt tay của bản 2025-11-25 trở về trước. ||| Messages follow JSON-RPC 2.0. The **2026-07-28** revision removed the `initialize` handshake and sessions: every request carries the protocol version and client capabilities in `_meta`. To learn what a server offers up front, call `server/discover`. Many articles online still teach the handshake of 2025-11-25 and earlier.
+```py chay
+import json
+V, P = "2026-07-28", "io.modelcontextprotocol/"
+TOOLS = [{"name": "stock_lookup", "description": "Units in stock for one product code.",
+          "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}}]
+STOCK = {"X1": 14}
+
+def server(raw):
+    q = json.loads(raw); meta = q.get("params", {}).get("_meta", {})
+    ok = lambda r: {"jsonrpc": "2.0", "id": q["id"], "result": {"resultType": "complete", **r}}
+    err = lambda c, m, **d: {"jsonrpc": "2.0", "id": q["id"], "error": {"code": c, "message": m, **({"data": d} if d else {})}}
+    if meta.get(P + "protocolVersion") != V: return err(-32022, "Unsupported protocol version", supported=[V])
+    match q["method"]:
+        case "server/discover": return ok({"supportedVersions": [V], "capabilities": {"tools": {}}, "ttlMs": 3600000, "cacheScope": "public"})
+        case "tools/list": return ok({"tools": TOOLS, "ttlMs": 300000, "cacheScope": "public"})
+        case "tools/call":
+            a = q["params"]
+            if a["name"] != "stock_lookup": return err(-32602, f"Unknown tool: {a['name']}")
+            code = a["arguments"].get("code")
+            if code not in STOCK: return ok({"content": [{"type": "text", "text": f"no product {code!r}"}], "isError": True})
+            return ok({"content": [{"type": "text", "text": f"{STOCK[code]} units"}], "isError": False})
+        case _: return err(-32601, "Method not found")
+
+def client(i, method, version=V, **params):
+    params["_meta"] = {P + "protocolVersion": version, P + "clientCapabilities": {}, P + "clientInfo": {"name": "demo", "version": "1.0"}}
+    r = server(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}))
+    print(f"{method:16}", json.dumps(r.get("result", r.get("error")))[:150])
+client(1, "server/discover")
+client(2, "tools/list")
+client(3, "tools/call", name="stock_lookup", arguments={"code": "X1"})
+client(4, "tools/call", name="stock_lookup", arguments={"code": "Z9"})
+client(5, "tools/list", version="2024-01-01")
+```
+```ra
+server/discover  {"resultType": "complete", "supportedVersions": ["2026-07-28"], "capabilities": {"tools": {}}, "ttlMs": 3600000, "cacheScope": "public"}
+tools/list       {"resultType": "complete", "tools": [{"name": "stock_lookup", "description": "Units in stock for one product code.", "inputSchema": {"type": "object",
+tools/call       {"resultType": "complete", "content": [{"type": "text", "text": "14 units"}], "isError": false}
+tools/call       {"resultType": "complete", "content": [{"type": "text", "text": "no product 'Z9'"}], "isError": true}
+tools/list       {"code": -32022, "message": "Unsupported protocol version", "data": {"supported": ["2026-07-28"]}}
+```
+- Phân biệt hai loại lỗi: `error` của JSON-RPC là sai giao thức; `isError: true` trong kết quả là công cụ chạy hỏng, mô hình cần đọc để sửa. ||| Two kinds of failure: a JSON-RPC `error` means the protocol was misused; `isError: true` in a result means the tool failed, and the model should read it and adjust.
+- Server cần nhớ gì giữa các lần gọi thì trả một mã (handle) và nhận lại nó như tham số thường. ||| A server that needs memory between calls returns a handle and receives it back as an ordinary argument.
+- Trong dự án thật, hãy dùng SDK chính thức thay vì tự viết phần giao thức. ||| In a real project, use an official SDK rather than writing the protocol by hand.
+## An toàn khi cắm server lạ ||| Safety with third-party servers
+- Server cục bộ chạy với quyền của bạn. Cài nó cũng như chạy một chương trình lạ: đọc nguồn, cố định phiên bản, chạy trong sandbox. ||| A local server runs with your permissions. Installing one is like running an unknown program: read the source, pin the version, run it in a sandbox.
+- Mô tả công cụ và kết quả trả về đều là **dữ liệu không tin cậy** đi thẳng vào ngữ cảnh. ||| Tool descriptions and results are **untrusted data** that go straight into the context.
+- Server **không được** nhận token cấp cho nơi khác rồi chuyển tiếp (token passthrough); đặc tả cấm điều này. ||| A server **must not** accept a token issued for someone else and pass it on (token passthrough); the specification forbids it.
+- Xin quyền hẹp nhất, và hỏi người dùng trước thao tác ghi, xoá, gửi đi. ||| Request the narrowest scope, and ask the user before writing, deleting or sending.
+! Bật 15 server cùng lúc. Hàng trăm mô tả công cụ chiếm chỗ trong ngữ cảnh và làm mô hình chọn nhầm. Chỉ bật thứ cần, hoặc cho tìm công cụ khi dùng tới. ||| Enabling 15 servers at once. Hundreds of tool descriptions fill the context and cause wrong picks. Enable what you need, or discover tools on demand.
+? MCP giảm số đoạn mã nối từ M×N xuống bao nhiêu? ||| MCP reduces the number of integrations from M×N to what?
++ M+N
+~ M−N
+~ 1
+? Theo bản 2026-07-28, client báo phiên bản giao thức ở đâu? ||| In the 2026-07-28 revision, where does the client state its protocol version?
++ Trong `_meta` của mỗi yêu cầu ||| In the `_meta` of every request
+~ Một lần, trong bước bắt tay `initialize` ||| Once, in the `initialize` handshake
+~ Trong tên công cụ ||| In the tool name
+> ai_cong_cu ai_an_toan ai_tac_tu ai_tac_tu_ma
+
+# ai_tac_tu | Tác tử AI và vòng điều khiển | AI agents and control loops | agents_guide react_paper plan_solve reflexion | ai:14
+. **Tác tử** (agent) là mô hình tự dùng công cụ trong một vòng lặp cho tới khi xong việc. Khác với **quy trình cố định** (workflow), nơi mã của bạn định sẵn từng bước. Quy trình cố định rẻ hơn, dễ đoán hơn; chỉ dùng tác tử khi không biết trước cần bao nhiêu bước. ||| An **agent** is a model that uses tools in a loop, on its own, until the job is done. That differs from a **workflow**, where your code fixes every step. Workflows are cheaper and more predictable; use an agent only when the number of steps cannot be known in advance.
+| Mẫu | Cách chạy | Hợp với ||| Pattern | How it runs | Suits
+| **ReAct** | nghĩ → hành động → quan sát, lặp lại | việc chưa rõ đường đi, cần dò ||| **ReAct** | think → act → observe, repeat | exploratory work
+| **Plan-and-Execute** | lập kế hoạch cả bài, chạy từng bước, sửa kế hoạch khi lệch | việc dài, cần người duyệt trước ||| **Plan-and-Execute** | plan everything, run each step, replan on surprises | long jobs that need approval first
+| **Tự đánh giá** (reflection) | làm → chấm → sửa | có tiêu chí chấm rõ: bộ thử, định dạng ||| **Reflection** | do → grade → fix | clear criteria: tests, format
+```py chay
+import json
+FILES = {"config.ini": "port = 80800", "app.log": "ERROR: bad port 80800"}
+def read(name): return FILES.get(name, f"error: no file {name}; files: {sorted(FILES)}")
+def write(name, text): FILES[name] = text; return "saved"
+def test(): return "PASS" if FILES["config.ini"] == "port = 8080" else "FAIL: port must be at most 65535"
+TOOLS = {"read": read, "write": write, "test": test}
+
+def agent(model, max_steps=8, max_tokens=2000):
+    history, seen, used = [], {}, 0
+    for step in range(1, max_steps + 1):
+        thought, tool, args = model(history)
+        used += 150 + 40 * len(history)                     # the whole history is sent again every step
+        if tool == "finish":
+            return "done" if test() == "PASS" else "claimed done, but the test fails"      # check it yourself
+        if used > max_tokens: return f"stopped: token budget used at step {step}"
+        key = (tool, json.dumps(args))
+        result = TOOLS[tool](**args)
+        seen[key, result] = seen.get((key, result), 0) + 1
+        print(f"{step}. {thought} -> {tool}{tuple(args.values())} = {result}")
+        if seen[key, result] == 3: return "stopped: same call, same result, three times"
+        history.append((tool, result))
+    return "stopped: step limit"
+
+def good(h):
+    plan = [("look at the error", "read", {"name": "app.log"}), ("check the setting", "read", {"name": "config.ini"}),
+            ("fix the typo", "write", {"name": "config.ini", "text": "port = 8080"}), ("verify", "test", {}), ("finished", "finish", {})]
+    return plan[len(h)]
+def stuck(h): return "try again", "read", {"name": "settings.ini"}
+print("=>", agent(stuck)); print("=>", agent(good))
+```
+```ra
+1. try again -> read('settings.ini',) = error: no file settings.ini; files: ['app.log', 'config.ini']
+2. try again -> read('settings.ini',) = error: no file settings.ini; files: ['app.log', 'config.ini']
+3. try again -> read('settings.ini',) = error: no file settings.ini; files: ['app.log', 'config.ini']
+=> stopped: same call, same result, three times
+1. look at the error -> read('app.log',) = ERROR: bad port 80800
+2. check the setting -> read('config.ini',) = port = 80800
+3. fix the typo -> write('config.ini', 'port = 8080') = saved
+4. verify -> test() = PASS
+=> done
+```
+## Điều kiện dừng ||| Stopping conditions
+- **Xong việc, có kiểm chứng**: đừng tin lời "đã xong"; chạy bộ thử hay đối chiếu trạng thái thật. ||| **Done, and verified**: do not trust "finished"; run the tests or check the real state.
+- **Trần cứng**: số bước, token, tiền, thời gian. Đặt trong mã, không đặt trong prompt. ||| **Hard caps**: steps, tokens, money, time. Set them in code, not in the prompt.
+- **Lặp**: cùng lệnh, cùng tham số, cùng kết quả nhiều lần. Lần đầu nhắc mô hình đổi cách, lần sau thì dừng. ||| **Loops**: same call, same arguments, same result again and again. Warn the model first, then stop.
+- **Không tiến triển**: k bước liền mà số bài thử đạt không tăng. ||| **No progress**: k steps in a row without more tests passing.
+- **Hỏi người**: thiếu thông tin, hoặc sắp làm việc khó đảo ngược. ||| **Ask a human**: information is missing, or the next step is hard to undo.
+. Sai số cộng dồn: nếu mỗi bước đúng 95% thì 20 bước liền chỉ còn khoảng 36%. Vì vậy phải có kiểm tra giữa chừng để phát hiện và sửa, chứ không chỉ kiểm ở cuối. ||| Errors compound: at 95% per step, 20 steps in a row succeed only about 36% of the time. So check along the way, to detect and repair, not only at the end.
+! Để tác tử tự chấm "bạn có hài lòng với kết quả không?". Nó hầu như luôn hài lòng. Chấm bằng thứ bên ngoài: bộ thử, trình biên dịch, bộ chấm riêng với tiêu chí rõ. ||| Letting the agent grade itself with "are you happy with the result?". It nearly always is. Grade with something external: tests, a compiler, a separate grader with clear criteria.
+? Việc luôn gồm đúng ba bước theo thứ tự. Nên dùng gì? ||| A job always has the same three steps in order. What should you use?
++ Quy trình cố định viết bằng mã ||| A fixed workflow in code
+~ Tác tử ReAct ||| A ReAct agent
+~ Nhiều tác tử tranh luận ||| Several debating agents
+? Trần số bước nên đặt ở đâu? ||| Where does the step limit belong?
++ Trong mã điều khiển vòng lặp ||| In the code that drives the loop
+~ Trong lời nhắc mô hình ||| In a reminder to the model
+~ Không cần trần ||| No limit is needed
+> ai_cong_cu ai_bo_nho ai_nhieu_tac_tu ai_quan_sat
+
+# ai_bo_nho | Bộ nhớ của tác tử | Agent memory systems | memgpt generative_agents context_eng | ai:15
+. Mô hình không nhớ gì giữa các lần gọi. **Bộ nhớ** là phần bạn lưu bên ngoài rồi chọn đưa lại vào ngữ cảnh. ||| The model remembers nothing between calls. **Memory** is what you store outside and choose to bring back into the context.
+| Loại | Chứa gì | Để ở đâu | Ví dụ ||| Kind | Holds | Lives in | Example
+| **Làm việc** (working) | việc đang làm lúc này | trong ngữ cảnh | bước 3 trên 5, tệp đang mở ||| **Working** | what is going on now | the context | step 3 of 5, the open file
+| **Sự kiện** (episodic) | chuyện đã xảy ra, có thời điểm | nhật ký, tìm lại khi cần | "2/5: khách báo lỗi thanh toán" ||| **Episodic** | things that happened, with a time | a log, searched on demand | "May 2: customer reported a payment error"
+| **Ngữ nghĩa** (semantic) | sự thật rút ra, còn đúng lâu dài | bảng khoá – giá trị, hồ sơ | "thích trả lời ngắn", "dùng gói Pro" ||| **Semantic** | distilled facts that stay true | key–value table, profile | "prefers short answers", "is on the Pro plan"
+. Lấy lại ký ức bằng cách chấm điểm kết hợp ba thứ: **mới** (giảm dần theo thời gian), **quan trọng**, và **liên quan** tới câu hỏi. ||| To recall memories, combine three scores: **recency** (fading with time), **importance**, and **relevance** to the question.
+```py chay
+import re
+def words(t): return set(re.findall(r"[a-z]+", t.lower())) - {"the", "a", "is", "to", "my", "and", "in", "for", "i"}
+class Memory:
+    def __init__(self): self.facts, self.events = {}, []
+    def learn(self, key, value, day):                       # semantic: a new value replaces the old one
+        old = self.facts.get(key)
+        self.facts[key] = (value, day)
+        if old and old[0] != value: self.log(f"{key} changed from {old[0]} to {value}", day, 6)
+    def log(self, text, day, importance): self.events.append((day, importance, text))
+    def recall(self, query, today, k=2, half_life=30):
+        def score(e):
+            day, importance, text = e
+            overlap = len(words(query) & words(text)) / max(1, len(words(query)))
+            return overlap * 2 + importance / 10 + .5 ** ((today - day) / half_life)
+        return [(round(score(e), 2), e[2]) for e in sorted(self.events, key=score, reverse=True)[:k]]
+    def forget(self, word):                                 # the user's right to be forgotten
+        n = len(self.events); self.events = [e for e in self.events if word not in e[2]]
+        self.facts = {k: v for k, v in self.facts.items() if word not in f"{k} {v[0]}"}
+        return n - len(self.events)
+m = Memory()
+m.learn("plan", "free", 1); m.log("payment failed with card error 51", 3, 8); m.log("said hello", 58, 1)
+m.log("asked about dark theme", 40, 3); m.learn("plan", "pro", 45)
+print("facts:", m.facts)
+for hit in m.recall("why did my payment fail, card error?", today=60): print(hit)
+print("forgot", m.forget("payment"), "event;", len(m.events), "left")
+```
+```ra
+facts: {'plan': ('pro', 45)}
+(2.07, 'payment failed with card error 51')
+(1.31, 'plan changed from free to pro')
+forgot 1 event; 3 left
+```
+- **Ghi có chọn lọc**: chỉ lưu điều còn có ích ở phiên sau. Lưu mọi câu thì kho đầy rác và tìm không ra. ||| **Write selectively**: store only what will help in a later session. Saving every sentence fills the store with noise.
+- **Sự thật thay đổi**: ghi đè theo khoá, kèm ngày và nguồn. Đừng để "gói free" và "gói pro" cùng tồn tại. ||| **Facts change**: overwrite by key, with a date and source. Do not let "free plan" and "pro plan" coexist.
+- **Tóm tắt nhiều tầng**: nguyên văn vài lượt cuối → tóm tắt phiên → hồ sơ người dùng. ||| **Layered summaries**: last turns verbatim → session summary → user profile.
+- **Người dùng xem, sửa, xoá được** thứ bạn nhớ về họ. Tách kho theo từng người, và không lưu mật khẩu hay số thẻ. ||| **Users can see, edit and delete** what you remember. Keep each user's store separate, and never save passwords or card numbers.
+! Lưu thẳng nội dung từ trang web hay email vào bộ nhớ dài hạn. Lệnh độc trong đó sẽ quay lại ở mọi phiên sau (đầu độc bộ nhớ). Chỉ lưu sự thật đã kiểm tra, kèm nguồn. ||| Saving text from a web page or email straight into long-term memory. Hidden instructions in it return in every later session (memory poisoning). Store only checked facts, with their source.
+? "Khách thích trả lời ngắn" thuộc loại bộ nhớ nào? ||| "The customer prefers short answers" is which kind of memory?
++ Ngữ nghĩa ||| Semantic
+~ Làm việc ||| Working
+~ Sự kiện ||| Episodic
+? Khách đổi từ gói free sang pro. Bộ nhớ ngữ nghĩa nên làm gì? ||| A customer moves from free to pro. What should semantic memory do?
++ Ghi đè giá trị cũ, kèm ngày ||| Overwrite the old value, with a date
+~ Giữ cả hai để mô hình tự chọn ||| Keep both and let the model choose
+~ Xoá toàn bộ hồ sơ ||| Delete the whole profile
+> ai_ngu_canh ai_tac_tu ai_an_toan
+
+# ai_nhieu_tac_tu | Nhiều tác tử: router, supervisor, chuyển giao | Multi-agent systems: routers, supervisors, handoffs | agents_guide multi_agent context_eng | ai:16
+. Trước khi chia đội, hãy hỏi: một tác tử với đủ công cụ có làm được không? Thường là **có**. Chia ra thì mỗi bên chỉ thấy một phần, phải truyền đạt lại, và tốn nhiều token hơn hẳn. ||| Before building a team, ask whether one agent with the right tools could do it. Usually **yes**. Splitting means each part sees only a piece, has to be briefed, and costs far more tokens.
+| Kiến trúc | Cách chạy | Dùng khi ||| Architecture | How it runs | Use when
+| **Router** | phân loại rồi giao cho đúng một nơi | các loại yêu cầu tách biệt rõ ||| **Router** | classify, then hand to exactly one place | request types are clearly separate
+| **Supervisor** | một tác tử chính chia việc, gọi tác tử phụ, gộp kết quả | việc tách được thành phần độc lập, như nghiên cứu nhiều nguồn ||| **Supervisor** | a lead splits the work, calls subagents, merges results | the job splits into independent parts, such as research over many sources
+| **Chuyển giao** (handoff) | trao cả cuộc trò chuyện cho tác tử khác | đổi hẳn vai, như từ bán hàng sang kỹ thuật ||| **Handoff** | pass the whole conversation to another agent | the role changes completely, as from sales to support
+| **Làm – chấm** | một bên làm, một bên chấm theo tiêu chí | có tiêu chí rõ và sửa được dần ||| **Generator – evaluator** | one produces, one grades | criteria are clear and work improves step by step
+```py chay
+def route(text):
+    t = text.lower()
+    hits = {"billing": sum(w in t for w in ("invoice", "charge", "refund")), "tech": sum(w in t for w in ("crash", "error", "login"))}
+    best = max(hits, key=hits.get)
+    return best if hits[best] and list(hits.values()).count(hits[best]) == 1 else "human"
+for t in ("Refund my last invoice", "The app shows an error at login", "Error on my invoice", "Hello"): print(f"{route(t):8}<- {t}")
+
+SOURCES = {"price": "Plan costs 9 USD.", "limits": "Plan allows 5 projects.", "support": "timeout"}
+def subagent(task):                                          # its own clean context; returns a short report only
+    found = SOURCES[task["topic"]]
+    return {"topic": task["topic"], "ok": found != "timeout", "report": found, "tokens": 9000}
+def supervisor(topics):
+    tasks = [{"topic": t, "goal": f"Find the {t} of the plan", "output": "one sentence with the source", "limit": "3 searches"} for t in topics]
+    results = [subagent(t) for t in tasks]                    # on a server these run in parallel
+    good = [r["report"] for r in results if r["ok"]]
+    return " ".join(good), [r["topic"] for r in results if not r["ok"]], 4000 + sum(r["tokens"] for r in results)
+text, missing, used = supervisor(list(SOURCES))
+print("answer:", text, "| not found:", missing, "| tokens:", used)
+```
+```ra
+billing <- Refund my last invoice
+tech    <- The app shows an error at login
+human   <- Error on my invoice
+human   <- Hello
+answer: Plan costs 9 USD. Plan allows 5 projects. | not found: ['support'] | tokens: 31000
+```
+- **Giao việc phải đủ**: mục tiêu, phạm vi, định dạng trả về, công cụ nên dùng, khi nào dừng. Giao "tìm hiểu về X" thì ba tác tử phụ sẽ làm trùng nhau. ||| **Brief fully**: goal, scope, output format, tools, when to stop. "Research X" makes three subagents do the same work.
+- **Chia sẻ trạng thái** qua một kho chung có cấu trúc (tệp, bảng), không qua đoạn chat dài. Mỗi mục có một chủ được ghi. ||| **Share state** through a structured store (files, a table), not long chat transcripts. Each item has one owner who may write it.
+- **Tác tử phụ hỏng** thì người điều phối phải nói rõ phần nào thiếu, không lấp chỗ trống bằng suy đoán. ||| **When a subagent fails**, the lead must say what is missing rather than fill the gap with a guess.
+- **Chi phí**: Anthropic đo trên hệ của họ thấy tác tử đơn dùng khoảng 4 lần token so với chat, hệ nhiều tác tử khoảng 15 lần. Đổi lại, hệ đó hơn hẳn ở việc nghiên cứu nhiều hướng song song. ||| **Cost**: Anthropic measured on their own system that single agents use about 4 times the tokens of a chat, and multi-agent systems about 15 times. In return theirs did much better at research with many parallel directions.
+| Nên một tác tử | Nên nhiều tác tử ||| One agent | Several agents
+| các bước phụ thuộc nhau, như sửa mã | các nhánh độc lập, chạy song song được ||| steps depend on each other, as in coding | independent branches that can run in parallel
+| cần cả bối cảnh để quyết định | mỗi nhánh đọc quá nhiều, vượt một cửa sổ ||| decisions need the full context | each branch reads more than one window holds
+| cần nhanh và rẻ | cần tách quyền: bên đọc web không được đụng dữ liệu riêng ||| speed and cost matter | permissions must be split: the web reader must not touch private data
+! Dựng "giám đốc AI", "lập trình viên AI", "người thử AI" cho giống công ty. Vai diễn không tạo ra năng lực. Chia theo **bối cảnh và quyền**, không chia theo chức danh. ||| Building an "AI manager", "AI coder" and "AI tester" to look like a company. Role play adds no ability. Split by **context and permissions**, not job titles.
+? Việc nào hợp với nhiều tác tử nhất? ||| Which job suits several agents best?
++ Tìm thông tin về 40 công ty độc lập ||| Collecting facts about 40 unrelated companies
+~ Sửa một lỗi trong một hàm ||| Fixing one bug in one function
+~ Trả lời câu chào ||| Answering a greeting
+? Router không chắc yêu cầu thuộc loại nào thì sao? ||| What should a router do when unsure?
++ Chuyển cho người hoặc hỏi lại ||| Pass to a person or ask a question
+~ Chọn đại một nhánh ||| Pick a branch at random
+~ Gửi cho tất cả ||| Send it to everyone
+> ai_tac_tu ai_bo_nho ai_chi_phi
+
+# ai_tac_tu_ma | Tác tử viết mã và dùng máy tính | Coding and computer-use agents | swe_agent swe_bench osworld mcp_security | ai:17
+. Viết mã hợp với tác tử vì **kiểm chứng được**: trình biên dịch và bộ thử cho phản hồi ngay, không cần tin lời mô hình. Vòng cơ bản: tìm chỗ liên quan → đọc → sửa → chạy thử → đọc lỗi → sửa tiếp. ||| Coding suits agents because it is **verifiable**: compilers and tests give instant feedback, so you need not trust the model's word. The basic loop: locate → read → edit → test → read the error → fix.
+```py
+import subprocess, sys, tempfile, pathlib
+FILES = {"calc.py": "def average(xs):\n    return sum(xs) / len(xs)\n",
+         "test_calc.py": "from calc import average\nassert average([2, 4]) == 3\nassert average([]) == 0, 'empty list'\nprint('ok')\n"}
+def run(files, timeout=5):
+    """Fresh folder, time limit, short output. A real sandbox also cuts the network and limits memory."""
+    code = "import sys, runpy; sys.path.insert(0, '.'); runpy.run_path('test_calc.py', run_name='__main__')"
+    with tempfile.TemporaryDirectory() as d:
+        for n, t in files.items(): (pathlib.Path(d) / n).write_text(t)
+        try: r = subprocess.run([sys.executable, "-c", code], cwd=d, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired: return False, "timed out"
+        return r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()[-1]
+def edit(files, name, old, new):
+    n = files[name].count(old)
+    if n != 1: raise ValueError(f"old text appears {n} times, must be exactly 1")
+    return files | {name: files[name].replace(old, new)}
+
+proposals = iter([("calc.py", "return sum(x) / len(x)", "return 0"),               # wrong old text
+                  ("calc.py", "len(xs)", "max(1, len(xs))")])                       # what a model might answer, in order
+state = FILES
+print("start:", run(state))
+for step in range(1, 4):
+    try: new = edit(state, *next(proposals))
+    except ValueError as e: print(f"step {step}: edit refused, {e}"); continue
+    ok, msg = run(new); print(f"step {step}:", ok, msg)
+    if ok: state = new; break
+```
+. Khối mã trên mở tiến trình con nên không chạy được trong trình duyệt; hãy chép về máy và chạy bằng Python. ||| The block above starts a subprocess, so it cannot run in the browser; copy it and run it with Python on your machine.
+- **Sửa bằng thay đoạn**: yêu cầu đoạn cũ xuất hiện đúng một lần. Rẻ hơn viết lại cả tệp và bắt được lỗi "sửa nhầm chỗ". ||| **Edit by replacement**: require the old text to appear exactly once. Cheaper than rewriting the file, and it catches edits in the wrong place.
+- **Rút gọn đầu ra**: 5.000 dòng nhật ký thử chỉ cần dòng lỗi cuối và vài dòng quanh nó. ||| **Trim output**: from 5,000 lines of test log only the final error and a few lines around it are needed.
+## Tìm trong kho mã ||| Finding things in a repository
+| Cách | Mạnh | Yếu ||| Method | Strong | Weak
+| `grep`, tìm theo tên tệp | luôn mới, không cần chỉ mục, chính xác | phải đoán đúng từ khoá ||| `grep`, file names | always fresh, no index, exact | you must guess the right keyword
+| Cây cú pháp, bản đồ ký hiệu | biết hàm nào gọi hàm nào | cần bộ phân tích cho từng ngôn ngữ ||| Syntax tree, symbol map | knows who calls what | needs a parser per language
+| Embedding | tìm theo ý | phải lập chỉ mục lại khi mã đổi ||| Embeddings | search by meaning | must re-index as code changes
+```py chay
+import ast
+REPO = {"shop/cart.py": "from shop.tax import vat\ndef total(items):\n    return sum(items) + vat(sum(items))\n",
+        "shop/tax.py": "def vat(x):\n    return x * 0.1\n", "main.py": "from shop.cart import total\nprint(total([10]))\n"}
+defs, calls = {}, {}
+for path, src in REPO.items():
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.FunctionDef): defs[node.name] = f"{path}:{node.lineno}"
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name): calls.setdefault(node.func.id, set()).add(path)
+for name, where in sorted(defs.items()): print(f"{name:6} defined {where:15} used in {sorted(calls.get(name, []))}")
+```
+```ra
+total  defined shop/cart.py:2  used in ['main.py']
+vat    defined shop/tax.py:1   used in ['shop/cart.py']
+```
+## Dùng trình duyệt và màn hình ||| Using a browser and a screen
+. Vòng lặp: chụp màn hình → chọn hành động (bấm, gõ, cuộn) → chụp lại để xem có đúng không. Chậm và dễ sai hơn gọi API nhiều. Thứ tự ưu tiên: API → cây DOM hoặc cây trợ năng → ảnh màn hình. ||| The loop: take a screenshot → choose an action (click, type, scroll) → take another to check. It is far slower and more fragile than an API. Order of preference: API → DOM or accessibility tree → screenshots.
+## Sandbox ||| Sandboxing
+- Mỗi việc một container hoặc máy ảo dùng một lần; không gắn thư mục nhà, không có khoá thật bên trong. ||| One disposable container or VM per job; no home folder mounted, no real keys inside.
+- **Chặn mạng mặc định**, chỉ mở những tên miền cần. Đây là chốt chặn chính chống lấy cắp dữ liệu. ||| **Block the network by default** and open only the domains you need. This is the main barrier against data theft.
+- Trần CPU, RAM, thời gian, dung lượng đĩa. ||| Limits on CPU, memory, time and disk.
+- Thay đổi đi qua **nhánh git và pull request**, để người duyệt và hoàn tác được. ||| Changes go through a **git branch and a pull request**, so a person can review and undo them.
+## Khôi phục khi hỏng ||| Recovering from failure
+- Lưu mốc (commit) sau mỗi lần bộ thử đạt; hỏng thì quay về mốc gần nhất thay vì sửa chồng lên. ||| Commit after every passing test run; on failure return to the last good point instead of patching on top.
+- Hai lần sửa cùng một lỗi không được thì đọc lại từ đầu, đổi giả thuyết, đừng thử lần ba y như cũ. ||| After two failed fixes for the same error, reread from scratch and change the hypothesis; do not try the same thing again.
+! Tác tử sửa bộ thử cho đạt. Hãy khoá tệp thử, và đọc diff của thư mục `tests/` trước tiên khi duyệt. ||| An agent that edits the tests to make them pass. Lock the test files, and read the diff of `tests/` first when reviewing.
+? Vì sao yêu cầu đoạn cũ phải xuất hiện đúng một lần khi sửa? ||| Why require the old text to appear exactly once in an edit?
++ Để không sửa nhầm chỗ hoặc sửa thứ không còn tồn tại ||| To avoid editing the wrong place or text that no longer exists
+~ Để tệp nhỏ đi ||| To make the file smaller
+~ Vì git bắt buộc ||| Because git requires it
+? Biện pháp nào chặn tốt nhất việc mã lạ gửi dữ liệu ra ngoài? ||| What best stops unknown code from sending data out?
++ Chặn mạng của sandbox, chỉ cho vài tên miền ||| Blocking the sandbox's network except a few domains
+~ Dặn mô hình đừng gửi ||| Telling the model not to send
+~ Dùng mô hình lớn hơn ||| Using a larger model
+> ai_tac_tu ai_an_toan ai_mcp git_day_len

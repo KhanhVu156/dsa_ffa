@@ -738,7 +738,7 @@ def ngu_canh_danh_muc(khoa):
     return {"trang": ma, "ma_mon": ma, "chuong": chuong, "danh_muc": DANH_MUC, "khoa": khoa, "ten_chuong": next(ten for ten, dm in chuong if khoa in dm),
             "so_bai": i + 1, "tong_bai": len(thu_tu), "bai_truoc": thu_tu[i - 1] if i else None, "bai_sau": thu_tu[i + 1] if i + 1 < len(thu_tu) else None}
 
-@app.route('/<any("it", "an-ninh-mang", "electrical-engineering", "lap-trinh-nhung", "tinyml"):ma>')
+@app.route('/<any("it", "an-ninh-mang", "electrical-engineering", "lap-trinh-nhung", "tinyml", "ky-su-ai"):ma>')
 def trang_mon(ma):
     return render_template('mon.html', trang=ma, ma=ma, lo_trinh=LO_TRINH, so_bai_tap=len(BAI_TAP), so_ctf=len(CTF),
                            bai_tap_ic=mach_ic.BAI_TAP_IC, muc=MUC_KHO,

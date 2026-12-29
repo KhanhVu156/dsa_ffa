@@ -1,0 +1,251 @@
+# ai_suy_dien | Bên trong lúc sinh chữ: prefill, decode, KV cache | Inside generation: prefill, decode, KV cache | pagedattn vllm_doc gqa flash_attn | ai:23
+. Một yêu cầu đi qua hai giai đoạn khác hẳn nhau. **Prefill** đọc cả prompt một lượt, song song, nên bị giới hạn bởi **sức tính** của GPU. **Decode** sinh từng token một, mỗi token phải đọc lại toàn bộ trọng số, nên bị giới hạn bởi **băng thông bộ nhớ**. ||| A request goes through two very different phases. **Prefill** reads the whole prompt at once, in parallel, so it is limited by the GPU's **compute**. **Decode** produces one token at a time, and each token rereads all the weights, so it is limited by **memory bandwidth**.
+```py chay
+def phases(prompt, output, params=8e9, bytes_each=2, flops=400e12, bandwidth=2.0e12, batch=1):
+    weights = params * bytes_each
+    prefill = 2 * params * prompt / flops                        # about 2 operations per parameter per token
+    step = max(weights / bandwidth, 2 * params * batch / flops)  # memory or compute, whichever is slower
+    return prefill, step, output * step
+print("8B model, 16-bit, imaginary GPU: 400 TFLOP/s effective, 2 TB/s memory")
+for prompt, output in ((500, 200), (8000, 200), (500, 1500)):
+    a, s, b = phases(prompt, output); print(f"prompt {prompt:5} output {output:5}: prefill {a * 1000:5.0f} ms, decode {b:5.2f} s, {1 / s:.0f} tokens/s")
+print("\nbatch  tokens/s total")
+for n in (1, 8, 64, 200, 400): print(f"{n:5}  {n / phases(1, 1, batch=n)[1]:10,.0f}")
+```
+```ra
+8B model, 16-bit, imaginary GPU: 400 TFLOP/s effective, 2 TB/s memory
+prompt   500 output   200: prefill    20 ms, decode  1.60 s, 125 tokens/s
+prompt  8000 output   200: prefill   320 ms, decode  1.60 s, 125 tokens/s
+prompt   500 output  1500: prefill    20 ms, decode 12.00 s, 125 tokens/s
+
+batch  tokens/s total
+    1         125
+    8       1,000
+   64       8,000
+  200      25,000
+  400      25,000
+```
+. Với một người dùng, GPU gần như ngồi chờ bộ nhớ. Gộp nhiều người vào một lô thì cùng một lần đọc trọng số phục vụ được tất cả, nên thông lượng tăng gần như miễn phí tới khi chạm trần tính toán. ||| With one user the GPU mostly waits for memory. Batch many users and one read of the weights serves them all, so throughput grows almost for free until compute becomes the limit.
+## KV cache ||| The KV cache
+. Token mới cần khoá và giá trị của mọi token trước. Tính lại mỗi lần thì phí, nên ta giữ chúng trong **KV cache**. Cỡ mỗi token = 2 × số lớp × số đầu KV × số chiều mỗi đầu × số byte. ||| A new token needs the keys and values of all earlier tokens. Recomputing them each time is wasteful, so they are kept in the **KV cache**. Size per token = 2 × layers × KV heads × dimension per head × bytes.
+```py chay
+def kv(layers, kv_heads, head_dim, bytes_each=2): return 2 * layers * kv_heads * head_dim * bytes_each
+full, grouped = kv(32, 32, 128), kv(32, 8, 128)
+print(f"32 KV heads: {full / 1024:.0f} KiB per token;  8 KV heads (GQA): {grouped / 1024:.0f} KiB per token")
+free = (24 - 16 - 1.5) * 2**30                                 # 24 GiB card, 16 GiB weights, 1.5 GiB working space
+for ctx in (2_000, 8_000, 32_000): print(f"context {ctx:6,}: {int(free // (grouped * ctx)):3} users at once")
+
+lengths, reserve, page = [310, 45, 1200, 80, 600], 2048, 16     # real lengths against a fixed reservation
+print(f"reserve the maximum: {sum(lengths) / (reserve * len(lengths)):.0%} of the memory holds real data")
+pages = sum(-(-n // page) for n in lengths)
+print(f"pages of {page} tokens: {sum(lengths) / (pages * page):.0%}")
+```
+```ra
+32 KV heads: 512 KiB per token;  8 KV heads (GQA): 128 KiB per token
+context  2,000:  26 users at once
+context  8,000:   6 users at once
+context 32,000:   1 users at once
+reserve the maximum: 22% of the memory holds real data
+pages of 16 tokens: 99%
+```
+. **PagedAttention** (vLLM) mượn ý tưởng bộ nhớ ảo của hệ điều hành: cắt KV cache thành các trang nhỏ, cấp khi cần, không cần nằm liền nhau. Hai yêu cầu có cùng phần đầu còn dùng chung được trang. ||| **PagedAttention** (vLLM) borrows virtual memory from operating systems: cut the KV cache into small pages, hand them out on demand, not necessarily contiguous. Two requests with the same beginning can even share pages.
+## Continuous batching ||| Continuous batching
+. Gộp lô kiểu cũ phải chờ cả lô xong mới nhận lô mới, nên câu ngắn chờ câu dài. **Continuous batching** xếp lại sau **mỗi token**: ai xong thì rời đi, người mới vào ngay. ||| Static batching waits for the whole batch to finish, so short answers wait for long ones. **Continuous batching** reschedules after **every token**: whoever finishes leaves, and a newcomer takes the slot.
+```py chay
+def static(jobs, slots):
+    t, done = 0, []
+    for i in range(0, len(jobs), slots):
+        b = jobs[i:i + slots]; t += max(b); done += [t] * len(b)
+    return t, sum(done) / len(done)
+def continuous(jobs, slots):
+    wait, run, t, done = list(jobs), [], 0, []
+    while wait or run:
+        while wait and len(run) < slots: run.append(wait.pop(0))
+        t += 1; run = [n - 1 for n in run]; done += [t] * run.count(0); run = [n for n in run if n]
+    return t, sum(done) / len(done)
+jobs = [20, 200, 30, 10, 150, 20, 40, 10, 30, 90, 10, 20]
+for f in (static, continuous): print(f"{f.__name__:11} all done at step {f(jobs, 4)[0]:4}, average finish {f(jobs, 4)[1]:6.1f}")
+```
+```ra
+static      all done at step  440, average finish  330.0
+continuous  all done at step  200, average finish   85.0
+```
+- Prompt rất dài làm người khác khựng lại vì prefill chiếm GPU. Máy chủ hiện đại **chia nhỏ prefill** xen với decode, hoặc tách hẳn prefill và decode ra hai nhóm máy. ||| A very long prompt stalls everyone else because its prefill hogs the GPU. Modern servers **split prefill into chunks** mixed with decode steps, or move prefill and decode to separate machines.
+- Hết chỗ cho KV cache thì máy chủ phải đẩy bớt yêu cầu ra rồi tính lại sau. Theo dõi tỉ lệ dùng KV cache như theo dõi RAM. ||| When KV memory runs out the server must evict requests and recompute them later. Watch KV cache usage as you watch RAM.
+! Mua GPU theo số TFLOPS để chạy chat. Với decode, hãy nhìn băng thông bộ nhớ và dung lượng trước. ||| Choosing a GPU for chat by its TFLOPS. For decoding, look at memory bandwidth and capacity first.
+? Vì sao gộp 8 người vào một lô gần như không làm chậm từng người? ||| Why does batching 8 users hardly slow each one down?
++ Vì trọng số chỉ phải đọc một lần cho cả lô ||| Because the weights are read once for the whole batch
+~ Vì mỗi người có GPU riêng ||| Because each user has their own GPU
+~ Vì câu trả lời ngắn lại ||| Because the answers get shorter
+? Giai đoạn nào quyết định thời gian chờ token đầu với prompt 50.000 token? ||| Which phase dominates the wait for the first token with a 50,000-token prompt?
++ Prefill
+~ Decode
+~ Tokenization
+> ai_transformer ai_phuc_vu ai_luong_tu hdh_bang_trang
+
+# ai_phuc_vu | Phục vụ nhanh: TTFT, TPOT, speculative decoding, prefix caching | Fast serving: TTFT, TPOT, speculative decoding, prefix caching | spec_decode sglang_paper vllm_prefix vllm_doc sglang_doc | ai:24
+| Số đo | Nghĩa | Người dùng cảm thấy ||| Metric | Meaning | What users feel
+| **TTFT** | thời gian tới token đầu tiên | "nó có phản hồi không?" ||| **TTFT** | time to first token | "is it responding?"
+| **TPOT** (hay ITL) | thời gian giữa hai token | chữ chảy mượt hay giật ||| **TPOT** (or ITL) | time between tokens | smooth or jerky text
+| Tổng thời gian | TTFT + TPOT × (số token − 1) | chờ bao lâu mới xong ||| Total time | TTFT + TPOT × (tokens − 1) | how long until it is done
+| Thông lượng | token mỗi giây của cả máy | chi phí trên mỗi token ||| Throughput | tokens per second for the whole machine | cost per token
+| **Goodput** | số yêu cầu đạt **cả** mục tiêu TTFT lẫn TPOT | chất lượng dịch vụ thật ||| **Goodput** | requests that meet **both** TTFT and TPOT targets | the real quality of service
+```py chay
+def pct(xs, p): xs = sorted(xs); return xs[max(0, -(-len(xs) * p // 100) - 1)]
+log = [(120, 18, 200), (140, 20, 90), (110, 19, 350), (900, 21, 40), (150, 45, 300), (130, 18, 120), (125, 20, 80), (160, 22, 260), (2100, 19, 60), (135, 20, 150)]
+ttft, tpot = [a for a, _, _ in log], [b for _, b, _ in log]
+print("mean TTFT", sum(ttft) / len(ttft), "ms | p50", pct(ttft, 50), "| p95", pct(ttft, 95))
+print("total p50", pct([a + b * (n - 1) for a, b, n in log], 50), "ms")
+print("goodput (TTFT <= 500 ms and TPOT <= 30 ms):", sum(a <= 500 and b <= 30 for a, b, _ in log), "of", len(log))
+```
+```ra
+mean TTFT 407.0 ms | p50 135 | p95 2100
+total p50 3115 ms
+goodput (TTFT <= 500 ms and TPOT <= 30 ms): 7 of 10
+```
+. Trung bình 407 ms trông tệ với đa số người (p50 là 135 ms) nhưng lại che người phải chờ 2,1 giây. Luôn báo p50 **và** p95 hoặc p99. ||| The 407 ms mean looks bad for most users (p50 is 135 ms) yet hides the one who waited 2.1 seconds. Always report p50 **and** p95 or p99.
+## Speculative decoding ||| Speculative decoding
+. Một mô hình nhỏ đoán trước k token; mô hình lớn kiểm cả k token trong **một** lượt, giữ phần đúng, sửa token sai đầu tiên. Đầu ra có **đúng phân phối** như chỉ dùng mô hình lớn. ||| A small model guesses k tokens; the large one checks all k in **one** pass, keeps the correct part and fixes the first wrong token. The output has **exactly the same distribution** as using the large model alone.
+```py chay
+import random
+def expected(a, k): return (1 - a ** (k + 1)) / (1 - a)              # tokens gained per pass of the large model
+print("accept   k=2   k=4   k=8    speedup if one draft step costs 5% of a large step")
+for a in (.5, .7, .9):
+    print(f"{a:6}", *(f"{expected(a, k):5.2f}" for k in (2, 4, 8)), "  ", *(f"{expected(a, k) / (1 + .05 * k):5.2f}" for k in (2, 4, 8)))
+
+r = random.Random(0)
+big, small = {"a": .6, "b": .3, "c": .1}, {"a": .3, "b": .3, "c": .4}
+def step():
+    x = r.choices(list(small), small.values())[0]                     # draft proposes
+    if r.random() < min(1, big[x] / small[x]): return x               # accept
+    rest = {t: max(0, big[t] - small[t]) for t in big}                # otherwise resample from the difference
+    return r.choices(list(rest), rest.values())[0]
+n = 60000; out = [step() for _ in range(n)]
+print("target", big, "| sampled", {t: round(out.count(t) / n, 2) for t in big})
+```
+```ra
+accept   k=2   k=4   k=8    speedup if one draft step costs 5% of a large step
+   0.5  1.75  1.94  2.00     1.59  1.61  1.43
+   0.7  2.19  2.77  3.20     1.99  2.31  2.28
+   0.9  2.71  4.10  6.13     2.46  3.41  4.38
+target {'a': 0.6, 'b': 0.3, 'c': 0.1} | sampled {'a': 0.6, 'b': 0.3, 'c': 0.1}
+```
+- Lợi nhất khi máy còn rảnh và văn bản dễ đoán (mã, JSON, sửa lại đoạn có sẵn). Máy đã đầy lô thì lợi ít, có khi chậm hơn. ||| It helps most when the machine has spare compute and the text is predictable (code, JSON, edits of existing text). On a full batch it helps little and can even slow things down.
+## Prefix caching ||| Prefix caching
+. Nhiều yêu cầu có cùng phần đầu: system prompt, danh sách công cụ, tài liệu. Giữ KV của phần đó để lần sau khỏi prefill. vLLM băm từng **khối** token; mã băm của mỗi khối gồm cả khối trước nó, nên chỉ khớp khi **toàn bộ** phần đầu giống nhau. SGLang dùng cây tiền tố (RadixAttention). ||| Many requests share a beginning: system prompt, tool list, documents. Keep its KV so the next request can skip that prefill. vLLM hashes **blocks** of tokens; each block's hash includes the one before, so it matches only if the **entire** beginning is identical. SGLang uses a prefix tree (RadixAttention).
+```py chay
+import hashlib
+BLOCK, cache = 4, set()
+def blocks(tokens):
+    h = ""
+    for i in range(0, len(tokens) - len(tokens) % BLOCK, BLOCK):
+        h = hashlib.sha256((h + "|" + " ".join(tokens[i:i + BLOCK])).encode()).hexdigest(); yield h
+def request(text):
+    t, hit, open_ = text.split(), 0, True
+    for h in blocks(t):
+        open_ = open_ and h in cache
+        hit += BLOCK * open_; cache.add(h)
+    return f"{hit:2} of {len(t)} tokens reused"
+SYS = "You are a support agent for ACME . Answer only from the documents below ."
+print("first      ", request(SYS + " Where is order 81 ?"))
+print("same start ", request(SYS + " Can I return shoes ?"))
+print("time first ", request("Now 10:42 . " + SYS + " Can I return shoes ?"))
+print("time last  ", request(SYS + " Now 10:42 . Can I return shoes ?"))
+```
+```ra
+first        0 of 20 tokens reused
+same start  12 of 20 tokens reused
+time first   0 of 23 tokens reused
+time last   12 of 23 tokens reused
+```
+. Chỉ một dòng giờ ở đầu prompt là mất sạch cache. Phần cố định đặt trước, phần thay đổi đặt cuối. ||| A single timestamp at the top of the prompt destroys the cache. Put fixed parts first and changing parts last.
+## Định tuyến ||| Routing
+- **Theo độ khó**: câu dễ đi mô hình nhỏ, câu khó đi mô hình lớn. Đo chất lượng riêng từng nhánh, và cho phép chuyển lên khi mô hình nhỏ không chắc. ||| **By difficulty**: easy questions to a small model, hard ones to a large one. Measure each branch, and escalate when the small model is unsure.
+- **Theo cache**: gửi yêu cầu về máy đang giữ phần đầu tương ứng, thay vì chia đều. ||| **By cache**: send a request to the machine that already holds its prefix, rather than spreading evenly.
+- Công cụ: **vLLM** phổ biến, hỗ trợ nhiều mô hình và phần cứng; **SGLang** mạnh ở việc dùng lại tiền tố và chương trình nhiều lượt gọi. Đo cả hai với đúng loại tải của bạn. ||| Tools: **vLLM** is widely used and supports many models and devices; **SGLang** is strong at prefix reuse and multi-call programs. Benchmark both on your own traffic.
+! So hai máy chủ bằng một yêu cầu đơn lẻ. Hãy thử với số người đồng thời thật, độ dài prompt thật, và vẽ TTFT p95 theo tải. ||| Comparing two servers with a single request. Test with real concurrency and real prompt lengths, and plot p95 TTFT against load.
+? Speculative decoding có làm đổi chất lượng đầu ra không? ||| Does speculative decoding change output quality?
++ Không, phân phối vẫn là của mô hình lớn ||| No, the distribution is still the large model's
+~ Có, vì mô hình nhỏ viết phần lớn ||| Yes, because the small model writes most of it
+~ Có, nó luôn tệ hơn một chút ||| Yes, it is always slightly worse
+? Câu nào giữ được prefix cache? ||| Which prompt layout keeps the prefix cache?
++ System prompt → tài liệu → giờ hiện tại → câu hỏi ||| System prompt → documents → current time → question
+~ Giờ hiện tại → system prompt → câu hỏi ||| Current time → system prompt → question
+~ Mã yêu cầu ngẫu nhiên → system prompt ||| Random request ID → system prompt
+> ai_suy_dien ai_chi_phi ai_quan_sat
+
+# ai_da_phuong_thuc | Mô hình đa phương thức: ảnh, âm thanh, giọng nói | Multimodal models: images, audio, speech | clip_paper llava_paper moshi_paper vit | ai:25
+. Mô hình chỉ hiểu dãy vectơ. Muốn nó "nhìn" hay "nghe", ta đổi ảnh và âm thanh thành **dãy token** cùng không gian với chữ. ||| A model understands only sequences of vectors. To make it "see" or "hear", turn images and audio into **sequences of tokens** in the same space as text.
+| Dữ liệu | Đổi thế nào | Thành ||| Input | Conversion | Becomes
+| Ảnh | cắt thành ô (patch), bộ mã hoá thị giác, một lớp chiếu | mỗi ô một token, có thể gộp lại ||| Image | cut into patches, vision encoder, a projection layer | one token per patch, possibly merged
+| Âm thanh | đổi ra phổ, hoặc bộ mã âm thanh rời rạc | hàng chục token mỗi giây ||| Audio | spectrogram, or a discrete audio codec | dozens of tokens per second
+| Video | lấy vài khung mỗi giây, mỗi khung như một ảnh | rất nhiều token ||| Video | a few frames per second, each like an image | a great many tokens
+```py chay
+import math
+def image_tokens(w, h, patch=14, merge=2, longest=1568):
+    s = min(1, longest / max(w, h)); w, h = round(w * s), round(h * s)
+    side = patch * merge
+    return math.ceil(w / side) * math.ceil(h / side), (w, h)
+print("illustrative numbers; every model has its own rule")
+for w, h in ((224, 224), (1000, 1000), (4000, 3000)):
+    n, size = image_tokens(w, h); print(f"image {w}x{h}: resized to {size[0]}x{size[1]}, {n} tokens")
+n, _ = image_tokens(640, 360); print(f"one minute of video at 1 frame/s: {60 * n:,} tokens; at 5 frames/s: {300 * n:,}")
+print(f"one minute of audio at 12.5 steps/s with 8 codebooks: {round(60 * 12.5 * 8):,} audio tokens")
+```
+```ra
+illustrative numbers; every model has its own rule
+image 224x224: resized to 224x224, 64 tokens
+image 1000x1000: resized to 1000x1000, 1296 tokens
+image 4000x3000: resized to 1568x1176, 2352 tokens
+one minute of video at 1 frame/s: 17,940 tokens; at 5 frames/s: 89,700
+one minute of audio at 12.5 steps/s with 8 codebooks: 6,000 audio tokens
+```
+. **CLIP** học bằng cách kéo ảnh và chú thích đúng lại gần nhau, đẩy cặp sai ra xa, nên so được ảnh với chữ bằng cosine. **LLaVA** gắn bộ mã hoá ảnh kiểu CLIP vào LLM qua một lớp chiếu nhỏ rồi huấn luyện theo chỉ dẫn; nhiều mô hình mở theo kiểu này. ||| **CLIP** learns by pulling an image and its caption together and pushing wrong pairs apart, so images and text can be compared by cosine. **LLaVA** connects a CLIP-style image encoder to an LLM through a small projection and trains it on instructions; many open models follow this design.
+```py chay
+import math
+def norm(v): n = math.sqrt(sum(x * x for x in v)); return [x / n for x in v]
+images = {"photo of a dog": norm([.9, .2, .1]), "chart of sales": norm([.1, .1, .95])}          # made-up vectors
+captions = {"a dog on grass": norm([1, .1, 0]), "a cat": norm([.5, .9, 0]), "a bar chart": norm([0, .2, 1])}
+for name, v in images.items():
+    s = {c: sum(a * b for a, b in zip(v, t)) for c, t in captions.items()}
+    e = {c: math.exp(x / .1) for c, x in s.items()}; z = sum(e.values())
+    print(name, "->", {c: round(x / z, 2) for c, x in e.items()})
+```
+```ra
+photo of a dog -> {'a dog on grass': 0.96, 'a cat': 0.04, 'a bar chart': 0.0}
+chart of sales -> {'a dog on grass': 0.0, 'a cat': 0.0, 'a bar chart': 1.0}
+```
+## Trò chuyện bằng giọng nói ||| Talking by voice
+| Kiểu | Đường đi | Ưu | Nhược ||| Design | Path | Pros | Cons
+| **Nối tầng** | nhận dạng → LLM → đọc thành tiếng | dễ gỡ lỗi, thay từng phần, có bản chữ để kiểm soát | cộng dồn độ trễ, mất giọng điệu ||| **Cascade** | speech recognition → LLM → speech synthesis | easy to debug, swap parts, a transcript to check | delays add up, tone is lost
+| **Speech-to-Speech** | âm thanh vào, âm thanh ra trong một mô hình | nhanh, giữ cảm xúc, ngắt lời được | khó kiểm soát, khó gọi công cụ và lưu vết hơn ||| **Speech-to-speech** | audio in, audio out in one model | quick, keeps emotion, can be interrupted | harder to control, log and connect to tools
+```py chay
+cascade = [("detect end of speech", 300, 300), ("speech recognition", 250, 60), ("LLM first sentence", 700, 250), ("speech synthesis", 300, 90), ("network", 100, 100)]
+total = [0, 0]
+print(f"{'stage':22}{'wait for each':>14}{'streaming':>11}   (ms, illustrative)")
+for name, slow, fast in cascade: total[0] += slow; total[1] += fast; print(f"{name:22}{slow:14}{fast:11}")
+print(f"{'total':22}{total[0]:14}{total[1]:11}")
+```
+```ra
+stage                  wait for each  streaming   (ms, illustrative)
+detect end of speech             300        300
+speech recognition               250         60
+LLM first sentence               700        250
+speech synthesis                 300         90
+network                          100        100
+total                           1650        800
+```
+. Người với người thường đáp lại sau vài trăm mili giây; quá khoảng một giây là thấy gượng. Cách giảm mạnh nhất cho kiểu nối tầng là **stream mọi tầng**: đọc câu đầu ngay khi LLM vừa viết xong câu đó. ||| People usually answer each other within a few hundred milliseconds; beyond about a second it feels awkward. The biggest gain for a cascade is **streaming every stage**: speak the first sentence as soon as the LLM has written it.
+- Đọc hoá đơn, biểu đồ: gửi ảnh đủ nét, cắt đúng vùng cần. Thu nhỏ trang A4 xuống 500 điểm thì chữ nhỏ biến mất. ||| Reading invoices and charts: send a sharp image, cropped to the area you need. Shrink an A4 page to 500 pixels and small print disappears.
+- Yêu cầu mô hình chép lại con số **trước**, rồi mới tính. Tính bằng mã, không để mô hình cộng nhẩm. ||| Ask the model to copy the numbers **first**, then compute. Do the sums in code, not in the model's head.
+- Ảnh và âm thanh cũng có thể mang lệnh độc: chữ nhỏ trong ảnh, câu nói chìm trong nhạc. Coi chúng là dữ liệu không tin cậy. ||| Images and audio can carry malicious instructions too: tiny text in a picture, speech under music. Treat them as untrusted data.
+! Gửi video 30 khung mỗi giây. Hầu hết khung giống nhau; 1 khung mỗi giây, hoặc chỉ lấy khung lúc đổi cảnh, thường đủ. ||| Sending video at 30 frames per second. Most frames are alike; one per second, or only frames at scene changes, is usually enough.
+? CLIP cho phép làm gì? ||| What does CLIP make possible?
++ So độ giống giữa ảnh và chữ ||| Comparing how well an image matches a text
+~ Sinh video từ âm thanh ||| Generating video from audio
+~ Nén ảnh không mất dữ liệu ||| Lossless image compression
+? Cách nào giảm độ trễ hệ giọng nói nối tầng nhiều nhất? ||| What cuts the delay of a voice cascade the most?
++ Stream đầu ra của từng tầng sang tầng sau ||| Streaming each stage's output into the next
+~ Chờ LLM viết xong rồi đọc một lượt ||| Waiting for the LLM to finish, then speaking
+~ Tăng tần số lấy mẫu âm thanh ||| Raising the audio sample rate
+> ml_attention ml_thi_giac ai_phuc_vu ai_an_toan

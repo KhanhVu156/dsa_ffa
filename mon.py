@@ -23,7 +23,7 @@ MUC |= {m: (TIENG_ANH[k]["ten_viet"], "Tiếng Anh", "bai_tieng_anh", {"khoa": k
 _CHUONG_IC = [(ten, {k: (b["ten"], "", b["nguon"]) for k, b in ds.items()}) for ten, ds in CHUONG_IC.items()]
 _DOC = {ma: [[(ten, {k: (b["ten"], "", " ".join(b["nguon"])) for k, b in ds.items()}) for ten, ds in chuong] for _, _, chuong in nhom] for ma, nhom in NHOM_DOC.items()}
 _doc = {ma: sum(ds, []) for ma, ds in _DOC.items()}
-CHUONG_TAT = _doc["co-ban"] + _doc["rust"] + CHUONG + _doc["phong-van"] + _CHUONG_IC + _doc["nhung"] + _doc["tinyml"]                     # mọi chương, để lịch học chọn được cả chương điện tử
+CHUONG_TAT = _doc["co-ban"] + _doc["rust"] + CHUONG + _doc["phong-van"] + _CHUONG_IC + _doc["nhung"] + _doc["tinyml"] + _doc["ky-su-ai"]                     # mọi chương, để lịch học chọn được cả chương điện tử
 
 # mã (cũng là địa chỉ) -> (tên, mô tả, các chương, mã lộ trình)
 MON = {
@@ -42,6 +42,9 @@ MON = {
     "tinyml": (them("TinyML", "TinyML"), them("Chạy mạng nơ-ron trên vi điều khiển vài trăm KB RAM: thu dữ liệu, huấn luyện, lượng tử hoá, triển khai và đo độ trễ, năng lượng.",
                                               "Run neural networks on microcontrollers with a few hundred KB of RAM: collect data, train, quantize, deploy, and measure latency and energy."),
                _doc["tinyml"], ["tinyml"]),
+    "ky-su-ai": (them("Kỹ sư AI", "AI engineering"), them("Xây ứng dụng trên mô hình ngôn ngữ lớn: Transformer, prompt, RAG, công cụ, MCP, tác tử, tinh chỉnh, suy diễn, đánh giá, an toàn và chi phí. Mã Python trong bài chạy ngay trên trang với mô hình giả lập, không cần khoá API.",
+                                                        "Build applications on large language models: Transformers, prompts, RAG, tools, MCP, agents, fine-tuning, inference, evals, safety and cost. The Python code in the lessons runs on the page with simulated models, no API key needed."),
+                 _doc["ky-su-ai"], ["ky-su-ai"]),
 }
 MON_CUA_BAI = {k: ma for ma, (_, _, chuong, _) in MON.items() for _, ds in chuong for k in ds}
 
@@ -53,7 +56,7 @@ def _nhom_doc(ma):
 _NHOM = {"it": _nhom_doc("co-ban") + _nhom_doc("rust") + [("Nhập môn lập trình", "Introduction to programming", 4), ("Thuật toán và cấu trúc dữ liệu", "Algorithms and data structures", 8), ("Hệ thống và công cụ", "Systems and tools", 5)] + _nhom_doc("phong-van"),
          "an-ninh-mang": [("Tấn công và phòng thủ", "Attack and defense", 3)],
          "electrical-engineering": [("Nền tảng", "Foundations", 1), ("Vi điều khiển", "Microcontrollers", 1), ("Mạch số", "Digital circuits", 3), ("Mạch tương tự và vi mạch", "Analog circuits and ICs", 7)],
-         "lap-trinh-nhung": _nhom_doc("nhung"), "tinyml": _nhom_doc("tinyml")}
+         "lap-trinh-nhung": _nhom_doc("nhung"), "tinyml": _nhom_doc("tinyml"), "ky-su-ai": _nhom_doc("ky-su-ai")}
 NHOM = {}
 for _ma, _ds in _NHOM.items():
     _con = iter(MON[_ma][2])

@@ -1,4 +1,4 @@
-"""BÀI ĐỌC: lập trình cơ bản, lập trình nhúng, TinyML, khoa học máy tính cho phỏng vấn. Mỗi chương một tệp .txt trong thư mục này.
+"""BÀI ĐỌC: lập trình cơ bản, lập trình nhúng, TinyML, kỹ sư AI, khoa học máy tính cho phỏng vấn. Mỗi chương một tệp .txt trong thư mục này.
 Cú pháp (bản Anh đứng sau |||; không có ||| thì hai thứ tiếng dùng chung):
   # khoá | tên | tên tiếng Anh | mã nguồn ở nguon.py, cách nhau dấu cách | mục nguồn đã phủ (xem phu.py)
   ## tiêu đề      . đoạn văn      - gạch đầu dòng      ! hay nhầm      | ô | ô (dòng đầu là đầu bảng)      > khoá các bài liên quan
@@ -150,6 +150,19 @@ NHOM_DOC = {
             ("Lượng tử hoá mạng nơ-ron", "Quantizing neural networks", "ml_luong_tu.txt"),
             ("Tối ưu độ trễ, năng lượng và kích thước", "Optimizing latency, energy and size", "ml_toi_uu.txt"),
             ("Học máy trên thiết bị phổ thông", "Machine learning on commodity devices", "ml_ly_thuyet.txt"))),
+    ],
+    "ky-su-ai": [
+        ("Hiểu mô hình ngôn ngữ lớn", "Understanding large language models", _chuong(
+            ("Transformer, token và cửa sổ ngữ cảnh", "Transformers, tokens and context windows", "ai_nen_tang.txt"),
+            ("Ngữ cảnh, prompt và đầu ra có cấu trúc", "Context, prompts and structured outputs", "ai_ngu_canh.txt"))),
+        ("Xây ứng dụng", "Building applications", _chuong(
+            ("RAG và tìm kiếm", "RAG and search", "ai_rag.txt"),
+            ("Công cụ, MCP và tác tử", "Tools, MCP and agents", "ai_tac_tu.txt"))),
+        ("Huấn luyện và nén mô hình", "Training and compressing models", _chuong(
+            ("Tinh chỉnh, căn chỉnh và lượng tử hoá", "Fine-tuning, alignment and quantization", "ai_huan_luyen.txt"))),
+        ("Đưa vào vận hành", "Going to production", _chuong(
+            ("Suy diễn và phục vụ", "Inference and serving", "ai_phuc_vu.txt"),
+            ("Đánh giá, an toàn, giám sát và chi phí", "Evals, safety, monitoring and cost", "ai_van_hanh.txt"))),
     ],
 }
 BAI_DOC = {k: b for nhom in NHOM_DOC.values() for _, _, chuong in nhom for _, ds in chuong for k, b in ds.items()}

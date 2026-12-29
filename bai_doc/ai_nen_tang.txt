@@ -1,0 +1,292 @@
+# ai_bat_dau | Mô hình ngôn ngữ lớn làm việc thế nào | How a large language model works | gpt3 llm_course vllm_doc | ai:0
+. **Mô hình ngôn ngữ lớn** (LLM) làm đúng một việc: nhận một dãy token và trả về xác suất của token kế tiếp. Chọn một token, nối vào cuối dãy, rồi hỏi lại. Lặp tới khi gặp token kết thúc. Mọi thứ khác như chat, viết mã hay gọi công cụ đều dựng trên vòng lặp này. ||| A **large language model** (LLM) does exactly one thing: given a sequence of tokens, it returns the probability of the next token. Pick one, append it, and ask again until an end token appears. Chat, code writing and tool calls are all built on this loop.
+. Mô hình dưới đây bé xíu: nó chỉ đếm từ nào hay đứng sau từ nào. LLM thật thay phép đếm bằng mạng nơ-ron nhìn được cả đoạn văn, nhưng vòng lặp sinh chữ giống hệt. ||| The model below is tiny: it only counts which word tends to follow which. A real LLM replaces the counting with a neural network that sees the whole text, but the generation loop is the same.
+```py chay
+import math, random
+from collections import Counter, defaultdict
+text = "the cat sat on the mat . the dog sat on the rug . the cat ate the fish . the dog ate the bone .".split()
+follow = defaultdict(Counter)
+for a, b in zip(text, text[1:]): follow[a][b] += 1
+
+def probs(word, temperature):
+    logits = {w: math.log(c) for w, c in follow[word].items()}
+    if temperature == 0: return {max(sorted(logits), key=logits.get): 1.0}
+    e = {w: math.exp(v / temperature) for w, v in logits.items()}
+    s = sum(e.values())
+    return {w: v / s for w, v in e.items()}
+
+for t in (0, 0.5, 1, 2):
+    p = probs("the", t)
+    print(f"T={t:<4}", {w: round(p[w], 2) for w in sorted(p, key=lambda w: (-p[w], w))[:4]})
+
+def generate(word, n, temperature, seed):
+    r, out = random.Random(seed), [word]
+    while len(out) < n and out[-1] != ".":
+        p = probs(out[-1], temperature)
+        out.append(r.choices(list(p), p.values())[0])
+    return " ".join(out)
+print("greedy  :", generate("the", 9, 0, 1))
+for seed in (1, 2, 3): print("sampled :", generate("the", 9, 1, seed))
+```
+```ra
+T=0    {'cat': 1.0}
+T=0.5  {'cat': 0.33, 'dog': 0.33, 'bone': 0.08, 'fish': 0.08}
+T=1    {'cat': 0.25, 'dog': 0.25, 'bone': 0.12, 'fish': 0.12}
+T=2    {'cat': 0.21, 'dog': 0.21, 'bone': 0.15, 'fish': 0.15}
+greedy  : the cat ate the cat ate the cat ate
+sampled : the cat ate the mat .
+sampled : the bone .
+sampled : the cat ate the dog ate the cat ate
+```
+| Tham số | Tác dụng | Khi nào dùng ||| Parameter | Effect | When
+| `temperature` | thấp thì tập trung vào token chắc nhất, cao thì đa dạng hơn | thấp cho trích xuất dữ liệu; cao cho viết sáng tạo ||| `temperature` | low focuses on the likeliest token, high adds variety | low for extraction, high for creative text
+| `top_p` | chỉ lấy nhóm token nhỏ nhất có tổng xác suất đạt p | cắt đuôi token vô lý ||| `top_p` | keep the smallest set of tokens whose probabilities add up to p | cut off absurd tail tokens
+| `max_tokens` | trần độ dài trả lời | luôn đặt, để giới hạn chi phí ||| `max_tokens` | cap on the reply length | always set it, to bound cost
+| `stop` | gặp chuỗi này thì dừng | khi tự định dạng đầu ra ||| `stop` | stop at this string | when you format the output yourself
+## Gọi một mô hình ||| Calling a model
+. API nhận một **danh sách tin nhắn** có vai trò. Mô hình không nhớ lượt trước: mỗi lần gọi, bạn gửi lại toàn bộ hội thoại. Đoạn dưới chạy trên máy bạn, với máy chủ vLLM hoặc bất kỳ dịch vụ nào theo cùng giao thức. ||| The API takes a **list of messages** with roles. The model remembers nothing between calls: you resend the whole conversation each time. The code below runs on your own machine against a vLLM server, or any service that speaks the same protocol.
+```py
+# pip install openai ; vllm serve <model>
+from openai import OpenAI
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="local")
+messages = [{"role": "system", "content": "Answer in one short sentence."},
+            {"role": "user", "content": "What is a token?"}]
+r = client.chat.completions.create(model="<model>", messages=messages, max_tokens=100)
+print(r.choices[0].message.content, r.choices[0].finish_reason, r.usage)
+```
+- Đọc `finish_reason`: `stop` là xong; `length` là bị cắt giữa chừng, đừng dùng kết quả như thể nó đầy đủ. ||| Read `finish_reason`: `stop` means finished; `length` means cut off midway, so do not use the result as if it were complete.
+- Ghi lại `usage` của từng lần gọi. Tiền và độ trễ đều tính từ đây. ||| Log `usage` for every call. Cost and latency both follow from it.
+- Một số mô hình suy luận mới không cho chỉnh `temperature`; hãy xem tài liệu của đúng mô hình bạn dùng. ||| Some recent reasoning models do not accept `temperature`; check the documentation of the exact model you use.
+! Tin rằng `temperature=0` luôn cho cùng một kết quả. Máy chủ gộp nhiều yêu cầu vào một lô, và sai số dấu phẩy động đổi theo lô, nên đôi khi token được chọn vẫn khác. ||| Trusting that `temperature=0` always gives the same output. The server batches requests together, and floating-point rounding varies with the batch, so the chosen token can still differ.
+? Vì sao chatbot "nhớ" câu bạn nói ở lượt trước? ||| Why does a chatbot "remember" what you said a turn ago?
++ Ứng dụng gửi lại các lượt trước trong mỗi lần gọi ||| The application resends earlier turns with every call
+~ Mô hình tự cập nhật trọng số sau mỗi câu ||| The model updates its weights after every sentence
+~ Máy chủ khoá mô hình cho riêng bạn ||| The server locks the model to you
+= Trọng số không đổi khi dùng. Mọi trí nhớ nằm trong phần văn bản được gửi vào. ||| Weights do not change during use. All memory lives in the text sent in.
+> ai_transformer ai_token cb_tu_dien
+
+# ai_transformer | Kiến trúc Transformer: self-attention, nhiều đầu, RoPE | The Transformer: self-attention, multiple heads, RoPE | attention rope gqa rmsnorm glu flash_attn | ai:1
+. **Self-attention** cho mỗi token nhìn các token khác và lấy về phần nó cần. Mỗi token sinh ra ba vectơ: **truy vấn** q (tôi tìm gì), **khoá** k (tôi có gì), **giá trị** v (tôi đưa gì). Trọng số là softmax(q·k/√d), kết quả là trung bình có trọng số của v. ||| **Self-attention** lets each token look at the others and collect what it needs. Every token produces three vectors: a **query** q (what I look for), a **key** k (what I have) and a **value** v (what I give). The weights are softmax(q·k/√d), and the result is the weighted average of v.
+- **Che tương lai** (causal mask): khi sinh chữ, token thứ i chỉ được nhìn các token từ 1 đến i. ||| **Causal mask**: when generating text, token i may only see tokens 1 to i.
+- **Nhiều đầu** (multi-head): chia vectơ thành h phần, mỗi phần có ma trận riêng. Một đầu có thể theo dõi ngữ pháp, đầu khác theo dõi đại từ đang chỉ ai. ||| **Multi-head**: split the vector into h parts with their own matrices. One head may track grammar, another which noun a pronoun refers to.
+- **Residual**: mỗi khối cộng thêm vào đầu vào, x + f(x). Gradient có đường đi thẳng nên chồng được hàng chục lớp. ||| **Residual connection**: each block adds to its input, x + f(x). Gradients get a direct path, so dozens of layers can be stacked.
+```py chay
+import math
+def dot(a, b): return sum(x * y for x, y in zip(a, b))
+def softmax(r):
+    m = max(r); e = [math.exp(v - m) for v in r]; s = sum(e)
+    return [v / s for v in e]
+
+def head(x, causal=True):                    # Q = K = V = x keeps the demo short
+    d, out, att = len(x[0]), [], []
+    for i, q in enumerate(x):
+        s = [dot(q, k) / math.sqrt(d) if j <= i or not causal else -math.inf for j, k in enumerate(x)]
+        w = softmax(s); att.append(w)
+        out.append([sum(w[j] * x[j][c] for j in range(len(x))) for c in range(d)])
+    return out, att
+
+x = [[1, 0, 2, 0], [0, 2, 0, 1], [1, 1, 0, 2], [2, 0, 1, 0]]
+for name, causal in (("sees everything", False), ("causal", True)):
+    print(name)
+    for r in head(x, causal)[1]: print("  ", [f"{v:.2f}" for v in r])
+
+heads = [head([row[a:a + 2] for row in x])[0] for a in (0, 2)]       # two heads of size 2
+joined = [heads[0][i] + heads[1][i] for i in range(len(x))]
+residual = [[a + b for a, b in zip(r, o)] for r, o in zip(x, joined)]
+print("last token after two heads + residual:", [round(v, 2) for v in residual[-1]])
+```
+```ra
+sees everything
+   ['0.55', '0.05', '0.07', '0.33']
+   ['0.05', '0.56', '0.34', '0.05']
+   ['0.05', '0.23', '0.63', '0.09']
+   ['0.32', '0.04', '0.12', '0.52']
+causal
+   ['1.00', '0.00', '0.00', '0.00']
+   ['0.08', '0.92', '0.00', '0.00']
+   ['0.06', '0.25', '0.69', '0.00']
+   ['0.32', '0.04', '0.12', '0.52']
+last token after two heads + residual: [3.61, 0.23, 2.26, 0.37]
+```
+## Vị trí: RoPE ||| Position: RoPE
+. Attention tự nó không biết thứ tự: xáo trộn các token thì tập trọng số vẫn thế. **RoPE** xoay q và k một góc tỉ lệ với vị trí. Tích vô hướng của hai vectơ đã xoay chỉ phụ thuộc vào **khoảng cách** giữa hai token, không phụ thuộc chúng đứng ở đâu. ||| Attention alone has no notion of order: shuffle the tokens and the set of weights is unchanged. **RoPE** rotates q and k by an angle proportional to their position. The dot product of two rotated vectors depends only on the **distance** between the tokens, not on where they stand.
+```py chay
+import math
+def rope(v, pos, base=10000):
+    out = []
+    for i in range(0, len(v), 2):
+        a = pos / base ** (i / len(v))
+        out += [v[i] * math.cos(a) - v[i + 1] * math.sin(a), v[i] * math.sin(a) + v[i + 1] * math.cos(a)]
+    return out
+q, k = [1, 0.5, 0.3, 1], [0.8, 1, 0.5, 0.2]
+for pq, pk in ((3, 1), (103, 101), (9, 1), (1009, 1001)):
+    s = sum(a * b for a, b in zip(rope(q, pq), rope(k, pk)))
+    print(f"q at {pq:4}, k at {pk:4}, distance {pq - pk}: score {s:.4f}")
+```
+```ra
+q at    3, k at    1, distance 2: score 0.3457
+q at  103, k at  101, distance 2: score 0.3457
+q at    9, k at    1, distance 8: score 0.7182
+q at 1009, k at 1001, distance 8: score 0.7182
+```
+## Khối Transformer ngày nay ||| A modern block
+| Phần | Bản gốc 2017 | Hay gặp hiện nay ||| Part | Original, 2017 | Common today
+| Vị trí | sin/cos cộng vào embedding | RoPE, xoay q và k ||| Position | sin/cos added to the embedding | RoPE, rotating q and k
+| Chuẩn hoá | LayerNorm sau mỗi khối | RMSNorm trước mỗi khối ||| Normalization | LayerNorm after each block | RMSNorm before each block
+| Mạng truyền thẳng | hai lớp, ReLU | SwiGLU, hoặc MoE ||| Feed-forward | two layers, ReLU | SwiGLU, or MoE
+| Đầu chú ý | mỗi đầu có k, v riêng | nhiều đầu q dùng chung k, v (GQA) để giảm KV cache ||| Attention heads | every head has its own k, v | several q heads share k, v (GQA) to shrink the KV cache
+| Cách tính | giữ đủ ma trận N×N | FlashAttention: cùng kết quả, chia khối để đỡ đọc ghi bộ nhớ ||| Computation | keep the full N×N matrix | FlashAttention: same result, tiled to cut memory traffic
+. **Vì sao thay RNN?** RNN đọc lần lượt: token thứ 1000 phải chờ 999 bước trước, và thông tin đầu câu phải đi qua từng ấy bước nên dễ phai. Attention nối thẳng hai token bất kỳ, và khi huấn luyện mọi vị trí được tính cùng lúc trên GPU. Cái giá là công tính trọng số tăng theo N². ||| **Why did it replace RNNs?** An RNN reads in order: token 1000 waits for 999 steps, and information from the start fades as it passes through all of them. Attention links any two tokens directly, and during training every position is computed at once on the GPU. The price is attention work that grows with N².
+! Nghĩ rằng trọng số attention là lời giải thích vì sao mô hình trả lời như vậy. Chúng chỉ là một bước tính giữa hàng chục lớp có residual; đừng dùng làm bằng chứng cho người dùng. ||| Reading attention weights as an explanation of the answer. They are one step among dozens of layers with residual connections; do not present them to users as evidence.
+? Bỏ mặt nạ che tương lai khi huấn luyện mô hình sinh chữ thì sao? ||| What happens if a text generator is trained without the causal mask?
++ Mô hình nhìn thấy đáp án nên loss rất thấp nhưng sinh chữ kém ||| It sees the answer, so the loss is tiny but generation is poor
+~ Chỉ chậm hơn hai lần ||| It is only twice as slow
+~ Không có gì khác ||| Nothing changes
+= Token kế tiếp chính là thứ phải đoán. Lúc sinh thật thì nó chưa tồn tại. ||| The next token is exactly what must be predicted. During real generation it does not exist yet.
+? RoPE giữ được điều gì khi cả đoạn văn dịch đi 100 vị trí? ||| What does RoPE preserve when the whole passage shifts by 100 positions?
++ Điểm chú ý giữa hai token cùng khoảng cách ||| The attention score between tokens at the same distance
+~ Giá trị tuyệt đối của từng vectơ q ||| The exact coordinates of each q
+~ Số lượng token ||| The number of tokens
+> ml_attention ai_token ai_ngu_canh_dai ai_suy_dien
+
+# ai_token | Token và embedding: BPE, SentencePiece, độ tương đồng cosine | Tokens and embeddings: BPE, SentencePiece, cosine similarity | bpe sentencepiece hf_tokenizer sbert | ai:2
+. Mô hình không đọc chữ mà đọc **token**: mẩu chữ có số hiệu trong một bảng từ cố định. Cắt theo từ thì gặp từ lạ là chịu; cắt theo ký tự thì dãy quá dài. **BPE** đứng giữa: bắt đầu từ ký tự hoặc byte, rồi liên tục gộp cặp kề nhau hay gặp nhất. ||| A model does not read letters but **tokens**: pieces of text with an ID in a fixed vocabulary. Splitting by word fails on unknown words; splitting by character makes sequences too long. **BPE** sits between: start from characters or bytes and keep merging the most frequent adjacent pair.
+```py chay
+from collections import Counter
+def merge(word, pair):
+    out, i = [], 0
+    while i < len(word):
+        if word[i:i + 2] == pair: out.append(word[i] + word[i + 1]); i += 2
+        else: out.append(word[i]); i += 1
+    return tuple(out)
+
+corpus = Counter("low low low low low lower lower newest newest newest newest newest newest widest widest widest".split())
+words = {tuple(w) + ("_",): c for w, c in corpus.items()}            # "_" marks the end of a word
+merges = []
+for _ in range(9):
+    pairs = Counter()
+    for w, c in words.items():
+        for p in zip(w, w[1:]): pairs[p] += c
+    best = min(pairs, key=lambda p: (-pairs[p], p))
+    merges.append(best)
+    words = {merge(w, best): c for w, c in words.items()}
+print("merges:", ["".join(m) for m in merges])
+
+def encode(word):
+    w = tuple(word) + ("_",)
+    for m in merges: w = merge(w, m)
+    return w
+for w in ("lowest", "newest", "slow"): print(f"{w:7}->", encode(w))
+```
+```ra
+merges: ['es', 'est', 'est_', 'lo', 'low', 'ew', 'ewest_', 'newest_', 'low_']
+lowest -> ('low', 'est_')
+newest -> ('newest_',)
+slow   -> ('s', 'low_')
+```
+. Từ `lowest` chưa từng có trong dữ liệu, vẫn được cắt thành những mẩu quen. **SentencePiece** đi xa hơn: coi cả dấu cách là ký tự (hiện thành ▁), nên không cần tách từ trước, hợp với tiếng Nhật, tiếng Thái. Nó hỗ trợ cả BPE lẫn **unigram**, cách bắt đầu từ bảng lớn rồi bỏ dần token ít giá trị. ||| `lowest` never appeared in the data, yet it splits into familiar pieces. **SentencePiece** goes further: it treats the space as a character too (shown as ▁), so no word splitting is needed first, which suits Japanese or Thai. It supports both BPE and **unigram**, which starts from a large vocabulary and drops the least useful tokens.
+- Giới hạn của mô hình tính bằng **token**, cho cả đầu vào lẫn đầu ra. Đếm bằng đúng tokenizer của mô hình đó; mỗi mô hình cắt một kiểu. ||| Model limits are in **tokens**, for input and output together. Count with that model's own tokenizer; every model splits differently.
+- Tiếng Việt, mã nguồn và dãy số thường tốn nhiều token hơn văn bản tiếng Anh cùng độ dài. Đo trên dữ liệu thật của bạn trước khi báo giá. ||| Vietnamese, source code and digits usually need more tokens than English text of the same length. Measure on your own data before quoting a price.
+- Mô hình đếm chữ cái hay làm toán nhiều chữ số kém một phần vì nó thấy mẩu chữ, không thấy từng ký tự. ||| Models are weak at counting letters or long arithmetic partly because they see chunks, not characters.
+## Embedding: chữ thành vectơ ||| Embeddings: text as vectors
+. **Embedding** đặt câu vào không gian vectơ sao cho nghĩa gần thì vectơ gần. Đo độ gần bằng **cosine**: a·b/(|a|·|b|), chỉ xét hướng, bỏ qua độ dài. Nếu mọi vectơ đã chuẩn hoá về độ dài 1 thì cosine chính là tích vô hướng. ||| An **embedding** places text in a vector space so that similar meaning gives nearby vectors. Closeness is measured by **cosine**: a·b/(|a|·|b|), which looks at direction and ignores length. If all vectors are normalized to length 1, cosine is simply the dot product.
+```py chay
+import math
+def cosine(a, b):
+    n = lambda v: math.sqrt(sum(x * x for x in v))
+    return sum(x * y for x, y in zip(a, b)) / (n(a) * n(b))
+def sparse(text, vocab): return [text.split().count(w) for w in vocab]
+
+docs = ["refund my order", "money back please", "reset my password"]
+vocab = sorted({w for d in docs for w in d.split()})
+dense = [[.9, .1, .2], [.8, .2, .1], [.1, .9, .3]]          # made up: axis 1 = payment, axis 2 = account
+print("pair                                 sparse  dense")
+for i, j in ((0, 1), (0, 2)):
+    print(f"{docs[i]!r:18} {docs[j]!r:19} {cosine(sparse(docs[i], vocab), sparse(docs[j], vocab)):5.2f}  {cosine(dense[i], dense[j]):5.2f}")
+print("length ignored:", round(cosine([1, 2], [10, 20]), 3))
+```
+```ra
+pair                                 sparse  dense
+'refund my order'  'money back please'  0.00   0.99
+'refund my order'  'reset my password'  0.33   0.27
+length ignored: 1.0
+```
+| | Vectơ dày (dense) | Vectơ thưa (sparse) ||| | Dense vector | Sparse vector
+| Số chiều | vài trăm tới vài nghìn, gần như chiều nào cũng khác 0 | bằng cỡ bảng từ, hầu hết là 0 ||| Dimensions | hundreds to thousands, nearly all non-zero | vocabulary size, almost all zero
+| Mỗi chiều nghĩa là | không đọc được | một từ cụ thể ||| One dimension means | nothing readable | one specific word
+| Giỏi | diễn đạt khác, cùng nghĩa | mã lỗi, tên riêng, số hiệu ||| Good at | paraphrases | error codes, names, part numbers
+| Tạo bởi | mô hình embedding | BM25, hoặc mô hình học như SPLADE ||| Produced by | an embedding model | BM25, or a learned model such as SPLADE
+! So vectơ của hai mô hình embedding khác nhau. Mỗi mô hình có không gian riêng, nên đổi mô hình là phải tính lại embedding của toàn bộ kho. ||| Comparing vectors from two embedding models. Each has its own space, so changing the model means re-embedding the whole collection.
+? Vì sao BPE xử lý được từ chưa từng gặp? ||| Why can BPE handle a word it has never seen?
++ Vì từ đó tách được thành các mẩu nhỏ đã có trong bảng ||| Because the word splits into smaller pieces that are in the vocabulary
+~ Vì bảng từ tự thêm từ mới khi chạy ||| Because the vocabulary adds new words at run time
+~ Vì nó bỏ qua từ lạ ||| Because it skips unknown words
+? Hai vectơ [1, 2] và [10, 20] có cosine bằng bao nhiêu? ||| What is the cosine of [1, 2] and [10, 20]?
++ 1
+~ 10
+~ 0,1 ||| 0.1
+= Cùng hướng nên cosine bằng 1, dù độ dài khác nhau. ||| They point the same way, so the cosine is 1 despite the different lengths.
+> ai_transformer ai_rag ai_lai
+
+# ai_ngu_canh_dai | Cửa sổ ngữ cảnh và giới hạn của attention | Context windows and the limits of attention | lost_middle longformer attention_sinks flash_attn context_eng contextual_ret | ai:3
+. **Cửa sổ ngữ cảnh** là số token tối đa mô hình nhận trong một lần, gồm cả phần nó sắp viết ra. Cửa sổ lớn không có nghĩa là dùng hết sẽ tốt: có ba cái giá phải trả là tính toán, bộ nhớ và độ chính xác. ||| The **context window** is the most tokens a model accepts in one call, including what it is about to write. A large window does not mean filling it is wise: you pay in computation, memory and accuracy.
+```py chay
+def attention_pairs(n): return n * (n + 1) // 2
+def window_pairs(n, w): return sum(min(i + 1, w) for i in range(n))
+def kv_bytes(n, layers=32, kv_heads=8, head_dim=128, bytes_each=2): return 2 * layers * kv_heads * head_dim * bytes_each * n
+
+print("tokens      full pairs   window 4096    KV cache")
+for n in (1_000, 8_000, 32_000, 128_000):
+    print(f"{n:7,} {attention_pairs(n):14,} {window_pairs(n, 4096):13,} {kv_bytes(n) / 2**30:8.2f} GiB")
+print("8x longer ->", round(attention_pairs(8_000) / attention_pairs(1_000), 1), "x the attention work")
+```
+```ra
+tokens      full pairs   window 4096    KV cache
+  1,000        500,500       500,500     0.12 GiB
+  8,000     32,004,000    24,381,440     0.98 GiB
+ 32,000    512,016,000   122,685,440     3.91 GiB
+128,000  8,192,064,000   515,901,440    15.62 GiB
+8x longer -> 63.9 x the attention work
+```
+- **Tính toán**: số cặp token tăng theo bình phương. FlashAttention làm nhanh hơn nhiều nhưng vẫn là N². ||| **Computation**: token pairs grow with the square. FlashAttention is much faster but still N².
+- **Bộ nhớ**: KV cache tăng đều theo độ dài, và mỗi người dùng đang trò chuyện giữ một phần riêng. ||| **Memory**: the KV cache grows linearly, and every active user holds their own.
+- **Độ chính xác**: thông tin càng nhiều, mô hình càng dễ bỏ sót hoặc bị kéo theo chỗ không liên quan. ||| **Accuracy**: the more text there is, the easier it is to miss something or follow an irrelevant part.
+## Lạc ở giữa ||| Lost in the middle
+. Nghiên cứu của Liu và cộng sự đặt đáp án vào các vị trí khác nhau trong danh sách tài liệu. Độ chính xác cao nhất khi đáp án ở **đầu hoặc cuối**, thấp nhất khi ở **giữa**. Mô hình mới đỡ hơn nhiều với bài tìm một chi tiết, nhưng vẫn giảm khi phải nối nhiều chi tiết nằm rải rác. Vì thế hãy tự đo trên mô hình bạn dùng. ||| Liu et al. placed the answer at different positions in a list of documents. Accuracy was highest with the answer at the **start or end** and lowest in the **middle**. Newer models are far better at finding one detail but still degrade when several scattered details must be combined. So measure on the model you use.
+. Mẹo rẻ nhất: sau khi truy xuất, xếp đoạn quan trọng ra hai đầu, và đặt câu hỏi **sau** tài liệu. ||| The cheapest trick: after retrieval, put the best passages at both ends, and place the question **after** the documents.
+```py chay
+def edges_first(ranked):
+    """Best passages at both ends, weakest in the middle."""
+    front, back = [], []
+    for i, d in enumerate(ranked): (front if i % 2 == 0 else back).append(d)
+    return front + back[::-1]
+print(edges_first(["#1", "#2", "#3", "#4", "#5", "#6"]))
+
+def reach(layers, window): return layers * (window - 1) + 1
+for layers in (1, 4, 32): print(f"{layers:2} layers, window 4096: the top layer can depend on {reach(layers, 4096):,} tokens")
+```
+```ra
+['#1', '#3', '#5', '#6', '#4', '#2']
+ 1 layers, window 4096: the top layer can depend on 4,096 tokens
+ 4 layers, window 4096: the top layer can depend on 16,381 tokens
+32 layers, window 4096: the top layer can depend on 131,041 tokens
+```
+## Attention cửa sổ trượt và các cách khác ||| Sliding windows and other options
+. **Sliding window attention**: mỗi token chỉ nhìn w token gần nhất, chi phí còn N·w. Chồng nhiều lớp thì thông tin đi xa hơn w, như bảng trên cho thấy, nhưng đi qua nhiều chặng nên yếu dần. ||| **Sliding window attention**: each token sees only the nearest w tokens, so the cost is N·w. With many layers information travels further than w, as shown above, but it passes through many hops and weakens.
+| Cách | Được | Mất ||| Approach | Gain | Loss
+| Cửa sổ trượt | chi phí tăng đều theo N, KV cache có trần | liên hệ xa phải đi vòng qua nhiều lớp ||| Sliding window | cost linear in N, bounded KV cache | distant links must hop through layers
+| Xen lớp cục bộ và toàn cục | giữ được liên hệ xa | vẫn còn vài lớp N² ||| Mix local and global layers | keeps distant links | a few N² layers remain
+| Giữ vài token đầu (attention sink) | sinh chữ liên tục rất dài mà không hỏng | không nhớ được phần đã trôi qua ||| Keep the first few tokens (attention sinks) | stable endless generation | the text that scrolled away is not remembered
+| Truy xuất đoạn cần (RAG) | rẻ, dẫn nguồn được | tìm sai thì trả lời sai ||| Retrieve what is needed (RAG) | cheap, can cite sources | wrong retrieval gives a wrong answer
+| Đưa hết tài liệu vào | đơn giản, không cần chỉ mục | đắt mỗi lần gọi; nên kèm prompt caching ||| Put everything in | simple, no index | costly per call; pair it with prompt caching
+- **Quy tắc thực dụng**: kho tài liệu dưới khoảng 200.000 token thì thử đưa hết vào kèm prompt caching trước khi dựng RAG. ||| **Practical rule**: for a collection under about 200,000 tokens, try putting it all in with prompt caching before building RAG.
+! Chỉ thử với một chi tiết giấu trong văn bản rồi kết luận mô hình đọc tốt ngữ cảnh dài. Hãy thử câu hỏi phải nối 2–3 chỗ xa nhau, và có đoạn gây nhiễu gần giống đáp án. ||| Testing one hidden detail and concluding the model handles long context well. Test questions that join 2–3 distant passages, with distractors that resemble the answer.
+? Ngữ cảnh dài gấp 4 thì công tính trọng số attention đầy đủ tăng khoảng mấy lần? ||| If the context is 4 times longer, the full attention work grows by about how much?
++ 16
+~ 4
+~ 8
+? Có 6 đoạn đã xếp hạng, nên đặt đoạn hạng nhất ở đâu? ||| With 6 ranked passages, where should the best one go?
++ Ở đầu hoặc cuối danh sách ||| At the start or the end of the list
+~ Chính giữa ||| Exactly in the middle
+~ Vị trí nào cũng như nhau ||| Position never matters
+> ai_transformer ai_ngu_canh ai_suy_dien ai_rag

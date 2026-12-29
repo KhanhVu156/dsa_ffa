@@ -14,6 +14,7 @@ import nhung  # noqa: E402
 from app import app  # noqa: E402
 from bai_doc import BAI_DOC, MACH, NGUON  # noqa: E402
 from mon import BO_PHAN, MON_CUA_BAI, MUC  # noqa: E402
+from thuat_toan.bai_tap_tt import BAI_THEO_BAI_HOC  # noqa: E402
 from thuat_toan.dich import _VIET  # noqa: E402
 
 GOC = Path(__file__).parent.parent
@@ -40,6 +41,8 @@ def test_moi_muc_cua_nguon_deu_co_bai_day():
     assert not {f"b{i:03}" for i in range(378)} - PHU                                 # 378 bài của blog Lập trình – Điện tử
     assert not {f"ciu:{m}" for m in CIU} - PHU and not {f"emb:{m}" for m in EMB} - PHU
     assert not {ten: k for ten, k in CIU_BAI_CU.items() if k not in MUC}
+    ai = [k for k in BAI_DOC if k.startswith("ai_")]                                 # 30 chủ đề kỹ sư AI, bài mở đầu và dự án cuối
+    assert {f"ai:{i}" for i in range(32)} <= PHU and len(ai) == 32 and not [k for k in ai if not BAI_THEO_BAI_HOC.get(k)]
     assert not [c for c in TINYML if not any(p == c or p.startswith(c + ".") for p in PHU)]
 
 
@@ -84,7 +87,7 @@ def test_trang_mo_duoc(lang):
         r = khach.get(f"/bai/{k}?lang={lang}")
         trang = r.get_data(as_text=True)
         assert r.status_code == 200 and ('id="mo-mach"' in trang) == (k in MACH), k
-    for u in ("/ban-do", "/lap-trinh-nhung", "/tinyml", *(f"/mo-hinh-may-tinh?mo={m}" for m in BO_PHAN)):
+    for u in ("/ban-do", "/lap-trinh-nhung", "/tinyml", "/ky-su-ai", *(f"/mo-hinh-may-tinh?mo={m}" for m in BO_PHAN)):
         assert khach.get(u).status_code == 200, u
     assert khach.get("/bai/khong_co").status_code == 404
     assert 'id="may-tinh"' in khach.get("/thuat-toan?algo=kt_cache").get_data(as_text=True)

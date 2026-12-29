@@ -2,8 +2,8 @@
 from thuat_toan.dich import dich, them_nhieu
 
 them_nhieu(
-    ("Học lập trình từ con số 0, thuật toán, an ninh mạng, mạch điện, lập trình nhúng và TinyML miễn phí, có mã chạy ngay và mô phỏng trên trang.", "Learn programming from zero, algorithms, cybersecurity, circuits, embedded programming and TinyML for free, with code and simulations that run on the page."),
-    ("Nền tảng, phỏng vấn, lập trình nhúng và TinyML", "Foundations, interviews, embedded programming and TinyML"), ("nguồn kiểm chứng", "sources to check against"),
+    ("Học lập trình từ con số 0, thuật toán, an ninh mạng, mạch điện, lập trình nhúng, TinyML và kỹ sư AI miễn phí, có mã chạy ngay và mô phỏng trên trang.", "Learn programming from zero, algorithms, cybersecurity, circuits, embedded programming, TinyML and AI engineering for free, with code and simulations that run on the page."),
+    ("Nền tảng, phỏng vấn, lập trình nhúng, TinyML và kỹ sư AI", "Foundations, interviews, embedded programming, TinyML and AI engineering"), ("nguồn kiểm chứng", "sources to check against"),
     ("Các tài liệu dưới đây cho biết cần dạy những gì. Lời giảng được viết lại, chỗ sai hoặc đã cũ được sửa theo tài liệu chính thức. Nguồn để kiểm chứng nằm cuối từng bài.",
      "The works below decided what to cover. The explanations are our own, and wrong or outdated points were corrected against official documentation. Sources to check are at the end of each lesson."),
     ("John Washam · giấy phép CC BY-SA 4.0", "John Washam · CC BY-SA 4.0 licence"), ("Các bài viết về điện tử và lập trình nhúng", "Articles on electronics and embedded programming"),
@@ -13,7 +13,7 @@ them_nhieu(
     ("Lập trình, thuật toán, SQL, Git, Docker, hệ điều hành", "Programming, algorithms, SQL, Git, Docker, operating systems"),
     ("Linux, mạng, mật mã, lỗ hổng web", "Linux, networks, cryptography, web flaws"), ("Mạch điện, mạch số, op-amp, vi mạch", "Circuits, digital logic, op amps, ICs"),
     ("Từ vựng và bài đọc cho kĩ sư", "Vocabulary and readings for engineers"), ("Viết mã, máy chấm ngay", "Write code, graded at once"), ("Bài tập mạch điện", "Circuit exercises"),
-    ("Mỗi lần mở là một bộ số mới", "New numbers every time you open one"), ("Trình biên dịch", "Compiler"), ("Python, C, C++ và SQL ngay trên trình duyệt", "Python, C, C++ and SQL in your browser"),
+    ("Mỗi lần mở là một bộ số mới", "New numbers every time you open one"), ("Trình biên dịch", "Compiler"), ("Python, C, C++, Rust và SQL ngay trên trình duyệt", "Python, C, C++, Rust and SQL in your browser"),
     ("Xem thuật toán chạy", "Algorithm visualizer"), ("Dán mã Python, xem từng bước", "Paste Python code, watch every step"), ("Dựng mạch điện", "Circuit builder"),
     ("Đặt linh kiện, nối dây, đo thử", "Place parts, wire them, measure"), ("Chọn bài khác", "Other lessons"),
     # trang chủ, trang môn và lộ trình
@@ -62,6 +62,11 @@ them_nhieu(
     ("Bắt đầu và điện tử", "First steps and electronics"), ("C cho nhúng", "C for embedded"), ("Vi điều khiển và ngoại vi", "Microcontrollers and peripherals"), ("Cảm biến và giao tiếp", "Sensors and communication"),
     ("Dựng, nạp và gỡ lỗi", "Build, flash and debug"), ("RTOS và sản phẩm thật", "RTOS and real products"),
     ("Đã biết Python và một chút C. Đưa một mạng nơ-ron từ máy tính xuống vi điều khiển.", "You know Python and a little C. Take a neural network from a computer down to a microcontroller."),
+    ("LLM, RAG, tác tử, tinh chỉnh, vận hành", "LLMs, RAG, agents, fine-tuning, operations"),
+    ("Mỗi chủ đề có bài tập viết mã với bộ test ngẫu nhiên: tự cài attention, BPE, BM25, vòng lặp tác tử, KV cache, bộ chấm và bộ chặn thông tin nhạy cảm.", "Every topic has coding exercises with random tests: build attention, BPE, BM25, an agent loop, a KV cache, graders and a filter for sensitive data yourself."),
+    ("Đã viết được Python. Đi từ cách mô hình sinh chữ tới một ứng dụng AI có đánh giá, an toàn và chạy được lâu dài.", "You can write Python. Go from how a model generates text to an AI application with evals, safety and a long life in production."),
+    ("Hiểu mô hình ngôn ngữ", "Understand language models"), ("Điều khiển đầu ra", "Control the output"), ("Tìm đúng tài liệu", "Find the right documents"), ("Công cụ và tác tử", "Tools and agents"),
+    ("Đánh giá và an toàn", "Evals and safety"), ("Phục vụ nhanh và rẻ", "Fast and cheap serving"), ("Huấn luyện và nén", "Train and compress"), ("Dự án cuối", "Capstone"),
     ("Hiểu mô hình", "Understand the model"), ("Bốn dự án", "Four projects"), ("Lượng tử hoá", "Quantization"), ("Nhanh hơn, nhỏ hơn", "Faster and smaller"), ("Nhiều thiết bị và quyền riêng tư", "Many devices and privacy"),
     # tìm kiếm
     ("Tìm bài học, bài tập…", "Search lessons and exercises…"), ("Không tìm thấy bài nào.", "Nothing found."), ("Xem tất cả {n} kết quả", "See all {n} results"),

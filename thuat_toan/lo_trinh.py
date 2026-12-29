@@ -79,6 +79,16 @@ LO_TRINH = {
         ("Nhanh hơn, nhỏ hơn", "ml_tre ml_nang_luong ml_kich_thuoc ml_nen ml_chung_cat ml_phan_cung"),
         ("Nhiều thiết bị và quyền riêng tư", "ml_phan_tan ml_lien_ket ml_thi_giac ml_rieng_tu ml_an_toan"),
     ]),
+    "ky-su-ai": ("Kỹ sư AI", "Đã viết được Python. Đi từ cách mô hình sinh chữ tới một ứng dụng AI có đánh giá, an toàn và chạy được lâu dài.", [
+        ("Hiểu mô hình ngôn ngữ", "ai_bat_dau lm_nhiet_do ai_transformer lm_attention ai_token lm_cosine lm_bpe ai_ngu_canh_dai lm_cua_so"),
+        ("Điều khiển đầu ra", "ai_prompt lm_mau_prompt ai_ngu_canh lm_dong_goi ai_co_cau lm_rang_buoc ai_suy_luan lm_bo_phieu"),
+        ("Tìm đúng tài liệu", "ai_rag lm_cat_doan ai_vector lm_ivf ai_lai lm_bm25 lm_rrf ai_rag_nc lm_cha_con"),
+        ("Công cụ và tác tử", "ai_cong_cu lm_tham_so lm_thu_lai ai_mcp lm_mcp ai_tac_tu lm_vong_lap ai_bo_nho lm_ky_uc ai_nhieu_tac_tu lm_dieu_phoi ai_tac_tu_ma lm_sua_tep"),
+        ("Đánh giá và an toàn", "ai_danh_gia lm_hoi_quy lm_kappa ai_ao_giac lm_trich_dan ai_an_toan lm_che_pii lm_chan_ro_ri ai_quan_sat lm_vet"),
+        ("Phục vụ nhanh và rẻ", "ai_suy_dien lm_kv_cache lm_gop_lo ai_phuc_vu lm_do_tre lm_doan_truoc lm_tien_to ai_chi_phi lm_tien lm_xo_token lm_cau_dao"),
+        ("Huấn luyện và nén", "ai_tinh_chinh lm_lora ai_can_chinh lm_dpo lm_grpo ai_chung_cat lm_loc_du_lieu ai_moe lm_moe ai_luong_tu lm_int4 ai_da_phuong_thuc lm_anh lm_ngat_loi"),
+        ("Dự án cuối", "ai_du_an lm_tro_ly"),
+    ]),
     "mach-dien": ("Nhập môn mạch điện", "Chưa học mạch điện bao giờ. Đi từ định luật Ohm tới bộ nguồn chỉnh lưu và transistor đóng cắt.", [
         ("Điện áp, dòng điện, điện trở", "md_ohm ib_ohm md_noi_tiep ib_chia_ap md_song_song ib_chia_dong md_hon_hop ib_hon_hop"),
         ("Giải mạch có nhiều nhánh", "md_kirchhoff ib_kirchhoff md_nut ib_nut md_vong ib_vong md_chong_chat ib_chong_chat"),

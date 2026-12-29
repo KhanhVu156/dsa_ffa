@@ -54,6 +54,9 @@
         {% elif ma == 'tinyml' %}
         <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ t("Mã Python và C trong bài sửa và chạy được ngay. Muốn viết từ trang trắng thì mở trình biên dịch.") }}</p>
         <p class="mt-4"><a href="{{ url_for('trinh_bien_dich') }}" class="btn-control btn-primary px-6">{{ t("Trình biên dịch") }}</a></p>
+        {% elif ma == 'ky-su-ai' %}
+        <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ t("Mỗi chủ đề có bài tập viết mã với bộ test ngẫu nhiên: tự cài attention, BPE, BM25, vòng lặp tác tử, KV cache, bộ chấm và bộ chặn thông tin nhạy cảm.") }}</p>
+        <p class="mt-4 flex flex-wrap gap-3"><a href="{{ url_for('danh_sach_bai_tap') }}#ky-su-ai" class="btn-control btn-primary px-6">{{ t("Làm bài tập") }}</a><a href="{{ url_for('trinh_bien_dich') }}" class="btn-control">{{ t("Trình biên dịch") }}</a></p>
         {% else %}
         <p class="mt-2 max-w-[60ch] text-slate-600 dark:text-slate-300">{{ bai_tap_ic|length }} {{ t("bài tính toán. Mỗi lần mở là một bộ số mới, máy chấm và chỉ ra lỗi sai dấu hay sai bậc của đơn vị.") }}</p>
         <p class="mt-4"><a href="{{ url_for('dung_mach') }}" class="btn-control">{{ t("Dựng mạch điện") }}</a></p>

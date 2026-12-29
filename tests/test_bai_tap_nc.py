@@ -25,6 +25,7 @@ from thuat_toan.bai_tap_tt import BAI_THEO_BAI_HOC
 
 NC = [k for k in BAI_TAP if k.split("_")[0] in ("cn", "cp", "an", "mc")]
 MC = [k for k in NC if "c" in BAI_TAP[k]]
+LM = [k for k in BAI_TAP if k.startswith("lm_")]      # kỹ sư AI: lời giải Rust ở test_bai_tap_rust.py là cách tính độc lập
 _VIET = re.compile("[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]", re.I)
 
 
@@ -468,7 +469,7 @@ def test_cvss_khop_diem_cong_bo():
         assert float(chay_loi_giai("an_cvss", "CVSS:3.1/" + v).split()[0]) == diem, v
 
 
-@pytest.mark.parametrize("khoa", NC)
+@pytest.mark.parametrize("khoa", NC + LM)
 def test_vi_du_trong_de(khoa):
     b, tests = BAI_TAP[khoa], bo_test(khoa, 1)["tests"]
     for (vao, ra), t in zip(b["mau"], tests):
@@ -500,7 +501,7 @@ def test_vecto_chuan_cua_nhung():
     assert n == 65535
 
 
-@pytest.mark.parametrize("khoa", NC)
+@pytest.mark.parametrize("khoa", NC + LM)
 def test_trang_bai_tap(khoa):
     b, c = BAI_TAP[khoa], app.test_client()
     assert b["bai"] in MUC and khoa in BAI_THEO_BAI_HOC[b["bai"]] and b["muc"] in (1, 2, 3) and len(b["goi_y"]) == 2

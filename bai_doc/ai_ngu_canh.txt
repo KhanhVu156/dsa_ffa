@@ -1,0 +1,273 @@
+# ai_ngu_canh | Context engineering: chọn gì đưa vào prompt | Context engineering: choosing what goes in | context_eng claude_caching memgpt | ai:4
+. **Context engineering** là việc quyết định mô hình nhìn thấy gì ở **mỗi lượt gọi**: chỉ dẫn, công cụ, tài liệu, lịch sử, ghi chú. Mục tiêu là tập token nhỏ nhất mà vẫn đủ tín hiệu để làm đúng việc. Prompt engineering là cách viết câu chữ; đây là cách quản lý cả gói thông tin. ||| **Context engineering** decides what the model sees on **every call**: instructions, tools, documents, history, notes. The aim is the smallest set of tokens that still carries enough signal to do the job. Prompt engineering is about wording; this is about managing the whole package.
+| Phần | Ưu tiên | Khi chật thì ||| Part | Priority | When space runs out
+| Chỉ dẫn hệ thống, công cụ | luôn giữ, đặt đầu | bớt công cụ không dùng ||| System instructions, tools | always kept, first | drop unused tools
+| Câu hỏi hiện tại | luôn giữ, đặt cuối | không cắt ||| Current question | always kept, last | never cut
+| Tài liệu truy xuất | theo điểm liên quan | bỏ đoạn điểm thấp ||| Retrieved documents | by relevance score | drop low scores
+| Lượt nói gần đây | cao | giữ nguyên văn vài lượt cuối ||| Recent turns | high | keep the last few verbatim
+| Lượt nói cũ | thấp | tóm tắt ||| Old turns | low | summarize
+| Kết quả công cụ cũ | rất thấp | xoá, để lại một dòng ||| Old tool results | very low | clear, leave one line
+```py chay
+def tokens(s): return len(s.split())                       # use the model's real tokenizer in production
+
+def build(system, question, history, passages, limit, reserve):
+    left = limit - reserve - tokens(system) - tokens(question)
+    if left < 0: raise ValueError("instructions and question alone do not fit")
+    kept, log = [], []
+    for turn in reversed(history[-2:]):                    # the last turns come first in line
+        if tokens(turn) <= left: kept.insert(0, turn); left -= tokens(turn)
+    docs = []
+    for score, text in sorted(passages, reverse=True):
+        if score < 0.5: log.append(f"skip {score}: not relevant enough")
+        elif tokens(text) > left: log.append(f"skip {score}: no room")
+        else: docs.append(text); left -= tokens(text)
+    old = history[:-2]
+    if old and left >= 6: kept.insert(0, f"[summary of {len(old)} earlier turns]"); left -= 6
+    return [system, *docs, *kept, question], left, log
+
+msgs, left, log = build(
+    system="You are a support agent. Answer only from the documents.",
+    question="Can I still return the shoes?",
+    history=["hi", "hello, how can I help?", "I bought shoes on May 2", "thanks, what is the problem?"],
+    passages=[(.91, "Returns are accepted within 30 days with a receipt."), (.62, "Shoes must be unworn."),
+              (.55, "Shipping takes three to five working days in the country and two weeks abroad for all items."), (.2, "We sell hats.")],
+    limit=80, reserve=25)
+for m in msgs: print("-", m)
+print("free tokens:", left); print(*log, sep="\n")
+```
+```ra
+- You are a support agent. Answer only from the documents.
+- Returns are accepted within 30 days with a receipt.
+- Shoes must be unworn.
+- [summary of 2 earlier turns]
+- I bought shoes on May 2
+- thanks, what is the problem?
+- Can I still return the shoes?
+free tokens: 9
+skip 0.55: no room
+skip 0.2: not relevant enough
+```
+- **Chừa chỗ cho câu trả lời** (`reserve`). Quên điều này thì trả lời bị cắt giữa chừng. ||| **Reserve room for the answer** (`reserve`). Forget it and the reply is cut off midway.
+- **Ghi lại thứ đã bỏ**. Khi mô hình trả lời sai, câu hỏi đầu tiên là "nó có nhìn thấy tài liệu đúng không?". ||| **Log what was dropped**. When an answer is wrong, the first question is "did the model see the right document?".
+- **Phần cố định đặt trước, phần thay đổi đặt sau** để tận dụng prompt caching. ||| **Fixed parts first, changing parts last**, to benefit from prompt caching.
+## Hội thoại dài ||| Long conversations
+- **Nén** (compaction): gần đầy thì nhờ mô hình tóm tắt rồi mở ngữ cảnh mới từ bản tóm tắt. Phải giữ: quyết định đã chốt, lỗi chưa xử lý, con số, tên tệp, yêu cầu của người dùng. ||| **Compaction**: near the limit, ask the model for a summary and start a fresh context from it. Keep decisions made, open bugs, numbers, file names and the user's requirements.
+- **Xoá kết quả công cụ cũ**: cách nhẹ nhất, vì mô hình hiếm khi cần đọc lại một trang nhật ký từ 20 bước trước. ||| **Clear old tool results**: the lightest option, since the model rarely needs a log page from 20 steps ago.
+- **Ghi chú ra ngoài**: tác tử tự ghi tiến độ vào tệp, đọc lại khi cần. ||| **Notes outside the window**: the agent writes its progress to a file and reads it back when needed.
+- **Lấy đúng lúc** (just in time): chỉ đưa đường dẫn, mã đơn hàng; mô hình dùng công cụ để mở thứ nó cần. ||| **Just in time**: pass only paths or order IDs; the model opens what it needs with tools.
+! Nhét thêm tài liệu "cho chắc". Đoạn không liên quan vừa tốn tiền vừa kéo câu trả lời đi sai hướng. ||| Adding more documents "to be safe". Irrelevant passages cost money and pull the answer off course.
+? Tác tử chạy 60 bước, ngữ cảnh đầy kết quả công cụ. Nên làm gì trước? ||| An agent has run 60 steps and its context is full of tool output. What first?
++ Xoá các kết quả công cụ cũ, giữ lại quyết định và việc còn dở ||| Clear old tool results, keep decisions and open work
+~ Xoá chỉ dẫn hệ thống ||| Delete the system instructions
+~ Bỏ câu hỏi của người dùng ||| Drop the user's question
+> ai_ngu_canh_dai ai_prompt ai_bo_nho ai_chi_phi
+
+# ai_prompt | Prompt engineering cho sản phẩm thật | Prompt engineering for real products | gpt3 context_eng anthropic_prompt evals_agents | ai:5
+. **System prompt** do người làm sản phẩm viết: vai trò, quy tắc, định dạng, giới hạn. **User prompt** là lời của người dùng và dữ liệu từng lượt. Mô hình được huấn luyện để ưu tiên phần hệ thống, nhưng đó là khuynh hướng, không phải bức tường bảo mật. ||| The **system prompt** is written by the product team: role, rules, format, limits. The **user prompt** carries the user's words and per-call data. Models are trained to give the system part priority, but that is a tendency, not a security wall.
+- **Nói rõ và trực tiếp**: việc cần làm, dữ liệu nằm đâu, thế nào là xong, làm gì khi thiếu thông tin. ||| **Be clear and direct**: the task, where the data is, what done means, what to do when information is missing.
+- **Giải thích lý do** của quy tắc. "Đừng dùng bảng, vì tin nhắn được đọc thành tiếng" giúp mô hình xử lý cả trường hợp bạn chưa liệt kê. ||| **Give the reason** behind a rule. "No tables, because the message is read aloud" helps with cases you did not list.
+- **Ngăn cách dữ liệu và chỉ dẫn** bằng thẻ như `<document>…</document>`. ||| **Separate data from instructions** with tags such as `<document>…</document>`.
+- **Few-shot**: 3–5 ví dụ khác nhau, gồm cả ca khó. Ví dụ dạy định dạng tốt hơn lời mô tả dài. ||| **Few-shot**: 3–5 varied examples, including a hard case. Examples teach format better than a long description.
+## Prompt là mã nguồn ||| Prompts are source code
+. Prompt đổi thì hành vi đổi, nên hãy đối xử như mã: có phiên bản, có người duyệt, có bộ thử, quay lại được. ||| Changing a prompt changes behaviour, so treat it like code: versioned, reviewed, tested and reversible.
+```py chay
+import hashlib, string
+PROMPTS = {
+    ("classify", 1): "Classify this ticket: $ticket",
+    ("classify", 2): "Classify the ticket as billing, bug or other. Reply with one word.\n<ticket>\n$ticket\n</ticket>",
+}
+LIVE = {"classify": 2}                                      # roll back by editing one number
+
+def render(name, version=None, **data):
+    version = version or LIVE[name]
+    text = PROMPTS[name, version]
+    need = set(string.Template(text).get_identifiers())
+    if need != set(data): raise KeyError(f"{name} v{version} needs {sorted(need)}, got {sorted(data)}")
+    return string.Template(text).substitute(data), f"{name}@{version}-{hashlib.sha256(text.encode()).hexdigest()[:6]}"
+
+def fake_model(prompt):                                     # stands in for a real call
+    body = prompt.split("<ticket>")[-1].lower()
+    label = "billing" if "charged" in body else "bug" if "crash" in body else "other"
+    return label if "one word" in prompt else f"This looks like a {label} ticket."
+
+GOLDEN = [("I was charged twice", "billing"), ("App crashes at start", "bug"), ("Do you ship to Hue?", "other")]
+for v in (1, 2):
+    ok = sum(fake_model(render("classify", v, ticket=t)[0]) == want for t, want in GOLDEN)
+    print(f"v{v}: {ok}/{len(GOLDEN)} passed, id {render('classify', v, ticket='x')[1]}")
+try: render("classify", tiket="typo")
+except KeyError as e: print("caught before the call:", e)
+print(render("classify", ticket="Total is $5 {not a field}")[0].splitlines()[2])
+```
+```ra
+v1: 0/3 passed, id classify@1-7f5a48
+v2: 3/3 passed, id classify@2-8ee64a
+caught before the call: "classify v2 needs ['ticket'], got ['tiket']"
+Total is $5 {not a field}
+```
+- Ghi mã phiên bản vào nhật ký của mỗi lần gọi. Khi có khiếu nại, bạn biết chính xác prompt nào đã chạy. ||| Log the version ID with every call. When a complaint arrives you know exactly which prompt ran.
+- Cố định cả tên phiên bản mô hình. Nhà cung cấp đổi mô hình phía sau một tên chung thì prompt cũ có thể hỏng. ||| Pin the model version too. If the provider changes the model behind an alias, an old prompt can break.
+## Vì sao prompt dễ vỡ ||| Why prompts break
+| Triệu chứng | Nguyên nhân | Cách sửa ||| Symptom | Cause | Fix
+| Chạy tốt lúc demo, hỏng với khách thật | chỉ thử vài câu do mình nghĩ ra | bộ thử lấy từ dữ liệu thật đã ẩn danh ||| Fine in the demo, broken for customers | tested on a few invented inputs | a test set from anonymized real data
+| Sửa một ca, hỏng ba ca khác | không có kiểm thử hồi quy | chạy bộ thử trước khi đổi bản ||| Fixing one case breaks three | no regression tests | run the set before switching version
+| Danh sách 40 điều "KHÔNG ĐƯỢC" | vá từng lỗi bằng một câu cấm | viết lại thành nguyên tắc và ví dụ ||| A list of 40 "DO NOT" rules | every bug patched with a ban | rewrite as principles and examples
+| Đầu ra không đọc được bằng máy | xin JSON bằng lời | dùng structured outputs ||| Output cannot be parsed | JSON requested in words only | use structured outputs
+| Làm theo lệnh nằm trong tài liệu | trộn dữ liệu với chỉ dẫn | ngăn cách, và hạn chế quyền của công cụ ||| Obeys commands inside a document | data mixed with instructions | separate them, and limit tool permissions
+! Giữ khoá API, mật khẩu hay quy tắc bí mật trong system prompt. Hãy coi như người dùng sẽ đọc được nó. ||| Keeping API keys, passwords or secret rules in the system prompt. Assume users will read it.
+? Đổi một chữ trong prompt đang chạy thật thì cần gì trước tiên? ||| What do you need before changing one word in a live prompt?
++ Phiên bản mới và chạy lại bộ thử ||| A new version and a run of the test set
+~ Tăng temperature ||| A higher temperature
+~ Không cần gì, chỉ là chữ ||| Nothing, it is only text
+? Quy tắc bảo mật "không hoàn tiền quá 100 USD" nên đặt ở đâu? ||| Where should the rule "never refund more than 100 USD" live?
++ Trong mã của công cụ hoàn tiền; prompt chỉ nhắc thêm ||| In the refund tool's code; the prompt only repeats it
+~ Chỉ trong system prompt, viết hoa ||| Only in the system prompt, in capitals
+~ Trong câu hỏi của người dùng ||| In the user's question
+= Prompt có thể bị lách. Mã kiểm tra thì không. ||| A prompt can be talked around. A check in code cannot.
+> ai_ngu_canh ai_co_cau ai_danh_gia ai_an_toan
+
+# ai_co_cau | Đầu ra có cấu trúc và giải mã có ràng buộc | Structured outputs and constrained decoding | claude_structured openai_structured json_schema guided_gen vllm_structured | ai:6
+. Chương trình cần dữ liệu, không cần văn xuôi. Có ba mức bảo đảm, và mức ba là thứ nên dùng khi có thể. ||| Programs need data, not prose. There are three levels of guarantee; use the third whenever it is available.
+| Mức | Cách làm | Bảo đảm ||| Level | How | Guarantee
+| 1. Nhờ bằng lời | "Trả về JSON" trong prompt | không có gì ||| 1. Ask in words | "Return JSON" in the prompt | none
+| 2. Kiểm tra rồi thử lại | phân tích, đối chiếu JSON Schema, gửi lỗi cho mô hình sửa | đúng, hoặc báo lỗi rõ ràng ||| 2. Validate and retry | parse, check against a JSON Schema, send the error back | correct, or a clear failure
+| 3. Giải mã có ràng buộc | mỗi bước cấm các token làm sai ngữ pháp | luôn đúng cú pháp nếu sinh xong ||| 3. Constrained decoding | forbid tokens that would break the grammar | always valid syntax if generation finishes
+. **Giải mã có ràng buộc**: JSON Schema hoặc ngữ pháp được dịch thành một máy trạng thái. Ở mỗi bước, máy cho biết token nào còn hợp lệ; điểm của token khác bị đặt về âm vô cùng trước khi lấy mẫu. ||| **Constrained decoding**: the JSON Schema or grammar is compiled into a state machine. At each step it says which tokens are still legal; the scores of all others are set to minus infinity before sampling.
+```py chay
+import json, math
+# Grammar: {"label": "<bug|billing>", "urgent": <true|false>}
+STATES = {0: {'{"label": "': 1}, 1: {"bug": 2, "billing": 2}, 2: {'", "urgent": ': 3}, 3: {"true": 4, "false": 4}, 4: {"}": 5}}
+VOCAB = ['{"label": "', "bug", "billing", "refund", '", "urgent": ', "true", "false", "yes", "}", "Sure! Here is"]
+def scores(step):                                          # a chatty model that prefers the wrong tokens
+    s = {t: 0.0 for t in VOCAB}
+    s["Sure! Here is"] = 3; s["refund"] = 2.5; s["yes"] = 2; s["billing"] = 1; s["true"] = .5
+    return s
+
+state, out = 0, ""
+while state != 5:
+    raw = scores(state)
+    free = max(raw, key=raw.get)
+    legal = {t: raw[t] if t in STATES[state] else -math.inf for t in VOCAB}
+    pick = max(legal, key=legal.get)
+    print(f"state {state}: model wants {free!r:18} allowed pick {pick!r}")
+    out += pick; state = STATES[state][pick]
+print(json.loads(out))
+```
+```ra
+state 0: model wants 'Sure! Here is'    allowed pick '{"label": "'
+state 1: model wants 'Sure! Here is'    allowed pick 'billing'
+state 2: model wants 'Sure! Here is'    allowed pick '", "urgent": '
+state 3: model wants 'Sure! Here is'    allowed pick 'true'
+state 4: model wants 'Sure! Here is'    allowed pick '}'
+{'label': 'billing', 'urgent': True}
+```
+. Khi không có mức 3 thì tự kiểm tra. Lỗi trả về cho mô hình phải cụ thể: trường nào, sai gì, chấp nhận gì. ||| Without level 3, validate yourself. The error sent back must be specific: which field, what is wrong, what is accepted.
+```py chay
+import json
+SCHEMA = {"type": "object", "required": ["name", "age", "plan"], "additionalProperties": False,
+          "properties": {"name": {"type": "string"}, "age": {"type": "integer"}, "plan": {"enum": ["free", "pro"]}}}
+TYPES = {"string": str, "integer": int, "object": dict}
+def check(text):
+    try: v = json.loads(text)
+    except json.JSONDecodeError as e: return None, [f"not valid JSON: {e.msg} at position {e.pos}"]
+    if not isinstance(v, dict): return None, ["expected an object"]
+    p, err = SCHEMA["properties"], []
+    err += [f"missing field {k!r}" for k in SCHEMA["required"] if k not in v]
+    err += [f"unknown field {k!r}" for k in v if k not in p]
+    for k in p.keys() & v.keys():
+        t = p[k].get("type")
+        if t and (not isinstance(v[k], TYPES[t]) or isinstance(v[k], bool)): err.append(f"{k!r} must be {t}")
+        if "enum" in p[k] and v[k] not in p[k]["enum"]: err.append(f"{k!r} must be one of {p[k]['enum']}")
+    return v, sorted(err)
+answers = iter(['{"name": "Lan", "age": "31", "plan": "gold"}', '{"name": "Lan", "age": 31, "plan": "pro"}'])   # model replies
+for attempt in (1, 2, 3):
+    value, errors = check(next(answers))
+    print("attempt", attempt, errors or value)
+    if not errors: break
+```
+```ra
+attempt 1 ["'age' must be integer", "'plan' must be one of ['free', 'pro']"]
+attempt 2 {'name': 'Lan', 'age': 31, 'plan': 'pro'}
+```
+- Đúng cú pháp **không** có nghĩa là đúng nội dung: `"age": 31` hợp lệ dù khách 13 tuổi. Vẫn phải kiểm tra nghiệp vụ. ||| Valid syntax does **not** mean correct content: `"age": 31` passes even if the customer is 13. Business checks are still needed.
+- Kiểm tra lý do dừng trước khi phân tích: hết `max_tokens` thì JSON cụt, còn khi mô hình từ chối thì đầu ra không theo schema. ||| Check the stop reason before parsing: running out of `max_tokens` leaves half a JSON, and a refusal does not follow the schema.
+- Đặt trường `reasoning` **trước** trường `answer` nếu muốn mô hình nghĩ rồi mới chốt; token viết ra trước mới ảnh hưởng tới token sau. ||| Put a `reasoning` field **before** `answer` if you want it to think first; only earlier tokens can influence later ones.
+- Cho lối thoát: thêm giá trị `"unknown"` hoặc cho phép `null`. Bị ép chọn, mô hình sẽ bịa. ||| Offer a way out: an `"unknown"` value or a nullable field. Forced to choose, the model makes something up.
+- Mỗi nhà cung cấp chỉ hỗ trợ một phần JSON Schema, và lần đầu dùng một schema lớn sẽ chậm hơn vì phải dịch ngữ pháp. ||| Each provider supports only part of JSON Schema, and the first use of a large schema is slower because the grammar must be compiled.
+! Dùng biểu thức chính quy để moi JSON ra khỏi văn xuôi. Nó hỏng khi có dấu ngoặc trong chuỗi, và che mất lỗi thật. ||| Pulling JSON out of prose with a regular expression. It breaks on braces inside strings and hides the real error.
+? Giải mã có ràng buộc bảo đảm điều gì? ||| What does constrained decoding guarantee?
++ Đầu ra đúng ngữ pháp đã cho, nếu sinh tới hết ||| Output that fits the given grammar, if generation completes
+~ Mọi giá trị đều đúng sự thật ||| Every value is factually true
+~ Trả lời nhanh gấp đôi ||| Answers twice as fast
+? Vì sao nên có giá trị "unknown" trong enum? ||| Why include an "unknown" value in an enum?
++ Để mô hình không bị ép bịa khi thiếu dữ liệu ||| So the model is not forced to invent when data is missing
+~ Để JSON ngắn hơn ||| To make the JSON shorter
+~ Vì JSON Schema bắt buộc ||| Because JSON Schema requires it
+> ai_prompt ai_cong_cu ai_ao_giac
+
+# ai_suy_luan | Mô hình suy luận và tính toán lúc chạy | Reasoning models and test-time compute | cot self_consistency test_time prm deepseek_r1 | ai:7
+. **Chain-of-thought**: cho mô hình viết các bước trung gian trước khi trả lời. Mỗi token viết ra là thêm một lượt tính, và bước sau đọc được bước trước. **Mô hình suy luận** được huấn luyện để tự làm việc này trong phần "suy nghĩ" riêng, dài ngắn tuỳ bài. ||| **Chain-of-thought**: let the model write intermediate steps before the answer. Every token is one more pass of computation, and later steps can read earlier ones. **Reasoning models** are trained to do this on their own in a separate "thinking" section whose length varies with the problem.
+. **Tính toán lúc chạy** (test-time compute) là đổi thời gian và tiền lấy độ chính xác mà không huấn luyện lại. ||| **Test-time compute** trades time and money for accuracy without retraining.
+| Cách | Ý tưởng | Cần gì ||| Method | Idea | Needs
+| Suy nghĩ dài hơn | tăng ngân sách suy luận | mô hình suy luận ||| Think longer | raise the reasoning budget | a reasoning model
+| Bỏ phiếu (self-consistency) | lấy nhiều lời giải, chọn đáp án hay gặp nhất | đáp án so sánh được ||| Voting (self-consistency) | sample several solutions, take the most common answer | comparable answers
+| Chọn tốt nhất (best-of-n) | sinh n bản, bộ kiểm chọn một | bộ kiểm đáng tin: bộ thử, trình biên dịch ||| Best-of-n | generate n, a verifier picks one | a trusted verifier: tests, a compiler
+| Vòng xác minh | sinh, kiểm, gửi lỗi, sửa | phản hồi cụ thể ||| Verify loop | generate, check, send errors, fix | specific feedback
+```py chay
+import random
+from collections import Counter
+from math import comb
+def vote_exact(p, n): return sum(comb(n, k) * p**k * (1 - p)**(n - k) for k in range(n // 2 + 1, n + 1))
+print("chance one try is right -> majority of n")
+for p in (0.4, 0.6, 0.8): print(f"  p={p}:", {n: round(vote_exact(p, n), 3) for n in (1, 5, 15)})
+
+r = random.Random(7)
+def solve(): return 42 if r.random() < .55 else r.choice([24, 41, 48])      # wrong answers disagree with each other
+def verify(x): return x % 7 == 0 and x > 30                                 # partial check
+votes = Counter(solve() for _ in range(9)); print("votes:", votes.most_common())
+def loop(budget):
+    for i in range(1, budget + 1):
+        x = solve()
+        if verify(x): return x, i
+    return None, budget
+print("verify loop (answer, tries):", [loop(4) for _ in range(4)])
+```
+```ra
+chance one try is right -> majority of n
+  p=0.4: {1: 0.4, 5: 0.317, 15: 0.213}
+  p=0.6: {1: 0.6, 5: 0.683, 15: 0.787}
+  p=0.8: {1: 0.8, 5: 0.942, 15: 0.996}
+votes: [(42, 7), (24, 2)]
+verify loop (answer, tries): [(42, 1), (42, 1), (42, 1), (None, 4)]
+```
+. Hàng đầu là bài học quan trọng: nếu mô hình đúng **dưới** một nửa và các lần sai giống nhau, bỏ phiếu làm kết quả **tệ hơn**. Trong thực tế lời giải sai thường tản mác nên bỏ phiếu vẫn có ích. ||| The first row matters: if the model is right **less** than half the time and the errors agree, voting makes things **worse**. In practice wrong answers tend to scatter, so voting still helps.
+## Khi nào không đáng ||| When it is not worth it
+```py chay
+tasks = [("route a ticket",       .95, .96,  0.4,  6, 0.02),
+         ("extract an invoice",   .93, .96,  0.8,  9, 0.50),
+         ("fix a failing test",   .45, .75,  6.0, 60, 8.00)]     # accuracy fast/slow, seconds fast/slow, value of a correct result
+cost_fast, cost_slow, cost_second = 0.001, 0.030, 0.002
+print(f"{'task':20}{'fast':>8}{'reason':>8}  choose")
+for name, a, b, ta, tb, value in tasks:
+    fast, slow = a * value - cost_fast - ta * cost_second, b * value - cost_slow - tb * cost_second
+    print(f"{name:20}{fast:8.3f}{slow:8.3f}  {'reasoning' if slow > fast else 'fast model'}")
+```
+```ra
+task                    fast  reason  choose
+route a ticket         0.017  -0.023  fast model
+extract an invoice     0.462   0.432  fast model
+fix a failing test     3.587   5.850  reasoning
+```
+- **Đáng**: toán, gỡ lỗi, lập kế hoạch nhiều bước, việc sai một lần rất đắt. ||| **Worth it**: maths, debugging, multi-step planning, work where one mistake is expensive.
+- **Không đáng**: phân loại, trích xuất trường có sẵn, tra cứu, gõ gợi ý. Người dùng chờ lâu mà kết quả như nhau. ||| **Not worth it**: classification, extracting visible fields, look-ups, autocomplete. Users wait longer for the same result.
+- **Ngân sách**: đặt trần token suy luận, và nhớ rằng token suy nghĩ thường được tính tiền như token đầu ra. ||| **Budget**: cap the reasoning tokens, and remember thinking tokens are usually billed as output.
+- **Đừng dạy từng bước** cho mô hình suy luận. Nêu mục tiêu, ràng buộc, cách kiểm tra; để nó tự chọn đường. ||| **Do not script every step** for a reasoning model. State the goal, constraints and how to check; let it choose the path.
+! Coi phần suy nghĩ hiện ra là bản ghi trung thực của lý do. Nó có thể thiếu hoặc khác với thứ thật sự quyết định đáp án. Hãy kiểm kết quả. ||| Treating the visible reasoning as a faithful record. It can omit or differ from what really drove the answer. Check the result itself.
+? Bỏ phiếu 5 lần khi mỗi lần chỉ đúng 40% và các lần sai trùng nhau thì sao? ||| Voting over 5 tries when each is right 40% of the time and the errors agree?
++ Tệ hơn một lần thử ||| Worse than a single try
+~ Tốt hơn hẳn ||| Much better
+~ Luôn bằng nhau ||| Always the same
+? Việc nào hợp với mô hình suy luận nhất? ||| Which task suits a reasoning model best?
++ Tìm nguyên nhân một lỗi nằm ở ba tệp ||| Finding a bug that spans three files
+~ Gắn nhãn email là rác hay không ||| Labelling email as spam or not
+~ Gợi ý từ tiếp theo khi gõ ||| Suggesting the next word while typing
+> ai_bat_dau ai_can_chinh ai_tac_tu ai_danh_gia

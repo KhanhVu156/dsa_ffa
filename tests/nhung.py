@@ -103,14 +103,14 @@ def chay(bai, nhap=None):
             (t / "m.txt").write_text(chu, encoding="utf-8")
             d = subprocess.run(["g++", "-std=c++20", "-O0", "-fwrapv", "-Wall", "-Wno-unused", "-Wno-attributes", "-Wno-ignored-attributes", "-I", str(t), str(t / "bai.cpp"), str(t / "cau.cpp"), "-o", str(t / "a")], capture_output=True, text=True)
             if d.returncode:
-                return {"loi": "BIÊN DỊCH\n" + d.stderr[:1500], "ra": "", "nhac": [], "nut": {}, "doi": 0}
+                return {"loi": "BIÊN DỊCH\n" + d.stderr[:1500], "ra": "", "nhac": [], "nut": {}, "doi": 0, "canh": [], "cat": 0}
             (t / "nhap.json").write_text(json.dumps((nhap or {}).get(k, {})), encoding="utf-8")
             c = subprocess.Popen([str(t / "a")], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
             n = subprocess.run(["node", str(GOC / "tests/chay_nhung.js"), str(t / "m.txt"), str(giay), str(t / "kq"), str(t / "nhap.json")], stdin=c.stdout, stdout=c.stdin, stderr=subprocess.PIPE, text=True, timeout=120)
             c.kill()
             c.stdin.close(); c.stdout.close(); c.wait()
             if n.returncode:
-                return {"loi": n.stderr[-800:], "ra": "", "nhac": [], "nut": {}, "doi": 0}
+                return {"loi": n.stderr[-800:], "ra": "", "nhac": [], "nut": {}, "doi": 0, "canh": [], "cat": 0}
             kq = json.loads((t / "kq").read_text(encoding="utf-8"))
             canh = [x for x in d.stderr.splitlines() if "bai.ino" in x and "warning" in x]
             return {**kq, "canh": canh}
@@ -192,7 +192,7 @@ console.log(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(fs.readF
                 (t / ten).write_text(s, encoding="utf-8")
             d = subprocess.run(["rustc", "--edition", "2024", "-O", "--target", "wasm32-unknown-unknown", "-o", str(t / "a.wasm"), str(t / "main.rs")], capture_output=True, text=True, timeout=120)
             if d.returncode:
-                return {"loi": "BIÊN DỊCH\n" + d.stderr[:1500], "ra": "", "nhac": [], "nut": {}, "doi": 0}
+                return {"loi": "BIÊN DỊCH\n" + d.stderr[:1500], "ra": "", "nhac": [], "nut": {}, "doi": 0, "canh": [], "cat": 0}
             n = subprocess.run(["node", str(GOC / "tests/chay_nhung.js"), str(t / "m.txt"), str(giay), str(t / "kq"), str(t / "nhap.json"), str(t / "a.wasm")], capture_output=True, text=True, timeout=120)
             assert not n.returncode, n.stderr[-800:]
             return {**json.loads((t / "kq").read_text(encoding="utf-8")), "canh": [x for x in d.stderr.splitlines() if x.startswith("warning")]}

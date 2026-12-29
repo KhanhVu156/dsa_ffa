@@ -391,4 +391,97 @@ esp_hal | Espressif: esp-hal documentation | https://docs.espressif.com/projects
 probe_rs | probe-rs documentation | https://probe.rs/docs/
 defmt_book | defmt book | https://defmt.ferrous-systems.com/
 bindgen | The bindgen User Guide | https://rust-lang.github.io/rust-bindgen/
+gpt3 | Brown et al., Language Models are Few-Shot Learners (arXiv 2005.14165) | https://arxiv.org/abs/2005.14165
+llm_course | Hugging Face: LLM Course | https://huggingface.co/learn/llm-course
+vllm_doc | vLLM documentation | https://docs.vllm.ai/en/latest/
+rope | Su et al., RoFormer: Rotary Position Embedding (arXiv 2104.09864) | https://arxiv.org/abs/2104.09864
+gqa | Ainslie et al., GQA (arXiv 2305.13245) | https://arxiv.org/abs/2305.13245
+rmsnorm | Zhang, Sennrich, Root Mean Square Layer Normalization (arXiv 1910.07467) | https://arxiv.org/abs/1910.07467
+glu | Shazeer, GLU Variants Improve Transformer (arXiv 2002.05202) | https://arxiv.org/abs/2002.05202
+flash_attn | Dao et al., FlashAttention (arXiv 2205.14135) | https://arxiv.org/abs/2205.14135
+bpe | Sennrich et al., Neural Machine Translation of Rare Words with Subword Units (arXiv 1508.07909) | https://arxiv.org/abs/1508.07909
+sentencepiece | Kudo, Richardson, SentencePiece (arXiv 1808.06226) | https://arxiv.org/abs/1808.06226
+hf_tokenizer | Hugging Face: Tokenization algorithms | https://huggingface.co/docs/transformers/tokenizer_summary
+sbert | Sentence Transformers documentation | https://www.sbert.net/
+lost_middle | Liu et al., Lost in the Middle (TACL 2024) | https://aclanthology.org/2024.tacl-1.9/
+longformer | Beltagy et al., Longformer (arXiv 2004.05150) | https://arxiv.org/abs/2004.05150
+attention_sinks | Xiao et al., Efficient Streaming Language Models with Attention Sinks (arXiv 2309.17453) | https://arxiv.org/abs/2309.17453
+context_eng | Anthropic: Effective context engineering for AI agents | https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+contextual_ret | Anthropic: Introducing Contextual Retrieval | https://www.anthropic.com/news/contextual-retrieval
+claude_caching | Claude Docs: Prompt caching | https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+memgpt | Packer et al., MemGPT (arXiv 2310.08560) | https://arxiv.org/abs/2310.08560
+anthropic_prompt | Claude Docs: Prompting best practices | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+evals_agents | Anthropic: Demystifying evals for AI agents | https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+claude_structured | Claude Docs: Structured outputs | https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+openai_structured | OpenAI: Structured model outputs | https://developers.openai.com/api/docs/guides/structured-outputs
+json_schema | Understanding JSON Schema | https://json-schema.org/understanding-json-schema/
+guided_gen | Willard, Louf, Efficient Guided Generation for Large Language Models (arXiv 2307.09702) | https://arxiv.org/abs/2307.09702
+vllm_structured | vLLM: Structured outputs | https://docs.vllm.ai/en/latest/features/structured_outputs/
+cot | Wei et al., Chain-of-Thought Prompting (arXiv 2201.11903) | https://arxiv.org/abs/2201.11903
+self_consistency | Wang et al., Self-Consistency (arXiv 2203.11171) | https://arxiv.org/abs/2203.11171
+test_time | Snell et al., Scaling LLM Test-Time Compute Optimally (arXiv 2408.03314) | https://arxiv.org/abs/2408.03314
+prm | Lightman et al., Let's Verify Step by Step (arXiv 2305.20050) | https://arxiv.org/abs/2305.20050
+deepseek_r1 | DeepSeek-AI, DeepSeek-R1 (arXiv 2501.12948) | https://arxiv.org/abs/2501.12948
+rag_paper | Lewis et al., Retrieval-Augmented Generation (arXiv 2005.11401) | https://arxiv.org/abs/2005.11401
+ragas_paper | Es et al., Ragas (arXiv 2309.15217) | https://arxiv.org/abs/2309.15217
+hyde_paper | Gao et al., Precise Zero-Shot Dense Retrieval without Relevance Labels, HyDE (arXiv 2212.10496) | https://arxiv.org/abs/2212.10496
+raptor | Sarthi et al., RAPTOR (arXiv 2401.18059) | https://arxiv.org/abs/2401.18059
+self_rag | Asai et al., Self-RAG (arXiv 2310.11511) | https://arxiv.org/abs/2310.11511
+adaptive_rag | Jeong et al., Adaptive-RAG (arXiv 2403.14403) | https://arxiv.org/abs/2403.14403
+hnsw_paper | Malkov, Yashunin, Hierarchical Navigable Small World graphs (arXiv 1603.09320) | https://arxiv.org/abs/1603.09320
+faiss_wiki | Faiss wiki: Guidelines to choose an index | https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index
+pgvector | pgvector documentation | https://github.com/pgvector/pgvector
+bm25_doc | Elasticsearch: Similarity settings (BM25) | https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity
+rrf_paper | Cormack et al., Reciprocal Rank Fusion (SIGIR 2009) | https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf
+sbert_rerank | Sentence Transformers: Retrieve and re-rank | https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html
+claude_tools | Claude Docs: Tool use | https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
+agents_guide | Anthropic: Building effective agents | https://www.anthropic.com/engineering/building-effective-agents
+aws_backoff | AWS: Timeouts, retries, and backoff with jitter | https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+mcp_spec | Model Context Protocol specification | https://modelcontextprotocol.io/specification/latest
+mcp_arch | Model Context Protocol: Architecture overview | https://modelcontextprotocol.io/docs/learn/architecture
+mcp_changes | Model Context Protocol: Key changes | https://modelcontextprotocol.io/specification/latest/changelog
+mcp_security | Model Context Protocol: Security best practices | https://modelcontextprotocol.io/specification/latest/basic/security_best_practices
+react_paper | Yao et al., ReAct (arXiv 2210.03629) | https://arxiv.org/abs/2210.03629
+plan_solve | Wang et al., Plan-and-Solve Prompting (arXiv 2305.04091) | https://arxiv.org/abs/2305.04091
+reflexion | Shinn et al., Reflexion (arXiv 2303.11366) | https://arxiv.org/abs/2303.11366
+generative_agents | Park et al., Generative Agents (arXiv 2304.03442) | https://arxiv.org/abs/2304.03442
+multi_agent | Anthropic: How we built our multi-agent research system | https://www.anthropic.com/engineering/multi-agent-research-system
+swe_agent | Yang et al., SWE-agent (arXiv 2405.15793) | https://arxiv.org/abs/2405.15793
+swe_bench | Jimenez et al., SWE-bench (arXiv 2310.06770) | https://arxiv.org/abs/2310.06770
+osworld | Xie et al., OSWorld (arXiv 2404.07972) | https://arxiv.org/abs/2404.07972
+lora_paper | Hu et al., LoRA (arXiv 2106.09685) | https://arxiv.org/abs/2106.09685
+qlora_paper | Dettmers et al., QLoRA (arXiv 2305.14314) | https://arxiv.org/abs/2305.14314
+hf_peft | Hugging Face: PEFT documentation | https://huggingface.co/docs/peft/index
+hf_trl | Hugging Face: TRL documentation | https://huggingface.co/docs/trl/index
+instructgpt | Ouyang et al., Training language models to follow instructions with human feedback (arXiv 2203.02155) | https://arxiv.org/abs/2203.02155
+dpo_paper | Rafailov et al., Direct Preference Optimization (arXiv 2305.18290) | https://arxiv.org/abs/2305.18290
+grpo_paper | Shao et al., DeepSeekMath, GRPO (arXiv 2402.03300) | https://arxiv.org/abs/2402.03300
+reward_overopt | Gao et al., Scaling Laws for Reward Model Overoptimization (arXiv 2210.10760) | https://arxiv.org/abs/2210.10760
+distill_paper | Hinton et al., Distilling the Knowledge in a Neural Network (arXiv 1503.02531) | https://arxiv.org/abs/1503.02531
+self_instruct | Wang et al., Self-Instruct (arXiv 2212.10560) | https://arxiv.org/abs/2212.10560
+switch_paper | Fedus et al., Switch Transformers (arXiv 2101.03961) | https://arxiv.org/abs/2101.03961
+mixtral_paper | Jiang et al., Mixtral of Experts (arXiv 2401.04088) | https://arxiv.org/abs/2401.04088
+deepseek_v3 | DeepSeek-AI, DeepSeek-V3 Technical Report (arXiv 2412.19437) | https://arxiv.org/abs/2412.19437
+gptq_paper | Frantar et al., GPTQ (arXiv 2210.17323) | https://arxiv.org/abs/2210.17323
+awq_paper | Lin et al., AWQ (arXiv 2306.00978) | https://arxiv.org/abs/2306.00978
+fp8_paper | Micikevicius et al., FP8 Formats for Deep Learning (arXiv 2209.05433) | https://arxiv.org/abs/2209.05433
+kbit_scaling | Dettmers, Zettlemoyer, The case for 4-bit precision (arXiv 2212.09720) | https://arxiv.org/abs/2212.09720
+vllm_quant | vLLM: Quantization | https://docs.vllm.ai/en/latest/features/quantization/
+pagedattn | Kwon et al., Efficient Memory Management for LLM Serving with PagedAttention (arXiv 2309.06180) | https://arxiv.org/abs/2309.06180
+spec_decode | Leviathan et al., Fast Inference from Transformers via Speculative Decoding (arXiv 2211.17192) | https://arxiv.org/abs/2211.17192
+sglang_paper | Zheng et al., SGLang (arXiv 2312.07104) | https://arxiv.org/abs/2312.07104
+vllm_prefix | vLLM: Automatic prefix caching | https://docs.vllm.ai/en/latest/design/prefix_caching.html
+sglang_doc | SGLang documentation | https://docs.sglang.io/
+clip_paper | Radford et al., CLIP (arXiv 2103.00020) | https://arxiv.org/abs/2103.00020
+llava_paper | Liu et al., Visual Instruction Tuning, LLaVA (arXiv 2304.08485) | https://arxiv.org/abs/2304.08485
+moshi_paper | Defossez et al., Moshi (arXiv 2410.00037) | https://arxiv.org/abs/2410.00037
+llm_judge | Zheng et al., Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (arXiv 2306.05685) | https://arxiv.org/abs/2306.05685
+claude_citations | Claude Docs: Citations | https://platform.claude.com/docs/en/build-with-claude/citations
+owasp_llm | OWASP Top 10 for LLM Applications | https://genai.owasp.org/llm-top-10/
+owasp_agentic | OWASP Top 10 for Agentic Applications 2026 | https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
+indirect_injection | Greshake et al., Indirect Prompt Injection (arXiv 2302.12173) | https://arxiv.org/abs/2302.12173
+camel_paper | Debenedetti et al., Defeating Prompt Injections by Design, CaMeL (arXiv 2503.18813) | https://arxiv.org/abs/2503.18813
+lethal_trifecta | Simon Willison: The lethal trifecta for AI agents | https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
+otel_genai | OpenTelemetry: Semantic conventions for generative AI | https://github.com/open-telemetry/semantic-conventions-genai
+openai_caching | OpenAI: Prompt caching | https://developers.openai.com/api/docs/guides/prompt-caching
 """.strip().splitlines())}

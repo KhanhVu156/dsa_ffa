@@ -1,0 +1,322 @@
+# ai_rag | RAG cơ bản: cắt tài liệu, tìm, rồi trả lời | RAG basics: split, retrieve, answer | rag_paper contextual_ret ragas_paper | ai:8
+. **RAG** (retrieval-augmented generation) tìm vài đoạn liên quan trong kho của bạn rồi đưa vào prompt, để mô hình trả lời dựa trên đó. Kho đổi thì chỉ cần cập nhật chỉ mục, không phải huấn luyện lại, và câu trả lời dẫn được nguồn. ||| **RAG** (retrieval-augmented generation) finds a few relevant passages in your collection and puts them in the prompt so the model answers from them. When the collection changes you update the index, not the model, and answers can cite sources.
+- **Lúc nạp**: phân tích tài liệu → cắt đoạn (chunk) → tính embedding → lưu kèm metadata. ||| **Indexing**: parse documents → split into chunks → compute embeddings → store with metadata.
+- **Lúc hỏi**: tìm đoạn gần câu hỏi → lọc quyền và ngày → ghép prompt → sinh câu trả lời kèm trích dẫn. ||| **Querying**: find chunks near the question → filter by permission and date → build the prompt → generate an answer with citations.
+```py chay
+import math, re
+from collections import Counter
+DOCS = {"returns.md": ("2026-05", "Returns. You can return any item within 30 days. Bring the receipt. Shoes must be unworn. Refunds reach your card in 5 working days."),
+        "returns_old.md": ("2023-01", "You can return an item within 14 days."),
+        "shipping.md": ("2026-02", "Shipping. Orders leave the warehouse in 24 hours. Delivery takes 3 days in the city. Remote areas take 7 days.")}
+
+def chunk(text, size, overlap):
+    """Whole sentences, up to `size` words, repeating `overlap` sentences."""
+    s, out, i = re.split(r"(?<=\.) ", text), [], 0
+    while i < len(s):
+        j, n = i, 0
+        while j < len(s) and (j == i or n + len(s[j].split()) <= size): n += len(s[j].split()); j += 1
+        out.append(" ".join(s[i:j]))
+        if j == len(s): break
+        i = max(i + 1, j - overlap)
+    return out
+
+index = [{"id": f"{f}#{i}", "date": d, "text": c} for f, (d, t) in DOCS.items() for i, c in enumerate(chunk(t, 14, 1))]
+for c in index: print(c["id"], "|", c["text"])
+
+def words(t): return re.findall(r"[a-z0-9]+", t.lower())
+df = Counter(w for c in index for w in set(words(c["text"])))
+def vec(t): return {w: n * math.log(1 + len(index) / df[w]) for w, n in Counter(words(t)).items() if w in df}
+def cos(a, b):
+    n = lambda v: math.sqrt(sum(x * x for x in v.values())) or 1
+    return sum(x * b.get(w, 0) for w, x in a.items()) / n(a) / n(b)
+def search(q, k, since=""):
+    hits = [(round(cos(vec(q), vec(c["text"])), 2), c["id"]) for c in index if c["date"] >= since]
+    return sorted(hits, key=lambda h: (-h[0], h[1]))[:k]
+q = "how many days to return an item"
+print("no filter  :", search(q, 2))
+print("since 2025 :", search(q, 2, "2025"))
+```
+```ra
+returns.md#0 | Returns. You can return any item within 30 days. Bring the receipt.
+returns.md#1 | Bring the receipt. Shoes must be unworn.
+returns.md#2 | Shoes must be unworn. Refunds reach your card in 5 working days.
+returns_old.md#0 | You can return an item within 14 days.
+shipping.md#0 | Shipping. Orders leave the warehouse in 24 hours.
+shipping.md#1 | Orders leave the warehouse in 24 hours. Delivery takes 3 days in the city.
+shipping.md#2 | Delivery takes 3 days in the city. Remote areas take 7 days.
+no filter  : [(0.68, 'returns_old.md#0'), (0.31, 'returns.md#0')]
+since 2025 : [(0.31, 'returns.md#0'), (0.09, 'shipping.md#2')]
+```
+. Không lọc ngày thì bản chính sách cũ (14 ngày) đứng đầu. Mô hình sẽ trả lời rất tự tin và **sai**. Metadata như ngày, phiên bản, ngôn ngữ, quyền xem là phần bắt buộc, không phải trang trí. ||| Without the date filter the old policy (14 days) ranks first. The model would answer confidently and **wrongly**. Metadata such as date, version, language and access rights is mandatory, not decoration.
+## Phân tích và cắt đoạn ||| Parsing and chunking
+| Cách cắt | Hợp với | Lưu ý ||| Split by | Suits | Watch out
+| Số token cố định | thử nhanh | cắt ngang câu, ngang bảng ||| Fixed token count | quick trials | cuts through sentences and tables
+| Đoạn văn, tiêu đề | tài liệu có cấu trúc | giữ đường dẫn tiêu đề trong đoạn ||| Paragraphs, headings | structured documents | keep the heading path in the chunk
+| Hàm, lớp | mã nguồn | dùng cây cú pháp ||| Functions, classes | source code | use the syntax tree
+| Từng câu hỏi – đáp | FAQ, phiếu hỗ trợ | giữ câu hỏi và đáp án cùng nhau ||| Question–answer pairs | FAQs, tickets | keep question and answer together
+- **Cỡ đoạn**: đoạn nhỏ tìm chính xác nhưng thiếu bối cảnh, đoạn lớn thì ngược lại. Vài trăm token là điểm bắt đầu tốt; con số đúng do bộ thử của bạn quyết định. ||| **Size**: small chunks match precisely but lack context, large ones the opposite. A few hundred tokens is a good start; your test set decides the right number.
+- **Overlap** lặp lại một phần để câu nằm ở ranh giới không bị mất nghĩa. Nhiều quá thì kết quả toàn đoạn trùng nhau. ||| **Overlap** repeats a little so that a sentence at the border keeps its meaning. Too much fills the results with near duplicates.
+- **PDF và bảng** là nơi hỏng nhiều nhất. Luôn mở vài chục đoạn ra đọc bằng mắt trước khi chỉnh mô hình. ||| **PDFs and tables** break most often. Always read a few dozen chunks yourself before tuning models.
+## RAG hay fine-tuning? ||| RAG or fine-tuning?
+| Nhu cầu | Chọn ||| Need | Choose
+| Dữ kiện mới, hay đổi, cần dẫn nguồn | RAG ||| Facts that are new, changing or must be cited | RAG
+| Mỗi người chỉ được xem một phần | RAG, lọc theo quyền ||| Each user may see only part | RAG with access filters
+| Giọng văn, định dạng, phân loại theo kiểu riêng | fine-tuning ||| Tone, format, your own labels | fine-tuning
+| Kho nhỏ, vừa trong cửa sổ | đưa hết vào prompt ||| A small collection that fits the window | put it all in the prompt
+| Cả dữ kiện lẫn phong cách | fine-tuning cho phong cách, RAG cho dữ kiện ||| Both facts and style | fine-tune the style, RAG for the facts
+! Kiểm tra quyền **sau** khi mô hình trả lời. Phải lọc trước khi tìm: đoạn đã vào prompt là coi như đã lộ. ||| Checking permissions **after** the model answers. Filter before the search: a passage in the prompt is already leaked.
+? Chính sách đổi mỗi tuần và cần dẫn nguồn. Chọn gì? ||| Policies change weekly and need citations. What do you choose?
++ RAG
+~ Fine-tuning mỗi tuần ||| Weekly fine-tuning
+~ Tăng temperature ||| A higher temperature
+? Overlap giữa các đoạn dùng để làm gì? ||| What is chunk overlap for?
++ Giữ nghĩa cho câu nằm ở chỗ cắt ||| Keeping the meaning of text at the cut
+~ Giảm dung lượng chỉ mục ||| Shrinking the index
+~ Tăng tốc embedding ||| Speeding up embedding
+> ai_token ai_rag_nc ai_lai ai_tinh_chinh
+
+# ai_rag_nc | RAG nâng cao: sửa truy vấn, ngữ cảnh hoá đoạn, Agentic RAG | Advanced RAG: query rewriting, contextual chunks, agentic RAG | hyde_paper contextual_ret raptor self_rag adaptive_rag | ai:9
+. RAG hỏng thường vì **tìm không ra**, không phải vì mô hình kém. Mỗi kỹ thuật dưới đây chữa một kiểu hỏng riêng. Hãy xem lỗi thật trước, rồi chọn thuốc. ||| RAG usually fails because the passage was **not found**, not because the model is weak. Each technique below fixes one kind of failure. Look at real failures first, then pick the remedy.
+| Hỏng ở đâu | Kỹ thuật | Cái giá ||| What fails | Technique | Cost
+| "Còn cái kia thì sao?": câu hỏi dựa vào lượt trước | **viết lại truy vấn** thành câu đứng một mình | một lượt gọi nhỏ ||| "What about the other one?": depends on earlier turns | **query rewriting** into a standalone question | one small call
+| Một câu hỏi chứa hai việc | **tách truy vấn**, tìm từng phần | nhiều lần tìm ||| Two questions in one | **decompose** and search each part | several searches
+| Câu hỏi ngắn, tài liệu viết kiểu khác | **HyDE**: nhờ mô hình viết một đoạn trả lời giả rồi tìm bằng đoạn đó | một lượt gọi; đoạn giả có thể lệch chủ đề ||| Short question, documents worded differently | **HyDE**: have the model write a hypothetical answer and search with it | one call; the fake passage may drift
+| Đoạn mất bối cảnh: "Công ty tăng 3%" | **contextual retrieval**: thêm một câu bối cảnh vào đầu đoạn trước khi lập chỉ mục | một lượt gọi mỗi đoạn, lúc nạp ||| Chunks lost their context: "The company grew 3%" | **contextual retrieval**: prepend a sentence of context before indexing | one call per chunk at indexing time
+| Đoạn nhỏ tìm đúng nhưng thiếu ý | **parent-child**: tìm bằng đoạn nhỏ, đưa đoạn lớn vào prompt | nhiều token hơn ||| Small chunk matches but is incomplete | **parent-child**: search small, return the large parent | more tokens
+| Câu hỏi về cả kho: "chủ đề chính là gì?" | tóm tắt nhiều tầng như RAPTOR | nạp lâu, tốn ||| Questions about the whole collection | layered summaries such as RAPTOR | slow, costly indexing
+```py chay
+import re
+def words(t): return set(re.findall(r"[a-z0-9]+", t.lower())) - {"the", "a", "of", "in", "by", "did", "how", "is", "and", "its", "for", "to", "much"}
+def best(q, chunks): return max(chunks, key=lambda c: (len(words(q) & words(c["search"])), c["id"] == 0))
+
+parents = {"ACME Q2 2023 report": ["Revenue grew by 3% over the previous quarter.", "Costs fell because of cheaper freight."],
+           "Zeta Q2 2023 report": ["Revenue grew by 9% over the previous quarter.", "Two factories were opened."]}
+plain, contextual = [], []
+for title, parts in parents.items():
+    for p in parts:
+        base = {"id": len(plain), "parent": title, "text": p}
+        plain.append(base | {"search": p})
+        contextual.append(base | {"search": f"From the {title}. {p}"})     # in production a small model writes this line
+q = "How much did Zeta revenue grow in Q2 2023"
+for name, idx in (("plain", plain), ("contextual", contextual)):
+    c = best(q, idx); print(f"{name:11}-> {c['parent']}: {c['text']}")
+hit = best(q, contextual)
+print("parent sent to the model:", " ".join(parents[hit["parent"]]))
+```
+```ra
+plain      -> ACME Q2 2023 report: Revenue grew by 3% over the previous quarter.
+contextual -> Zeta Q2 2023 report: Revenue grew by 9% over the previous quarter.
+parent sent to the model: Revenue grew by 9% over the previous quarter. Two factories were opened.
+```
+. Bản thường trả về đúng câu "Revenue grew" nhưng của **nhầm công ty**. Anthropic đo được: thêm bối cảnh cho cả embedding lẫn BM25 giảm tỉ lệ tìm trượt trong 20 đoạn đầu khoảng 49%, kèm rerank thì khoảng 67%. Đó là trên dữ liệu của họ; hãy đo lại trên dữ liệu của bạn. ||| The plain index returns the right sentence for the **wrong company**. Anthropic measured that adding context for both embeddings and BM25 cut the top-20 retrieval failure rate by about 49%, and by about 67% with reranking. That is on their data; measure on yours.
+## Agentic RAG ||| Agentic RAG
+. RAG thường tìm đúng một lần. **Agentic RAG** đưa việc tìm cho mô hình như một công cụ: nó tự quyết định có cần tìm không, tìm gì, đọc kết quả, rồi tìm tiếp nếu thiếu. ||| Ordinary RAG searches exactly once. **Agentic RAG** hands search to the model as a tool: it decides whether to search, what to search for, reads the result and searches again if something is missing.
+```py chay
+KB = {"order 81": "Order 81 was shipped by carrier Swift.", "carrier swift": "Swift delivers in 4 days; support line 1900-81.", "refund": "Refunds take 5 days."}
+def search(q): return next((v for k, v in KB.items() if k in q.lower()), None)
+def planner(question, notes):                 # stands in for the model
+    if not notes: return "search", "order 81"
+    if "Swift" in notes[-1] and len(notes) == 1: return "search", "carrier swift"
+    return "answer", None
+def agentic(question, max_steps=4):
+    notes, seen = [], set()
+    for step in range(1, max_steps + 1):
+        act, arg = planner(question, notes)
+        if act == "answer": return f"answer after {step - 1} searches, sources: {notes}"
+        if arg in seen: return "stopped: same search twice"
+        seen.add(arg); found = search(arg); notes.append(found or "nothing found")
+        print(f"step {step}: search({arg!r}) -> {found}")
+    return "stopped: step limit, tell the user what is missing"
+print(agentic("When will order 81 arrive?"))
+```
+```ra
+step 1: search('order 81') -> Order 81 was shipped by carrier Swift.
+step 2: search('carrier swift') -> Swift delivers in 4 days; support line 1900-81.
+answer after 2 searches, sources: ['Order 81 was shipped by carrier Swift.', 'Swift delivers in 4 days; support line 1900-81.']
+```
+- Câu hỏi này cần **hai chặng**: đơn hàng → hãng vận chuyển → thời gian giao. Tìm một lần không bao giờ đủ. ||| This question needs **two hops**: order → carrier → delivery time. One search can never be enough.
+- Bù lại, mỗi bước thêm độ trễ và tiền. Cách hay: phân loại câu hỏi trước, câu dễ đi đường RAG thường, câu khó mới giao cho tác tử. ||| In exchange each step adds latency and cost. A good pattern is to classify first: easy questions take plain RAG, only hard ones go to the agent.
+! Bật cùng lúc năm kỹ thuật. Bạn sẽ không biết cái nào có ích. Thêm từng cái, đo tỉ lệ tìm thấy, giữ cái có lợi. ||| Switching on five techniques at once. You will not know which one helped. Add them one at a time, measure recall, keep what pays.
+? HyDE dùng cái gì để tìm? ||| What does HyDE search with?
++ Một đoạn trả lời giả định do mô hình viết ||| A hypothetical answer written by the model
+~ Câu hỏi được dịch sang tiếng khác ||| The question translated to another language
+~ Một đoạn ngẫu nhiên trong kho ||| A random passage from the collection
+? Parent-child chunking giải quyết mâu thuẫn nào? ||| Which tension does parent-child chunking resolve?
++ Đoạn nhỏ tìm chính xác, đoạn lớn đủ bối cảnh ||| Small chunks match precisely, large ones carry context
+~ Mô hình nhanh và mô hình rẻ ||| Fast models versus cheap models
+~ JSON và văn xuôi ||| JSON versus prose
+> ai_rag ai_lai ai_tac_tu ai_ao_giac
+
+# ai_vector | Cơ sở dữ liệu vectơ: flat, IVF, HNSW | Vector databases: flat, IVF, HNSW | hnsw_paper faiss_wiki pgvector | ai:10
+. Tìm vectơ gần nhất chính xác thì phải so với **mọi** vectơ. Với vài chục nghìn đoạn, cách này (**flat**) vẫn nhanh và luôn đúng. Với hàng triệu, ta dùng chỉ mục **gần đúng**: chỉ xem một phần nhỏ, chấp nhận thỉnh thoảng sót. ||| Finding the true nearest vector means comparing with **every** vector. For tens of thousands of chunks this **flat** search is still fast and always right. For millions we use an **approximate** index: look at a small part and accept an occasional miss.
+. **Recall@k** đo độ sót: trong k vectơ gần nhất thật, chỉ mục tìm được bao nhiêu phần. ||| **Recall@k** measures the misses: of the true k nearest vectors, what share did the index find?
+```py chay
+import random
+r = random.Random(3)
+DIM, N, LISTS = 8, 3000, 30
+centers = [[r.gauss(0, 1) for _ in range(DIM)] for _ in range(40)]
+data = [[c + r.gauss(0, .45) for c in r.choice(centers)] for _ in range(N)]
+queries = [[c + r.gauss(0, .45) for c in r.choice(centers)] for _ in range(40)]
+def d2(a, b): return sum((x - y) ** 2 for x, y in zip(a, b))
+def flat(q, k): return sorted(range(N), key=lambda i: d2(q, data[i]))[:k]
+
+cent = r.sample(data, LISTS)                                  # IVF: k-means, a few rounds
+for _ in range(5):
+    lists = [[] for _ in cent]
+    for i, v in enumerate(data): lists[min(range(LISTS), key=lambda c: d2(v, cent[c]))].append(i)
+    cent = [[sum(data[i][d] for i in l) / len(l) for d in range(DIM)] if l else c for l, c in zip(lists, cent)]
+lists = [[] for _ in cent]
+for i, v in enumerate(data): lists[min(range(LISTS), key=lambda c: d2(v, cent[c]))].append(i)
+
+def ivf(q, k, nprobe):
+    near = sorted(range(LISTS), key=lambda c: d2(q, cent[c]))[:nprobe]
+    cand = [i for c in near for i in lists[c]]
+    return sorted(cand, key=lambda i: d2(q, data[i]))[:k], len(cand)
+truth = [set(flat(q, 10)) for q in queries]
+print("nprobe  recall@10  vectors compared")
+for p in (1, 2, 4, 8, 30):
+    res = [ivf(q, 10, p) for q in queries]
+    print(f"{p:6}  {sum(len(t & set(x)) for t, (x, _) in zip(truth, res)) / 400:9.3f}  {sum(n for _, n in res) / len(res):8.0f} of {N}")
+```
+```ra
+nprobe  recall@10  vectors compared
+     1      0.882       116 of 3000
+     2      0.955       224 of 3000
+     4      0.995       459 of 3000
+     8      1.000       940 of 3000
+    30      1.000      3000 of 3000
+```
+. Đó là **IVF**: gom vectơ thành cụm, lúc hỏi chỉ mở `nprobe` cụm gần nhất. Tăng `nprobe` thì recall lên và chậm đi. ||| That is **IVF**: group vectors into clusters and open only the `nprobe` nearest ones at query time. A larger `nprobe` raises recall and slows the search.
+. **HNSW** dựng một đồ thị nhiều tầng: tầng trên thưa để nhảy xa, tầng dưới dày để tìm kỹ. Tìm bằng cách luôn đi sang láng giềng gần đích hơn, giữ danh sách `ef_search` ứng viên tốt nhất để không kẹt ở ngõ cụt. ||| **HNSW** builds a layered graph: sparse upper layers for long jumps, a dense bottom layer for careful search. It keeps walking to neighbours closer to the target, holding the `ef_search` best candidates so it does not get stuck in a dead end.
+```py chay
+import heapq, random
+r = random.Random(5)
+pts = [(r.random(), r.random()) for _ in range(1500)]
+def d(a, b): return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+M = 2                                                         # one layer only, links to the M nearest earlier points
+links = [set() for _ in pts]
+for i, p in enumerate(pts):
+    for j in heapq.nsmallest(M, range(i), key=lambda j: d(p, pts[j])): links[i].add(j); links[j].add(i)
+def search(q, k, ef):
+    seen, cand, best = {0}, [(d(q, pts[0]), 0)], [(-d(q, pts[0]), 0)]
+    while cand:
+        dist, i = heapq.heappop(cand)
+        if dist > -best[0][0] and len(best) == ef: break      # nothing closer left to expand
+        for j in links[i] - seen:
+            seen.add(j); dj = d(q, pts[j])
+            if len(best) < ef or dj < -best[0][0]:
+                heapq.heappush(cand, (dj, j)); heapq.heappush(best, (-dj, j))
+                if len(best) > ef: heapq.heappop(best)
+    return {i for _, i in sorted(best, reverse=True)[:k]}, len(seen)
+qs = [(r.random(), r.random()) for _ in range(100)]
+true = [set(heapq.nsmallest(10, range(1500), key=lambda i: d(q, pts[i]))) for q in qs]
+for ef in (10, 20, 50):
+    res = [search(q, 10, ef) for q in qs]
+    print(f"ef={ef:3} recall@10 {sum(len(t & x) for t, (x, _) in zip(true, res)) / 1000:.3f}, compared {sum(n for _, n in res) / 100:.0f} of 1500")
+```
+```ra
+ef= 10 recall@10 0.918, compared 57 of 1500
+ef= 20 recall@10 0.976, compared 67 of 1500
+ef= 50 recall@10 1.000, compared 98 of 1500
+```
+| | Flat | IVF | HNSW ||| | Flat | IVF | HNSW
+| Recall | 100% | chỉnh bằng nprobe | chỉnh bằng ef_search, thường tốt nhất ở cùng tốc độ ||| Recall | 100% | tuned by nprobe | tuned by ef_search, usually best at equal speed
+| Bộ nhớ thêm | không | ít | nhiều, vì lưu cạnh đồ thị ||| Extra memory | none | little | a lot, for the graph links
+| Dựng chỉ mục | không cần | nhanh, cần dữ liệu để chia cụm | chậm, không cần huấn luyện ||| Building | none | fast, needs data to cluster | slow, no training
+| Hợp với | dưới khoảng 100 nghìn, hoặc làm chuẩn so sánh | rất nhiều vectơ, RAM hạn chế, hay kết hợp nén PQ | phần lớn ứng dụng, khi đủ RAM ||| Good for | under about 100 thousand, or as the reference | very many vectors, limited RAM, often with PQ compression | most applications with enough RAM
+## Lọc metadata khi kho lớn ||| Metadata filters at scale
+- **Lọc sau** (post-filter): lấy 40 ứng viên rồi mới lọc. Nếu bộ lọc chỉ giữ 1% dữ liệu, bạn có thể còn 0 kết quả. ||| **Post-filter**: fetch 40 candidates, then filter. If the filter keeps 1% of the data, you may be left with nothing.
+- **Lọc trước**: lọc còn ít thì quét flat trên phần còn lại, vừa đúng vừa nhanh. ||| **Pre-filter**: if few rows survive, scan them flat, which is exact and fast.
+- **Quét lặp**: pgvector có `hnsw.iterative_scan`, tự tìm thêm tới khi đủ kết quả. ||| **Iterative scan**: pgvector has `hnsw.iterative_scan`, which keeps looking until there are enough results.
+- Lọc theo khách hàng thì nên chia bảng (partition) theo khách: vừa nhanh vừa không lẫn dữ liệu. ||| For per-customer filters, partition by customer: faster, and data never mixes.
+```sql
+CREATE TABLE chunks (id bigserial PRIMARY KEY, tenant int, body text, embedding vector(1024));
+CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
+SET hnsw.ef_search = 100;
+SET hnsw.iterative_scan = strict_order;
+SELECT id, body, embedding <=> $1 AS distance FROM chunks WHERE tenant = $2 ORDER BY embedding <=> $1 LIMIT 10;
+```
+- Đã có PostgreSQL thì bắt đầu bằng pgvector. Chỉ chuyển sang cơ sở dữ liệu vectơ riêng khi số đo cho thấy cần. ||| If you already run PostgreSQL, start with pgvector. Move to a dedicated vector database only when measurements call for it.
+! Chỉ đo độ trễ mà không đo recall. Chỉ mục nhanh gấp đôi có thể vì nó bỏ sót một phần ba kết quả đúng. ||| Measuring latency without recall. An index may be twice as fast because it misses a third of the right results.
+? Tăng ef_search của HNSW thì sao? ||| What happens when HNSW's ef_search grows?
++ Recall tăng, truy vấn chậm hơn ||| Recall rises, queries slow down
+~ Chỉ mục nhỏ lại ||| The index shrinks
+~ Kết quả trở thành chính xác 100% ||| Results become exactly 100% correct
+? Kho có 8.000 đoạn. Nên bắt đầu bằng gì? ||| The collection has 8,000 chunks. What should you start with?
++ Flat, vì vừa nhanh vừa chính xác ||| Flat, because it is fast enough and exact
+~ HNSW ba tầng trên GPU ||| Three-layer HNSW on a GPU
+~ IVF với 65.536 cụm ||| IVF with 65,536 clusters
+> ai_token ai_lai ai_rag pv_mang
+
+# ai_lai | Tìm kiếm lai và xếp hạng lại: BM25, RRF, cross-encoder | Hybrid search and reranking: BM25, RRF, cross-encoders | bm25_doc rrf_paper contextual_ret sbert_rerank | ai:11
+. Tìm bằng vectơ hiểu nghĩa nhưng hay trượt mã lỗi `TS-999` hay tên riêng. Tìm bằng từ khoá thì ngược lại. **Tìm kiếm lai** chạy cả hai rồi trộn kết quả. ||| Vector search understands meaning but often misses an error code like `TS-999` or a proper name. Keyword search is the opposite. **Hybrid search** runs both and merges the results.
+. **BM25** cho điểm cao khi từ hiếm trong kho (idf) xuất hiện trong đoạn, nhưng lặp lại nhiều lần thì điểm tăng chậm dần (k1), và đoạn dài bị trừ bớt (b). ||| **BM25** scores high when a word that is rare in the collection (idf) appears in the passage; repeats add less and less (k1), and long passages are penalized (b).
+```py chay
+import math, re
+from collections import Counter
+docs = {"d1": "Error TS-999 means the token has expired. Sign in again.",
+        "d2": "If your session ended, log in again to get a new key.",
+        "d3": "Common errors and how to read an error code. An error code has two letters. Error lists are updated weekly.",
+        "d4": "Reset your password from the settings page."}
+def words(t): return re.findall(r"[a-z0-9-]+", t.lower())
+bag = {k: Counter(words(t)) for k, t in docs.items()}
+avg = sum(sum(b.values()) for b in bag.values()) / len(bag)
+def bm25(q, k1=1.2, b=.75):
+    s = Counter()
+    for w in words(q):
+        n = sum(w in x for x in bag.values()); idf = math.log(1 + (len(bag) - n + .5) / (n + .5))
+        for k, x in bag.items():
+            tf = x[w]; s[k] += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * sum(x.values()) / avg))
+    return sorted((k for k in s if s[k] > 0), key=lambda k: (-s[k], k)), {k: round(v, 2) for k, v in s.items()}
+def rrf(rankings, k=60):
+    s = Counter()
+    for r in rankings:
+        for pos, d in enumerate(r, 1): s[d] += 1 / (k + pos)
+    return sorted(s, key=lambda d: (-s[d], d)), {d: round(v, 4) for d, v in s.items()}
+key, score = bm25("error TS-999")
+vector = ["d2", "d1", "d3", "d4"]                    # what an embedding model might return: d2 has the meaning, not the code
+print("bm25  ", key, score); print("vector", vector); print("rrf   ", *rrf([key, vector]))
+```
+```ra
+bm25   ['d1', 'd3'] {'d1': 2.05, 'd2': 0.0, 'd3': 0.96, 'd4': 0.0}
+vector ['d2', 'd1', 'd3', 'd4']
+rrf    ['d1', 'd3', 'd2', 'd4'] {'d1': 0.0325, 'd3': 0.032, 'd2': 0.0164, 'd4': 0.0156}
+```
+. **Reciprocal Rank Fusion** chỉ dùng **thứ hạng**: điểm = Σ 1/(k + hạng), k thường là 60. Nhờ vậy không phải đem điểm BM25 (0 tới vài chục) so với cosine (−1 tới 1), hai thứ không cùng thang. ||| **Reciprocal Rank Fusion** uses only **ranks**: score = Σ 1/(k + rank), with k usually 60. So you never compare BM25 scores (0 to dozens) with cosines (−1 to 1), which are on different scales.
+## Xếp hạng lại ||| Reranking
+| | Bi-encoder (embedding) | Cross-encoder (reranker) ||| | Bi-encoder (embedding) | Cross-encoder (reranker)
+| Đọc thế nào | câu hỏi và đoạn riêng rẽ, tính trước được | cả hai cùng lúc, từng cặp một ||| How it reads | question and passage separately, precomputable | both together, one pair at a time
+| Chất lượng | tốt | tốt hơn, thấy được từng từ khớp nhau ||| Quality | good | better, sees word-to-word matches
+| Chi phí | một lần cho mỗi đoạn, dùng mãi | một lượt chạy cho mỗi cặp ở mỗi câu hỏi ||| Cost | once per passage, reused forever | one run per pair for every question
+| Dùng cho | hàng triệu đoạn, lấy 50–150 ứng viên | xếp lại số ứng viên đó, giữ 5–20 ||| Used for | millions of passages, take 50–150 candidates | reorder those candidates, keep 5–20
+```py chay
+def recall(ranked, good, k): return len(set(ranked[:k]) & good) / len(good)
+def mrr(ranked, good): return next((1 / i for i, d in enumerate(ranked, 1) if d in good), 0)
+runs = {"vector only": [["a", "x", "b"], ["x", "y", "c"]], "hybrid": [["a", "b", "x"], ["y", "c", "x"]], "hybrid + rerank": [["a", "b", "x"], ["c", "y", "x"]]}
+good = [{"a", "b"}, {"c"}]
+for name, rs in runs.items():
+    print(f"{name:16} recall@2 {sum(recall(r, g, 2) for r, g in zip(rs, good)) / 2:.2f}  MRR {sum(mrr(r, g) for r, g in zip(rs, good)) / 2:.2f}")
+per_pair_ms, batch = 4, 32
+for n in (20, 100, 1000): print(f"rerank {n:4} passages: about {-(-n // batch) * batch * per_pair_ms / 8:.0f} ms at {per_pair_ms} ms per pair, 8 at a time")
+```
+```ra
+vector only      recall@2 0.25  MRR 0.67
+hybrid           recall@2 1.00  MRR 0.75
+hybrid + rerank  recall@2 1.00  MRR 1.00
+rerank   20 passages: about 16 ms at 4 ms per pair, 8 at a time
+rerank  100 passages: about 64 ms at 4 ms per pair, 8 at a time
+rerank 1000 passages: about 512 ms at 4 ms per pair, 8 at a time
+```
+- **Thứ tự làm việc**: đo flat vectơ → thêm BM25 và RRF → thêm reranker → chỉ sau đó mới tính tinh chỉnh embedding. ||| **Order of work**: measure flat vectors → add BM25 and RRF → add a reranker → only then consider fine-tuning embeddings.
+- **Tiếng Việt**: BM25 cần tách từ hợp lý, và hãy lưu cả bản bỏ dấu nếu người dùng hay gõ không dấu. ||| **Languages such as Vietnamese**: BM25 needs sensible word splitting, and an accent-free copy helps if users type without diacritics.
+- Reranker không cứu được đoạn mà bước tìm đầu đã bỏ sót. Vì thế bước đầu lo **recall**, bước sau lo **thứ tự**. ||| A reranker cannot rescue a passage the first stage missed. So stage one is about **recall**, stage two about **order**.
+! Cộng thẳng điểm BM25 với cosine. Thang nào lớn hơn sẽ nuốt thang kia. Dùng RRF, hoặc chuẩn hoá rồi mới cộng có trọng số. ||| Adding raw BM25 scores to cosines. The larger scale swallows the other. Use RRF, or normalize before a weighted sum.
+? RRF cần thông tin gì từ mỗi bộ tìm? ||| What does RRF need from each search engine?
++ Chỉ thứ hạng ||| Only the ranks
+~ Điểm số cùng thang ||| Scores on the same scale
+~ Bản thân vectơ ||| The vectors themselves
+? Vì sao không dùng cross-encoder cho cả triệu đoạn? ||| Why not run a cross-encoder over a million passages?
++ Vì mỗi cặp câu hỏi – đoạn cần một lượt chạy riêng ||| Because each question–passage pair needs its own run
+~ Vì nó kém chính xác hơn ||| Because it is less accurate
+~ Vì nó không đọc được tiếng Anh ||| Because it cannot read English
+> ai_rag ai_vector ai_rag_nc ai_danh_gia

@@ -12,6 +12,7 @@
   (url_for('trang_mon', ma='electrical-engineering'), "Electrical Engineering", t("Mạch điện, mạch số, op-amp, vi mạch"), trang == 'electrical-engineering' and o != 'bai_tap_ic'),
   (url_for('trang_mon', ma='lap-trinh-nhung'), t("Lập trình nhúng"), t("C, thanh ghi, RTOS, bootloader, Linux nhúng"), trang == 'lap-trinh-nhung'),
   (url_for('trang_mon', ma='tinyml'), "TinyML", t("Mạng nơ-ron trên vi điều khiển"), trang == 'tinyml'),
+  (url_for('trang_mon', ma='ky-su-ai'), t("Kỹ sư AI"), t("LLM, RAG, tác tử, tinh chỉnh, vận hành"), trang == 'ky-su-ai'),
   (url_for('danh_sach_tieng_anh'), t("Tiếng Anh"), t("Từ vựng và bài đọc cho kĩ sư"), trang == 'tieng_anh'),
   (url_for('ban_do'), t("Bản đồ kiến thức"), t("Toàn bộ bài học trên một hình"), o == 'ban_do')] %}
 {% set luyen = [
@@ -19,7 +20,7 @@
   (url_for('trang_mon', ma='electrical-engineering') ~ '#luyen-tap', t("Bài tập mạch điện"), t("Mỗi lần mở là một bộ số mới"), o == 'bai_tap_ic'),
   (url_for('danh_sach_ctf'), t("Thử thách CTF"), t("Tìm cờ rồi vá lỗ hổng"), o in ('danh_sach_ctf', 'trang_ctf'))] %}
 {% set cong_cu = [
-  (url_for('trinh_bien_dich'), t("Trình biên dịch"), t("Python, C, C++ và SQL ngay trên trình duyệt"), o == 'trinh_bien_dich'),
+  (url_for('trinh_bien_dich'), t("Trình biên dịch"), t("Python, C, C++, Rust và SQL ngay trên trình duyệt"), o == 'trinh_bien_dich'),
   (url_for('xem_thuat_toan'), t("Xem thuật toán chạy"), t("Dán mã Python, xem từng bước"), o == 'xem_thuat_toan'),
   (url_for('dung_mach'), t("Dựng mạch điện"), t("Đặt linh kiện, nối dây, đo thử"), o == 'dung_mach'),
   (url_for('mo_hinh_may_tinh'), t("Bên trong máy tính"), t("CPU, RAM, cache, ổ đĩa chạy từng bước"), o == 'mo_hinh_may_tinh')] %}
