@@ -1,0 +1,398 @@
+# do_ban_do | Bản đồ DevOps: học gì trước, học gì sau | The DevOps map: what to learn first | dora_metrics k8s_rel opengitops | 
+. Mỗi công cụ DevOps tự động hoá một việc mà trước đó người ta làm bằng tay. Nếu chưa từng làm việc đó bằng tay, bạn sẽ không đọc được lỗi khi công cụ hỏng. ||| Every DevOps tool automates something people used to do by hand. If you have never done it by hand, you cannot read the error when the tool breaks.
+## Mười cặp nên học đúng thứ tự ||| Ten pairs to learn in order
+| Học trước | Rồi mới tới | Vì sao ||| Learn first | Then | Why
+| Linux | Docker | container là một tiến trình Linux bị giới hạn tầm nhìn và tài nguyên ||| Linux | Docker | a container is a Linux process with a limited view and limited resources
+| Bash | Ansible | mỗi module thay cho vài lệnh shell; bạn cần biết lệnh đó để hiểu lỗi ||| Bash | Ansible | each module replaces a few shell commands; you need those commands to understand a failure
+| Mạng máy tính | Kubernetes | Service, DNS và NetworkPolicy đều là định tuyến và lọc gói ||| Networking | Kubernetes | Services, DNS and NetworkPolicy are routing and packet filtering
+| Git | CI/CD | pipeline bắt đầu từ một commit; GitOps lấy Git làm nguồn sự thật ||| Git | CI/CD | a pipeline starts from a commit; GitOps treats Git as the source of truth
+| TCP/IP | Cân bằng tải | lỗi 502, hết cổng, kết nối treo đều là chuyện của TCP ||| TCP/IP | Load balancers | 502 errors, port exhaustion and hung connections are TCP matters
+| SSH | Tự động hoá từ xa | Ansible và Git đều đi qua SSH ||| SSH | Remote automation | Ansible and Git both travel over SSH
+| YAML | Helm Chart | Helm sinh ra YAML; thụt lề sai là hỏng cả bản phát hành ||| YAML | Helm charts | Helm generates YAML; one wrong indent breaks the release
+| Container | Điều phối container | Kubernetes không sửa được một image hỏng ||| Containers | Orchestration | Kubernetes cannot fix a broken image
+| Đọc log | Công cụ giám sát | bảng điều khiển chỉ chỗ đau, log nói vì sao ||| Reading logs | Monitoring tools | a dashboard shows where it hurts, the log says why
+| Tường lửa | Bảo mật đám mây | security group là tường lửa có trạng thái do nhà cung cấp quản lý ||| Firewalls | Cloud security | a security group is a stateful firewall run by the provider
+. Thứ tự này là một đồ thị phụ thuộc. Sắp xếp tô-pô cho ra các đợt học: việc trong cùng một đợt không phụ thuộc nhau. ||| This order is a dependency graph. A topological sort yields waves of study: topics in one wave do not depend on each other.
+```py chay
+from graphlib import TopologicalSorter
+needs = {"docker": {"linux"}, "ansible": {"bash", "ssh", "yaml"}, "bash": {"linux"}, "ssh": {"linux", "network"},
+         "ci/cd": {"git", "bash", "yaml"}, "load balancer": {"tcp"}, "tcp": {"network"}, "logs": {"linux"}, "monitoring": {"logs"},
+         "firewall": {"tcp"}, "cloud security": {"firewall"}, "kubernetes": {"docker", "network", "yaml"},
+         "helm": {"kubernetes", "yaml"}, "gitops": {"git", "helm", "ci/cd"}}
+ts, wave = TopologicalSorter(needs), 1
+ts.prepare()
+while ts.is_active():
+    ready = sorted(ts.get_ready())
+    print(wave, ", ".join(ready))
+    ts.done(*ready); wave += 1
+```
+```ra
+1 git, linux, network, yaml
+2 bash, docker, logs, ssh, tcp
+3 ansible, ci/cd, firewall, kubernetes, load balancer, monitoring
+4 cloud security, helm
+5 gitops
+```
+## Phiên bản dùng trong các bài này ||| Versions used in these lessons
+. Số dưới đây lấy từ trang phát hành chính thức ngày 03/01/2027. Chúng sẽ cũ đi; cách đọc chính sách hỗ trợ thì không. ||| The numbers below come from the official release pages on 3 January 2027. They will age; knowing how to read a support policy will not.
+| Phần mềm | Bản mới nhất | Điều cần nhớ ||| Software | Latest | What to remember
+| Kubernetes | 1.38.0 | ba bản phụ gần nhất (1.36 tới 1.38) còn được vá, mỗi bản khoảng một năm ||| Kubernetes | 1.38.0 | the three newest minor releases (1.36 to 1.38) get patches, about a year each
+| Helm | 4.3.3 | chart kiểu v2 vẫn dùng được; vài cờ dòng lệnh đã đổi tên ||| Helm | 4.3.3 | v2 charts still work; some command-line flags were renamed
+| Docker Engine | 29.10.2 | image theo chuẩn OCI nên chạy được trên containerd, Podman ||| Docker Engine | 29.10.2 | images follow the OCI standard, so containerd and Podman run them too
+| ansible-core | 2.22.1 | module nằm trong các collection, phát hành riêng ||| ansible-core | 2.22.1 | modules live in collections with their own releases
+| Terraform, OpenTofu | 1.17.3 và 1.13.14 | hai nhánh từ cùng một gốc, cú pháp gần giống nhau ||| Terraform, OpenTofu | 1.17.3 and 1.13.14 | two forks of one code base with nearly the same syntax
+| Prometheus | 3.17.0 | có histogram native bên cạnh histogram cổ điển ||| Prometheus | 3.17.0 | native histograms next to classic ones
+! Nhảy thẳng vào Kubernetes vì tin tuyển dụng ghi vậy. Phần lớn lỗi bạn gặp ở đó là lỗi Linux, mạng hoặc image, chỉ khoác thêm một lớp YAML. ||| Jumping straight into Kubernetes because job ads mention it. Most failures you meet there are Linux, network or image failures wrapped in YAML.
+? Vì sao nên học Linux trước Docker? ||| Why learn Linux before Docker?
++ Container là tiến trình Linux, nên lỗi của nó đọc bằng kiến thức về tiến trình, quyền và mạng ||| A container is a Linux process, so you read its failures with knowledge of processes, permissions and networking
+~ Docker chỉ cài được trên Linux ||| Docker can only be installed on Linux
+~ Linux là một loại container ||| Linux is a kind of container
+? Kubernetes 1.38 vừa ra. Cụm đang chạy 1.35 thì sao? ||| Kubernetes 1.38 is out. What about a cluster on 1.35?
++ Nó đã ra khỏi ba bản phụ được vá, cần nâng từng bản phụ một ||| It is outside the three patched minor releases and should be upgraded one minor at a time
+~ Vẫn được vá vì cùng số chính là 1 ||| It is still patched because the major number is 1
+~ Nâng thẳng lên 1.38 trong một bước là cách được khuyên ||| Upgrading straight to 1.38 in one step is the recommended way
+> pv_devops dk_lop git_ba_vung
+
+# do_linux | Linux cho người vận hành: dịch vụ, log, đĩa, giới hạn | Linux for operators: services, logs, disks, limits | systemd_svc systemd_exec journalctl_doc cgroup7 | 
+. Một chương trình chạy được khi bạn gõ lệnh chưa phải là một dịch vụ. Dịch vụ phải tự khởi động cùng máy, tự đứng dậy khi ngã, ghi log ở chỗ tìm được và không ăn hết tài nguyên của máy. Trên hầu hết bản phân phối, systemd lo việc này. ||| A program that runs when you type a command is not yet a service. A service starts with the machine, gets up after a crash, logs where you can find it and does not eat the whole machine. On most distributions systemd does this.
+## Một unit viết cẩn thận ||| A carefully written unit
+```ini
+# /etc/systemd/system/shop.service
+[Unit]
+Description=Shop API
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=shop
+ExecStart=/opt/shop/bin/server --port 8080
+Restart=on-failure
+RestartSec=2
+MemoryHigh=400M
+MemoryMax=512M
+CPUQuota=150%
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+StateDirectory=shop
+LoadCredential=db_password:/etc/shop/db_password
+
+[Install]
+WantedBy=multi-user.target
+```
+| Dòng | Tác dụng ||| Line | Effect
+| `Restart=on-failure` | chạy lại khi chương trình lỗi hoặc bị giết; không chạy lại khi nó tự thoát êm ||| `Restart=on-failure` | restart after an error or a kill, not after a clean exit
+| `StartLimitBurst`, `StartLimitIntervalSec` | quá 5 lần khởi động trong 300 giây thì thôi, để lỗi không bị che ||| `StartLimitBurst`, `StartLimitIntervalSec` | more than 5 starts in 300 seconds and it gives up, so the failure is not hidden
+| `MemoryHigh`, `MemoryMax` | vượt mức đầu thì bị hãm; chạm mức sau mà không thu hồi được thì OOM killer ra tay ||| `MemoryHigh`, `MemoryMax` | above the first it is throttled; at the second, if memory cannot be reclaimed, the OOM killer steps in
+| `ProtectSystem=strict` | cả cây thư mục thành chỉ đọc, trừ nơi được mở như `StateDirectory` ||| `ProtectSystem=strict` | the whole tree becomes read-only except openings such as `StateDirectory`
+| `LoadCredential` | đưa mật khẩu qua tệp chỉ dịch vụ đọc được, không qua biến môi trường ||| `LoadCredential` | hands over the password in a file only the service can read, not in the environment
+```bash
+sudo systemd-analyze verify /etc/systemd/system/shop.service   # catch typos first
+sudo systemctl daemon-reload && sudo systemctl enable --now shop
+systemctl status shop
+journalctl -u shop -p warning --since "1 hour ago" -o short-iso
+systemd-analyze security shop        # what could still be locked down
+```
+## Khi máy chậm: bốn câu hỏi ||| When the machine is slow: four questions
+| Câu hỏi | Lệnh | Dấu hiệu xấu ||| Question | Command | Bad sign
+| CPU có thiếu không? | `uptime`, `vmstat 1` | cột `r` lớn hơn số lõi trong thời gian dài ||| Short of CPU? | `uptime`, `vmstat 1` | column `r` above the core count for a long time
+| Bộ nhớ có thiếu không? | `free -m`, `cat /proc/pressure/memory` | `available` gần 0, `si`/`so` khác 0 ||| Short of memory? | `free -m`, `cat /proc/pressure/memory` | `available` near 0, `si`/`so` not 0
+| Đĩa đầy hay chậm? | `df -h`, `df -i`, `iostat -x 1` | 100% dung lượng, hoặc hết inode dù còn chỗ ||| Disk full or slow? | `df -h`, `df -i`, `iostat -x 1` | 100% used, or no inodes left despite free space
+| Ai đang làm? | `ps aux --sort=-%mem`, `ss -tlnp`, `lsof +L1` | tệp đã xoá mà vẫn bị giữ nên đĩa không nhẹ đi ||| Who is doing it? | `ps aux --sort=-%mem`, `ss -tlnp`, `lsof +L1` | a deleted file still held open, so the disk stays full
+. Đoạn mã dưới mô phỏng cgroup v2 với `cpu.max`: mỗi chu kỳ 100 ms, nhóm chỉ được dùng một lượng CPU; hết phần thì phải đợi chu kỳ sau. Đó là lý do một dịch vụ "chỉ dùng 50% CPU" vẫn có lúc trả lời rất chậm. ||| The code below simulates cgroup v2 `cpu.max`: in each 100 ms period a group may use only so much CPU, then waits for the next period. This is why a service "using only 50% CPU" can still answer very slowly at times.
+```py chay
+def finish(work_ms, quota, period=100, threads=1):       # when does one request finish?
+    t = 0
+    while work_ms > 0:
+        used = min(quota, threads * period, work_ms)
+        work_ms -= used
+        t += used / threads if work_ms <= 0 else period   # quota gone: sleep until the next period
+    return t
+for quota, threads in ((None, 4), (200, 4), (100, 4), (50, 4)):
+    ms = finish(240, quota or 10**9, threads=threads)
+    print(f"cpu.max {quota or 'max':>4} 100, {threads} threads: {ms:.0f} ms")
+```
+```ra
+cpu.max  max 100, 4 threads: 60 ms
+cpu.max  200 100, 4 threads: 110 ms
+cpu.max  100 100, 4 threads: 210 ms
+cpu.max   50 100, 4 threads: 410 ms
+```
+! Sửa dịch vụ hỏng bằng `Restart=always` và `RestartSec=0`. Dịch vụ quay vòng chết rồi dậy, log ngập, còn lỗi gốc thì trôi mất. ||| "Fixing" a broken service with `Restart=always` and `RestartSec=0`. It dies and restarts in a loop, floods the log and the real cause scrolls away.
+? `df -h` báo còn 40% trống nhưng ghi tệp thì "No space left on device". Xem gì tiếp? ||| `df -h` shows 40% free, yet writing says "No space left on device". What next?
++ `df -i`, vì hệ thống tệp có thể đã hết inode ||| `df -i`, because the filesystem may be out of inodes
+~ `free -m`, vì hết RAM ||| `free -m`, because RAM has run out
+~ Khởi động lại máy ||| Reboot the machine
+? Dịch vụ chạm `MemoryHigh` thì điều gì xảy ra? ||| What happens when a service passes `MemoryHigh`?
++ Nó bị hãm và phải thu hồi bộ nhớ, chưa bị giết ||| It is throttled and made to reclaim memory, but not killed
+~ OOM killer giết nó ngay ||| The OOM killer kills it at once
+~ Không có gì, đó chỉ là cảnh báo trong log ||| Nothing, it is only a log warning
+> hk_tien_trinh hk_quyen hdh_inode dk_gioi_han do_bash
+
+# do_bash | Bash an toàn cho tự động hoá | Safe Bash for automation | bash_man shellcheck sc2086 | 
+. Một script vận hành chạy lúc ba giờ sáng mà không ai nhìn. Nó phải dừng ngay khi có lỗi, chạy lại được nhiều lần mà không hỏng thêm, và dọn dẹp phần của mình. ||| An operations script runs at three in the morning with nobody watching. It must stop at the first error, be safe to run again, and clean up after itself.
+## Khung nên dùng cho mọi script ||| A frame for every script
+```bash
+#!/usr/bin/env bash
+set -Eeuo pipefail
+trap 'echo "failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+
+usage() { echo "usage: $0 <release.tar.gz> <target-dir>" >&2; exit 2; }
+[[ $# -eq 2 ]] || usage
+release=$1
+target=$2
+
+mkdir -p -- "$target/releases"
+work=$(mktemp -d "$target/releases/.new.XXXXXX")     # same disk, so the mv below is one atomic step
+trap 'rm -rf -- "$work"' EXIT
+
+exec 9>"/tmp/deploy.lock"
+flock -n 9 || { echo "another deploy is running" >&2; exit 1; }
+
+tar -xzf "$release" -C "$work"
+chmod 755 "$work"                                    # mktemp creates it readable by you alone
+version=$(<"$work/VERSION")
+if [[ ! -d "$target/releases/$version" ]]; then
+  mv -- "$work" "$target/releases/$version"
+fi
+ln -sfn -- "releases/$version" "$target/current"
+echo "now serving $version"
+```
+| Dòng | Không có thì sao? ||| Line | Without it
+| `set -e` | lệnh giữa chừng hỏng mà script vẫn chạy tiếp ||| `set -e` | a command in the middle fails and the script carries on
+| `set -u` | gõ nhầm tên biến thành chuỗi rỗng, `rm -rf "$DIR/"` thành `rm -rf /` ||| `set -u` | a mistyped name becomes an empty string and `rm -rf "$DIR/"` becomes `rm -rf /`
+| `pipefail` | `pg_dump ¦ gzip` báo thành công dù `pg_dump` lỗi ||| `pipefail` | `pg_dump ¦ gzip` reports success although `pg_dump` failed
+| `trap ... EXIT` | thư mục tạm nằm lại sau khi script chết ||| `trap ... EXIT` | temporary directories stay behind when the script dies
+| `flock` | hai lần triển khai chạy chồng lên nhau ||| `flock` | two deployments overlap
+## Lỗi phổ biến nhất: quên dấu nháy ||| The most common bug: missing quotes
+. Biến không có dấu nháy kép bị tách ở khoảng trắng rồi còn bị mở rộng `*` và `?`. ShellCheck báo lỗi này với mã SC2086. Đoạn mã dưới cho thấy một lệnh nhận được đúng những tham số nào. ||| A variable without double quotes is split at white space, then `*` and `?` are expanded. ShellCheck reports this as SC2086. The code below shows exactly which arguments a command receives.
+```py chay
+import fnmatch
+files = ["a.log", "b.log", "my report.txt"]
+def argv(value, quoted):
+    if quoted: return [value]                            # "$x": always exactly one argument
+    out = []
+    for word in value.split():                           # $x: split, then glob
+        out += sorted(fnmatch.filter(files, word)) if set(word) & set("*?[") and fnmatch.filter(files, word) else [word]
+    return out
+for v in ("my report.txt", "*.log", ""):
+    print(f"x={v!r:16} rm $x   -> {['rm', *argv(v, False)]}")
+    print(f"{'':18} rm \"$x\" -> {['rm', *argv(v, True)]}")
+```
+```ra
+x='my report.txt'  rm $x   -> ['rm', 'my', 'report.txt']
+                   rm "$x" -> ['rm', 'my report.txt']
+x='*.log'          rm $x   -> ['rm', 'a.log', 'b.log']
+                   rm "$x" -> ['rm', '*.log']
+x=''               rm $x   -> ['rm']
+                   rm "$x" -> ['rm', '']
+```
+## Chạy lại mà không hỏng thêm ||| Safe to run twice
+| Viết một lần | Viết chạy lại được ||| Runs once | Runs again safely
+| `mkdir /data` | `mkdir -p /data` ||| `mkdir /data` | `mkdir -p /data`
+| `echo "x=1" >> app.conf` | `grep -qxF "x=1" app.conf ¦¦ echo "x=1" >> app.conf` ||| `echo "x=1" >> app.conf` | `grep -qxF "x=1" app.conf ¦¦ echo "x=1" >> app.conf`
+| `ln -s v2 current` | `ln -sfn v2 current` ||| `ln -s v2 current` | `ln -sfn v2 current`
+| ghi thẳng vào tệp thật | ghi tệp tạm cùng ổ rồi `mv`, vì `mv` là một bước duy nhất ||| write straight to the real file | write a temporary file on the same disk, then `mv`, which is a single step
+- Chạy `shellcheck deploy.sh` trong CI và coi cảnh báo là lỗi. ||| Run `shellcheck deploy.sh` in CI and treat warnings as errors.
+- Script dài quá khoảng 100 dòng hoặc phải xử lý JSON lồng nhau thì nên viết bằng Python. ||| Once a script passes about 100 lines or handles nested JSON, write it in Python.
+! Tin rằng `set -e` bắt được mọi lỗi. Nó bỏ qua lệnh nằm trong điều kiện `if`, trước `&&`, `¦¦`, và trong hàm được gọi từ các chỗ đó. ||| Believing `set -e` catches everything. It ignores commands inside an `if` condition, before `&&` or `¦¦`, and inside functions called from those places.
+? `x="my report.txt"; rm $x` xoá gì? ||| What does `x="my report.txt"; rm $x` remove?
++ Nó thử xoá hai tệp `my` và `report.txt` ||| It tries to remove two files, `my` and `report.txt`
+~ Đúng tệp `my report.txt` ||| Exactly the file `my report.txt`
+~ Không gì cả, vì biến cần dấu ngoặc nhọn ||| Nothing, because the variable needs braces
+? Vì sao cần `pipefail`? ||| Why use `pipefail`?
++ Bình thường đường ống chỉ trả mã lỗi của lệnh cuối ||| By default a pipeline returns only the status of its last command
+~ Để các lệnh chạy lần lượt ||| So that the commands run one after another
+~ Để nén nhanh hơn ||| To compress faster
+> pv_unix hk_bien_shell nh_bash_co_ban do_ansible
+
+# do_mang | Mạng cho DevOps: định tuyến, DNS, NAT và thứ tự tìm lỗi | Networking for DevOps: routing, DNS, NAT and a debugging order | rfc1918 rfc4632 rfc1034 ss_man | 
+. Khi dịch vụ A không gọi được dịch vụ B, đường đi có đúng năm chỗ có thể đứt: tên, tuyến đường, tường lửa, cổng, ứng dụng. Kiểm tra theo thứ tự đó thì vài phút là ra. ||| When service A cannot call service B, the path can break in five places: the name, the route, the firewall, the port, the application. Check in that order and it takes minutes.
+| Bước | Lệnh | Kết quả cho biết ||| Step | Command | What the result says
+| 1. Tên | `getent hosts api.internal`, `dig +short api.internal` | không ra địa chỉ: lỗi DNS, chưa cần xem mạng ||| 1. Name | `getent hosts api.internal`, `dig +short api.internal` | no address: a DNS problem, the network can wait
+| 2. Tuyến | `ip route get 10.0.3.7` | đi ra cổng mạng nào, qua gateway nào ||| 2. Route | `ip route get 10.0.3.7` | which interface and which gateway
+| 3. Cổng | `nc -vz -w 3 10.0.3.7 5432` | "refused": tới nơi nhưng không ai nghe; "timed out": gói bị bỏ ||| 3. Port | `nc -vz -w 3 10.0.3.7 5432` | "refused": arrived but nobody listens; "timed out": packets were dropped
+| 4. Người nghe | `ss -tlnp` ở máy B | nghe ở `127.0.0.1` thì máy khác không vào được ||| 4. Listener | `ss -tlnp` on machine B | listening on `127.0.0.1` shuts other machines out
+| 5. Ứng dụng | `curl -sv http://10.0.3.7:8080/health` | mã HTTP và header ||| 5. Application | `curl -sv http://10.0.3.7:8080/health` | the HTTP status and headers
+. "Connection refused" và "timed out" là hai lỗi khác hẳn nhau. Refused nghĩa là máy kia trả lời bằng gói RST, nên mạng thông. Timed out nghĩa là không ai trả lời, thường do tường lửa bỏ gói hoặc sai tuyến. ||| "Connection refused" and "timed out" are very different. Refused means the other machine answered with an RST packet, so the network works. Timed out means nobody answered, usually a firewall dropping packets or a wrong route.
+## Chia địa chỉ cho một mạng riêng ||| Dividing a private network
+. Địa chỉ riêng gồm `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`. Chọn dải không trùng với mạng công ty hay mạng khác sẽ nối vào, vì hai mạng trùng dải thì không định tuyến được cho nhau. ||| Private addresses are `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. Pick a range that does not overlap the office or any network you will connect later, because overlapping networks cannot route to each other.
+```py chay
+import ipaddress as ip
+vpc = ip.ip_network("10.20.0.0/16")
+zones, tiers = ["a", "b", "c"], ["public", "app", "data"]
+blocks = vpc.subnets(new_prefix=20)
+plan = {(t, z): next(blocks) for t in tiers for z in zones}
+for (t, z), net in plan.items(): print(f"{t:6} {z}  {str(net):16} {net.num_addresses - 5} usable on AWS")
+src = ip.ip_address("10.20.55.9")
+print(src, "is in", next(k for k, n in plan.items() if src in n))
+routes = {"10.20.0.0/16": "local", "10.0.0.0/8": "vpn", "0.0.0.0/0": "nat"}
+def route(dst): return routes[max((r for r in routes if ip.ip_address(dst) in ip.ip_network(r)), key=lambda r: ip.ip_network(r).prefixlen)]
+for d in ("10.20.3.4", "10.99.0.1", "1.1.1.1"): print(d, "->", route(d))
+```
+```ra
+public a  10.20.0.0/20     4091 usable on AWS
+public b  10.20.16.0/20    4091 usable on AWS
+public c  10.20.32.0/20    4091 usable on AWS
+app    a  10.20.48.0/20    4091 usable on AWS
+app    b  10.20.64.0/20    4091 usable on AWS
+app    c  10.20.80.0/20    4091 usable on AWS
+data   a  10.20.96.0/20    4091 usable on AWS
+data   b  10.20.112.0/20   4091 usable on AWS
+data   c  10.20.128.0/20   4091 usable on AWS
+10.20.55.9 is in ('app', 'a')
+10.20.3.4 -> local
+10.99.0.1 -> vpn
+1.1.1.1 -> nat
+```
+- **DNS** có TTL: đổi bản ghi xong, máy khác vẫn dùng địa chỉ cũ tới khi hết hạn. Hạ TTL trước ngày chuyển máy, đừng hạ trong lúc chuyển. ||| **DNS** has a TTL: after you change a record, others keep the old address until it expires. Lower the TTL before the migration day, not during it.
+- **NAT** cho cả mạng riêng ra Internet bằng một địa chỉ. Mỗi kết nối chiếm một cổng nguồn, nên một NAT phục vụ quá nhiều kết nối tới cùng một đích thì hết cổng. ||| **NAT** lets a private network reach the Internet through one address. Each connection uses a source port, so one NAT with too many connections to the same destination runs out of ports.
+- **MTU**: đường hầm VPN và mạng phủ của container thêm header, nên gói lớn nhất phải nhỏ đi. Triệu chứng là `ping` thông, trang nhỏ chạy, tải tệp lớn thì treo. ||| **MTU**: VPN tunnels and container overlay networks add headers, so the largest packet shrinks. The symptom: `ping` works, small pages load, large downloads hang.
+! Thấy lỗi kết nối là mở hết tường lửa "để thử". Hãy nhìn "refused" hay "timed out" trước; nếu là refused thì tường lửa thường không có lỗi. ||| Opening the whole firewall "to test" at the first connection error. Look for "refused" or "timed out" first; with refused, the firewall is usually not to blame.
+? `nc` báo "Connection refused". Nguyên nhân hợp lý nhất? ||| `nc` says "Connection refused". The most likely cause?
++ Gói tới được máy kia nhưng không có tiến trình nào nghe ở cổng đó ||| The packet reached the machine but no process listens on that port
+~ DNS sai ||| DNS is wrong
+~ Gói bị thất lạc trên đường ||| The packet got lost on the way
+? Hai VPC cùng dùng `10.0.0.0/16`, cần nối với nhau. Điều gì xảy ra? ||| Two VPCs both use `10.0.0.0/16` and must be connected. What happens?
++ Không định tuyến được vì dải trùng; một bên phải đổi địa chỉ hoặc thêm NAT ||| They cannot route to each other because the ranges overlap; one must be renumbered or put behind NAT
+~ Vẫn chạy, vì hai VPC là hai mạng riêng ||| It works, because the VPCs are separate networks
+~ Chỉ cần mở tường lửa ||| Opening the firewall is enough
+> hk_mang_con hk_dns pv_http dk_mang do_tcp
+
+# do_tcp | TCP trong vận hành: trạng thái, hàng đợi, thời gian chờ | TCP in operations: states, queues, timeouts | rfc9293 tcp7 ss_man | 
+. Phần lớn sự cố "mạng chập chờn" đọc được từ trạng thái của các kết nối. Lệnh `ss -tan` in ra trạng thái đó; việc còn lại là biết mỗi trạng thái nói lên điều gì. ||| Most "flaky network" incidents can be read from connection states. `ss -tan` prints them; what remains is knowing what each state tells you.
+| Trạng thái | Ai đang chờ ai | Nhiều thì nghĩ tới ||| State | Who waits for whom | If there are many
+| `SYN-SENT` | ta chờ bên kia trả lời | tường lửa bỏ gói, máy đích chết ||| `SYN-SENT` | we wait for the other side | a firewall dropping packets, a dead target
+| `SYN-RECV` | ta chờ ACK cuối của bắt tay | SYN flood hoặc đường về bị chặn ||| `SYN-RECV` | we wait for the last ACK of the handshake | a SYN flood or a blocked return path
+| `ESTABLISHED` | đang nói chuyện | bình thường; nhiều mà rảnh thì xem hồ kết nối ||| `ESTABLISHED` | talking | normal; many idle ones point to pool settings
+| `CLOSE-WAIT` | bên kia đã đóng, **chương trình của ta chưa gọi `close()`** | rò kết nối trong mã của ta ||| `CLOSE-WAIT` | the peer closed, **our program has not called `close()`** | a connection leak in our code
+| `TIME-WAIT` | bên đóng trước chờ gói cũ tan hết | mở kết nối mới cho mỗi yêu cầu; hãy giữ kết nối lại ||| `TIME-WAIT` | the side that closed first waits for old packets to die | a new connection per request; reuse connections
+## Hai hàng đợi của một cổng đang nghe ||| The two queues of a listening port
+. Ở dòng `LISTEN` của `ss -ltn`, `Recv-Q` là số kết nối đã bắt tay xong mà chương trình chưa `accept()`, `Send-Q` là sức chứa. `Recv-Q` chạm `Send-Q` nghĩa là chương trình nhận không kịp, và người dùng thấy kết nối treo. ||| On a `LISTEN` line of `ss -ltn`, `Recv-Q` counts connections that finished the handshake but were not yet accepted, and `Send-Q` is the capacity. When `Recv-Q` reaches `Send-Q` the program cannot keep up and users see connections hang.
+```txt
+$ ss -ltn
+State   Recv-Q  Send-Q  Local Address:Port
+LISTEN  0       4096    0.0.0.0:443
+LISTEN  129     128     0.0.0.0:8080      <- full: the app is not accepting
+```
+## Hết cổng nguồn ||| Running out of source ports
+. Một máy gọi tới cùng một đích (địa chỉ và cổng) chỉ có chừng 28 nghìn cổng nguồn theo mặc định của Linux. Mỗi kết nối đã đóng còn nằm ở `TIME-WAIT` 60 giây. ||| A machine calling one destination (address and port) has about 28 thousand source ports by Linux default. Each closed connection stays in `TIME-WAIT` for 60 seconds.
+```py chay
+low, high, wait = 32768, 60999, 60          # net.ipv4.ip_local_port_range, TIME-WAIT seconds on Linux
+ports = high - low + 1
+print("ports:", ports, "-> at most", ports // wait, "new connections per second to one destination")
+def in_time_wait(requests_per_s, per_connection): return requests_per_s / per_connection * wait
+for reuse in (1, 10, 100):
+    n = in_time_wait(2000, reuse)
+    print(f"2000 req/s, {reuse:3} requests per connection: {n:8.0f} in TIME-WAIT", "EXHAUSTED" if n > ports else "ok")
+```
+```ra
+ports: 28232 -> at most 470 new connections per second to one destination
+2000 req/s,   1 requests per connection:   120000 in TIME-WAIT EXHAUSTED
+2000 req/s,  10 requests per connection:    12000 in TIME-WAIT ok
+2000 req/s, 100 requests per connection:     1200 in TIME-WAIT ok
+```
+## Thời gian chờ phải nhỏ dần vào trong ||| Timeouts must shrink inwards
+| Chỗ | Ví dụ | Vì sao ||| Place | Example | Why
+| trình duyệt | 30 s | người dùng bỏ đi trước đó ||| browser | 30 s | the user leaves before that
+| bộ cân bằng tải | 15 s | phải dài hơn ứng dụng, nếu không nó trả 504 khi ứng dụng còn làm ||| load balancer | 15 s | longer than the app, or it returns 504 while the app still works
+| ứng dụng | 10 s | còn thời gian trả lỗi tử tế ||| application | 10 s | leaves time to return a proper error
+| truy vấn cơ sở dữ liệu | 5 s | hỏng ở trong cùng thì cả chuỗi biết sớm ||| database query | 5 s | the innermost failure is reported early
+. Với kết nối giữ lại (keep-alive) thì ngược lại: **máy phía sau phải giữ lâu hơn bộ cân bằng tải**. Nếu máy phía sau đóng trước, bộ cân bằng có thể gửi yêu cầu vào một kết nối vừa đóng và trả 502. ||| For idle keep-alive connections it is the opposite: **the backend must keep them longer than the load balancer**. If the backend closes first, the balancer may send a request into a connection that has just closed and return 502.
+! Chữa `TIME-WAIT` bằng cách chỉnh tham số nhân. Tài liệu `tcp(7)` dặn không đổi `tcp_tw_reuse` khi chưa có chuyên gia khuyên. Dùng lại kết nối là cách chữa tận gốc. ||| Treating `TIME-WAIT` with kernel knobs. The `tcp(7)` manual says not to change `tcp_tw_reuse` without expert advice. Reusing connections removes the cause.
+? Có 5000 kết nối `CLOSE-WAIT` ở dịch vụ của bạn. Lỗi nằm ở đâu? ||| Your service holds 5000 `CLOSE-WAIT` connections. Where is the bug?
++ Trong mã của dịch vụ: bên kia đã đóng mà mình không đóng ||| In the service's own code: the peer closed and we never do
+~ Ở tường lửa ||| In the firewall
+~ Ở bên gọi, vì họ đóng quá sớm ||| At the caller, who closed too early
+? Ứng dụng đóng kết nối rảnh sau 5 s, bộ cân bằng tải giữ 60 s. Người dùng thấy gì? ||| The app closes idle connections after 5 s, the balancer keeps them 60 s. What do users see?
++ Thỉnh thoảng có lỗi 502 dù ứng dụng khoẻ ||| Occasional 502 errors although the app is healthy
+~ Không có gì ||| Nothing
+~ Mọi yêu cầu đều chậm thêm 55 s ||| Every request is 55 s slower
+> hk_tcp ce_syn pv_http do_lb
+
+# do_ssh | SSH: khoá, cấu hình, máy nhảy và chứng chỉ | SSH: keys, config, jump hosts and certificates | openssh_rel sshd_config ssh_config openssh_pq | 
+. SSH là đường vào của Ansible, Git và của bạn lúc hai giờ sáng. Học kỹ bốn thứ: khoá, tệp cấu hình, máy nhảy và cách tin một máy chủ. ||| SSH carries Ansible, Git and you at two in the morning. Learn four things well: keys, the config file, jump hosts and how to trust a server.
+## Khoá ||| Keys
+```bash
+ssh-keygen -t ed25519 -C "laptop 2027"      # always set a passphrase
+ssh-copy-id -i ~/.ssh/id_ed25519.pub ops@web1.example.com
+ssh-add -t 1h ~/.ssh/id_ed25519             # the agent forgets it after an hour
+```
+- Khoá riêng không bao giờ rời máy của bạn. Chỉ tệp `.pub` được chép đi. ||| The private key never leaves your machine. Only the `.pub` file is copied.
+- Mỗi người và mỗi máy một khoá, để khi mất máy chỉ phải gỡ đúng một dòng trong `authorized_keys`. ||| One key per person per device, so losing a laptop means removing exactly one line from `authorized_keys`.
+- Khoá cho máy tự động thì giới hạn việc được làm: thêm `restrict,command="/usr/local/bin/backup"` trước khoá trong `authorized_keys`. ||| Restrict keys used by machines: put `restrict,command="/usr/local/bin/backup"` before the key in `authorized_keys`.
+## Tệp cấu hình ||| The config file
+```txt
+# ~/.ssh/config
+Host web-*.prod
+  User deploy
+  ProxyJump bastion.example.com
+
+Host bastion.example.com
+  User ops
+  IdentityFile ~/.ssh/id_ed25519
+
+Host *
+  User admin
+  ServerAliveInterval 30
+  IdentitiesOnly yes
+```
+. Với mỗi tuỳ chọn, SSH dùng **giá trị gặp đầu tiên**. Vì vậy khối cụ thể đặt trên, `Host *` đặt cuối cùng. ||| For each option SSH uses the **first value it meets**. So specific blocks go first and `Host *` goes last.
+```py chay
+from fnmatch import fnmatchcase
+config = [("web-*.prod", {"User": "deploy", "ProxyJump": "bastion"}), ("bastion", {"User": "ops"}), ("*", {"User": "admin", "ServerAliveInterval": "30"})]
+def resolve(host, blocks):
+    got = {}
+    for patterns, options in blocks:
+        names = patterns.split()
+        if any(fnmatchcase(host, p) for p in names if p[0] != "!") and not any(fnmatchcase(host, p[1:]) for p in names if p[0] == "!"):
+            for k, v in options.items(): got.setdefault(k, v)         # first value wins
+    return got
+print(resolve("web-3.prod", config))
+print(resolve("db1", config))
+print("Host * first:", resolve("web-3.prod", config[::-1]))
+```
+```ra
+{'User': 'deploy', 'ProxyJump': 'bastion', 'ServerAliveInterval': '30'}
+{'User': 'admin', 'ServerAliveInterval': '30'}
+Host * first: {'User': 'admin', 'ServerAliveInterval': '30', 'ProxyJump': 'bastion'}
+```
+. Kiểm tra bằng `ssh -G web-3.prod`: lệnh in cấu hình cuối cùng mà không kết nối. ||| Check with `ssh -G web-3.prod`, which prints the final configuration without connecting.
+## Máy nhảy và chuyển tiếp ||| Jump hosts and forwarding
+| Việc | Lệnh ||| Task | Command
+| vào máy trong mạng riêng qua máy nhảy | `ssh -J ops@bastion web-3.prod` ||| reach a private machine through a jump host | `ssh -J ops@bastion web-3.prod`
+| mở cơ sở dữ liệu xa ở cổng máy mình | `ssh -N -L 5433:db.internal:5432 ops@bastion` ||| open a remote database on a local port | `ssh -N -L 5433:db.internal:5432 ops@bastion`
+. Dùng `ProxyJump`, đừng dùng `ForwardAgent`. Khi chuyển tiếp agent, ai có quyền root trên máy nhảy cũng mượn được khoá của bạn trong lúc bạn đang nối. ||| Use `ProxyJump`, not `ForwardAgent`. With agent forwarding, anyone who is root on the jump host can borrow your key while you are connected.
+## Khoá máy chủ ||| Hardening the server
+```txt
+# /etc/ssh/sshd_config.d/10-hardening.conf   (test with: sudo sshd -t)
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowGroups ssh-users
+MaxAuthTries 3
+X11Forwarding no
+```
+- **Trước khi khởi động lại dịch vụ, giữ một phiên đang mở** và thử đăng nhập bằng một phiên khác. ||| **Keep one session open before restarting the service** and try logging in from another.
+- Bản mới có `PerSourcePenalties`: địa chỉ thử sai nhiều lần bị từ chối một thời gian. ||| Recent versions have `PerSourcePenalties`: an address that keeps failing is refused for a while.
+- **Hậu lượng tử**: từ OpenSSH 10.0 (4/2025), kiểu trao đổi khoá mặc định là `mlkem768x25519-sha256`. Từ 10.1, máy khách cảnh báo khi máy chủ không hỗ trợ kiểu nào chống được máy tính lượng tử. Cách chữa là nâng máy chủ, không phải tắt cảnh báo. ||| **Post-quantum**: since OpenSSH 10.0 (April 2025) the default key exchange is `mlkem768x25519-sha256`. Since 10.1 the client warns when the server offers no post-quantum method. The fix is upgrading the server, not silencing the warning.
+## Nhiều máy: dùng chứng chỉ ||| Many machines: use certificates
+. Với hàng trăm máy, chép khoá công khai đi khắp nơi là không quản nổi. Thay vào đó máy chủ tin một CA, và CA ký chứng chỉ ngắn hạn cho từng người. ||| With hundreds of machines, copying public keys everywhere becomes unmanageable. Instead servers trust a CA, and the CA signs short-lived certificates for each person.
+```bash
+ssh-keygen -s ca_key -I alice@example.com -n deploy -V +8h id_ed25519.pub
+# on every server, in sshd_config:  TrustedUserCAKeys /etc/ssh/ca.pub
+```
+! Gõ `yes` với mọi câu hỏi về dấu vân tay, hoặc đặt `StrictHostKeyChecking no` trong script. Như vậy bạn không biết mình đang nói chuyện với ai. Hãy nạp sẵn `known_hosts` hoặc dùng chứng chỉ máy chủ. ||| Typing `yes` at every fingerprint question, or putting `StrictHostKeyChecking no` in scripts. Then you do not know who you are talking to. Provide `known_hosts` in advance or use host certificates.
+? `Host *` có `User admin` đặt ở đầu tệp, khối `web-*` bên dưới ghi `User deploy`. SSH dùng tên nào? ||| `Host *` with `User admin` is at the top, and a `web-*` block below sets `User deploy`. Which user does SSH use?
++ `admin`, vì giá trị gặp đầu tiên được giữ ||| `admin`, because the first value found is kept
+~ `deploy`, vì khối cụ thể hơn ||| `deploy`, because that block is more specific
+~ Hỏi bạn chọn ||| It asks you to choose
+? Cách an toàn để vào máy trong mạng riêng qua máy nhảy? ||| The safe way through a jump host to a private machine?
++ `ProxyJump` ||| `ProxyJump`
+~ Chép khoá riêng lên máy nhảy ||| Copy the private key to the jump host
+~ `ForwardAgent yes` cho mọi máy ||| `ForwardAgent yes` for every host
+> hk_rsa ce_dh hm_luong_tu do_ansible

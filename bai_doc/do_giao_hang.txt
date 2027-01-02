@@ -1,0 +1,404 @@
+# do_git | Git theo nhóm: nhánh ngắn, phiên bản, nhánh được bảo vệ | Git in a team: short branches, versions, protected branches | tbd semver conv_commits git_doc | 
+. CI/CD chỉ tốt bằng cách nhóm dùng Git. Nhánh sống ba tuần rồi mới gộp thì "tích hợp liên tục" chỉ còn là cái tên. ||| CI/CD is only as good as the way the team uses Git. If a branch lives three weeks before merging, "continuous integration" is just a name.
+| Cách chia nhánh | Cách làm | Hợp khi ||| Branching style | How | Fits when
+| Trunk-based | mọi người gộp vào `main` ít nhất mỗi ngày, nhánh sống một hai ngày | phát hành thường xuyên; cần cờ tính năng và test tốt ||| Trunk-based | everyone merges to `main` at least daily, branches live a day or two | frequent releases; needs feature flags and good tests
+| Nhánh theo bản phát hành | cắt `release/1.4` từ `main`, chỉ chọn bản vá sang | phải hỗ trợ nhiều phiên bản cùng lúc ||| Release branches | cut `release/1.4` from `main`, cherry-pick fixes only | several versions must be supported at once
+| Git Flow | thêm `develop`, `feature/*`, `hotfix/*` | phần mềm đóng gói, phát hành thưa ||| Git Flow | adds `develop`, `feature/*`, `hotfix/*` | boxed software with rare releases
+## Nhánh `main` phải luôn phát hành được ||| `main` must always be releasable
+- Chặn đẩy thẳng; mọi thay đổi qua pull request có người khác duyệt. ||| Block direct pushes; every change goes through a pull request reviewed by someone else.
+- Bắt buộc kiểm tra tự động đạt, và đạt **trên kết quả đã gộp** với `main` mới nhất. Hai thay đổi riêng lẻ đều đúng vẫn có thể hỏng khi đứng chung; hàng đợi gộp (merge queue) giải quyết việc này. ||| Require checks to pass **on the merged result** with the latest `main`. Two changes that are each fine can still break together; a merge queue solves this.
+- Đường dẫn nhạy cảm như `.github/workflows/` và `infra/` cần người phụ trách duyệt, khai trong `CODEOWNERS`. ||| Sensitive paths such as `.github/workflows/` and `infra/` need approval from their owners, listed in `CODEOWNERS`.
+## Số phiên bản nói lên điều gì ||| What a version number says
+. SemVer: `MAJOR.MINOR.PATCH`. Tăng MAJOR khi phá tương thích, MINOR khi thêm tính năng mà vẫn tương thích, PATCH khi sửa lỗi. Viết commit theo Conventional Commits thì máy tự tính được số tiếp theo. ||| SemVer: `MAJOR.MINOR.PATCH`. Raise MAJOR for incompatible changes, MINOR for compatible features, PATCH for fixes. With Conventional Commits a machine can work out the next number.
+```py chay
+import re
+def bump(version, commits):
+    major, minor, patch = map(int, version.split("."))
+    level = 0
+    for c in commits:
+        kind = re.match(r"(\w+)(\([^)]*\))?(!)?: ", c)
+        if kind and kind[3] or "BREAKING CHANGE: " in c: level = 3
+        elif kind: level = max(level, {"feat": 2, "fix": 1, "perf": 1}.get(kind[1], 0))
+    return {3: f"{major + 1}.0.0", 2: f"{major}.{minor + 1}.0", 1: f"{major}.{minor}.{patch + 1}", 0: None}[level]
+print(bump("1.4.2", ["fix: empty cart total", "docs: readme"]))
+print(bump("1.4.2", ["fix(api): retry", "feat: export csv"]))
+print(bump("1.4.2", ["refactor!: drop python 3.9", "feat: export csv"]))
+print(bump("1.4.2", ["docs: readme", "chore: format"]))
+```
+```ra
+1.4.3
+1.5.0
+2.0.0
+None
+```
+. Ví dụ trên coi `perf` là bản vá; Conventional Commits chỉ bắt buộc ý nghĩa của `fix`, `feat` và thay đổi phá tương thích, phần còn lại do nhóm tự quy ước. ||| The example treats `perf` as a patch; Conventional Commits only fixes the meaning of `fix`, `feat` and breaking changes, the rest is a team convention.
+! Dùng lại một thẻ đã phát hành: xoá `v1.4.2` rồi đặt nó vào commit khác. Người khác đã tải bản cũ, và giờ cùng một số chỉ hai thứ khác nhau. Luôn ra số mới. ||| Reusing a released tag: deleting `v1.4.2` and putting it on another commit. Others already fetched the old one, and now one number means two things. Always publish a new number.
+? Thư viện đang ở 2.3.1, bạn đổi tên một hàm công khai. Bản tiếp theo là? ||| A library is at 2.3.1 and you rename a public function. The next version?
++ 3.0.0 ||| 3.0.0
+~ 2.4.0 ||| 2.4.0
+~ 2.3.2 ||| 2.3.2
+? Vì sao kiểm tra phải chạy trên kết quả đã gộp? ||| Why run checks on the merged result?
++ Hai nhánh đều xanh vẫn có thể xung đột về ý nghĩa khi đứng cạnh nhau ||| Two green branches can still conflict in meaning when combined
+~ Vì nhánh riêng không chạy test được ||| Because tests cannot run on a branch
+~ Để tiết kiệm máy ||| To save machines
+> git_kho git_rebase git_day_len cp_semver do_cicd
+
+# do_cicd | CI/CD: pipeline nhanh, chạy lại được và khó bị chiếm | CI/CD: fast, repeatable and hard to hijack | gha_sec gha_oidc gha_syntax slsa12 owasp_cicd | 
+. **CI** dựng và thử mỗi thay đổi. **CD** đưa chính sản phẩm đã thử đó ra môi trường thật. Pipeline giữ chìa khoá của production, nên nó cũng là một hệ thống phải bảo vệ. ||| **CI** builds and tests every change. **CD** takes that same tested artifact to production. The pipeline holds the keys to production, so it is itself a system to defend.
+## Các chặng ||| The stages
+| Chặng | Nên mất | Việc ||| Stage | Budget | Work
+| Kiểm tra nhanh | dưới 2 phút | định dạng, lint, kiểu, quét bí mật ||| Fast checks | under 2 minutes | format, lint, types, secret scan
+| Test đơn vị | dưới 5 phút | chia song song theo thời gian chạy ||| Unit tests | under 5 minutes | split in parallel by running time
+| Dựng | một lần duy nhất | image gắn nhãn theo mã commit; ghi lại digest ||| Build | exactly once | an image labelled by commit; record its digest
+| Test tích hợp | dưới 10 phút | dịch vụ thật trong container ||| Integration tests | under 10 minutes | real services in containers
+| Triển khai | theo từng môi trường | cùng một digest đi qua staging rồi production ||| Deploy | per environment | the same digest moves through staging to production
+. **Dựng một lần, đưa đi nhiều nơi.** Nếu mỗi môi trường tự dựng lại, thứ chạy ở production chưa từng được thử. ||| **Build once, promote many times.** If each environment rebuilds, what runs in production was never tested.
+```py chay
+jobs = {"lint": (1, []), "unit": (4, []), "build": (3, ["lint"]), "integration": (6, ["build"]),
+        "scan": (2, ["build"]), "deploy": (2, ["unit", "integration", "scan"])}      # minutes, needs
+end, via = {}, {}
+for name, (minutes, needs) in jobs.items():
+    via[name] = max(needs, key=end.get, default=None)
+    end[name] = (end[via[name]] if needs else 0) + minutes
+path, job = [], max(end, key=end.get)
+while job: path.append(job); job = via[job]
+print("one after another:", sum(m for m, _ in jobs.values()), "min; as a graph:", max(end.values()), "min")
+print("critical path:", " -> ".join(path[::-1]), "| speeding up 'unit' changes nothing")
+```
+```ra
+one after another: 18 min; as a graph: 12 min
+critical path: lint -> build -> integration -> deploy | speeding up 'unit' changes nothing
+```
+## Một workflow viết cẩn thận ||| A carefully written workflow
+```yaml
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read            # every job starts with the minimum
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@<full 40-character commit SHA>  # write the version here
+        with:
+          persist-credentials: false
+      - run: ./ci/test.sh
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production   # approval and branch rules live here
+    permissions:
+      contents: read
+      id-token: write         # lets the job ask for a short-lived OIDC token
+    steps:
+      - uses: actions/checkout@<full 40-character commit SHA>
+      - run: ./ci/deploy.sh
+        env:
+          TITLE: ${{ github.event.head_commit.message }}   # untrusted text goes through env
+```
+## Bảo vệ pipeline ||| Defending the pipeline
+| Rủi ro | Cách chặn ||| Risk | Defence
+| thẻ của action bị dời sang mã độc | khoá phụ thuộc bằng lockfile của GitHub Actions; kho nào chưa dùng được thì ghim SHA đủ 40 ký tự ||| an action's tag is moved to malicious code | lock dependencies with the GitHub Actions lockfile; where that is not possible, pin the full 40-character SHA
+| bí mật dài hạn bị lộ | dùng OIDC: pipeline đổi token ngắn hạn lấy quyền trên đám mây ||| a long-lived secret leaks | use OIDC: the pipeline trades a short-lived token for cloud access
+| tiêu đề PR chèn lệnh vào `run:` | đưa qua biến `env`, dùng `"$TITLE"` ||| a PR title injects commands into `run:` | pass it through `env` and use `"$TITLE"`
+| `pull_request_target` chạy mã của người lạ với quyền ghi | tránh dùng; không checkout mã của PR trong workflow có bí mật ||| `pull_request_target` runs a stranger's code with write access | avoid it; never check out PR code in a workflow that has secrets
+| không biết image từ đâu ra | tạo provenance theo SLSA rồi kiểm tra trước khi triển khai ||| nobody knows where an image came from | produce SLSA provenance and verify it before deploying
+. Tài liệu GitHub hiện xếp lockfile ở mức bảo vệ mạnh nhất, hơn cả ghim SHA, vì nó ghi cả phụ thuộc gián tiếp. OWASP có danh sách mười rủi ro CI/CD, từ CICD-SEC-1 (thiếu kiểm soát luồng) tới CICD-SEC-10 (thiếu log). ||| GitHub's documentation now ranks the lockfile as the strongest protection, above SHA pinning, because it also records indirect dependencies. OWASP lists ten CI/CD risks, from CICD-SEC-1 (weak flow control) to CICD-SEC-10 (missing logs).
+! Test lúc đạt lúc trượt (flaky) rồi cho chạy lại tới khi xanh. Một nhóm quen bấm "chạy lại" sẽ bấm cả khi lỗi là thật. Tách test đó ra, giao người sửa, đặt hạn. ||| A flaky test that is re-run until green. A team used to pressing "re-run" will press it for real failures too. Quarantine the test, give it an owner and a deadline.
+? Vì sao chỉ dựng image một lần? ||| Why build the image only once?
++ Để thứ chạy ở production đúng là thứ đã được thử ||| So that what runs in production is what was tested
+~ Để tiết kiệm đĩa ||| To save disk space
+~ Vì registry không nhận hai lần ||| Because a registry refuses a second upload
+? Lệnh `run: echo "${{ github.event.pull_request.title }}"` nguy hiểm ở đâu? ||| What is dangerous about `run: echo "${{ github.event.pull_request.title }}"`?
++ Tiêu đề được chép vào script trước khi shell chạy, nên người ngoài chèn được lệnh ||| The title is pasted into the script before the shell runs, so an outsider can inject commands
+~ `echo` in ra màn hình ||| `echo` prints to the screen
+~ Tiêu đề có thể quá dài ||| The title may be too long
+> pv_devops dk_bo_dem hm_goi do_trien_khai
+
+# do_yaml | YAML: kiểu dữ liệu, thụt lề và những cái bẫy | YAML: types, indentation and traps | yaml12 pyyaml | 
+. Kubernetes, Ansible, GitHub Actions và Helm đều đọc YAML. Cú pháp chỉ có ba thứ: ánh xạ `khoá: giá trị`, danh sách `- phần tử`, và giá trị đơn. Cái khó nằm ở chỗ bộ đọc **đoán kiểu** của giá trị không có dấu nháy. ||| Kubernetes, Ansible, GitHub Actions and Helm all read YAML. There are only three shapes: mappings `key: value`, sequences `- item`, and scalars. The hard part is that the parser **guesses the type** of an unquoted value.
+```yaml
+service:
+  name: shop
+  ports: [80, 443]
+  env:
+    - name: MODE
+      value: "on"          # quoted: stays text
+  notes: |
+    Line breaks are kept.
+    This is line two.
+  summary: >-
+    Folded into one line,
+    with no newline at the end.
+```
+## Một chữ, hai kiểu ||| One word, two types
+. Bản đặc tả 1.1 (2005) coi `yes`, `no`, `on`, `off` là đúng/sai. Bản 1.2 (2009, sửa 2021) chỉ còn `true` và `false`. Nhiều bộ đọc, gồm PyYAML, vẫn theo 1.1. Vì vậy mã quốc gia `NO` của Na Uy biến thành `false`. ||| Specification 1.1 (2005) reads `yes`, `no`, `on`, `off` as booleans. Version 1.2 (2009, revised 2021) keeps only `true` and `false`. Many parsers, PyYAML among them, still follow 1.1. So Norway's country code `NO` turns into `false`.
+```py chay
+import re
+def yaml11(s):                                    # what PyYAML does with plain scalars
+    if s in ("", "~", "null", "Null", "NULL"): return "null"
+    if re.fullmatch(r"yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF", s): return "bool"
+    if re.fullmatch(r"[-+]?0[0-7_]+", s): return f"int {int(s.replace('_', ''), 8)} (octal)"
+    if re.fullmatch(r"[-+]?[1-9][0-9_]*(:[0-5]?[0-9])+", s):
+        v = 0
+        for part in s.split(":"): v = v * 60 + int(part)
+        return f"int {v} (base 60)"
+    if re.fullmatch(r"[-+]?(0|[1-9][0-9_]*)", s): return "int"
+    if re.fullmatch(r"[-+]?[0-9][0-9_]*\.[0-9_]*([eE][-+][0-9]+)?", s): return f"float {float(s)}"
+    return "str"
+def yaml12(s):                                    # the core schema of YAML 1.2
+    if s in ("", "~", "null", "Null", "NULL"): return "null"
+    if re.fullmatch(r"true|True|TRUE|false|False|FALSE", s): return "bool"
+    if re.fullmatch(r"[-+]?[0-9]+", s): return f"int {int(s)}"
+    if re.fullmatch(r"[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?", s): return f"float {float(s)}"
+    return "str"
+print(f"{'text':8} {'YAML 1.1':22} YAML 1.2")
+for s in ("NO", "on", "3.10", "0755", "22:22", "1e3", "1.2.3", "true"): print(f"{s:8} {yaml11(s):22} {yaml12(s)}")
+```
+```ra
+text     YAML 1.1               YAML 1.2
+NO       bool                   str
+on       bool                   str
+3.10     float 3.1              float 3.1
+0755     int 493 (octal)        int 755
+22:22    int 1342 (base 60)     str
+1e3      str                    float 1000.0
+1.2.3    str                    str
+true     bool                   bool
+```
+| Viết | Hậu quả | Viết lại ||| Written | Consequence | Write instead
+| `python: 3.10` | thành số 3.1 | `python: "3.10"` ||| `python: 3.10` | becomes the number 3.1 | `python: "3.10"`
+| `mode: 0644` | 1.1 đọc là hệ 8, 1.2 đọc là 644 | `mode: "0644"` ||| `mode: 0644` | octal in 1.1, 644 in 1.2 | `mode: "0644"`
+| `value: true` trong `env` của Kubernetes | API từ chối, vì trường này phải là chuỗi | `value: "true"` ||| `value: true` in a Kubernetes `env` | the API refuses, the field must be a string | `value: "true"`
+| `msg: done: 5` | lỗi cú pháp vì có thêm dấu hai chấm | `msg: "done: 5"` ||| `msg: done: 5` | a syntax error because of the second colon | `msg: "done: 5"`
+- Chỉ thụt lề bằng dấu cách. Ký tự tab bị cấm. ||| Indent with spaces only. Tabs are forbidden.
+- Khoá trong một ánh xạ phải là duy nhất, nhưng nhiều bộ đọc lẳng lặng lấy giá trị sau cùng. Dùng `yamllint` để bắt. ||| Keys in a mapping must be unique, yet many parsers silently keep the last one. `yamllint` catches it.
+- `&ten` và `*ten` dùng lại một đoạn; `---` ngăn nhiều tài liệu trong một tệp. ||| `&name` and `*name` reuse a block; `---` separates several documents in one file.
+! Đọc YAML của người lạ bằng `yaml.load` với bộ nạp đầy đủ trong Python. Nó có thể tạo đối tượng tuỳ ý. Luôn dùng `yaml.safe_load`. ||| Reading a stranger's YAML in Python with `yaml.load` and a full loader. It can build arbitrary objects. Always use `yaml.safe_load`.
+? `version: 1.20` trong tệp cấu hình đọc ra gì? ||| What does `version: 1.20` in a config file become?
++ Số 1.2, mất chữ số 0 ||| The number 1.2, losing the zero
+~ Chuỗi "1.20" ||| The string "1.20"
+~ Lỗi cú pháp ||| A syntax error
+? Khác nhau giữa `|` và `>`? ||| The difference between `|` and `>`?
++ `|` giữ nguyên xuống dòng, `>` nối các dòng thành một ||| `|` keeps line breaks, `>` folds lines into one
+~ `|` cho số, `>` cho chữ ||| `|` is for numbers, `>` for text
+~ Giống nhau ||| They are the same
+> do_ansible do_helm ai_co_cau
+
+# do_ansible | Ansible: mô tả trạng thái, chạy lại bao nhiêu lần cũng được | Ansible: describe the state, run it as often as you like | ansible_play ansible_prec ansible_check | 
+. Ansible nối tới từng máy qua SSH và đưa máy đó về trạng thái bạn mô tả. Không cần cài gì trên máy đích ngoài Python. Từ khoá quan trọng nhất là **idempotent**: máy đã đúng trạng thái thì không làm gì. ||| Ansible connects to each machine over SSH and brings it to the state you describe. The target needs nothing but Python. The key word is **idempotent**: if the machine is already right, nothing happens.
+```yaml
+# site.yml
+- name: Web servers
+  hosts: web
+  become: true
+  serial: "25%"                     # a quarter of the machines at a time
+  vars:
+    app_port: 8080
+  tasks:
+    - name: Install nginx
+      ansible.builtin.package:
+        name: nginx
+        state: present
+
+    - name: Write the site configuration
+      ansible.builtin.template:
+        src: shop.conf.j2
+        dest: /etc/nginx/conf.d/shop.conf
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Start at boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+```
+| Khái niệm | Ý nghĩa ||| Concept | Meaning
+| inventory | danh sách máy và nhóm máy ||| inventory | the list of machines and groups
+| module | một việc có trạng thái: gói, tệp, dịch vụ, người dùng ||| module | one piece of work with a state: package, file, service, user
+| handler | chỉ chạy khi có task báo `changed`, và chạy một lần ở cuối ||| handler | runs only if a task reported `changed`, once, at the end
+| role | gom task, mẫu, biến mặc định để dùng lại ||| role | bundles tasks, templates and default variables for reuse
+| vault | mã hoá biến bí mật ngay trong kho Git ||| vault | encrypts secret variables inside the Git repository
+```py chay
+def run(machine, wanted):                        # a toy Ansible: compare, then act only on differences
+    recap, handlers = {"ok": 0, "changed": 0}, []
+    for name, value, notify in wanted:
+        if machine.get(name) == value: recap["ok"] += 1; continue
+        machine[name] = value; recap["changed"] += 1
+        if notify and notify not in handlers: handlers.append(notify)
+    return recap, handlers
+web1 = {"pkg:nginx": "present"}
+wanted = [("pkg:nginx", "present", None), ("file:shop.conf", "port 8080", "reload nginx"), ("file:tls.conf", "TLSv1.3", "reload nginx"), ("svc:nginx", "started", None)]
+for attempt in (1, 2): print("run", attempt, *run(web1, wanted))
+web1["file:shop.conf"] = "port 9999"             # someone edited the server by hand
+print("drift ", *run(web1, wanted))
+```
+```ra
+run 1 {'ok': 1, 'changed': 3} ['reload nginx']
+run 2 {'ok': 4, 'changed': 0} []
+drift  {'ok': 3, 'changed': 1} ['reload nginx']
+```
+## Biến nào thắng? ||| Which variable wins?
+. Ansible có hơn hai mươi mức ưu tiên. Từ thấp tới cao, những mức hay dùng nhất là: ||| Ansible has more than twenty precedence levels. From low to high, the ones you use most:
+| Thấp tới cao | Dùng để ||| Low to high | Use it for
+| `roles/x/defaults/main.yml` | giá trị mặc định mà ai cũng đổi được ||| `roles/x/defaults/main.yml` | defaults anyone may override
+| `group_vars/all`, rồi `group_vars/web` | khác nhau theo môi trường, theo nhóm ||| `group_vars/all`, then `group_vars/web` | differences by environment or group
+| `host_vars/web1` | một máy đặc biệt ||| `host_vars/web1` | one special machine
+| `vars` của play, rồi `roles/x/vars/main.yml` | hằng số của play, của role ||| play `vars`, then `roles/x/vars/main.yml` | constants of the play, then of the role
+| `-e` trên dòng lệnh | luôn thắng ||| `-e` on the command line | always wins
+## Trước khi chạy thật ||| Before the real run
+```bash
+ansible-playbook site.yml --syntax-check
+ansible-playbook site.yml --check --diff --limit web1    # show what would change on one machine
+ansible-playbook site.yml --limit web1                   # then do it there first
+ansible-playbook site.yml
+```
+. `--check` chỉ là mô phỏng: task dùng `command` hoặc phụ thuộc kết quả của task trước có thể không cho kết quả đúng. ||| `--check` is only a simulation: tasks that use `command` or depend on an earlier task's result may not report correctly.
+! Viết mọi thứ bằng `shell:`. Task `shell` lúc nào cũng báo `changed`, nên handler chạy mỗi lần và bạn mất khả năng nhìn ra máy nào đã lệch. Dùng module, hoặc thêm `creates:` và `changed_when:`. ||| Writing everything with `shell:`. A `shell` task always reports `changed`, so handlers fire every time and you can no longer see which machine drifted. Use modules, or add `creates:` and `changed_when:`.
+? Chạy playbook lần thứ hai, không ai sửa gì trên máy. Kết quả tốt là? ||| You run the playbook a second time and nobody touched the machine. A good result is?
++ `changed=0` ||| `changed=0`
+~ `changed` bằng số task ||| `changed` equals the number of tasks
+~ Báo lỗi vì gói đã cài ||| An error because the package is installed
+? Biến `app_port` có trong `defaults` của role và trong `group_vars/web`. Giá trị nào được dùng? ||| `app_port` is set in the role's `defaults` and in `group_vars/web`. Which is used?
++ `group_vars/web` ||| `group_vars/web`
+~ `defaults` của role ||| The role's `defaults`
+~ Ansible báo trùng ||| Ansible reports a duplicate
+> do_ssh do_bash do_yaml do_iac
+
+# do_iac | Hạ tầng bằng mã: Terraform và OpenTofu | Infrastructure as code: Terraform and OpenTofu | tf_state tofu_enc tf_plan | 
+. Ansible lo bên trong máy; Terraform lo việc máy, mạng và cơ sở dữ liệu có tồn tại hay không. Bạn viết ra thứ mình muốn, công cụ so với **state** rồi lập kế hoạch thay đổi. ||| Ansible handles the inside of a machine; Terraform handles whether the machine, network and database exist at all. You write what you want, the tool compares it with the **state** and plans the change.
+```txt
+# main.tf
+terraform {
+  required_version = ">= 1.10"
+  backend "s3" {
+    bucket       = "example-tf-state"
+    key          = "shop/prod.tfstate"
+    region       = "ap-southeast-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+variable "environment" {
+  type = string
+  validation {
+    condition     = contains(["staging", "prod"], var.environment)
+    error_message = "environment must be staging or prod."
+  }
+}
+
+resource "aws_s3_bucket" "invoices" {
+  bucket = "shop-invoices-${var.environment}"
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+```
+| Ký hiệu trong plan | Nghĩa | Nhìn kỹ ||| Plan symbol | Meaning | Look closely
+| `+` | tạo mới | có đúng số lượng không? ||| `+` | create | is the count right?
+| `~` | sửa tại chỗ | dịch vụ có khởi động lại không? ||| `~` | update in place | will the service restart?
+| `-/+` | xoá rồi tạo lại | **dữ liệu bên trong mất** nếu đó là đĩa hay cơ sở dữ liệu ||| `-/+` | destroy, then create | **the data inside is lost** if it is a disk or database
+| `-` | xoá | có ai đổi tên tài nguyên mà quên khối `moved` không? ||| `-` | destroy | did someone rename a resource and forget the `moved` block?
+```py chay
+FORCE_NEW = {"db": {"engine", "region"}, "vm": {"image"}}          # changing these means a new object
+def plan(config, state):
+    for name in sorted(config.keys() | state.keys()):
+        new, old = config.get(name), state.get(name)
+        if old is None: yield "+", name, ""
+        elif new is None: yield "-", name, ""
+        elif diff := sorted(k for k in new.keys() | old.keys() if new.get(k) != old.get(k)):
+            yield "-/+" if FORCE_NEW[name.split(".")[0]] & set(diff) else "~", name, ", ".join(f"{k}: {old.get(k)} -> {new.get(k)}" for k in diff)
+state  = {"vm.web": {"image": "u24", "size": 2}, "db.main": {"engine": "mysql", "size": 50}, "vm.old": {"image": "u22", "size": 1}}
+config = {"vm.web": {"image": "u24", "size": 4}, "db.main": {"engine": "postgres", "size": 50}, "vm.job": {"image": "u24", "size": 1}}
+for action, name, why in plan(config, state): print(f"{action:>3} {name:8} {why}")
+```
+```ra
+-/+ db.main  engine: mysql -> postgres
+  + vm.job   
+  - vm.old   
+  ~ vm.web   size: 2 -> 4
+```
+## State là thứ quý nhất ||| The state is the crown jewel
+- Để ở kho chung có **khoá**, để hai người không `apply` cùng lúc. ||| Keep it in shared storage with **locking**, so two people cannot `apply` at once.
+- State có thể chứa mật khẩu dạng chữ thường. Hạn chế ai đọc được; OpenTofu có thêm mã hoá state và plan ngay trong công cụ. Mất khoá mã hoá là mất state. ||| State may contain passwords in plain text. Restrict who can read it; OpenTofu can also encrypt state and plan files by itself. Lose the encryption key and the state is gone.
+- Không sửa tệp state bằng tay. Đổi tên tài nguyên thì dùng khối `moved`, nhận tài nguyên có sẵn thì dùng khối `import`. ||| Never edit the state file by hand. Use a `moved` block to rename and an `import` block to adopt existing resources.
+- Tách state theo môi trường và theo nhịp thay đổi: mạng đổi mỗi năm, ứng dụng đổi mỗi ngày. ||| Split state by environment and by pace of change: the network changes yearly, the app daily.
+## Quy trình an toàn ||| A safe routine
+```bash
+terraform fmt -check && terraform validate
+terraform plan -out=tfplan        # reviewed in the pull request
+terraform apply tfplan            # applies exactly what was reviewed
+terraform plan -detailed-exitcode # nightly: exit code 2 means drift
+```
+! Chạy `apply` không kèm tệp plan sau khi duyệt. Giữa lúc duyệt và lúc chạy, hạ tầng có thể đã đổi, nên thứ được áp dụng khác thứ bạn đã đọc. ||| Running `apply` without the saved plan after review. The infrastructure may have changed in between, so what is applied differs from what you read.
+? Plan ghi `-/+` ở cơ sở dữ liệu production. Làm gì? ||| The plan shows `-/+` on the production database. What do you do?
++ Dừng lại, tìm thuộc tính buộc tạo mới và lập kế hoạch chuyển dữ liệu ||| Stop, find the attribute that forces replacement and plan a data migration
+~ Cứ `apply`, vì nó tạo lại ngay ||| Apply it, since it is recreated right away
+~ Xoá tệp state ||| Delete the state file
+? Ai đó sửa security group bằng tay trên trang quản trị. Chuyện gì xảy ra ở lần plan sau? ||| Someone changed a security group by hand in the console. What does the next plan show?
++ Công cụ thấy lệch và đề nghị đưa về như trong mã ||| The tool sees the drift and proposes to restore what the code says
+~ Không thấy gì, vì state không đổi ||| Nothing, because the state did not change
+~ Mã tự cập nhật theo ||| The code updates itself
+> do_ansible do_gitops do_cloud
+
+# do_trien_khai | Triển khai không gián đoạn và quay lui | Deploying without downtime, and rolling back | k8s_deploy sre_canary dora_metrics expand_contract | 
+. Phần lớn sự cố bắt đầu từ một thay đổi. Vì vậy câu hỏi quan trọng nhất của một lần phát hành là "nếu hỏng thì bao lâu quay lại được?", trước cả câu "phát hành nhanh thế nào?". ||| Most incidents start with a change. So the key question of a release is "if it breaks, how soon can we go back?", ahead of "how fast can we ship?".
+| Cách | Máy thêm | Người gặp lỗi | Thời gian quay lui ||| Method | Extra machines | Users who see a fault | Time to go back
+| Cuốn chiếu | một phần (`maxSurge`) | tăng dần theo số bản đã thay | vài phút, cuốn ngược lại ||| Rolling | a fraction (`maxSurge`) | grows with each replaced copy | minutes, roll the other way
+| Xanh – lam | gấp đôi | tất cả, nhưng trong thời gian ngắn | vài giây, chuyển đường về ||| Blue–green | double | everyone, but briefly | seconds, switch traffic back
+| Chim hoàng yến | rất ít | vài phần trăm | vài giây, đưa tỷ lệ về 0 ||| Canary | very few | a few percent | seconds, set the share to 0
+| Cờ tính năng | không | nhóm được bật | tức thì, không cần phát hành ||| Feature flag | none | the enabled group | at once, with no release
+## Chim hoàng yến: so với ai? ||| Canary: compared with what?
+. So bản mới với **bản cũ chạy cùng lúc, cùng cỡ**, đừng so với hôm qua. Ít yêu cầu quá thì sai lệch là do may rủi. Đoạn mã dưới dùng kiểm định hai tỷ lệ để quyết định. ||| Compare the new version with **the old one running at the same time and size**, not with yesterday. With too few requests, a difference is just luck. The code below uses a two-proportion test to decide.
+```py chay
+from math import sqrt
+def verdict(bad_old, n_old, bad_new, n_new, z_limit=2.33, minimum=500):
+    if n_new < minimum: return "wait for more traffic"
+    p = (bad_old + bad_new) / (n_old + n_new)
+    spread = sqrt(p * (1 - p) * (1 / n_old + 1 / n_new))
+    z = (bad_new / n_new - bad_old / n_old) / spread if spread else 0
+    return f"z = {z:5.2f}: " + ("ROLL BACK" if z > z_limit else "continue")
+print("3 errors in 120   :", verdict(1, 120, 3, 120))
+print("0.5% against 0.6% :", verdict(50, 10_000, 60, 10_000))
+print("0.5% against 0.9% :", verdict(50, 10_000, 90, 10_000))
+```
+```ra
+3 errors in 120   : wait for more traffic
+0.5% against 0.6% : z =  0.96: continue
+0.5% against 0.9% : z =  3.39: ROLL BACK
+```
+## Cơ sở dữ liệu: mở rộng rồi mới thu hẹp ||| Databases: expand, then contract
+. Trong lúc cuốn chiếu, bản cũ và bản mới cùng đọc ghi một cơ sở dữ liệu. Mỗi bước phải chạy được với cả hai. Đổi tên cột `name` thành `full_name`: ||| During a rolling update the old and new versions share one database. Every step must work with both. Renaming column `name` to `full_name`:
+| Bước | Việc | Quay lui được không? ||| Step | Work | Can you go back?
+| 1. Mở rộng | thêm cột `full_name`, cho phép NULL | được ||| 1. Expand | add `full_name`, nullable | yes
+| 2. Ghi cả hai | mã mới ghi hai cột, vẫn đọc `name` | được ||| 2. Write both | new code writes both columns, still reads `name` | yes
+| 3. Chép dữ liệu cũ | từng lô nhỏ, có nghỉ | được ||| 3. Backfill | in small batches with pauses | yes
+| 4. Đọc cột mới | đổi chỗ đọc, vẫn ghi cả hai | được ||| 4. Read the new one | switch reads, keep writing both | yes
+| 5. Thu hẹp | thôi ghi rồi xoá `name`, sau vài bản phát hành | **không**, trừ khi khôi phục từ bản sao lưu ||| 5. Contract | stop writing, then drop `name`, some releases later | **no**, unless you restore a backup
+! Gộp "đổi lược đồ" và "đổi mã" vào một lần phát hành. Bản mới lỗi thì mã quay lui được nhưng lược đồ thì không, và bản cũ cũng chết theo. ||| Putting the schema change and the code change in one release. If the new version fails, the code goes back but the schema does not, and the old version dies too.
+? Muốn quay lui trong vài giây và chấp nhận tốn gấp đôi máy, chọn cách nào? ||| You want to go back within seconds and can pay for double the machines. Which method?
++ Xanh – lam ||| Blue–green
+~ Cuốn chiếu ||| Rolling
+~ Tắt hết rồi bật bản mới ||| Stop everything, then start the new version
+? Vì sao không xoá cột cũ ngay trong lần phát hành đầu? ||| Why not drop the old column in the first release?
++ Bản cũ vẫn đang chạy và còn đọc cột đó ||| The old version is still running and reads that column
+~ Vì SQL không cho xoá cột ||| Because SQL cannot drop columns
+~ Để tiết kiệm đĩa ||| To save disk space
+> pv_devops do_k8s do_su_co sql_co_lap

@@ -1,0 +1,329 @@
+# sc_ban_do | Bản đồ 12 chặng của kỹ sư an ninh mạng | The 12 stages of a cybersecurity engineer | sc_csf sc_cis owasp25 | 
+. Kỹ sư an ninh mạng **xây và giữ** cho hệ thống an toàn: làm cho khó bị tấn công, phát hiện khi có chuyện, xử lý và phục hồi. Người kiểm thử xâm nhập tìm lỗ hổng theo hợp đồng; nhà phân tích SOC theo dõi cảnh báo. Kỹ sư cần hiểu cả hai để dựng thứ họ dùng. ||| A cybersecurity engineer **builds and keeps** systems secure: harder to attack, able to notice trouble, able to respond and recover. Penetration testers look for holes under contract; SOC analysts watch the alerts. The engineer must understand both to build what they use.
+| Chặng | Học để trả lời | Có ở đây ||| Stage | The question it answers | Here
+| 1. Linux | máy này đang chạy gì, với quyền của ai? | sc_linux, do_linux ||| 1. Linux | what runs on this machine, as whom? | sc_linux, do_linux
+| 2. Mạng máy tính | ai nói chuyện được với ai? | sc_mang, do_mang ||| 2. Networking | who can talk to whom? | sc_mang, do_mang
+| 3. Python | tự động hoá mà không tự tạo lỗ hổng? | sc_python ||| 3. Python | how to automate without adding holes? | sc_python
+| 4. Git và GitHub | mã đi vào sản phẩm qua cửa nào? | sc_git ||| 4. Git and GitHub | through which door does code enter? | sc_git
+| 5. Hệ điều hành | ranh giới nào giữ tiến trình lại? | sc_he_dieu_hanh ||| 5. Operating systems | which boundary holds a process? | sc_he_dieu_hanh
+| 6. Bảo mật web | ứng dụng tin điều gì mà không nên tin? | sc_owasp, sc_truy_cap ||| 6. Web security | what does the app trust that it should not? | sc_owasp, sc_truy_cap
+| 7. Kiểm thử xâm nhập | lỗ hổng nào thật, sửa cái nào trước? | sc_kiem_thu, sc_uu_tien ||| 7. Penetration testing | which holes are real, which first? | sc_kiem_thu, sc_uu_tien
+| 8. SIEM và giám sát | có ai đang ở trong hệ thống không? | sc_siem, sc_luat, sc_tuong_quan ||| 8. SIEM and monitoring | is somebody inside? | sc_siem, sc_luat, sc_tuong_quan
+| 9. Đám mây | cấu hình nào đang mở cho cả thế giới? | sc_cloud ||| 9. Cloud | what is open to the whole world? | sc_cloud
+| 10. Ứng phó sự cố | chặn gì, giữ bằng chứng gì, báo ai? | sc_ung_pho, sc_bang_chung ||| 10. Incident response | contain what, keep which evidence, tell whom? | sc_ung_pho, sc_bang_chung
+| 11. Tự động hoá | việc nào máy làm được mà không gây hại? | sc_tu_dong ||| 11. Automation | what can a machine do without harm? | sc_tu_dong
+| 12. Production | tháng sau nó còn an toàn không? | sc_cung_hoa, sc_sao_luu, sc_mo_hinh ||| 12. Production | will it still be secure next month? | sc_cung_hoa, sc_sao_luu, sc_mo_hinh
+## Một khung để nối mọi thứ ||| One framework that ties it together
+. Khung an ninh mạng của NIST (CSF 2.0) chia mọi việc thành sáu chức năng. Khi bị hỏi "chúng ta còn thiếu gì?", hãy xếp những gì đang có vào đây; cột trống là câu trả lời. ||| NIST's Cybersecurity Framework (CSF 2.0) sorts all the work into six functions. When asked "what are we missing?", place what you have here; the empty rows are the answer.
+```py chay
+FUNCTIONS = {"Govern": {"risk owner", "policy"}, "Identify": {"asset list", "risk assessment"}, "Protect": {"mfa", "patching", "backups"},
+             "Detect": {"central logs", "alert rules"}, "Respond": {"incident plan", "on-call"}, "Recover": {"restore test", "comms plan"}}
+have = {"mfa", "patching", "backups", "central logs", "policy", "on-call"}
+for name, want in FUNCTIONS.items():
+    got = want & have
+    print(f"{name:9} {len(got)}/{len(want)}  missing: {', '.join(sorted(want - have)) or 'nothing'}")
+```
+```ra
+Govern    1/2  missing: risk owner
+Identify  0/2  missing: asset list, risk assessment
+Protect   3/3  missing: nothing
+Detect    1/2  missing: alert rules
+Respond   1/2  missing: incident plan
+Recover   0/2  missing: comms plan, restore test
+```
+. Hay gặp nhất: Protect đầy, còn Detect và Recover trống. Sao lưu có, nhưng chưa ai thử khôi phục. ||| The usual picture: Protect is full, Detect and Recover are empty. Backups exist, but nobody has tried a restore.
+## Học ở đâu cho hợp pháp ||| Where to practise legally
+- Máy ảo của bạn, trong một mạng riêng không nối ra ngoài, và các bài CTF. ||| Your own virtual machines on an isolated network, and CTF exercises.
+- Hệ thống của người khác chỉ khi có **văn bản cho phép** nêu phạm vi và thời gian. Quét thử "cho biết" vẫn có thể phạm luật. ||| Other people's systems only with **written permission** that states scope and time. Scanning "just to see" can still break the law.
+! Học công cụ trước khi học hệ thống. Người chạy được trình quét nhưng không đọc được kết quả `ss -tlnp` thì không biết cảnh báo nào là thật. ||| Learning tools before systems. Someone who can run a scanner but cannot read `ss -tlnp` cannot tell which finding is real.
+? Công ty có tường lửa, MFA và vá lỗi đều. Câu hỏi nào lộ ra lỗ hổng lớn nhất theo CSF? ||| A company has firewalls, MFA and regular patching. Which question exposes the biggest gap under the CSF?
++ Nếu có người đã vào được, bao lâu sau chúng ta biết? ||| If someone is already inside, how long until we know?
+~ Tường lửa hãng nào? ||| Which brand of firewall?
+~ Mật khẩu dài mấy ký tự? ||| How long are the passwords?
+? Khi nào được quét cổng máy chủ của công ty khác? ||| When may you scan another company's server?
++ Khi có văn bản cho phép nêu rõ phạm vi và thời gian ||| With written permission that states scope and time
+~ Khi chỉ xem, không sửa gì ||| When you only look and change nothing
+~ Khi máy đó nằm trên Internet công khai ||| When the server is on the public Internet
+> hk_ke_hoach do_ban_do sc_mo_hinh sc_du_an
+
+# sc_linux | Chặng 1: thu nhỏ bề mặt tấn công của Linux | Stage 1: shrinking the attack surface of Linux | systemd_exec sc_cis sc_auditd | 
+. Giả sử một dịch vụ web đã bị chiếm. Kẻ tấn công có đúng quyền của tiến trình đó. Gia cố (hardening) là làm cho phần quyền ấy nhỏ tới mức vô dụng. ||| Assume a web service has been taken over. The attacker now has exactly that process's rights. Hardening means making those rights so small that they are useless.
+| Câu hỏi | Lệnh | Mong đợi ||| Question | Command | Expect
+| dịch vụ nào đang chờ kết nối? | `ss -tulpn` | chỉ những cổng bạn kể tên được ||| what is listening? | `ss -tulpn` | only ports you can name
+| chạy bằng tài khoản nào? | `ps -eo user,pid,comm` | mỗi dịch vụ một tài khoản riêng, không phải root ||| running as whom? | `ps -eo user,pid,comm` | one account per service, not root
+| tệp nào mang quyền setuid? | `find / -xdev -perm -4000` | trùng danh sách chuẩn của bản phân phối ||| which files are setuid? | `find / -xdev -perm -4000` | the distribution's standard list
+| ai dùng được sudo? | `getent group sudo wheel` và `/etc/sudoers.d` | tên người, không có tài khoản dùng chung ||| who has sudo? | `getent group sudo wheel` and `/etc/sudoers.d` | named people, no shared accounts
+| bản vá nào còn thiếu? | `apt list --upgradable` | không có gói bảo mật quá hạn ||| what is unpatched? | `apt list --upgradable` | no overdue security updates
+## Nhốt dịch vụ bằng systemd ||| Confine a service with systemd
+```ini
+# /etc/systemd/system/shop.service.d/hardening.conf
+# comments need their own line: text after a value becomes part of the value
+[Service]
+User=shop
+# setuid programs give nothing extra
+NoNewPrivileges=yes
+# the whole file system is read-only, except /var/lib/shop
+ProtectSystem=strict
+StateDirectory=shop
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# empty: no root powers at all
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+```
+. Chạy `systemd-analyze security shop.service` để xem điểm phơi bày từ 0 (kín) tới 10 (hở). Thêm từng dòng, khởi động lại, chạy thử mọi chức năng; dịch vụ hỏng thì `journalctl -u shop` cho biết dòng nào quá chặt. ||| Run `systemd-analyze security shop.service` for an exposure score from 0 (closed) to 10 (open). Add one line at a time, restart, exercise every feature; when something breaks, `journalctl -u shop` shows which line is too strict.
+```py chay
+WANT = {"NoNewPrivileges": "yes", "ProtectSystem": "strict", "ProtectHome": "yes", "PrivateTmp": "yes", "CapabilityBoundingSet": ""}
+unit = """[Service]
+User=root
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE"""
+have = dict(line.split("=", 1) for line in unit.splitlines() if "=" in line)
+for key, want in WANT.items():
+    got = have.get(key)
+    print("ok  " if got == want else "FIX ", f"{key}: {'missing' if got is None else got or '(empty)'}", "" if got == want else f"-> {want or '(empty)'}")
+if have.get("User", "root") == "root": print("FIX  User: root -> a dedicated account")
+```
+```ra
+ok   NoNewPrivileges: yes 
+FIX  ProtectSystem: full -> strict
+FIX  ProtectHome: missing -> yes
+ok   PrivateTmp: yes 
+FIX  CapabilityBoundingSet: CAP_NET_BIND_SERVICE -> (empty)
+FIX  User: root -> a dedicated account
+```
+. Dòng cuối của bộ kiểm tra cho thấy gia cố luôn có ngữ cảnh: dịch vụ cần cổng 443 thì giữ `CAP_NET_BIND_SERVICE` là hợp lý. Ghi ngoại lệ kèm lý do, đừng tắt cả bộ kiểm tra. ||| The last capability line shows that hardening needs context: a service on port 443 may rightly keep `CAP_NET_BIND_SERVICE`. Record the exception with its reason instead of turning the check off.
+## Để lại dấu vết ||| Leave a trail
+. `auditd` ghi sự kiện ở mức nhân. Theo dõi ít tệp quan trọng (`/etc/shadow`, `/etc/sudoers.d`, khoá SSH) và đẩy log **ra khỏi máy**: người chiếm được root sửa được mọi log nằm trên máy. ||| `auditd` records events at kernel level. Watch a few important files (`/etc/shadow`, `/etc/sudoers.d`, SSH keys) and ship the log **off the machine**: whoever gets root can edit any log stored there.
+! Chép cả bộ chuẩn CIS vào máy production trong một tối. Áp từng nhóm trên máy thử, đo cái gì hỏng, rồi đưa vào ảnh máy chuẩn. ||| Applying a whole CIS benchmark to production in one evening. Apply it group by group on a test machine, see what breaks, then build it into the base image.
+? `ProtectSystem=strict` làm gì? ||| What does `ProtectSystem=strict` do?
++ Cả hệ thống tệp thành chỉ đọc với dịch vụ, trừ vài thư mục được mở ||| The whole file system becomes read-only to the service, apart from a few opened folders
+~ Chặn đăng nhập SSH ||| It blocks SSH logins
+~ Mã hoá ổ đĩa ||| It encrypts the disk
+? Vì sao log phải rời khỏi máy? ||| Why must logs leave the machine?
++ Người có root xoá được log tại chỗ ||| Someone with root can erase local logs
+~ Để tiết kiệm đĩa ||| To save disk space
+~ Vì journald không lưu được ||| Because journald cannot store them
+> do_linux hk_quyen hk_leo_thang hk_selinux sc_he_dieu_hanh
+
+# sc_mang | Chặng 2: chia vùng mạng, lối ra và zero trust | Stage 2: segmentation, egress and zero trust | sc_zt sc_tls k8s_np aws_sg | 
+. Mạng phẳng nghĩa là mất một máy văn phòng là mất luôn đường tới cơ sở dữ liệu. Chia vùng không ngăn được cú vào đầu tiên, nhưng quyết định nó dừng ở đâu. ||| On a flat network, losing one office laptop also gives away the path to the database. Segmentation does not prevent the first breach; it decides where it stops.
+| Từ | Tới web | Tới app | Tới db | Tới quản trị ||| From | To web | To app | To db | To admin
+| Internet | 443 | không | không | không ||| Internet | 443 | no | no | no
+| web | – | 8080 | không | không ||| web | – | 8080 | no | no
+| app | không | – | 5432 | không ||| app | no | – | 5432 | no
+| máy quản trị | 22 | 22 | 22 | – ||| admin host | 22 | 22 | 22 | –
+. Viết bảng này trước, rồi mới viết luật tường lửa. Ô nào không giải thích được thì là "không". ||| Write this table first and the firewall rules afterwards. A cell nobody can justify is a "no".
+```py chay
+ALLOW = {("internet", "web"), ("web", "app"), ("app", "db"), ("admin", "web"), ("admin", "app"), ("admin", "db"), ("office", "web"), ("office", "admin")}
+def reach(start, edges):                                  # everywhere an attacker can hop to, one machine at a time
+    seen, todo = {start: [start]}, [start]
+    while todo:
+        here = todo.pop(0)
+        for a, b in sorted(edges):
+            if a == here and b not in seen: seen[b] = seen[here] + [b]; todo.append(b)
+    return seen
+for start in ("internet", "office"):
+    print(start, "->", " > ".join(reach(start, ALLOW)["db"]))
+print("without office->admin:", " > ".join(reach("office", ALLOW - {("office", "admin")})["db"]))
+```
+```ra
+internet -> internet > web > app > db
+office -> office > admin > db
+without office->admin: office > web > app > db
+```
+. Ngay cả thiết kế đúng cũng còn đường tới cơ sở dữ liệu. Khác biệt là số máy phải chiếm **và** số lần bị phát hiện trên đường đi. Từ văn phòng qua máy quản trị chỉ hai bước, nên lối đó phải cần MFA và được ghi log. ||| Even a correct design still has a path to the database. What changes is how many machines must fall **and** how many chances there are to notice. From the office through the admin host takes only two steps, so that route needs MFA and logging.
+## Lối ra quan trọng như lối vào ||| Egress matters as much as ingress
+. Máy chủ bị chiếm phải gọi ra ngoài để nhận lệnh và chuyển dữ liệu đi. Máy chủ cơ sở dữ liệu không có lý do gì để tự mở kết nối ra Internet: chặn, và **cảnh báo khi có ai thử**. ||| A compromised server must call out to receive orders and move data. A database server has no reason to open connections to the Internet: block it, and **alert when something tries**.
+## Zero trust nói gì ||| What zero trust says
+. NIST SP 800-207: không tin một máy hay tài khoản chỉ vì nó ở mạng nội bộ hay thuộc công ty. Xác thực và phân quyền cả người lẫn thiết bị **trước mỗi phiên** tới từng tài nguyên. Trong thực tế: đăng nhập một cửa, MFA chống lừa đảo, mTLS giữa dịch vụ, quyền theo từng ứng dụng thay cho VPN mở cả mạng. ||| NIST SP 800-207: do not trust a machine or account merely because it is on the internal network or owned by the company. Authenticate and authorise both user and device **before each session** to each resource. In practice: single sign-on, phishing-resistant MFA, mTLS between services, access per application rather than a VPN that opens the whole network.
+. Với TLS, bắt đầu từ TLS 1.3, giữ TLS 1.2 nếu còn khách cũ, tắt mọi bản cũ hơn. Để chứng chỉ tự gia hạn và cảnh báo khi còn dưới 14 ngày: chứng chỉ hết hạn là sự cố phổ biến và hoàn toàn tránh được. ||| For TLS, start from TLS 1.3, keep TLS 1.2 if old clients remain, turn off anything older. Renew certificates automatically and alert below 14 days: expired certificates are a common and wholly avoidable outage.
+! Mở "tạm" cổng 22 cho 0.0.0.0/0 để sửa gấp. Mỗi luật tạm cần một ngày hết hạn do máy thi hành. ||| Opening port 22 to 0.0.0.0/0 "for now" during an emergency. Every temporary rule needs an expiry date enforced by a machine.
+? Máy chủ cơ sở dữ liệu bỗng kết nối ra một IP lạ ở cổng 443. Nên nghĩ gì? ||| The database server suddenly connects to an unknown IP on port 443. What should you think?
++ Đáng báo động: máy này không có lý do gọi ra ngoài ||| Alarming: this machine has no reason to call out
+~ Bình thường, vì 443 được mã hoá ||| Normal, because 443 is encrypted
+~ Tốt, vì đó là HTTPS ||| Good, since it is HTTPS
+? Zero trust nghĩa là gì? ||| What does zero trust mean?
++ Vị trí trong mạng không tự cho quyền gì ||| A place on the network grants nothing by itself
+~ Không dùng tường lửa nữa ||| Firewalls are no longer used
+~ Không tin nhân viên ||| Employees are not trusted
+> do_mang do_tuong_lua hk_mang_con hk_arp do_k8s_mang
+
+# sc_python | Chặng 3: Python cho an ninh, và cách không tự tạo lỗ hổng | Stage 3: Python for security, without adding holes | py_secrets py_hmac py_pickle py_sec sc_argon | 
+. Công cụ bảo mật chạy với quyền cao và đọc dữ liệu do kẻ tấn công viết ra: log, tệp nén, phản hồi của máy lạ. Vì vậy nó cũng là mục tiêu. ||| Security tools run with high privileges and read data written by attackers: logs, archives, replies from unknown machines. That makes the tool itself a target.
+| Việc | Nguy hiểm | Dùng ||| Task | Dangerous | Use
+| tạo token, mã khôi phục | `random` | `secrets.token_urlsafe(32)` ||| make tokens, recovery codes | `random` | `secrets.token_urlsafe(32)`
+| so chữ ký, token | `==` | `hmac.compare_digest` ||| compare signatures, tokens | `==` | `hmac.compare_digest`
+| đọc dữ liệu từ ngoài | `pickle`, `eval` | `json`, rồi kiểm tra từng trường ||| load outside data | `pickle`, `eval` | `json`, then check each field
+| chạy chương trình khác | `shell=True` với chuỗi ghép | danh sách đối số, `timeout=`, `check=True` ||| run another program | `shell=True` with a joined string | a list of arguments, `timeout=`, `check=True`
+| giải nén tệp lạ | tin kích thước ghi trong tệp | chặn đường dẫn `..`, giới hạn tổng số byte ||| unpack an unknown archive | trusting the sizes in the file | reject `..` paths, cap the total bytes
+| lưu mật khẩu | SHA-256 một lần | Argon2id (từ 19 MiB, 2 vòng) hoặc scrypt ||| store passwords | one round of SHA-256 | Argon2id (at least 19 MiB, 2 passes) or scrypt
+```py chay
+import hashlib, hmac, io, json, secrets, zipfile
+key = b"demo-key-from-a-secret-store"
+def sign(body: bytes, t: int): return hmac.new(key, f"{t}.".encode() + body, hashlib.sha256).hexdigest()
+def verify(body, t, sig, now, window=300):                # the check a webhook receiver needs
+    if abs(now - t) > window: return "rejected: too old, may be a replay"
+    return "accepted" if hmac.compare_digest(sign(body, t), sig) else "rejected: bad signature"
+body = json.dumps({"event": "paid", "amount": 120}).encode(); sig = sign(body, 1000)
+print(verify(body, 1000, sig, now=1010)); print(verify(body.replace(b"120", b"999"), 1000, sig, 1010)); print(verify(body, 1000, sig, 9000))
+
+def safe_members(data, limit=1_000_000):
+    total = 0
+    for m in zipfile.ZipFile(io.BytesIO(data)).infolist():
+        if m.filename.startswith("/") or ".." in m.filename.split("/"): yield m.filename, "REJECT path"; continue
+        total += m.file_size
+        yield m.filename, "ok" if total <= limit else "REJECT too large"
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z: z.writestr("report.txt", "hello"); z.writestr("../../etc/cron.d/x", "bad"); z.writestr("zeros.bin", b"0" * 2_000_000)
+print("archive:", len(buf.getvalue()), "bytes"); print(*safe_members(buf.getvalue()), sep="\n"); print("token length:", len(secrets.token_urlsafe(32)))
+```
+```ra
+accepted
+rejected: bad signature
+rejected: too old, may be a replay
+archive: 2291 bytes
+('report.txt', 'ok')
+('../../etc/cron.d/x', 'REJECT path')
+('zeros.bin', 'REJECT too large')
+token length: 43
+```
+. Hơn hai nghìn byte nở thành hai triệu: đó là "bom nén". Kích thước ghi trong tệp cũng có thể nói dối, nên khi giải nén thật phải đếm số byte đọc ra và dừng ở giới hạn. ||| A little over two thousand bytes grow into two million: a "zip bomb". The size stored in the file can lie too, so when really unpacking, count the bytes you read and stop at the limit.
+- Chạy công cụ bằng tài khoản ít quyền, trong môi trường ảo, phụ thuộc ghim theo mã băm (`pip install --require-hashes`). ||| Run tools under a low-privilege account, in a virtual environment, with dependencies pinned by hash (`pip install --require-hashes`).
+- Đừng ghi bí mật ra log. Che ngay ở chỗ tạo thông báo, không đợi tới lúc lưu. ||| Never log secrets. Mask them where the message is created, not where it is stored.
+- Mọi lời gọi mạng cần `timeout`. Một máy chủ cố tình trả lời thật chậm sẽ treo công cụ của bạn. ||| Every network call needs a `timeout`. A server that deliberately answers slowly will hang your tool.
+! Bắt mọi ngoại lệ rồi `pass` trong bộ kiểm tra quyền. Lỗi bất ngờ trở thành "được phép". ||| Catching every exception with `pass` inside a permission check. An unexpected error turns into "allowed".
+? Vì sao không dùng `==` để so chữ ký? ||| Why not compare signatures with `==`?
++ Nó dừng ở ký tự sai đầu tiên, nên thời gian chạy làm lộ thông tin ||| It stops at the first wrong character, so its timing leaks information
+~ Nó không so được chuỗi dài ||| It cannot compare long strings
+~ Nó đổi chữ hoa thành chữ thường ||| It changes upper case to lower case
+? Nhận một tệp `.pkl` từ người lạ. Làm gì? ||| A stranger sends you a `.pkl` file. What do you do?
++ Không nạp: pickle có thể chạy mã tuỳ ý khi đọc ||| Do not load it: pickle can run arbitrary code while reading
+~ Nạp trong khối try/except ||| Load it inside try/except
+~ Nạp rồi kiểm tra kiểu ||| Load it, then check the type
+> py_tep py_ngoai_le va_lenh hk_bam hm_goi
+
+# sc_git | Chặng 4: bảo vệ kho mã và quy trình trên GitHub | Stage 4: protecting the repository and its workflows on GitHub | gha_sec gh_push gh_lock gh_events owasp_cicd | 
+. Ai đẩy được mã vào nhánh chính hoặc sửa được quy trình CI thì điều khiển được sản phẩm. Kho mã phải được bảo vệ như máy chủ production. ||| Whoever can push to the main branch or change the CI workflow controls the product. Protect the repository like a production server.
+| Rủi ro | Kiểm soát ||| Risk | Control
+| tài khoản bị chiếm | passkey hoặc khoá phần cứng cho mọi thành viên ||| a stolen account | passkeys or hardware keys for every member
+| đẩy thẳng vào `main` | ruleset: bắt buộc PR, người duyệt, kiểm tra đạt, cấm force push ||| direct pushes to `main` | a ruleset: pull request, reviewer and passing checks required, no force push
+| sửa lén quy trình CI | `CODEOWNERS` cho `.github/`, cần người phụ trách duyệt ||| quiet changes to CI | `CODEOWNERS` for `.github/`, owner approval required
+| lộ bí mật | push protection chặn trước khi lên kho; quét lịch sử ||| leaked secrets | push protection blocks them before they land; scan the history
+| action bên thứ ba bị chiếm | lockfile của GitHub Actions, hoặc ghim đủ 40 ký tự SHA ||| a hijacked third-party action | the GitHub Actions lockfile, or pin the full 40-character SHA
+| token của CI quá rộng | `permissions: contents: read` ở đầu tệp; OIDC thay cho khoá dài hạn ||| an over-powered CI token | `permissions: contents: read` at the top; OIDC instead of long-lived keys
+## Hai lỗi CI hay gặp ||| Two common CI mistakes
+```yaml
+# WRONG: the title is pasted into the script before the shell runs, so a title like  "; curl ... #  becomes a command
+- run: echo "${{ github.event.pull_request.title }}"
+
+# RIGHT: the value travels as data in a variable
+- env:
+    TITLE: ${{ github.event.pull_request.title }}
+  run: echo "$TITLE"
+```
+. Lỗi thứ hai là `pull_request_target`. Sự kiện này chạy trong ngữ cảnh của kho gốc, có thể có bí mật và quyền ghi. Nếu quy trình lại tải và **chạy mã của PR từ bản fork**, người lạ có được cả hai. Dùng `pull_request` để build và test mã lạ. ||| The second is `pull_request_target`. It runs in the context of the base repository and may have secrets and write access. If the workflow also checks out and **runs the fork's code**, a stranger gains both. Use `pull_request` to build and test untrusted code.
+```py chay
+import re
+ATTACKER = r"github\.(head_ref|event\.(issue\.(title|body)|pull_request\.(title|body|head\.(ref|label))|comment\.body|commits?\b.*message))"
+def audit(text):
+    out, run = [], False
+    lines = text.splitlines()
+    for n, line in enumerate(lines, 1):
+        key = line.strip().lstrip("- ")
+        run = key.startswith("run:") or (run and not re.match(r"[\w-]+:", key))
+        if run and re.search(r"\$\{\{\s*" + ATTACKER, line): out.append(f"{n}: untrusted text pasted into a script; pass it through env")
+        if (m := re.match(r"uses:\s*([\w./-]+)@(\S+)", key)) and not re.fullmatch(r"[0-9a-f]{40}", m[2]): out.append(f"{n}: {m[1]} is not pinned to a commit ({m[2]})")
+    if "pull_request_target" in text and "head.sha" in text: out.append("runs fork code with the base repository's rights")
+    if not re.search(r"^permissions:", text, re.M): out.append("no top-level permissions block")
+    return out
+bad = """on: pull_request_target
+jobs:
+  greet:
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: |
+          echo "${{ github.event.pull_request.title }}"
+"""
+print("\n".join(audit(bad)))
+```
+```ra
+5: actions/checkout is not pinned to a commit (v5)
+9: untrusted text pasted into a script; pass it through env
+runs fork code with the base repository's rights
+no top-level permissions block
+```
+## Khi lỡ đẩy một bí mật ||| When a secret has been pushed
+- **Thu hồi và tạo khoá mới trước tiên.** Xoá commit không thu hồi được gì: bản sao, fork và bộ quét tự động đã có nó. ||| **Revoke and replace the key first.** Deleting the commit recalls nothing: clones, forks and automated scanners already have it.
+- Xem log sử dụng của khoá đó từ lúc lộ tới lúc thu hồi. ||| Check that key's usage log from the leak to the revocation.
+- Sau đó mới dọn lịch sử nếu cần, và thêm push protection để không lặp lại. ||| Only then clean the history if needed, and turn on push protection so that it does not recur.
+! Dùng chung một tài khoản máy có quyền quản trị cho mọi kho. Một kho hỏng là hỏng tất cả. ||| One machine account with admin rights on every repository. When one falls they all fall.
+? Bạn đẩy nhầm khoá API lên kho công khai và xoá ngay sau một phút. Việc đầu tiên? ||| You push an API key to a public repository and delete it a minute later. First action?
++ Thu hồi khoá ||| Revoke the key
+~ Viết lại lịch sử Git ||| Rewrite the Git history
+~ Chuyển kho sang riêng tư ||| Make the repository private
+? Vì sao đặt tiêu đề PR vào biến môi trường? ||| Why put the PR title in an environment variable?
++ Vì shell nhận nó như dữ liệu, không như mã ||| The shell then receives it as data, not as code
+~ Để CI chạy nhanh hơn ||| To make CI faster
+~ Vì YAML không cho dấu ngoặc kép ||| Because YAML forbids quotes
+> do_git do_cicd hm_goi git_rebase
+
+# sc_he_dieu_hanh | Chặng 5: những ranh giới hệ điều hành giữ hộ bạn | Stage 5: the boundaries an operating system keeps for you | sc_seccomp sc_landlock cgroup7 | 
+. Hệ điều hành tách tiến trình khỏi nhau và khỏi phần cứng. Mọi lớp bảo vệ trên máy, từ container tới sandbox của trình duyệt, đều ghép từ vài viên gạch giống nhau. ||| The operating system separates processes from each other and from the hardware. Every protection on the machine, from containers to browser sandboxes, is assembled from the same few bricks.
+| Cơ chế | Giới hạn điều gì | Vẫn không giới hạn ||| Mechanism | What it limits | What it does not
+| người dùng và quyền tệp | đọc, ghi tệp của người khác | mạng, lời gọi hệ thống ||| users and file modes | reading and writing others' files | network, system calls
+| capability | chia quyền root thành từng phần | việc mà người thường vẫn làm được ||| capabilities | splits root into parts | what an ordinary user can do anyway
+| namespace | tiến trình nhìn thấy gì | lỗi trong nhân dùng chung ||| namespaces | what a process can see | bugs in the shared kernel
+| cgroup | dùng bao nhiêu CPU, RAM, tiến trình | được làm việc gì ||| cgroups | how much CPU, memory, processes | which actions are allowed
+| seccomp | được gọi những lời gọi hệ thống nào | tệp nào, vì nó không đọc được con trỏ tên tệp ||| seccomp | which system calls | which files, as it cannot follow a path pointer
+| Landlock | tệp và cổng mạng nào, do chính chương trình tự đặt | thứ đã mở trước khi khoá ||| Landlock | which files and network ports, set by the program itself | what was opened before the lock
+| SELinux, AppArmor | luật của quản trị viên, chương trình không tự bỏ được | cấu hình sai của chính luật đó ||| SELinux, AppArmor | the administrator's policy, which programs cannot drop | mistakes in that policy
+. Landlock đáng chú ý vì chương trình **không cần root** vẫn tự nhốt được mình: mở tệp cần dùng, rồi từ bỏ quyền với phần còn lại. Đó là mẫu chung: **làm việc cần quyền trước, bỏ quyền, rồi mới đọc dữ liệu lạ**. ||| Landlock stands out because a program **without root** can confine itself: open what it needs, then give up access to the rest. That is the general pattern: **do the privileged work, drop privileges, only then read untrusted data**.
+```py chay
+class Process:
+    """A tiny model of privilege dropping: every restriction is one-way."""
+    def __init__(self): self.files, self.calls, self.locked = {"/etc/ssl/key", "/srv/www", "/etc/shadow"}, {"open", "read", "write", "bind", "exec"}, False
+    def restrict(self, files=None, calls=None):
+        self.files &= files if files is not None else self.files
+        self.calls &= calls if calls is not None else self.calls; self.locked = True
+    def do(self, call, path=None):
+        if call not in self.calls: return f"{call}: EPERM (seccomp)"
+        if path and path not in self.files: return f"{call} {path}: EACCES (landlock)"
+        return f"{call} {path or ''}: ok"
+p = Process()
+print(p.do("open", "/etc/ssl/key"), "|", p.do("bind"))                 # start-up, still privileged
+p.restrict(files={"/srv/www"}, calls={"open", "read", "write"})       # before the first request
+for attempt in (("open", "/srv/www"), ("open", "/etc/shadow"), ("exec", None)): print(p.do(*attempt))
+p.restrict(files={"/srv/www", "/etc/shadow"}); print("ask for more:", p.do("open", "/etc/shadow"))
+```
+```ra
+open /etc/ssl/key: ok | bind : ok
+open /srv/www: ok
+open /etc/shadow: EACCES (landlock)
+exec: EPERM (seccomp)
+ask for more: open /etc/shadow: EACCES (landlock)
+```
+. Dòng cuối là tính chất quan trọng: giới hạn chỉ siết thêm được. Nhân Linux yêu cầu bật `no_new_privs` trước khi người thường cài bộ lọc seccomp, để chương trình setuid chạy sau đó không bị lừa. ||| The last line is the important property: restrictions only tighten. Linux requires `no_new_privs` before an ordinary user may install a seccomp filter, so that a setuid program started later cannot be tricked.
+## Lỗi bộ nhớ và lớp giảm nhẹ ||| Memory bugs and mitigations
+- ASLR xáo trộn địa chỉ, NX cấm chạy mã trong vùng dữ liệu, canary phát hiện ngăn xếp bị ghi đè. Chúng làm khai thác khó hơn, **không** sửa lỗi. ||| ASLR shuffles addresses, NX forbids running code from data, canaries detect an overwritten stack. They make exploitation harder; they do **not** fix the bug.
+- Cách chữa gốc: ngôn ngữ an toàn bộ nhớ cho mã mới, và vá nhanh cho phần còn lại. ||| The real cure: memory-safe languages for new code, and quick patching for the rest.
+- Container dùng chung nhân với máy chủ. Chạy mã thật sự không tin được thì cần thêm một lớp, như máy ảo nhẹ. ||| Containers share the host's kernel. Truly untrusted code needs another layer, such as a lightweight virtual machine.
+! Chạy container với `--privileged` để "cho nó chạy". Lệnh đó gỡ gần hết các viên gạch trong bảng trên. ||| Running a container with `--privileged` "to make it work". That removes nearly every brick in the table.
+? Chương trình cần khoá TLS lúc khởi động rồi phục vụ yêu cầu lạ. Thứ tự đúng? ||| A program needs the TLS key at start-up and then serves untrusted requests. The right order?
++ Mở khoá, bỏ quyền, rồi nhận yêu cầu ||| Open the key, drop privileges, then accept requests
+~ Nhận yêu cầu, bỏ quyền khi rảnh ||| Accept requests, drop privileges when idle
+~ Giữ nguyên quyền để dễ sửa lỗi ||| Keep privileges for easier debugging
+? ASLR và canary làm gì với một lỗi tràn bộ đệm? ||| What do ASLR and canaries do to a buffer overflow?
++ Làm nó khó khai thác hơn, lỗi vẫn còn ||| Make it harder to exploit; the bug remains
+~ Xoá lỗi ||| Remove the bug
+~ Không liên quan ||| Nothing at all
+> hdh_bang_trang ce_tran do_container hk_selinux

@@ -1,0 +1,239 @@
+# sc_cloud | Chặng 9: soát cấu hình đám mây liên tục | Stage 9: checking cloud posture continuously | aws_share iam_bp iam_eval aws_imds sc_waf | 
+. Nhà cung cấp lo an toàn **của** đám mây: toà nhà, phần cứng, lớp ảo hoá. Bạn lo an toàn **trong** đám mây: danh tính, cấu hình, dữ liệu. Phần lớn vụ lộ dữ liệu đám mây nằm ở nửa của khách hàng. ||| The provider handles security **of** the cloud: buildings, hardware, virtualisation. You handle security **in** the cloud: identities, configuration, data. Most cloud data leaks happen in the customer's half.
+| Hỏi | Vì sao | Cấu hình mong muốn ||| Ask | Why | Desired state
+| ai là quản trị viên? | một khoá dài hạn bị lộ là mất cả tài khoản | người dùng SSO và MFA, máy dùng vai trò ngắn hạn ||| who is an administrator? | one leaked long-lived key loses the account | people use SSO with MFA, machines use short-lived roles
+| cái gì công khai? | kho lưu trữ, ảnh ổ đĩa, cơ sở dữ liệu | chặn công khai ở mức tài khoản ||| what is public? | buckets, snapshots, databases | block public access at account level
+| log quản trị có bật, ở mọi vùng không? | không có thì không điều tra được | gửi sang một tài khoản riêng chỉ ghi thêm ||| is the audit log on, in every region? | otherwise no investigation is possible | sent to a separate append-only account
+| máy ảo lấy khoá bằng cách nào? | SSRF đọc được dịch vụ metadata | bắt buộc IMDSv2 ||| how do machines get credentials? | SSRF can read the metadata service | require IMDSv2
+| dữ liệu có mã hoá, ai giữ khoá? | tách quyền đọc dữ liệu và quyền dùng khoá | khoá do bạn quản, ghi log mỗi lần dùng ||| is data encrypted, who holds the key? | separates reading data from using keys | your own managed key, each use logged
+## Leo quyền bằng đường vòng ||| Escalation by a side road
+. Một tài khoản không phải quản trị viên vẫn có thể **trở thành** quản trị viên nếu nó được gán vai trò mạnh cho máy do nó tạo, hoặc sửa được chính sách. Hãy nhìn quyền như một đồ thị. ||| An account that is not an administrator may still **become** one if it can attach a strong role to a machine it creates, or edit a policy. Look at permissions as a graph.
+```py chay
+CAN = {"intern": ["ci-runner:start"], "ci-runner": ["deploy-role:assume"], "deploy-role": ["policy:edit", "web:write"], "auditor": ["logs:read"], "policy": ["admin:grant"]}
+def path_to(goal, start):
+    todo, seen = [[start]], {start}
+    while todo:
+        path = todo.pop(0)
+        if path[-1] == goal: return path
+        for edge in CAN.get(path[-1], []):
+            nxt = edge.split(":")[0]
+            if nxt not in seen: seen.add(nxt); todo.append(path + [nxt])
+for who in ("intern", "auditor"): print(who, "->", " > ".join(path_to("admin", who) or ["no path to admin"]))
+
+RESOURCES = [{"id": "bucket/invoices", "public": True, "tags": {"data": "personal"}}, {"id": "bucket/site", "public": True, "tags": {"data": "public"}}, {"id": "db/main", "public": False, "encrypted": False, "tags": {}},
+             {"id": "key/ci", "age_days": 400, "tags": {"owner": "ci"}}, {"id": "vm/api", "imds": "v1", "tags": {"owner": "api"}}]
+CHECKS = [("CRITICAL", "public but not marked public", lambda r: r.get("public") and r["tags"].get("data") != "public"), ("HIGH", "metadata v1 allowed", lambda r: r.get("imds") == "v1"),
+          ("HIGH", "key older than 90 days", lambda r: r.get("age_days", 0) > 90), ("MEDIUM", "not encrypted", lambda r: r.get("encrypted") is False)]
+for level, text, bad in CHECKS:
+    for r in RESOURCES:
+        if bad(r): print(f"{level:8} {r['id']:16} {text}")
+```
+```ra
+intern -> intern > ci-runner > deploy-role > policy > admin
+auditor -> no path to admin
+CRITICAL bucket/invoices  public but not marked public
+HIGH     vm/api           metadata v1 allowed
+HIGH     key/ci           key older than 90 days
+MEDIUM   db/main          not encrypted
+```
+. Kho `site` cũng công khai nhưng có nhãn nói rõ là cố ý, nên không bị báo. Gắn nhãn dữ liệu là cách rẻ nhất để giảm báo nhầm. ||| The bucket `site` is public too, but its tag says so on purpose, so it raises nothing. Tagging data is the cheapest way to cut false alarms.
+## Chặn sớm hơn là soát muộn ||| Prevent early rather than detect late
+- **Trước khi tạo**: kiểm tra kế hoạch Terraform trong CI. ||| **Before creation**: check the Terraform plan in CI.
+- **Lúc tạo**: chính sách cấp tổ chức từ chối, ví dụ cấm tắt log quản trị. ||| **At creation**: organisation policies refuse, for example forbidding anyone to turn the audit log off.
+- **Sau khi tạo**: quét định kỳ, vì vẫn có người bấm tay trên trang quản trị. ||| **After creation**: scan regularly, because someone always clicks in the console.
+! Cấp `*:*` cho quy trình CI "để khỏi lỗi quyền". CI là nơi chạy mã của nhiều người nhất trong công ty. ||| Granting `*:*` to CI "to avoid permission errors". CI runs more people's code than any other place in the company.
+? Theo mô hình trách nhiệm chung, kho lưu trữ bị để công khai là lỗi của ai? ||| Under shared responsibility, whose fault is a bucket left public?
++ Khách hàng ||| The customer
+~ Nhà cung cấp ||| The provider
+~ Không ai ||| Nobody
+? Thực tập sinh không có quyền quản trị nhưng chạy được CI, và CI có quyền sửa chính sách. Kết luận? ||| An intern has no admin rights but can run CI, and CI may edit policies. Conclusion?
++ Thực tập sinh có đường trở thành quản trị viên ||| The intern has a path to administrator
+~ An toàn, vì không có quyền trực tiếp ||| Safe, as there is no direct right
+~ Chỉ CI có rủi ro ||| Only CI is at risk
+> do_cloud ce_iam an_iam ce_ssrf do_iac
+
+# sc_cung_hoa | Chặng 12: giữ production an toàn mỗi ngày | Stage 12: keeping production secure every day | sc_cis sc_csp owasp25_a02 owasp25_a03 | 
+. Hệ thống an toàn hôm nay sẽ kém an toàn dần: lỗ hổng mới, cấu hình sửa tay, khoá cũ, người đã nghỉ việc. Công việc ở production là **phát hiện và sửa độ lệch** đó đều đặn. ||| A system that is secure today decays: new vulnerabilities, hand-made changes, old keys, people who have left. The work in production is to **notice and correct that drift** regularly.
+| Nhịp | Việc | Đo bằng ||| Rhythm | Work | Measured by
+| mỗi lần triển khai | quét phụ thuộc và image, kiểm chữ ký, test quyền | số bản bị chặn, thời gian sửa ||| every deploy | scan dependencies and images, verify signatures, access tests | releases blocked, time to fix
+| mỗi ngày | so cấu hình thật với mã, xem cảnh báo | số chỗ lệch ||| every day | compare real configuration with code, read alerts | number of drifts
+| mỗi tuần | vá theo mức rủi ro | phần trăm vá đúng hạn ||| every week | patch by risk | share patched on time
+| mỗi quý | soát quyền, xoay khoá, thử khôi phục, diễn tập sự cố | số tài khoản bỏ hoang, giờ khôi phục ||| every quarter | review access, rotate keys, test a restore, rehearse an incident | orphaned accounts, hours to restore
+```py chay
+import json
+BASE = {"ssh.PasswordAuthentication": "no", "ssh.PermitRootLogin": "no", "tls.min": "1.2", "headers.hsts": "max-age=31536000", "debug": "off"}
+HOSTS = {"web-1": dict(BASE), "web-2": {**BASE, "debug": "on"}, "web-3": {**BASE, "ssh.PasswordAuthentication": "yes", "extra.port": "8081"}}
+WAIVERS = {("web-3", "extra.port"): "2027-01-31"}            # every exception has an end date
+def drift(host, today):
+    have = HOSTS[host]
+    for key in sorted(BASE.keys() | have.keys()):
+        if have.get(key) == BASE.get(key): continue
+        until = WAIVERS.get((host, key))
+        yield f"{host} {key}: {have.get(key)} (want {BASE.get(key)})" + ("" if not until else f" waived until {until}" if today <= until else f" WAIVER EXPIRED {until}")
+for day in ("2027-01-20", "2027-02-02"): print(day); print("\n".join("  " + d for h in HOSTS for d in drift(h, day)))
+```
+```ra
+2027-01-20
+  web-2 debug: on (want off)
+  web-3 extra.port: 8081 (want None) waived until 2027-01-31
+  web-3 ssh.PasswordAuthentication: yes (want no)
+2027-02-02
+  web-2 debug: on (want off)
+  web-3 extra.port: 8081 (want None) WAIVER EXPIRED 2027-01-31
+  web-3 ssh.PasswordAuthentication: yes (want no)
+```
+## Bí mật ||| Secrets
+- Ở kho bí mật, cấp cho dịch vụ lúc chạy, không nằm trong image, biến CI công khai hay kho mã. ||| Live in a secret store, handed to services at run time, never in images, public CI variables or the repository.
+- Ưu tiên khoá **ngắn hạn, tự cấp**. Khoá không tồn tại quá một giờ thì lộ cũng ít hại. ||| Prefer **short-lived, issued** credentials. One that lives for an hour does little harm when leaked.
+- Xoay không gián đoạn: thêm khoá mới, chuyển bên dùng, kiểm tra không còn ai dùng khoá cũ, rồi xoá. ||| Rotate without downtime: add the new key, move the users, confirm nobody uses the old one, delete it.
+## Lớp vỏ của ứng dụng web ||| The web application's outer layer
+```txt
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Content-Security-Policy: default-src 'self'; script-src 'nonce-{random}' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Set-Cookie: __Host-session=...; Secure; HttpOnly; SameSite=Lax; Path=/
+```
+. CSP là lớp thứ hai: khi lỡ sót một lỗi XSS, trình duyệt vẫn không chạy mã lạ. Bắt đầu với `Content-Security-Policy-Report-Only`, sửa hết báo cáo rồi mới bật thật. ||| CSP is a second layer: if an XSS bug slips through, the browser still refuses the foreign script. Start with `Content-Security-Policy-Report-Only`, clear the reports, then enforce.
+! Mỗi ngoại lệ bảo mật là "tạm thời" nhưng không có ngày hết hạn và không có người chịu trách nhiệm. Hai năm sau không ai dám xoá. ||| Security exceptions that are "temporary" with no end date and no owner. Two years later nobody dares remove them.
+? Máy production khác với cấu hình trong Git. Nên làm gì? ||| A production machine differs from the configuration in Git. What now?
++ Tìm hiểu vì sao, rồi đưa một bên về khớp bên kia qua quy trình duyệt ||| Find out why, then bring one side into line through review
+~ Bỏ qua nếu máy vẫn chạy ||| Ignore it while the machine works
+~ Sửa tay cho giống rồi quên ||| Fix it by hand and forget
+? Thứ tự đúng để xoay khoá không gián đoạn? ||| The right order to rotate a key without downtime?
++ Thêm khoá mới, chuyển bên dùng, kiểm tra, xoá khoá cũ ||| Add the new key, move users, verify, delete the old
+~ Xoá khoá cũ, thêm khoá mới ||| Delete the old one, add the new
+~ Đổi cả hai cùng lúc vào ban đêm ||| Swap both at once at night
+> do_gitops do_su_co hk_xss hm_goi sc_uu_tien
+
+# sc_sao_luu | Sao lưu chịu được kẻ tấn công | Backups that survive an attacker | sc_ransom sc_ir61 | 
+. Sao lưu để chống hỏng đĩa thì dễ. Sao lưu để chống **người đang có quyền quản trị của bạn** thì khác: việc đầu tiên họ làm là xoá nó. ||| Backups against a dead disk are easy. Backups against **someone who holds your admin rights** are another matter: deleting them is the first thing they do.
+| Yêu cầu | Nghĩa là | Kiểm tra bằng ||| Requirement | Meaning | Check by
+| 3 bản, 2 loại nơi lưu, 1 ở nơi khác | quy tắc 3-2-1 | liệt kê từng bản ||| 3 copies, 2 kinds of storage, 1 elsewhere | the 3-2-1 rule | list each copy
+| 1 bản không xoá được hoặc ngoại tuyến | tài khoản quản trị cũng không xoá được trước hạn | thử xoá bằng quyền cao nhất ||| 1 copy immutable or offline | not even an administrator can delete it early | try deleting with the highest rights
+| danh tính riêng | khoá ghi sao lưu không có quyền xoá | xem quyền của khoá ||| separate identity | the backup writer's key cannot delete | read the key's permissions
+| khôi phục được | bản sao lưu chưa thử thì coi như chưa có | diễn tập có bấm giờ ||| restorable | an untested backup does not exist | a timed rehearsal
+. Hai con số phải thống nhất với bên kinh doanh: **RPO**, mất tối đa bao nhiêu dữ liệu; **RTO**, ngừng tối đa bao lâu. Chúng quyết định tần suất và chi phí. ||| Agree two numbers with the business: **RPO**, how much data may be lost; **RTO**, how long the outage may last. They set the frequency and the cost.
+```py chay
+def check(copies, rpo_h, rto_h, restore_mb_s, size_gb):
+    bad = []
+    if len(copies) < 3: bad.append("fewer than 3 copies")
+    if len({c["media"] for c in copies}) < 2: bad.append("only one kind of storage")
+    if not any(c["offsite"] for c in copies): bad.append("nothing off site")
+    if not any(c["locked_days"] >= 14 for c in copies): bad.append("an administrator can delete every copy")
+    if min(c["every_h"] for c in copies if c["locked_days"]) > rpo_h if any(c["locked_days"] for c in copies) else True: bad.append("protected copy is older than the RPO")
+    hours = size_gb * 1000 / restore_mb_s / 3600
+    if hours > rto_h: bad.append(f"restore takes {hours:.1f} h, RTO is {rto_h} h")
+    return bad or ["ok"]
+live = {"media": "disk", "offsite": False, "locked_days": 0, "every_h": 0}
+nas = {"media": "disk", "offsite": False, "locked_days": 0, "every_h": 1}
+cloud = {"media": "object", "offsite": True, "locked_days": 30, "every_h": 24}
+print("today :", check([live, nas], 4, 8, 100, 4000)); print("better:", check([live, nas, cloud], 4, 8, 100, 4000)); print("plan  :", check([live, nas, {**cloud, "every_h": 4}], 4, 8, 200, 4000))
+```
+```ra
+today : ['fewer than 3 copies', 'only one kind of storage', 'nothing off site', 'an administrator can delete every copy', 'protected copy is older than the RPO', 'restore takes 11.1 h, RTO is 8 h']
+better: ['protected copy is older than the RPO', 'restore takes 11.1 h, RTO is 8 h']
+plan  : ['ok']
+```
+. Dòng giữa là tình huống thật hay gặp: bản bất biến chỉ chạy mỗi ngày trong khi đã hứa mất không quá 4 giờ, và khôi phục 4 TB ở 100 MB/s mất hơn 11 giờ. ||| The middle line is a common real case: the immutable copy runs daily although you promised to lose at most 4 hours, and restoring 4 TB at 100 MB/s takes over 11 hours.
+- Khôi phục vào **môi trường sạch**: bản sao lưu cũ có thể đã chứa cửa hậu. Giữ nhiều mốc để lùi về trước ngày bị xâm nhập. ||| Restore into a **clean environment**: an old backup may contain the back door. Keep several points so you can go back before the intrusion.
+- Sao lưu cả thứ để dựng lại: mã hạ tầng, khoá mã hoá, danh bạ liên lạc, in ra giấy nếu cần. ||| Back up what you need to rebuild: infrastructure code, encryption keys, the contact list, on paper if necessary.
+- Theo dõi kích thước bản sao lưu. Tự nhiên lớn gấp đôi hoặc không nén được nữa là dấu hiệu dữ liệu đã bị mã hoá. ||| Watch the backup size. A sudden doubling, or data that no longer compresses, suggests it has been encrypted.
+! Coi đồng bộ hoặc RAID là sao lưu. Chúng chép cả lỗi xoá nhầm và cả tệp đã bị mã hoá, ngay lập tức. ||| Treating sync or RAID as a backup. They copy accidental deletions and encrypted files too, at once.
+? Kẻ tấn công có quyền quản trị cao nhất. Bản nào còn lại? ||| The attacker holds the highest admin rights. Which copy survives?
++ Bản bất biến còn hạn khoá, hoặc bản ngoại tuyến ||| The immutable copy still under lock, or an offline one
+~ Bản trên NAS gắn sẵn ||| The one on the mounted NAS
+~ Bản đồng bộ trên đám mây ||| The synchronised cloud copy
+? RPO bằng 4 giờ nghĩa là gì? ||| What does an RPO of 4 hours mean?
++ Chấp nhận mất tối đa 4 giờ dữ liệu ||| At most 4 hours of data may be lost
+~ Phải khôi phục trong 4 giờ ||| You must restore within 4 hours
+~ Sao lưu 4 lần mỗi ngày ||| Back up 4 times a day
+> sc_bang_chung do_su_co do_cloud an_entropy
+
+# sc_mo_hinh | Mô hình hoá mối đe doạ trước khi viết mã | Threat modelling before writing code | sc_tm sc_tm_cs sc_asvs | 
+. Sửa một thiết kế sai trên giấy mất mười phút. Sửa khi đã có khách hàng mất nhiều tháng. Mô hình hoá mối đe doạ là một buổi họp ngắn quanh bốn câu hỏi của Adam Shostack: **đang làm gì, điều gì có thể sai, ta sẽ làm gì, và làm đã đủ tốt chưa?** ||| Fixing a wrong design on paper takes ten minutes. Fixing it with customers on board takes months. Threat modelling is a short meeting around Adam Shostack's four questions: **what are we working on, what can go wrong, what will we do about it, and did we do a good job?**
+## Vẽ luồng dữ liệu, đánh dấu ranh giới tin cậy ||| Draw the data flow, mark the trust boundaries
+```txt
+            | trust boundary                | trust boundary
+ [Browser] --HTTPS--> [Web app] --SQL--> [Database]
+            |             |                 |
+            |             +--webhook--> [Payment provider]   (another company)
+            |             +--upload---> [File store]
+```
+. Mỗi mũi tên cắt qua ranh giới là chỗ phải hỏi. STRIDE là danh sách nhắc để không quên loại nào. ||| Every arrow crossing a boundary is a place to ask. STRIDE is a reminder list so no kind is forgotten.
+| Chữ | Mối đe doạ | Ví dụ với webhook thanh toán | Kiểm soát ||| Letter | Threat | Example: payment webhook | Control
+| S | giả danh | người lạ gửi "đã thanh toán" | chữ ký HMAC ||| S | spoofing | a stranger sends "paid" | HMAC signature
+| T | sửa dữ liệu | đổi số tiền trên đường | TLS, ký cả nội dung ||| T | tampering | the amount is changed on the way | TLS, sign the whole body
+| R | chối bỏ | "tôi chưa từng nhận" | log có mã giao dịch ||| R | repudiation | "I never received it" | logs with transaction ids
+| I | lộ thông tin | báo lỗi in cả khoá | thông báo chung, chi tiết trong log ||| I | information disclosure | an error prints the key | generic message, details in the log
+| D | từ chối dịch vụ | gửi một triệu webhook | giới hạn tốc độ, hàng đợi ||| D | denial of service | a million webhooks | rate limits, a queue
+| E | leo quyền | trường `role` trong dữ liệu gửi tới | chỉ nhận trường trong danh sách ||| E | elevation of privilege | a `role` field in the payload | an allow list of fields
+```py chay
+FLOWS = [("browser", "web", "internet", {"tls", "authn", "authz", "rate"}), ("payment", "web", "partner", {"tls"}), ("web", "db", "internal", {"tls", "authn"}), ("web", "files", "internal", {"authn", "authz"})]
+NEED = {"S": {"authn", "signature"}, "T": {"tls", "signature"}, "I": {"tls"}, "D": {"rate"}, "E": {"authz"}}
+WEIGHT = {"internet": 3, "partner": 2, "internal": 1}
+open_items = [(WEIGHT[zone], f"{a} -> {b}", letter, sorted(need)) for a, b, zone, have in FLOWS for letter, need in NEED.items() if not need & have]
+for weight, flow, letter, need in sorted(open_items, key=lambda x: -x[0]): print(weight, flow, letter, "needs", " or ".join(need))
+```
+```ra
+2 payment -> web S needs authn or signature
+2 payment -> web D needs rate
+2 payment -> web E needs authz
+1 web -> db D needs rate
+1 web -> db E needs authz
+1 web -> files T needs signature or tls
+1 web -> files I needs tls
+1 web -> files D needs rate
+```
+. Kết quả là một danh sách việc, không phải một tài liệu. Với mỗi mục, chọn: **giảm** (thêm kiểm soát), **bỏ** (không làm tính năng đó), **chuyển** (bảo hiểm, nhà cung cấp) hoặc **chấp nhận** kèm tên người ký. ||| The result is a to-do list, not a document. For each item choose: **mitigate** (add a control), **avoid** (drop the feature), **transfer** (insurance, a provider) or **accept** with a named owner.
+- Làm lại khi thêm một mũi tên mới, không phải mỗi năm một lần. ||| Repeat it when a new arrow appears, not once a year.
+- Nghĩ cả "lạm dụng tính năng": mã giảm giá dùng vô hạn, mời bạn bè tự mời chính mình. ||| Think about misuse of features too: endless coupon use, referring yourself.
+- Với tác tử AI, thêm một ranh giới: mọi nội dung nó đọc đều là đầu vào không tin được. ||| For AI agents add one more boundary: everything they read is untrusted input.
+! Ngồi liệt kê hai trăm mối đe doạ rồi không sửa cái nào. Năm mục có người nhận và có hạn thì hơn. ||| Listing two hundred threats and fixing none. Five items with an owner and a date are worth more.
+? Khi nào phải xem lại mô hình? ||| When must the model be revisited?
++ Khi có luồng dữ liệu hoặc bên tham gia mới ||| When a new data flow or party appears
+~ Mỗi khi đổi màu giao diện ||| Whenever the colours change
+~ Chỉ khi bị tấn công ||| Only after an attack
+? Chữ ký HMAC trên webhook chặn được những loại nào? ||| Which kinds does an HMAC signature on a webhook stop?
++ Giả danh và sửa dữ liệu ||| Spoofing and tampering
+~ Từ chối dịch vụ ||| Denial of service
+~ Lộ thông tin ||| Information disclosure
+> hk_phien hm_oauth sc_owasp sc_python
+
+# sc_du_an | Dự án cuối: bảo vệ một ứng dụng từ mã tới sự cố | Capstone: defend one application from code to incident | sc_csf sc_asvs sc_ir61 sc_attack | 
+. Dùng một ứng dụng web nhỏ của chính bạn, chạy trên máy ảo hoặc tài khoản đám mây thử nghiệm. Mười hai bước dưới đây đi qua đủ 12 chặng; mỗi bước để lại **bằng chứng** mà người khác kiểm tra được. ||| Use a small web application of your own on a virtual machine or a test cloud account. The twelve steps below cover all 12 stages; each leaves **evidence** that someone else can check.
+| Chặng | Làm | Bằng chứng ||| Stage | Do | Evidence
+| 1. Linux | dịch vụ chạy bằng tài khoản riêng, gia cố systemd | điểm `systemd-analyze security` trước và sau ||| 1. Linux | own service account, systemd hardening | `systemd-analyze security` before and after
+| 2. Mạng | bảng luồng được phép, mặc định chặn cả lối ra | thử kết nối từng ô của bảng ||| 2. Networking | table of allowed flows, default deny both ways | a connection test for each cell
+| 3. Python | công cụ kiểm tra chứng chỉ và tệp bị sửa | test cho đầu vào xấu ||| 3. Python | a tool that checks certificates and changed files | tests with hostile input
+| 4. GitHub | ruleset, push protection, lockfile, OIDC | ảnh chụp một lần đẩy bị chặn ||| 4. GitHub | ruleset, push protection, lockfile, OIDC | a screenshot of a blocked push
+| 5. Hệ điều hành | bộ lọc seccomp hoặc Landlock cho phần đọc tệp lạ | log một lời gọi bị từ chối ||| 5. Operating system | seccomp or Landlock around the part that reads untrusted files | the log of one denied call
+| 6. Web | ma trận truy cập, ASVS mức 1 | bảng yêu cầu và test ||| 6. Web | the access matrix, ASVS level 1 | requirements mapped to tests
+| 7. Kiểm thử | tự kiểm thử theo phạm vi viết trước, một báo cáo | ba phát hiện đã kiểm tra lại ||| 7. Testing | test within a written scope, one report | three retested findings
+| 8. SIEM | log về một chỗ, 5 luật có test hai chiều | một cảnh báo do bạn tự gây ra ||| 8. SIEM | central logs, 5 rules tested both ways | an alert you triggered yourself
+| 9. Đám mây | soát cấu hình trong CI | một thay đổi bị chặn ||| 9. Cloud | posture checks in CI | one blocked change
+| 10. Ứng phó | kế hoạch hai trang, diễn tập 60 phút | dòng thời gian và ba việc cải tiến ||| 10. Response | a two-page plan, a 60-minute exercise | the timeline and three improvements
+| 11. Tự động | một kịch bản có giới hạn và đường lùi | nhật ký chạy thử ở chế độ chỉ ghi ||| 11. Automation | one playbook with limits and an undo | the log of a record-only run
+| 12. Production | khôi phục từ bản bất biến, soát độ lệch mỗi ngày | thời gian khôi phục đo được ||| 12. Production | restore from the immutable copy, daily drift check | the measured restore time
+## Đo bằng thời gian ||| Measure with time
+```py chay
+from datetime import datetime as D
+DRILLS = {"first drill": ("09:00", "13:30", "14:10", "19:00"), "third drill": ("09:00", "09:12", "09:31", "11:05")}      # start, noticed, contained, restored
+m = lambda a, b: int((D.strptime(b, "%H:%M") - D.strptime(a, "%H:%M")).total_seconds() // 60)
+for name, (start, seen, held, back) in DRILLS.items(): print(f"{name}: detect {m(start, seen)} min, contain {m(seen, held)} min, recover {m(held, back)} min")
+```
+```ra
+first drill: detect 270 min, contain 40 min, recover 290 min
+third drill: detect 12 min, contain 19 min, recover 94 min
+```
+. Ba con số này cải thiện được qua mỗi lần diễn tập và người không làm kỹ thuật cũng hiểu. Chúng đáng tin hơn số lượng cảnh báo hay số công cụ đã mua. ||| These three numbers improve with each exercise and non-technical people understand them. They say more than the number of alerts or tools bought.
+! Làm dự án trên hệ thống của trường hay công ty vì "có sẵn". Không có văn bản cho phép thì không làm. ||| Running the project on a school or company system because "it is there". Without written permission, do not.
+? Bằng chứng nào cho thấy luật phát hiện hoạt động? ||| Which evidence shows that a detection rule works?
++ Bạn tự gây ra hành vi đó và cảnh báo nổ ||| You caused the behaviour yourself and the alert fired
+~ Luật không có lỗi cú pháp ||| The rule has no syntax error
+~ Bảng điều khiển màu xanh ||| The dashboard is green
+? Ba con số nên theo dõi qua các lần diễn tập? ||| Which three numbers should you track across exercises?
++ Thời gian phát hiện, ngăn chặn, khôi phục ||| Time to detect, contain, recover
+~ Số cảnh báo, số luật, số công cụ ||| Alerts, rules, tools
+~ Số dòng log, số máy, số người ||| Log lines, machines, people
+> sc_ban_do do_du_an sc_ung_pho sc_cung_hoa

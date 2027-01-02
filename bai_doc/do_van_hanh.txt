@@ -1,0 +1,454 @@
+# do_lb | Cân bằng tải: tầng 4, tầng 7, kiểm tra sức khoẻ | Load balancing: layer 4, layer 7, health checks | nginx_lb nginx_up aws_backoff | 
+. Bộ cân bằng tải đứng giữa khách và nhiều máy giống nhau. Nó làm ba việc: chọn máy, ngừng gửi vào máy hỏng, và cho máy sắp tắt làm nốt việc dang dở. ||| A load balancer stands between clients and several identical machines. It does three things: picks a machine, stops sending to broken ones, and lets a machine that is shutting down finish its work.
+| | Tầng 4 | Tầng 7 ||| | Layer 4 | Layer 7
+| Nhìn thấy | địa chỉ và cổng | URL, header, cookie ||| Sees | addresses and ports | URL, headers, cookies
+| Chia theo | kết nối | từng yêu cầu ||| Balances | connections | individual requests
+| TLS | thường để nguyên đi qua | thường giải mã tại đây ||| TLS | usually passed through | usually terminated here
+| Hợp với | cơ sở dữ liệu, giao thức riêng, độ trễ rất thấp | web, API, định tuyến theo đường dẫn ||| Suits | databases, custom protocols, very low latency | web, APIs, path routing
+. HTTP/2 và gRPC giữ một kết nối rất lâu. Cân bằng ở tầng 4 thì mọi yêu cầu dồn vào một máy, vì nó chỉ chia kết nối. Với gRPC hãy cân bằng ở tầng 7. ||| HTTP/2 and gRPC keep one connection for a long time. At layer 4 every request lands on one machine, because only connections are balanced. Balance gRPC at layer 7.
+| Thuật toán | Hợp khi ||| Algorithm | Use when
+| vòng tròn (mặc định của nginx, có trọng số) | các yêu cầu nặng như nhau ||| round robin (nginx default, weighted) | requests cost about the same
+| ít kết nối nhất | thời gian xử lý chênh lệch nhiều ||| least connections | processing times vary a lot
+| băm theo khoá, kiểu nhất quán | cần cùng khoá vào cùng máy để tận dụng bộ đệm ||| consistent hashing on a key | the same key should reach the same machine to use its cache
+```txt
+upstream shop {
+    least_conn;
+    server 10.0.1.11:8080 max_fails=3 fail_timeout=10s;
+    server 10.0.1.12:8080 max_fails=3 fail_timeout=10s;
+    server 10.0.1.13:8080 backup;
+    keepalive 32;                       # reuse connections to the backends
+}
+server {
+    listen 80;
+    location / {
+        proxy_pass http://shop;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 15s;
+        proxy_next_upstream error timeout;
+        proxy_next_upstream_tries 2;    # one retry, not one per server
+    }
+}
+```
+## Vòng tròn có trọng số, chia cho đều tay ||| Weighted round robin without bursts
+. Với trọng số 5, 1, 1, cách ngây thơ gửi năm yêu cầu liền vào máy A. nginx xen kẽ: mỗi lượt, mỗi máy cộng trọng số của mình; máy có điểm cao nhất được chọn và bị trừ tổng trọng số. ||| With weights 5, 1, 1 the naive way sends five requests in a row to A. nginx interleaves: each turn every server adds its weight; the highest score is picked and loses the total weight.
+```py chay
+from collections import Counter
+def smooth(weights, n):
+    score, out = dict.fromkeys(weights, 0), []
+    for _ in range(n):
+        for s, w in weights.items(): score[s] += w
+        best = max(score, key=score.get)
+        score[best] -= sum(weights.values()); out.append(best)
+    return "".join(out)
+print(smooth({"A": 5, "B": 1, "C": 1}, 14), dict(Counter(smooth({"A": 5, "B": 1, "C": 1}, 7000))))
+
+def load_factor(retries, layers, failing): return sum(failing**i for i in range(retries + 1)) ** layers
+for layers in (1, 3): print(f"{layers} layer(s), 3 retries each, backend fully down: x{load_factor(3, layers, 1.0):.0f} traffic")
+```
+```ra
+AABACAAAABACAA {'A': 5000, 'B': 1000, 'C': 1000}
+1 layer(s), 3 retries each, backend fully down: x4 traffic
+3 layer(s), 3 retries each, backend fully down: x64 traffic
+```
+. Dòng cuối là **bão thử lại**: ba tầng, mỗi tầng thử lại ba lần, biến một yêu cầu thành 64. Chỉ thử lại ở một tầng, có giãn cách ngẫu nhiên và có hạn mức. ||| The last line is a **retry storm**: three layers with three retries each turn one request into 64. Retry in one layer only, with random backoff and a budget.
+| Kiểm tra sức khoẻ | Hỏi gì ||| Health check | What it asks
+| chủ động | bộ cân bằng gọi `/ready` mỗi vài giây ||| active | the balancer calls `/ready` every few seconds
+| bị động | đếm lỗi của yêu cầu thật (`max_fails` ở nginx) ||| passive | counts failures of real requests (`max_fails` in nginx)
+! Để mọi máy cùng bị loại khi một dịch vụ dùng chung bị chậm. Lúc đó không còn máy nào để gửi, và trang chết hẳn. Hãy đặt ngưỡng: quá nhiều máy "hỏng" cùng lúc thì vẫn gửi cho tất cả. ||| Letting every machine be removed at once because a shared dependency is slow. Then no machine is left and the site is fully down. Set a threshold: if too many look "broken" at once, keep sending to all.
+? gRPC chạy sau bộ cân bằng tầng 4 với 5 máy, chỉ một máy bận. Vì sao? ||| gRPC behind a layer 4 balancer with 5 machines, and only one is busy. Why?
++ Cả trăm nghìn yêu cầu đi trên cùng một kết nối đã gắn với một máy ||| All the requests travel on one connection tied to one machine
+~ Trọng số đặt sai ||| The weights are wrong
+~ gRPC không cân bằng được ||| gRPC cannot be balanced
+? Ba tầng dịch vụ, tầng nào cũng thử lại 2 lần. Cơ sở dữ liệu hỏng hẳn thì nhận bao nhiêu lần một yêu cầu? ||| Three service layers each retry twice. When the database is fully down, how many attempts does one request cause?
++ 27 ||| 27
+~ 6 ||| 6
+~ 3 ||| 3
+> pv_mo_rong cp_vong_bam do_tcp do_k8s_mang
+
+# do_log | Đọc và phân tích log | Reading and analysing logs | rfc5424 otel_log journalctl_doc | 
+. Biểu đồ báo "có lỗi từ 14:05". Log cho biết lỗi gì, của ai, ở dòng mã nào. Biết lọc log bằng tay trước, rồi công cụ đắt tiền mới có ích. ||| A chart says "errors since 14:05". The log says which error, whose, at which line. Learn to filter logs by hand first; expensive tools pay off afterwards.
+## Một dòng log tốt ||| A good log line
+```txt
+BAD   2027-01-03 14:05:11 something went wrong!!
+GOOD  {"ts":"2027-01-03T07:05:11.214Z","level":"error","service":"shop","route":"POST /orders",
+       "trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","error":"db_timeout","ms":5003,"msg":"order not saved"}
+```
+- Ghi có cấu trúc, mỗi dòng một sự kiện (JSON), thời gian theo UTC. ||| Structured, one event per line (JSON), times in UTC.
+- Tên trường ổn định: `error: "db_timeout"` đếm được, còn câu văn thì không. ||| Stable field names: `error: "db_timeout"` can be counted, a sentence cannot.
+- Mã định danh yêu cầu (`trace_id`) đi qua mọi dịch vụ, nên nối lại được cả chuyến đi. ||| A request identifier (`trace_id`) travels through every service, so the whole journey can be joined.
+- **Không ghi** mật khẩu, token, số thẻ, dữ liệu cá nhân. Log được chép đi nhiều nơi và giữ rất lâu. ||| **Never log** passwords, tokens, card numbers or personal data. Logs are copied widely and kept for a long time.
+| Mức syslog | Tên | OpenTelemetry | Dùng khi ||| Syslog level | Name | OpenTelemetry | Use when
+| 3 | `err` | ERROR (17–20) | một việc thất bại, cần người xem ||| 3 | `err` | ERROR (17–20) | an operation failed and someone should look
+| 4 | `warning` | WARN (13–16) | lạ nhưng vẫn phục vụ được ||| 4 | `warning` | WARN (13–16) | odd, but still serving
+| 6 | `info` | INFO (9–12) | sự kiện bình thường đáng nhớ ||| 6 | `info` | INFO (9–12) | a normal event worth keeping
+| 7 | `debug` | DEBUG (5–8) | chỉ bật khi tìm lỗi ||| 7 | `debug` | DEBUG (5–8) | only while hunting a bug
+. Để ý: số của syslog càng **nhỏ** càng nặng, số của OpenTelemetry càng **lớn** càng nặng. ||| Note: in syslog a **smaller** number is more severe, in OpenTelemetry a **larger** one is.
+## Bốn câu hỏi, theo thứ tự ||| Four questions, in order
+```bash
+journalctl -u shop --since "14:00" -p err -o cat | head                 # 1. what is the error?
+jq -r 'select(.level=="error") | .ts[11:16]' app.log | uniq -c          # 2. when did it start?
+jq -r 'select(.level=="error") | [.route,.error] | @tsv' app.log | sort | uniq -c | sort -rn | head   # 3. where is it concentrated?
+grep 4bf92f3577b34da6a3ce929d0e0e4736 *.log | sort                      # 4. what did one failing request do?
+```
+```py chay
+import json, math, random
+from collections import defaultdict
+r = random.Random(4)
+lines = [json.dumps({"route": route, "ms": round(r.lognormvariate(3.5, 0.4) + (900 if route == "/search" and r.random() < 0.03 else 0))})
+         for route in ("/home", "/search") for _ in range(2000)] + ["Traceback (most recent call last):"]
+by, bad = defaultdict(list), 0
+for line in lines:
+    try: e = json.loads(line); by[e["route"]].append(e["ms"])
+    except json.JSONDecodeError: bad += 1                     # real logs always contain surprises: count them
+def pct(v, p): return sorted(v)[math.ceil(p / 100 * len(v)) - 1]
+for route, v in by.items(): print(f"{route:8} mean {sum(v) / len(v):5.1f}  p50 {pct(v, 50):4}  p95 {pct(v, 95):4}  p99 {pct(v, 99):4} ms")
+print("unreadable lines:", bad)
+```
+```ra
+/home    mean  35.9  p50   33  p95   64  p99   86 ms
+/search  mean  64.8  p50   33  p95   75  p99  940 ms
+unreadable lines: 1
+```
+. Nhìn p50 và p95, hai đường dẫn gần như nhau. Trung bình của `/search` cao hơn nhưng không nói vì sao. Chỉ p99 lộ ra chuyện thật: khoảng 3% người dùng đợi gần một giây. ||| By p50 and p95 the two routes look almost the same. The mean of `/search` is higher but does not say why. Only p99 shows what happens: about 3% of users wait almost a second.
+! Lấy trung bình các p99 của từng máy rồi gọi đó là p99 chung. Phân vị không cộng, không chia trung bình được; phải gộp dữ liệu hoặc gộp histogram trước. ||| Averaging each machine's p99 and calling it the overall p99. Percentiles cannot be added or averaged; merge the data or the histograms first.
+? Log báo lỗi tăng từ 14:05. Việc đầu tiên nên làm? ||| Errors rise from 14:05. What first?
++ Xem có thay đổi nào được đưa lên ngay trước 14:05 ||| Check which change went out just before 14:05
+~ Khởi động lại mọi máy ||| Restart every machine
+~ Tăng mức log lên debug ở mọi nơi ||| Turn on debug logging everywhere
+? Vì sao ghi `trace_id` vào mọi dòng? ||| Why put a `trace_id` on every line?
++ Để ghép các dòng của cùng một yêu cầu qua nhiều dịch vụ ||| To join lines of one request across services
+~ Để log ngắn hơn ||| To make logs shorter
+~ Để mã hoá log ||| To encrypt the logs
+> pv_unix hk_nhat_ky do_giam_sat ai_quan_sat
+
+# do_giam_sat | Giám sát: Prometheus, tín hiệu vàng, SLO | Monitoring: Prometheus, golden signals, SLOs | prom_fn prom_hist prom_alert sre_monitoring sre_alerting otel_signals | 
+. Giám sát trả lời hai câu: **có hỏng không** (cảnh báo) và **hỏng ở đâu** (bảng điều khiển). Bốn tín hiệu vàng của Google SRE là điểm bắt đầu cho mọi dịch vụ. ||| Monitoring answers two questions: **is it broken** (alerts) and **where** (dashboards). Google SRE's four golden signals are the starting point for any service.
+| Tín hiệu | Đo gì | PromQL ||| Signal | Measures | PromQL
+| Độ trễ | thời gian trả lời; tách yêu cầu lỗi ra riêng | `histogram_quantile(0.99, sum by (le) (rate(http_seconds_bucket[5m])))` ||| Latency | response time; keep failed requests separate | `histogram_quantile(0.99, sum by (le) (rate(http_seconds_bucket[5m])))`
+| Lưu lượng | yêu cầu mỗi giây | `sum(rate(http_requests_total[5m]))` ||| Traffic | requests per second | `sum(rate(http_requests_total[5m]))`
+| Lỗi | tỷ lệ thất bại | `sum(rate(http_requests_total{code=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))` ||| Errors | the share that fails | `sum(rate(http_requests_total{code=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))`
+| Độ bão hoà | tài nguyên chật nhất đã đầy bao nhiêu | độ dài hàng đợi, phần trăm đĩa ||| Saturation | how full the tightest resource is | queue length, disk percentage
+## Counter, gauge, histogram ||| Counters, gauges, histograms
+- **Counter** chỉ tăng, về 0 khi chương trình khởi động lại. Không bao giờ vẽ trực tiếp; luôn qua `rate()`, hàm này tự xử lý lúc về 0. ||| A **counter** only goes up and returns to 0 on restart. Never plot it directly; go through `rate()`, which handles the reset.
+- **Gauge** lên xuống tự do: nhiệt độ, bộ nhớ, độ dài hàng đợi. ||| A **gauge** goes up and down: temperature, memory, queue length.
+- **Histogram** đếm vào các khoảng nên gộp được nhiều máy. Tài liệu Prometheus khuyên dùng histogram kiểu native nếu thư viện của bạn hỗ trợ, vì không phải chọn khoảng trước. ||| A **histogram** counts into buckets, so machines can be merged. The Prometheus documentation recommends native histograms where your library supports them, as there are no buckets to choose in advance.
+- `rate()` trước rồi mới `sum()`. Cộng trước thì khi một máy khởi động lại, tổng tụt xuống, `rate()` tưởng cả bộ đếm vừa về 0 và cộng dư rất nhiều. ||| `rate()` first, then `sum()`. Sum first and, when one machine restarts, the total dips; `rate()` takes that for a full reset and counts far too much.
+```py chay
+def increase(samples):                                   # counter with restarts, as rate() sees it
+    return sum(b - a if b >= a else b for a, b in zip(samples, samples[1:]))
+a, b = [100, 160, 220, 20, 80], [500, 560, 620, 680, 740]                  # machine A restarts in the middle
+print("rate then sum:", increase(a) + increase(b)); print("sum then rate:", increase([x + y for x, y in zip(a, b)]))
+
+def quantile(q, buckets):                                # classic histogram: cumulative counts, linear inside a bucket
+    rank, low, seen = q * buckets[-1][1], 0, 0
+    for le, count in buckets:
+        if count >= rank: return low if le == float("inf") else low + (le - low) * (rank - seen) / (count - seen)
+        low, seen = le, count
+h = [(0.1, 800), (0.5, 950), (1, 990), (float("inf"), 1000)]
+for q in (0.5, 0.95, 0.99, 0.999): print(f"p{q * 100:g} = {quantile(q, h):.3f} s")
+```
+```ra
+rate then sum: 440
+sum then rate: 1060
+p50 = 0.062 s
+p95 = 0.500 s
+p99 = 1.000 s
+p99.9 = 1.000 s
+```
+. p99.9 kẹt ở 1 giây vì mọi giá trị lớn hơn đều rơi vào khoảng cuối. Con số đó nghĩa là "ít nhất 1 giây", không phải "đúng 1 giây". ||| p99.9 sticks at 1 second because everything larger falls into the last bucket. That number means "at least 1 second", not "exactly 1 second".
+## Cảnh báo theo tốc độ đốt ngân sách lỗi ||| Alerting on error budget burn rate
+. SLO 99,9% cho phép 0,1% yêu cầu lỗi trong 30 ngày. **Tốc độ đốt** là tỷ lệ lỗi hiện tại chia cho 0,1%. Sách SRE gợi ý ba mức: ||| A 99.9% SLO allows 0.1% failures in 30 days. The **burn rate** is the current error ratio divided by 0.1%. The SRE workbook suggests three levels:
+| Cửa sổ dài và ngắn | Tốc độ đốt | Đã tiêu | Làm gì ||| Long and short window | Burn rate | Budget used | Action
+| 1 giờ và 5 phút | 14,4 | 2% | gọi người dậy ||| 1 hour and 5 minutes | 14.4 | 2% | wake someone up
+| 6 giờ và 30 phút | 6 | 5% | gọi người dậy ||| 6 hours and 30 minutes | 6 | 5% | wake someone up
+| 3 ngày và 6 giờ | 1 | 10% | tạo việc trong giờ làm ||| 3 days and 6 hours | 1 | 10% | open a ticket
+. Phải vượt ở **cả hai** cửa sổ: cửa sổ dài lọc nhiễu, cửa sổ ngắn làm cảnh báo tắt ngay khi đã sửa xong. ||| Both windows must exceed the rate: the long one filters noise, the short one clears the alert soon after the fix.
+```yaml
+groups:
+  - name: shop-slo
+    rules:
+      - record: shop:errors:ratio_rate5m
+        expr: sum(rate(http_requests_total{job="shop",code=~"5.."}[5m])) / sum(rate(http_requests_total{job="shop"}[5m]))
+      - record: shop:errors:ratio_rate1h
+        expr: sum(rate(http_requests_total{job="shop",code=~"5.."}[1h])) / sum(rate(http_requests_total{job="shop"}[1h]))
+      - alert: ShopFastBurn
+        expr: shop:errors:ratio_rate1h > (14.4 * 0.001) and shop:errors:ratio_rate5m > (14.4 * 0.001)
+        labels: {severity: page}
+        annotations:
+          summary: Shop is burning its 30-day error budget 14 times too fast
+          runbook: https://wiki.example.com/runbooks/shop-errors
+```
+- **OpenTelemetry** là chuẩn chung để phát ra trace, metric và log; đổi nơi lưu mà không phải sửa mã. ||| **OpenTelemetry** is the common standard for emitting traces, metrics and logs; you can change the backend without changing code.
+- Nhãn có quá nhiều giá trị (mã người dùng, URL đầy đủ) tạo ra hàng triệu chuỗi số liệu và làm Prometheus hết bộ nhớ. ||| Labels with too many values (user id, full URL) create millions of time series and exhaust Prometheus's memory.
+! Cảnh báo theo nguyên nhân: "CPU trên 80%". CPU cao mà người dùng vẫn nhanh thì không có gì phải dậy. Cảnh báo theo triệu chứng người dùng chịu, còn nguyên nhân để trên bảng điều khiển. ||| Alerting on causes: "CPU above 80%". If CPU is high and users are fine, nobody needs to wake up. Alert on symptoms users feel and keep causes on the dashboard.
+? SLO 99,9%, tỷ lệ lỗi một giờ qua là 2%. Tốc độ đốt? ||| A 99.9% SLO and 2% errors over the last hour. The burn rate?
++ 20 ||| 20
+~ 2 ||| 2
+~ 0,2 ||| 0.2
+? Vì sao không dùng `sum` trước `rate`? ||| Why not `sum` before `rate`?
++ Một máy khởi động lại làm tổng tụt xuống và `rate` tưởng bộ đếm về 0 ||| One machine's restart lowers the total and `rate` mistakes it for a counter reset
+~ PromQL báo lỗi cú pháp ||| PromQL reports a syntax error
+~ Vì chậm hơn ||| Because it is slower
+> do_log pv_devops ai_quan_sat do_su_co
+
+# do_tuong_lua | Tường lửa trên máy chủ: nftables, trạng thái, mặc định chặn | Host firewalls: nftables, state, default deny | nft_wiki nft_man aws_sg | 
+. Tường lửa là danh sách luật đọc từ trên xuống. Ba ý làm nên một bộ luật tốt: **mặc định chặn**, **nhớ kết nối đã cho phép**, và **lọc cả chiều ra**. ||| A firewall is a list of rules read from top to bottom. Three ideas make a good set: **deny by default**, **remember allowed connections**, and **filter outgoing traffic too**.
+```txt
+#!/usr/sbin/nft -f
+flush ruleset
+table inet filter {
+  set admins { type ipv4_addr; flags interval; elements = { 10.20.0.0/24 } }
+
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iif "lo" accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    tcp dport 22 ip saddr @admins ct state new accept
+    tcp dport { 80, 443 } ct state new accept
+    limit rate 5/minute log prefix "input drop: "
+  }
+
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+  }
+
+  chain output {
+    type filter hook output priority filter; policy drop;
+    ct state established,related accept
+    oif "lo" accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    udp dport { 53, 123 } accept
+    tcp dport { 53, 443 } accept
+  }
+}
+```
+| Dòng | Vì sao cần ||| Line | Why
+| `ct state established,related accept` | gói trả lời của kết nối đã cho phép đi qua; đặt đầu để nhanh ||| `ct state established,related accept` | replies of allowed connections pass; first for speed
+| `iif "lo" accept` | dịch vụ trên cùng máy nói chuyện với nhau ||| `iif "lo" accept` | services on one machine talk to each other
+| cho ICMP | chặn hết ICMP làm hỏng việc dò MTU, và hỏng hẳn IPv6 ||| allow ICMP | blocking it all breaks MTU discovery, and breaks IPv6 outright
+| `policy drop` ở chiều ra | máy bị chiếm khó gọi về nơi điều khiển ||| `policy drop` on output | a compromised machine finds it hard to call home
+```py chay
+rules = [("in", "tcp", {80, 443}), ("out", "tcp", {443}), ("out", "udp", {53})]
+known = set()                                            # the connection table
+def packet(direction, proto, src, sport, dst, dport):
+    flow = (proto, src, sport, dst, dport)
+    if flow in known or (proto, dst, dport, src, sport) in known: return "accept (established)"
+    if any(direction == d and proto == p and dport in ports for d, p, ports in rules): known.add(flow); return "accept (new)"
+    return "drop"
+me = "10.0.0.5"
+for p in [("in", "tcp", "1.2.3.4", 50000, me, 443), ("out", "tcp", me, 443, "1.2.3.4", 50000), ("in", "tcp", "1.2.3.4", 50001, me, 5432),
+          ("out", "udp", me, 40000, "9.9.9.9", 53), ("in", "udp", "9.9.9.9", 53, me, 40000), ("in", "udp", "6.6.6.6", 53, me, 40000), ("out", "tcp", me, 41000, "6.6.6.6", 4444)]:
+    print(f"{p[0]:3} {p[1]} {p[2]}:{p[3]} -> {p[4]}:{p[5]}".ljust(48), packet(*p))
+```
+```ra
+in  tcp 1.2.3.4:50000 -> 10.0.0.5:443            accept (new)
+out tcp 10.0.0.5:443 -> 1.2.3.4:50000            accept (established)
+in  tcp 1.2.3.4:50001 -> 10.0.0.5:5432           drop
+out udp 10.0.0.5:40000 -> 9.9.9.9:53             accept (new)
+in  udp 9.9.9.9:53 -> 10.0.0.5:40000             accept (established)
+in  udp 6.6.6.6:53 -> 10.0.0.5:40000             drop
+out tcp 10.0.0.5:41000 -> 6.6.6.6:4444           drop
+```
+## Thay luật mà không tự khoá mình ngoài cửa ||| Change rules without locking yourself out
+```bash
+sudo nft -c -f new.nft                                   # check only
+sudo nft list ruleset > /root/old.nft
+sudo systemd-run --on-active=3min --unit=fw-undo sh -c 'nft flush ruleset; nft -f /root/old.nft'
+sudo nft -f new.nft                                      # applied as one transaction
+# log in from a SECOND terminal; if that works:
+sudo systemctl stop fw-undo.timer
+```
+. Docker tự thêm luật NAT và chuyển tiếp. Cổng mở bằng `-p 5432:5432` **không** đi qua chuỗi `input` của bạn, nên có thể lộ ra Internet dù bộ luật trông kín. Hãy ghi `-p 127.0.0.1:5432:5432`. Cũng vì vậy, đừng `flush ruleset` trên máy đang chạy Docker; chỉ xoá bảng của mình. ||| Docker adds its own NAT and forwarding rules. A port published with `-p 5432:5432` does **not** pass your `input` chain, so it may be open to the Internet although your rules look tight. Write `-p 127.0.0.1:5432:5432`. For the same reason do not `flush ruleset` on a machine running Docker; delete only your own table.
+! Chỉ lọc IPv4. Máy có địa chỉ IPv6 thì mọi cổng vẫn mở theo đường đó. Bảng `inet` lọc cả hai. ||| Filtering only IPv4. If the machine has an IPv6 address, every port is still open that way. An `inet` table covers both.
+? Vì sao luật `established,related` cần cho chiều vào? ||| Why does input need the `established,related` rule?
++ Gói trả lời cho kết nối do máy này mở ra sẽ bị chặn nếu thiếu nó ||| Without it, replies to connections this machine opened would be dropped
+~ Để ghi log ||| For logging
+~ Để mở cổng 22 ||| To open port 22
+? `drop` khác `reject` ở đâu đối với người gọi? ||| How do `drop` and `reject` differ for the caller?
++ `drop` làm họ chờ tới hết giờ, `reject` báo lỗi ngay ||| `drop` leaves them waiting for a timeout, `reject` fails at once
+~ Không khác ||| No difference
+~ `drop` nhanh hơn cho người gọi ||| `drop` is faster for the caller
+> hk_tuong_lua an_luat_thua do_mang do_cloud
+
+# do_cloud | Bảo mật đám mây cho người vận hành | Cloud security for operators | aws_share iam_eval iam_bp aws_sg aws_imds | 
+. Nhà cung cấp lo bảo mật **của** đám mây: toà nhà, phần cứng, lớp ảo hoá. Bạn lo bảo mật **trong** đám mây: hệ điều hành của máy ảo, cấu hình, danh tính và dữ liệu. Tên dịch vụ ở mỗi hãng một khác, ý tưởng dưới đây dùng chung được; ví dụ lấy của AWS. ||| The provider handles security **of** the cloud: buildings, hardware, virtualisation. You handle security **in** the cloud: the guest operating system, configuration, identity and data. Each vendor uses different names but the ideas below carry over; the examples use AWS.
+## Danh tính là vành đai mới ||| Identity is the new perimeter
+| Nên | Thay vì ||| Do | Instead of
+| người đăng nhập qua một nơi cấp danh tính, có MFA, nhận quyền tạm thời | một tài khoản IAM dài hạn cho mỗi người ||| people sign in through an identity provider with MFA and get temporary credentials | a long-lived IAM user each
+| máy và pipeline dùng role, OIDC | khoá truy cập đặt trong biến môi trường ||| workloads and pipelines use roles and OIDC | access keys in environment variables
+| quyền tối thiểu, bắt đầu từ log truy cập thật | `"Action": "*"` ||| least privilege, starting from real access logs | `"Action": "*"`
+. Khi xét quyền: mặc định là từ chối; một câu `Allow` mở ra; một câu `Deny` ở bất kỳ đâu thì thắng tất cả. Chính sách của tổ chức và ranh giới quyền chỉ **thu hẹp** được, không cấp thêm được. ||| When a request is evaluated: the default is deny; an `Allow` opens it; a `Deny` anywhere beats everything. Organisation policies and permission boundaries can only **narrow**, never grant.
+## Hai lớp tường lửa của mạng ảo ||| Two firewalls in a virtual network
+| | Security group | Network ACL ||| | Security group | Network ACL
+| Gắn vào | card mạng của máy | cả mạng con ||| Attached to | a machine's network interface | a whole subnet
+| Trạng thái | có nhớ; gói trả lời tự qua | không nhớ; phải mở cả chiều về ||| State | stateful; replies pass | stateless; the return path must be opened
+| Luật | chỉ có cho phép | có cho phép và cấm, xét theo số từ nhỏ ||| Rules | allow only | allow and deny, lowest number first
+| Dùng cho | mọi thứ hằng ngày; trỏ tới nhóm khác được | lớp chặn thô bổ sung ||| Use for | everyday rules; may refer to another group | an extra coarse layer
+```py chay
+nacl = {"in": [(100, 443, 443, True), (200, 22, 22, False), (32767, 0, 65535, False)],
+        "out": [(100, 443, 443, True), (32767, 0, 65535, False)]}
+def acl(direction, port): return next(ok for _, lo, hi, ok in sorted(nacl[direction]) if lo <= port <= hi)
+def https_visit(client_port): return acl("in", 443), acl("out", client_port)      # the reply goes to the client's port
+print("request in, reply out:", https_visit(51234))
+nacl["out"].append((110, 1024, 65535, True))
+print("after opening ephemeral ports:", https_visit(51234))
+
+def decide(statements, action, boundary=None):
+    hit = [s["Effect"] for s in statements if any(a == action or a.endswith("*") and action.startswith(a[:-1]) for a in s["Action"])]
+    if "Deny" in hit: return "explicit deny"
+    if "Allow" not in hit: return "implicit deny"
+    return "allow" if boundary is None or decide(boundary, action) == "allow" else "outside the boundary"
+role = [{"Effect": "Allow", "Action": ["s3:*", "iam:*"]}, {"Effect": "Deny", "Action": ["s3:DeleteBucket"]}]
+limit = [{"Effect": "Allow", "Action": ["s3:*", "ec2:*"]}]
+for a in ("s3:GetObject", "s3:DeleteBucket", "ec2:RunInstances", "iam:CreateUser"): print(a.ljust(18), decide(role, a, limit))
+```
+```ra
+request in, reply out: (True, False)
+after opening ephemeral ports: (True, True)
+s3:GetObject       allow
+s3:DeleteBucket    explicit deny
+ec2:RunInstances   implicit deny
+iam:CreateUser     outside the boundary
+```
+## Dịch vụ metadata và SSRF ||| The metadata service and SSRF
+. Mỗi máy ảo đọc được thông tin và khoá tạm của mình ở `169.254.169.254`. Nếu ứng dụng có lỗ hổng SSRF, kẻ xấu mượn nó để lấy khoá. **IMDSv2** đòi xin một token bằng `PUT` trước, nên một yêu cầu `GET` bị lừa gửi đi sẽ không đủ. Hãy bắt buộc IMDSv2 cho mọi máy. ||| Every virtual machine can read its own details and temporary credentials at `169.254.169.254`. If the application has an SSRF flaw, an attacker borrows it to fetch the credentials. **IMDSv2** requires a token obtained with `PUT` first, so one tricked `GET` is not enough. Require IMDSv2 on every machine.
+## Danh sách kiểm tra ||| Checklist
+- Tài khoản gốc: có MFA, không có khoá truy cập, không dùng hằng ngày. ||| Root account: MFA on, no access keys, not used daily.
+- Tách tài khoản cho production, thử nghiệm và log; log kiểm toán gửi sang tài khoản mà người vận hành không xoá được. ||| Separate accounts for production, testing and logs; audit logs go to an account operators cannot delete from.
+- Kho tệp: chặn truy cập công khai ở mức tài khoản, mã hoá, bật phiên bản. ||| Object storage: block public access at account level, encrypt, enable versioning.
+- Cơ sở dữ liệu không có địa chỉ công khai; chỉ nhận từ security group của ứng dụng. ||| Databases have no public address and accept only the application's security group.
+- Cảnh báo chi phí: hoá đơn tăng vọt thường là dấu hiệu đầu tiên của khoá bị lộ. ||| Cost alerts: a sudden bill is often the first sign of a leaked key.
+! Nghĩ rằng "đám mây lo bảo mật rồi". Với máy ảo, việc vá hệ điều hành và mở cổng nào vẫn là của bạn. ||| Thinking "the cloud takes care of security". For virtual machines, patching the operating system and choosing open ports are still yours.
+? NACL mở cổng 443 chiều vào, không mở gì thêm chiều ra. Khách truy cập web sẽ thế nào? ||| The NACL opens 443 inbound and nothing else outbound. What happens to web visitors?
++ Không nhận được trả lời, vì NACL không nhớ kết nối ||| They get no reply, because a NACL does not remember connections
+~ Bình thường ||| It works
+~ Chỉ chậm hơn ||| It is only slower
+? Role có `Allow s3:*`, ranh giới quyền chỉ cho `ec2:*`. Đọc S3 được không? ||| A role allows `s3:*` and its boundary allows only `ec2:*`. Can it read S3?
++ Không, vì quyền thật là phần giao của hai bên ||| No, the effective permission is the intersection
+~ Có, vì role đã cho ||| Yes, because the role allows it
+~ Có, nếu thử lại ||| Yes, on a retry
+> ce_iam ce_ssrf do_tuong_lua do_iac
+
+# do_su_co | Sự cố, hậu kiểm và các chỉ số DORA | Incidents, postmortems and the DORA metrics | sre_postmortem sre_book dora_metrics | 
+. Hệ thống nào cũng có lúc hỏng. Nhóm tốt khác nhóm kém ở chỗ phát hiện nhanh, giảm thiệt hại trước khi tìm nguyên nhân, và không để cùng một chuyện xảy ra hai lần. ||| Every system fails sometimes. Good teams notice quickly, reduce the damage before hunting for the cause, and do not let the same thing happen twice.
+| Lúc | Việc ||| When | What
+| Phát hiện | cảnh báo theo triệu chứng; ghi lại giờ bắt đầu ||| Detect | a symptom alert; note the start time
+| Nhận việc | một người **chỉ huy**, một người sửa, một người báo tin ||| Respond | one person **leads**, one fixes, one communicates
+| Giảm thiệt hại | quay lui, tắt cờ, chuyển vùng, giảm tải. Chưa cần biết nguyên nhân ||| Mitigate | roll back, turn off the flag, fail over, shed load. The cause can wait
+| Khôi phục | xác nhận bằng số đo của người dùng, không bằng cảm giác ||| Recover | confirm with user-facing numbers, not feelings
+| Học | viết hậu kiểm trong vài ngày ||| Learn | write the postmortem within days
+## Hậu kiểm không đổ lỗi ||| A blameless postmortem
+```txt
+Title:        Checkout failed for 38 minutes (2027-01-03)
+Impact:       11% of orders failed between 14:05 and 14:43 UTC; 412 customers.
+Timeline:     14:05 release 1.4.2 starts   14:09 alert   14:12 lead assigned   14:31 cause suspected
+              14:36 rollback started       14:43 error ratio back under 0.1%
+Root causes:  The new version opened a connection per request; the pool limit was only set in staging.
+What helped:  Rollback took one command.
+What hurt:    The canary step had been switched off in December and nobody noticed.
+Actions:      [owner, date] Pipeline refuses a release without a canary result.
+              [owner, date] Alert when database connections pass 80%.
+```
+. Câu hỏi là "hệ thống đã cho phép chuyện này xảy ra thế nào?", không phải "ai làm?". Người ta giấu lỗi khi bị phạt, và lỗi giấu đi thì không ai sửa. Mỗi việc cần làm có người nhận và hạn chót. ||| The question is "how did the system let this happen?", not "who did it?". People hide mistakes when they are punished, and hidden mistakes are never fixed. Every action has an owner and a date.
+## Năm chỉ số DORA ||| The five DORA metrics
+| Nhóm | Chỉ số | Đo ||| Group | Metric | Measures
+| Thông lượng | Change lead time | từ lúc commit tới lúc chạy ở production ||| Throughput | Change lead time | from commit to running in production
+| Thông lượng | Deployment frequency | bao lâu triển khai một lần ||| Throughput | Deployment frequency | how often you deploy
+| Thông lượng | Failed deployment recovery time | bao lâu để hồi phục sau một lần triển khai hỏng ||| Throughput | Failed deployment recovery time | how long it takes to recover from a failed deployment
+| Mất ổn định | Change fail rate | phần triển khai phải can thiệp ngay ||| Instability | Change fail rate | the share of deployments needing immediate intervention
+| Mất ổn định | Deployment rework rate | phần triển khai ngoài kế hoạch, làm để chữa sự cố ||| Instability | Deployment rework rate | the share of unplanned deployments made to fix an incident
+```py chay
+from statistics import median
+# (hours from commit to deploy, failed?, hours to recover, was it an emergency fix?)
+deploys = [(5, 0, 0, 0), (20, 1, 0.5, 0), (1, 0, 0, 1), (8, 0, 0, 0), (30, 0, 0, 0), (6, 1, 3, 0), (2, 0, 0, 1), (4, 0, 0, 0)]
+n, failed = len(deploys), [d for d in deploys if d[1]]
+print(f"lead time {median(d[0] for d in deploys)} h | {n / 7:.1f} deployments a day | recovery {median(d[2] for d in failed)} h")
+print(f"change fail rate {len(failed) / n:.0%} | rework rate {sum(d[3] for d in deploys) / n:.0%}")
+
+def availability(*parts):                                # components in series: all must work
+    p = 1
+    for x in parts: p *= x
+    return p
+both = 1 - (1 - 0.99) ** 2
+print(f"three 99.9% services in a row: {availability(*[0.999] * 3):.3%}; two 99% copies, either is enough: {both:.2%}")
+```
+```ra
+lead time 5.5 h | 1.1 deployments a day | recovery 1.75 h
+change fail rate 25% | rework rate 25%
+three 99.9% services in a row: 99.700%; two 99% copies, either is enough: 99.99%
+```
+. Dùng các chỉ số để so nhóm với chính nhóm đó tháng trước. Đem so các nhóm với nhau hoặc đặt thành chỉ tiêu cá nhân thì số sẽ đẹp lên mà hệ thống không tốt hơn. ||| Use the metrics to compare a team with itself last month. Rank teams or turn the numbers into personal targets and the numbers improve while the system does not.
+## Sao lưu: RPO và RTO ||| Backups: RPO and RTO
+- **RPO**: chấp nhận mất tối đa bao nhiêu dữ liệu, tính bằng thời gian. Sao lưu mỗi đêm thì RPO là 24 giờ. ||| **RPO**: how much data you accept losing, measured in time. A nightly backup means an RPO of 24 hours.
+- **RTO**: chấp nhận ngừng tối đa bao lâu. ||| **RTO**: how long you accept being down.
+- Bản sao lưu chưa khôi phục thử lần nào thì chưa phải bản sao lưu. Tập khôi phục theo lịch và đo giờ. ||| A backup you have never restored is not a backup yet. Practise restoring on a schedule, and time it.
+! Cố tìm nguyên nhân gốc trong lúc người dùng đang chịu lỗi, trong khi quay lui chỉ mất một lệnh. Dập lửa trước, điều tra sau. ||| Hunting for the root cause while users suffer, when a rollback is one command away. Put out the fire first, investigate later.
+? Bản mới vừa lên 5 phút, lỗi tăng vọt, chưa rõ vì sao. Làm gì trước? ||| A new version went out 5 minutes ago, errors jump and nobody knows why. What first?
++ Quay lui ||| Roll back
+~ Đọc hết mã thay đổi ||| Read all the changed code
+~ Đợi thêm số liệu một giờ ||| Wait an hour for more data
+? Ba dịch vụ nối tiếp, mỗi cái 99,9%. Cả chuỗi sẵn sàng khoảng? ||| Three services in series, 99.9% each. The chain is available about?
++ 99,7% ||| 99.7%
+~ 99,9% ||| 99.9%
+~ 99,99% ||| 99.99%
+> do_giam_sat do_trien_khai pv_tin_nhan hk_phap_y
+
+# do_du_an | Dự án cuối: từ commit tới production có số đo | Capstone: from commit to measured production | dora_metrics opengitops sre_book gha_sec k8s_pss | 
+. Dựng một dịch vụ nhỏ và đưa nó qua đủ các chặng đã học. Mỗi chặng có một bằng chứng bạn cho người khác xem được; nhà tuyển dụng quan tâm tới bằng chứng hơn là danh sách công cụ. ||| Build one small service and take it through every stage. Each stage ends with evidence you can show; employers care about evidence more than a list of tools.
+| Chặng | Làm | Bằng chứng ||| Stage | Do | Evidence
+| 1. Ứng dụng | API có `/ready`, `/live`, `/metrics`, log JSON, tắt êm khi nhận `SIGTERM` | test tự động; đoạn log có `trace_id` ||| 1. App | an API with `/ready`, `/live`, `/metrics`, JSON logs and graceful `SIGTERM` | automated tests; a log line with `trace_id`
+| 2. Đóng gói | Dockerfile nhiều tầng, không chạy root | kích thước image; kết quả quét lỗ hổng ||| 2. Package | a multi-stage Dockerfile, not root | image size; a vulnerability scan
+| 3. Pipeline | lint, test, dựng một lần, ký, ghim phụ thuộc | thời gian đường găng dưới 10 phút ||| 3. Pipeline | lint, test, build once, sign, lock dependencies | critical path under 10 minutes
+| 4. Hạ tầng | OpenTofu hoặc Ansible; cụm `kind` trên máy mình cũng được | dựng lại từ số 0 bằng một lệnh, có đo giờ ||| 4. Infrastructure | OpenTofu or Ansible; a local `kind` cluster is fine | rebuilt from nothing with one command, timed
+| 5. Triển khai | Helm cộng GitOps, default-deny, `requests`, đầu dò | `git revert` đưa bản cũ về trong vài phút ||| 5. Deploy | Helm plus GitOps, default-deny, `requests`, probes | `git revert` restores the old version within minutes
+| 6. Vận hành | SLO, cảnh báo đốt ngân sách, runbook | cố ý làm hỏng rồi viết hậu kiểm ||| 6. Operate | an SLO, a burn-rate alert, a runbook | break it on purpose, then write the postmortem
+## Cổng kiểm tra trước khi triển khai ||| A gate before deployment
+```py chay
+def gate(m):
+    bad = []
+    image = m["image"]
+    if "@sha256:" not in image: bad.append("image is not pinned by digest")
+    if m.get("replicas", 1) < 2: bad.append("one replica: any restart is an outage")
+    for k in ("cpu", "memory"):
+        if k not in m.get("requests", {}): bad.append(f"no {k} request")
+    if "memory" not in m.get("limits", {}): bad.append("no memory limit")
+    if "readiness" not in m.get("probes", []): bad.append("no readiness probe")
+    if not m.get("runAsNonRoot"): bad.append("may run as root")
+    bad += [f"secret in plain text: {k}" for k in m.get("env", {}) if any(w in k for w in ("PASSWORD", "TOKEN", "SECRET"))]
+    return bad
+draft = {"image": "shop:latest", "requests": {"cpu": "200m"}, "env": {"DB_PASSWORD": "x", "MODE": "prod"}}
+ready = {"image": "registry.example.com/shop@sha256:9f2c", "replicas": 3, "requests": {"cpu": "200m", "memory": "256Mi"},
+         "limits": {"memory": "256Mi"}, "probes": ["readiness"], "runAsNonRoot": True}
+for name, m in (("draft", draft), ("ready", ready)): print(name, "->", "\n  ".join(["BLOCKED", *gate(m)]) if gate(m) else "deploy")
+```
+```ra
+draft -> BLOCKED
+  image is not pinned by digest
+  one replica: any restart is an outage
+  no memory request
+  no memory limit
+  no readiness probe
+  may run as root
+  secret in plain text: DB_PASSWORD
+ready -> deploy
+```
+## Kịch bản phá thử ||| Things to break on purpose
+- Giết một Pod trong lúc đang có tải. Người dùng có thấy lỗi không? ||| Kill a Pod under load. Do users see errors?
+- Triển khai một bản trả 500 cho 5% yêu cầu. Cảnh báo kêu sau bao lâu? ||| Deploy a version that returns 500 for 5% of requests. How long until the alert fires?
+- Xoá cơ sở dữ liệu thử nghiệm rồi khôi phục từ bản sao lưu. RTO thật là bao nhiêu? ||| Delete the test database and restore it from backup. What is the real RTO?
+- Sửa tay một cấu hình trong cụm. GitOps đưa về sau bao lâu? ||| Edit a setting in the cluster by hand. How soon does GitOps undo it?
+! Dựng cả cụm nhiều node, service mesh và năm công cụ giám sát cho một API có hai đường dẫn. Dự án nhỏ mà mọi chặng đều có bằng chứng thuyết phục hơn nhiều. ||| Building a multi-node cluster, a service mesh and five monitoring tools for an API with two routes. A small project with evidence at every stage is far more convincing.
+? Bằng chứng nào cho thấy bạn quay lui được? ||| Which evidence shows that you can roll back?
++ Nhật ký một lần quay lui thật, có giờ bắt đầu và giờ hồi phục ||| The record of a real rollback with start and recovery times
+~ Một sơ đồ kiến trúc ||| An architecture diagram
+~ Câu "có hỗ trợ rollback" trong README ||| "Supports rollback" in the README
+? Cổng kiểm tra chặn `shop:latest`. Lý do chính? ||| The gate blocks `shop:latest`. The main reason?
++ Thẻ có thể trỏ sang nội dung khác, nên không biết chắc thứ gì đang chạy ||| The tag can point to different content, so you cannot be sure what is running
+~ Tên quá ngắn ||| The name is too short
+~ Registry không hỗ trợ `latest` ||| Registries do not support `latest`
+> do_cicd do_gitops do_giam_sat do_su_co

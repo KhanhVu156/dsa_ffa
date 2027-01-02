@@ -1,0 +1,449 @@
+# do_container | Container từ bên trong: namespace, cgroup, overlay | Containers from the inside: namespaces, cgroups, overlay | ns7 cgroup7 oci_specs docker_bp | 
+. Không có "máy ảo nhỏ" nào cả. Container là một tiến trình Linux bình thường được nhân cho **nhìn thấy ít hơn** (namespace), **dùng được ít hơn** (cgroup) và chạy trên một cây tệp riêng (image). ||| There is no "small virtual machine". A container is an ordinary Linux process that the kernel lets **see less** (namespaces) and **use less** (cgroups), running on its own file tree (the image).
+| Namespace | Container thấy gì ||| Namespace | What the container sees
+| `pid` | chỉ tiến trình của nó; tiến trình chính là số 1 ||| `pid` | only its own processes; the main one is number 1
+| `net` | card mạng, bảng định tuyến và cổng riêng ||| `net` | its own interfaces, routes and ports
+| `mnt` | cây thư mục riêng ||| `mnt` | its own mount tree
+| `uts`, `ipc` | tên máy riêng, hàng đợi thông điệp riêng ||| `uts`, `ipc` | its own host name and message queues
+| `user` | root bên trong có thể là người dùng thường bên ngoài ||| `user` | root inside can be an ordinary user outside
+| `cgroup`, `time` | gốc cgroup riêng, đồng hồ khởi động riêng ||| `cgroup`, `time` | its own cgroup root and boot clock
+```bash
+# a container without Docker: new namespaces, then look around
+sudo unshare --pid --net --uts --mount --fork --mount-proc bash -c 'hostname box; ps aux; ip link'
+# what Docker does with limits: files in cgroup v2
+docker run -d --name web --memory 256m --cpus 0.5 --pids-limit 100 nginx
+cat /sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' web).scope/memory.max
+```
+## Image: các lớp chồng lên nhau ||| Images: layers on top of each other
+. Mỗi lớp ghi phần khác với lớp dưới. Xoá một tệp ở lớp trên chỉ thêm dấu "đã xoá" (whiteout), còn dữ liệu vẫn nằm trong lớp dưới. Vì vậy mật khẩu đã chép vào rồi xoá đi vẫn lấy ra được. ||| Each layer records what differs from the one below. Deleting a file in an upper layer only adds a "deleted" mark (a whiteout); the data stays in the lower layer. So a password copied in and then removed can still be recovered.
+```py chay
+layers = [{"/app/main.py": 2, "/app/.env": 1}, {"/usr/lib/python": 48}, {"/app/.wh..env": 0, "/app/main.py": 3}]   # MB
+def merged(layers):
+    view = {}
+    for layer in layers:
+        for path in layer:
+            folder, name = path.rsplit("/", 1)
+            if name.startswith(".wh."): view.pop(f"{folder}/{name[4:]}", None)
+        view |= {p: s for p, s in layer.items() if "/.wh." not in p}
+    return view
+print("container sees:", merged(layers))
+print("visible:", sum(merged(layers).values()), "MB, downloaded:", sum(sum(l.values()) for l in layers), "MB")
+print("layers that still contain /app/.env:", [i for i, l in enumerate(layers) if "/app/.env" in l])
+```
+```ra
+container sees: {'/app/main.py': 3, '/usr/lib/python': 48}
+visible: 51 MB, downloaded: 54 MB
+layers that still contain /app/.env: [0]
+```
+## Một Dockerfile để chạy thật ||| A Dockerfile for production
+```txt
+# syntax=docker/dockerfile:1
+FROM python:3.13-slim AS build
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --require-hashes --prefix=/install -r requirements.txt
+
+FROM python:3.13-slim
+RUN useradd --system --uid 10001 app
+COPY --from=build /install /usr/local
+COPY --chown=root:root src/ /app/
+USER 10001
+WORKDIR /app
+EXPOSE 8080
+CMD ["python", "-m", "shop"]
+```
+- Ghim ảnh gốc theo digest (`python:3.13-slim@sha256:...`) rồi để bot đề nghị nâng. Thẻ có thể trỏ sang nội dung khác bất cứ lúc nào. ||| Pin the base image by digest (`python:3.13-slim@sha256:...`) and let a bot propose updates. A tag can point to different content at any time.
+- Dùng dạng mảng cho `CMD` để tiến trình của bạn là số 1 và nhận được `SIGTERM`. Dạng chuỗi chạy qua `/bin/sh`, và shell không chuyển tín hiệu. ||| Use the array form of `CMD` so your process is number 1 and receives `SIGTERM`. The string form runs through `/bin/sh`, which does not pass signals on.
+- Chạy với hệ thống tệp chỉ đọc và bỏ hết quyền đặc biệt: `docker run --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges`. ||| Run with a read-only filesystem and no special privileges: `docker run --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges`.
+! Gắn `/var/run/docker.sock` vào container cho tiện. Ai điều khiển được socket đó thì tạo được container đặc quyền, tức là có quyền root trên máy chủ. ||| Mounting `/var/run/docker.sock` into a container for convenience. Whoever controls that socket can create a privileged container, which means root on the host.
+? `RUN rm secret.key` ở lớp sau có xoá được khoá khỏi image không? ||| Does `RUN rm secret.key` in a later layer remove the key from the image?
++ Không, khoá vẫn nằm trong lớp trước ||| No, the key is still in the earlier layer
+~ Có, sau khi dựng lại ||| Yes, after a rebuild
+~ Có, nếu dùng `rm -f` ||| Yes, with `rm -f`
+? Thứ gì giới hạn bộ nhớ của container? ||| What limits a container's memory?
++ cgroup của nhân Linux ||| The Linux kernel's cgroups
+~ namespace ||| Namespaces
+~ Hệ thống tệp overlay ||| The overlay filesystem
+> dk_lop dk_nhieu_tang dk_gioi_han do_linux do_k8s
+
+# do_k8s | Kubernetes: trạng thái mong muốn và vòng điều hoà | Kubernetes: desired state and the reconcile loop | k8s_comp k8s_deploy k8s_rel k8s_debug | 
+. Bạn không ra lệnh cho Kubernetes "chạy cái này". Bạn ghi vào API "tôi muốn có 3 bản", và các bộ điều khiển so thực tế với mong muốn, sửa dần, lặp mãi. Hiểu vòng lặp đó là hiểu gần hết Kubernetes. ||| You do not tell Kubernetes "run this". You write "I want 3 copies" into the API, and controllers compare reality with the wish, correct it, and repeat forever. Understand that loop and you understand most of Kubernetes.
+| Thành phần | Việc | Hỏng thì sao ||| Component | Job | If it fails
+| `kube-apiserver` | cửa duy nhất để đọc và ghi trạng thái | không đổi được gì; Pod đang chạy vẫn chạy ||| `kube-apiserver` | the only door for reading and writing state | nothing can change; running Pods keep running
+| `etcd` | kho lưu trạng thái | mất etcd mà không có bản sao lưu là mất cụm ||| `etcd` | stores the state | lose etcd with no backup and the cluster is gone
+| `kube-scheduler` | chọn node cho Pod mới | Pod mới nằm `Pending` ||| `kube-scheduler` | picks a node for each new Pod | new Pods stay `Pending`
+| `kube-controller-manager` | các vòng điều hoà | Pod chết không được thay ||| `kube-controller-manager` | the reconcile loops | dead Pods are not replaced
+| `kubelet` | trên mỗi node, chạy container và đầu dò | node thành `NotReady` ||| `kubelet` | on each node, runs containers and probes | the node turns `NotReady`
+```py chay
+import itertools
+desired, version, ids = 3, "v2", itertools.count(4)
+pods = {"web-1": "v1", "web-2": "v1", "web-3": "v1"}
+def reconcile():                                 # one pass: at most one Pod above the wish, never below it
+    old = [p for p, v in pods.items() if v != version]
+    if len(pods) < desired or old and len(pods) == desired: pods[f"web-{next(ids)}"] = version; return "create"
+    if len(pods) > desired: del pods[(old or list(pods))[0]]; return "delete"
+    return "nothing to do"
+for step in range(1, 9):
+    if step == 8: del pods["web-5"]; print("  !! a node died and took web-5")
+    print(step, reconcile().ljust(13), pods)
+```
+```ra
+1 create        {'web-1': 'v1', 'web-2': 'v1', 'web-3': 'v1', 'web-4': 'v2'}
+2 delete        {'web-2': 'v1', 'web-3': 'v1', 'web-4': 'v2'}
+3 create        {'web-2': 'v1', 'web-3': 'v1', 'web-4': 'v2', 'web-5': 'v2'}
+4 delete        {'web-3': 'v1', 'web-4': 'v2', 'web-5': 'v2'}
+5 create        {'web-3': 'v1', 'web-4': 'v2', 'web-5': 'v2', 'web-6': 'v2'}
+6 delete        {'web-4': 'v2', 'web-5': 'v2', 'web-6': 'v2'}
+7 nothing to do {'web-4': 'v2', 'web-5': 'v2', 'web-6': 'v2'}
+  !! a node died and took web-5
+8 create        {'web-4': 'v2', 'web-6': 'v2', 'web-7': 'v2'}
+```
+## Các đối tượng dùng hằng ngày ||| The objects you use daily
+| Đối tượng | Dùng cho ||| Object | Use it for
+| Pod | một hoặc vài container chung mạng và ổ đĩa; hiếm khi tạo trực tiếp ||| Pod | one or a few containers sharing network and volumes; rarely created directly
+| Deployment | dịch vụ không giữ trạng thái; cuốn chiếu và quay lui ||| Deployment | stateless services; rolling updates and rollback
+| StatefulSet | cần tên cố định và ổ đĩa riêng từng bản, như cơ sở dữ liệu ||| StatefulSet | stable names and a disk per copy, such as databases
+| DaemonSet | mỗi node một bản, như tác nhân gom log ||| DaemonSet | one copy per node, such as a log agent
+| Job, CronJob | việc chạy xong thì thôi, hoặc theo giờ ||| Job, CronJob | work that finishes, or runs on a schedule
+| Service | một địa chỉ cố định cho nhóm Pod ||| Service | one stable address for a group of Pods
+| ConfigMap, Secret | cấu hình; Secret chỉ mã hoá base64 nếu chưa bật mã hoá trong etcd ||| ConfigMap, Secret | configuration; a Secret is only base64 unless encryption at rest is enabled in etcd
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+  labels: {app.kubernetes.io/name: shop}
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app.kubernetes.io/name: shop}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: shop}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: shop
+          image: registry.example.com/shop:1.4.2
+          ports: [{containerPort: 8080}]
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+```
+## Pod không chạy: đọc trạng thái trước ||| A Pod will not run: read the status first
+| Trạng thái | Xem | Nguyên nhân hay gặp ||| Status | Look at | Usual cause
+| `Pending` | `kubectl describe pod`, mục Events | không node nào đủ CPU, RAM; ổ đĩa chưa gắn được ||| `Pending` | `kubectl describe pod`, Events | no node has enough CPU or RAM; a volume cannot attach
+| `ImagePullBackOff` | Events | sai tên image, thiếu quyền vào registry ||| `ImagePullBackOff` | Events | wrong image name, no access to the registry
+| `CrashLoopBackOff` | `kubectl logs --previous` | ứng dụng chết ngay khi khởi động ||| `CrashLoopBackOff` | `kubectl logs --previous` | the app dies at start-up
+| `OOMKilled` (mã 137) | `describe`, Last State | vượt giới hạn bộ nhớ ||| `OOMKilled` (code 137) | `describe`, Last State | over the memory limit
+| `Running` nhưng không có ai gọi tới | `kubectl get endpointslices` | nhãn của Service không khớp, hoặc đầu dò sẵn sàng trượt ||| `Running` but gets no traffic | `kubectl get endpointslices` | the Service selector does not match, or the readiness probe fails
+. Image quá nhỏ không có shell thì dùng `kubectl debug -it pod/shop-abc --image=busybox --target=shop` để gắn một container tạm vào cùng Pod. ||| If the image has no shell, `kubectl debug -it pod/shop-abc --image=busybox --target=shop` attaches a temporary container to the same Pod.
+! Sửa bằng `kubectl edit` trên production rồi quên. Lần triển khai sau ghi đè mất bản sửa, và lỗi quay lại. Sửa trong Git. ||| Fixing production with `kubectl edit` and forgetting it. The next deployment overwrites the fix and the bug returns. Change it in Git.
+? `kube-apiserver` ngừng 10 phút. Trang web đang chạy trên cụm thì sao? ||| `kube-apiserver` is down for 10 minutes. What about the website on the cluster?
++ Vẫn phục vụ, nhưng không triển khai hay thay Pod chết được ||| It keeps serving, but nothing can be deployed and dead Pods are not replaced
+~ Sập ngay ||| It goes down at once
+~ Mọi Pod khởi động lại ||| Every Pod restarts
+? Pod ở `CrashLoopBackOff`, `kubectl logs` trống. Làm gì? ||| A Pod is in `CrashLoopBackOff` and `kubectl logs` is empty. What now?
++ Xem `kubectl logs --previous`, vì container hiện tại vừa mới khởi động ||| Run `kubectl logs --previous`, because the current container has only just started
+~ Tăng số bản ||| Increase the replicas
+~ Xoá namespace ||| Delete the namespace
+> do_container do_k8s_tai_nguyen do_k8s_mang pv_dong_thuan
+
+# do_k8s_tai_nguyen | Kubernetes: tài nguyên, đầu dò và tự co giãn | Kubernetes: resources, probes and autoscaling | k8s_res k8s_qos k8s_probe k8s_hpa k8s_pdb | 
+. `requests` là phần được **giữ chỗ**: bộ lập lịch chỉ nhìn số này để chọn node. `limits` là **trần** mà nhân Linux áp đặt lúc chạy. Hai số, hai người dùng khác nhau. ||| `requests` is what is **reserved**: the scheduler looks only at this to choose a node. `limits` is the **ceiling** the Linux kernel enforces at run time. Two numbers, two different readers.
+| Vượt trần | CPU | Bộ nhớ ||| Over the limit | CPU | Memory
+| Chuyện gì xảy ra | bị hãm, chạy chậm lại | bị OOM killer giết ||| What happens | throttled, runs slower | killed by the OOM killer
+| Cách đặt hay dùng | đặt `requests`; đặt `limits` khi cần cô lập | `requests` = `limits` ||| Common choice | set `requests`; set `limits` when isolation matters | `requests` = `limits`
+| Lớp QoS | Điều kiện | Khi node thiếu bộ nhớ ||| QoS class | Condition | When the node runs short
+| Guaranteed | mọi container có CPU và RAM với `requests` = `limits` | bị đuổi sau cùng ||| Guaranteed | every container has CPU and RAM with `requests` = `limits` | evicted last
+| Burstable | có ít nhất một `requests` hoặc `limits` | ở giữa; dùng vượt `requests` thì dễ bị đuổi ||| Burstable | at least one `requests` or `limits` | in between; using more than requested puts it at risk
+| BestEffort | không khai gì | bị đuổi trước ||| BestEffort | declares nothing | evicted first
+. Từ Kubernetes 1.35, đổi CPU và bộ nhớ của Pod đang chạy (in-place resize) đã là tính năng ổn định, không phải lúc nào cũng cần tạo Pod mới. ||| Since Kubernetes 1.35, changing the CPU and memory of a running Pod (in-place resize) is a stable feature, so a new Pod is not always needed.
+## Ba đầu dò, ba câu hỏi ||| Three probes, three questions
+| Đầu dò | Câu hỏi | Trượt thì ||| Probe | Question | On failure
+| `startupProbe` | đã khởi động xong chưa? | giết container; hai đầu dò kia đợi tới khi nó đạt ||| `startupProbe` | has it finished starting? | the container is killed; the other two wait until it passes
+| `readinessProbe` | nhận khách được chưa? | rút khỏi Service, **không** giết ||| `readinessProbe` | can it take traffic? | removed from the Service, **not** killed
+| `livenessProbe` | có bị treo không thoát ra được không? | giết và khởi động lại ||| `livenessProbe` | is it stuck for good? | killed and restarted
+! Để `livenessProbe` kiểm tra cơ sở dữ liệu. Cơ sở dữ liệu chậm 30 giây thì mọi Pod cùng bị giết, và một sự cố nhỏ thành sự cố toàn hệ thống. Đầu dò sống chỉ hỏi về chính tiến trình đó. ||| Making the `livenessProbe` check the database. A 30-second database hiccup then kills every Pod at once and a small incident becomes a full outage. A liveness probe asks only about the process itself.
+## HPA tính số bản thế nào ||| How the HPA computes replicas
+. `mong muốn = làm tròn lên (số bản hiện tại × số đo / mục tiêu)`. Tỷ lệ nằm trong khoảng 10% quanh 1 thì bỏ qua. Khi giảm, HPA lấy **đề nghị cao nhất trong 5 phút gần đây** để khỏi lên xuống liên tục. ||| `desired = ceil(current replicas × metric / target)`. A ratio within 10% of 1 is ignored. When scaling down, the HPA takes the **highest recommendation of the last 5 minutes** to avoid flapping.
+```py chay
+from math import ceil
+def simulate(loads, target=50, low=2, high=10, window=5):          # load = total CPU% asked by users, one value per minute
+    replicas, history, out = low, [], []
+    for load in loads:
+        usage = load / replicas
+        want = replicas if abs(usage / target - 1) <= 0.1 else ceil(replicas * usage / target)
+        history = (history + [max(low, min(high, want))])[-window:]
+        replicas = history[-1] if history[-1] > replicas else max(history)
+        out.append(replicas)
+    return out
+loads = [90, 104, 300, 420, 180, 90, 90, 90, 90, 90, 90]
+print("load    ", loads); print("replicas", simulate(loads)); print("no wait ", simulate(loads, window=1))
+```
+```ra
+load     [90, 104, 300, 420, 180, 90, 90, 90, 90, 90, 90]
+replicas [2, 2, 6, 9, 9, 9, 9, 9, 4, 2, 2]
+no wait  [2, 2, 6, 9, 4, 2, 2, 2, 2, 2, 2]
+```
+- HPA đo CPU theo phần trăm của `requests`. Không khai `requests` thì không tính được. ||| The HPA measures CPU as a percentage of `requests`. Without `requests` there is nothing to compute.
+- Từ 1.37, `minReplicas: 0` bật sẵn cho số đo loại object và external (như độ dài hàng đợi), không dùng được với CPU hay bộ nhớ. ||| Since 1.37, `minReplicas: 0` is enabled by default for object and external metrics (such as queue length), but not for CPU or memory.
+- `PodDisruptionBudget` giữ số bản tối thiểu khi người quản trị rút node. Nó không chặn được node hỏng đột ngột. ||| A `PodDisruptionBudget` keeps a minimum number of copies while an admin drains nodes. It cannot prevent a sudden node failure.
+## Tắt cho êm ||| Shutting down gracefully
+. Khi xoá Pod, việc rút địa chỉ khỏi Service và việc gửi `SIGTERM` diễn ra song song. Vì vậy có thể còn yêu cầu tới sau `SIGTERM`. Ứng dụng nên tiếp tục phục vụ vài giây, xong việc đang dở rồi mới thoát, trước khi hết `terminationGracePeriodSeconds` (mặc định 30). ||| When a Pod is deleted, removing it from the Service and sending `SIGTERM` happen in parallel, so requests may still arrive after `SIGTERM`. The app should keep serving for a few seconds, finish its work and exit before `terminationGracePeriodSeconds` (30 by default) runs out.
+? 4 bản, CPU trung bình 75%, mục tiêu 50%. HPA muốn bao nhiêu bản? ||| 4 replicas, average CPU 75%, target 50%. How many does the HPA want?
++ 6 ||| 6
+~ 5 ||| 5
+~ 8 ||| 8
+? Ứng dụng Java mất 90 giây để khởi động và bị giết liên tục. Thêm gì? ||| A Java app takes 90 seconds to start and keeps being killed. What do you add?
++ `startupProbe` với đủ số lần thử ||| A `startupProbe` with enough attempts
+~ Thêm một `livenessProbe` nữa ||| Another `livenessProbe`
+~ Giảm `requests` ||| Lower `requests`
+> do_k8s do_linux dk_gioi_han hdh_cap_phat
+
+# do_k8s_mang | Kubernetes: Service, DNS, Gateway API và NetworkPolicy | Kubernetes: Services, DNS, the Gateway API and NetworkPolicy | k8s_svc k8s_gw k8s_ing k8s_np | 
+. Pod sinh ra rồi mất đi, địa chỉ đổi liên tục. Service cho chúng một tên và một địa chỉ cố định; Gateway đưa khách từ ngoài vào; NetworkPolicy quyết định ai được nói chuyện với ai. ||| Pods come and go and their addresses keep changing. A Service gives them one stable name and address; a Gateway brings visitors in from outside; a NetworkPolicy decides who may talk to whom.
+| Kiểu Service | Vào được từ đâu ||| Service type | Reachable from
+| `ClusterIP` | trong cụm; mặc định ||| `ClusterIP` | inside the cluster; the default
+| `NodePort` | một cổng trên các node ||| `NodePort` | one port on the nodes
+| `LoadBalancer` | địa chỉ ngoài do nhà cung cấp cấp ||| `LoadBalancer` | an external address from the provider
+| Headless (`clusterIP: None`) | DNS trả thẳng địa chỉ từng Pod, dùng với StatefulSet ||| Headless (`clusterIP: None`) | DNS returns each Pod's address, used with StatefulSets
+. Tên đầy đủ là `shop.default.svc.cluster.local`. Trong cùng namespace chỉ cần `shop`, khác namespace thì `shop.default`. ||| The full name is `shop.default.svc.cluster.local`. Inside the same namespace `shop` is enough; from another, `shop.default`.
+## Từ Ingress sang Gateway API ||| From Ingress to the Gateway API
+. API `Ingress` vẫn dùng được nhưng đã đóng băng, không thêm tính năng. Bộ điều khiển Ingress NGINX của cộng đồng đã ngừng bảo trì từ tháng 3/2026: không còn bản vá bảo mật. Tài liệu Kubernetes khuyên chuyển sang Gateway API. ||| The `Ingress` API still works but is frozen, with no new features. The community Ingress NGINX controller stopped being maintained in March 2026: no more security fixes. The Kubernetes documentation recommends moving to the Gateway API.
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: public, namespace: infra}
+spec:
+  gatewayClassName: example
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls: {certificateRefs: [{name: shop-tls}]}
+      allowedRoutes: {namespaces: {from: All}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: shop, namespace: default}
+spec:
+  parentRefs: [{name: public, namespace: infra}]
+  hostnames: [shop.example.com]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs:
+        - {name: shop-v1, port: 80, weight: 95}
+        - {name: shop-v2, port: 80, weight: 5}
+```
+. Nhóm hạ tầng giữ `Gateway`, nhóm ứng dụng giữ `HTTPRoute`. Chia tỷ lệ cho bản chim hoàng yến nằm ngay trong chuẩn, không cần chú thích riêng của từng hãng. ||| The infrastructure team owns the `Gateway`, the application team owns the `HTTPRoute`. Canary weights are part of the standard, with no vendor-specific annotations.
+## NetworkPolicy: cộng dồn, không có "cấm" ||| NetworkPolicy: additive, with no "deny"
+- Mặc định mọi Pod nói chuyện được với nhau. ||| By default every Pod can talk to every other.
+- Có một policy chọn trúng Pod theo một chiều thì chiều đó chuyển sang "chỉ cho thứ đã liệt kê". ||| Once a policy selects a Pod for a direction, that direction becomes "only what is listed".
+- Nhiều policy thì lấy **hợp**. Kết nối phải được phép ở cả chiều ra của bên gọi lẫn chiều vào của bên nhận. ||| Several policies form a **union**. A connection must be allowed by both the caller's egress and the receiver's ingress.
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: default}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-dns, namespace: default}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+```
+```py chay
+policies = [  # (selected app, direction, allowed peers)
+    ("*", "in", set()), ("*", "out", set()),
+    ("db", "in", {"api"}), ("api", "out", {"db"}), ("web", "out", {"api"})]
+def side(app, direction, peer):
+    hits = [peers for sel, d, peers in policies if d == direction and sel in ("*", app)]
+    return not hits or any(peer in p for p in hits)           # nobody selects it: open
+def allowed(src, dst): return side(src, "out", dst), side(dst, "in", src)
+for src, dst in (("api", "db"), ("web", "db"), ("web", "api")):
+    out, into = allowed(src, dst)
+    print(f"{src} -> {dst}: egress {out!s:5} ingress {into!s:5} =>", "ok" if out and into else "blocked")
+```
+```ra
+api -> db: egress True  ingress True  => ok
+web -> db: egress False ingress False => blocked
+web -> api: egress True  ingress False => blocked
+```
+. Dòng cuối là lỗi hay gặp nhất: đã mở chiều ra của `web` mà quên chiều vào của `api`. ||| The last line is the most common mistake: egress from `web` is open but ingress to `api` was forgotten.
+! Viết NetworkPolicy trên cụm có plugin mạng không hỗ trợ. API nhận tệp, không báo lỗi, và không chặn gì cả. Hãy thử bằng một Pod bị cấm thật. ||| Writing NetworkPolicies on a cluster whose network plugin does not support them. The API accepts the file, reports nothing and blocks nothing. Test with a Pod that should be refused.
+? Hai policy cùng chọn Pod `db`: một cho `api` vào, một cho `backup` vào. Kết quả? ||| Two policies select Pod `db`: one allows `api`, one allows `backup`. The result?
++ Cả hai đều vào được ||| Both may enter
+~ Không ai vào được vì xung đột ||| Nobody, because they conflict
+~ Policy tạo sau thắng ||| The newer policy wins
+? Sau khi đặt default-deny cho Egress, mọi lời gọi theo tên đều hỏng. Thiếu gì? ||| After a default-deny on egress, every call by name fails. What is missing?
++ Cho phép DNS, cổng 53 cả UDP và TCP ||| Allow DNS, port 53 on both UDP and TCP
+~ Mở cổng 443 ||| Open port 443
+~ Thêm Service kiểu NodePort ||| Add a NodePort Service
+> do_mang do_tuong_lua hk_tuong_lua do_lb
+
+# do_helm | Helm và Kustomize: đóng gói manifest | Helm and Kustomize: packaging manifests | helm4 helm_values helm_charts kustomize | 
+. Một ứng dụng cần chừng mười tệp YAML, và mỗi môi trường khác nhau vài con số. Helm coi các tệp đó là **mẫu** rồi điền giá trị; Kustomize giữ YAML thật rồi **vá chồng** lên. ||| One application needs around ten YAML files, and environments differ in a few numbers. Helm treats the files as **templates** and fills in values; Kustomize keeps real YAML and **patches on top**.
+| | Helm | Kustomize ||| | Helm | Kustomize
+| Cách làm | mẫu Go cộng `values.yaml` | tệp gốc cộng các lớp vá ||| Approach | Go templates plus `values.yaml` | a base plus overlays
+| Mạnh ở | chia sẻ cho người ngoài dùng, có phiên bản, quay lui | sửa ít chỗ, đọc là hiểu ngay, có sẵn trong `kubectl` ||| Strong at | sharing with others, versions, rollback | small changes, easy to read, built into `kubectl`
+| Yếu ở | mẫu nhiều điều kiện thì rất khó đọc | không có điều kiện, vòng lặp ||| Weak at | templates full of conditions are hard to read | no conditions or loops
+## Cấu trúc chart ||| The shape of a chart
+```txt
+shop/
+  Chart.yaml          name, version (the chart), appVersion (the app)
+  values.yaml         defaults
+  values.schema.json  rejects wrong types before anything is rendered
+  templates/
+    deployment.yaml
+    _helpers.tpl
+```
+```yaml
+# templates/deployment.yaml (part)
+spec:
+  replicas: {{ .Values.replicas }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      containers:
+        - name: shop
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+```
+. Dòng `checksum/config` làm Pod được thay khi ConfigMap đổi. Thiếu nó, đổi cấu hình xong mà Pod vẫn chạy với giá trị cũ. ||| The `checksum/config` line replaces the Pods when the ConfigMap changes. Without it, you change the configuration and the Pods keep the old values.
+## Giá trị nào thắng ||| Which value wins
+. Từ yếu tới mạnh: `values.yaml` của chart, của chart cha, các tệp `-f` theo thứ tự, rồi `--set`. Ánh xạ được trộn sâu; **danh sách thì bị thay cả cụm**; đặt `null` để xoá một khoá mặc định. ||| From weak to strong: the chart's `values.yaml`, the parent chart's, `-f` files in order, then `--set`. Mappings merge deeply; **lists are replaced whole**; setting `null` removes a default key.
+```py chay
+def merge(base, over):
+    out = dict(base)
+    for k, v in over.items():
+        if v is None: out.pop(k, None)
+        elif isinstance(v, dict) and isinstance(out.get(k), dict): out[k] = merge(out[k], v)
+        else: out[k] = v                                     # scalars and lists are replaced
+    return out
+chart = {"replicas": 1, "image": {"repository": "shop", "tag": ""}, "env": ["LOG=info", "TZ=UTC"], "probe": {"path": "/ready"}}
+prod  = {"replicas": 3, "env": ["LOG=warn"], "probe": None}
+flags = {"image": {"tag": "1.4.2"}}                          # --set image.tag=1.4.2
+for k, v in merge(merge(chart, prod), flags).items(): print(f"{k}: {v}")
+print("TZ is gone: the list was replaced, not merged")
+```
+```ra
+replicas: 3
+image: {'repository': 'shop', 'tag': '1.4.2'}
+env: ['LOG=warn']
+TZ is gone: the list was replaced, not merged
+```
+## Helm 4 có gì khác ||| What changed in Helm 4
+- Bản phát hành mới dùng server-side apply; bản cũ từ Helm 3 giữ cách cũ khi nâng cấp. ||| New releases use server-side apply; releases created by Helm 3 keep the old method when upgraded.
+- `--atomic` thành `--rollback-on-failure`, `--force` thành `--force-replace`. Cờ cũ vẫn chạy nhưng có cảnh báo. ||| `--atomic` became `--rollback-on-failure` and `--force` became `--force-replace`. The old flags still work with a warning.
+- Cài được chart theo digest từ registry OCI; digest không khớp thì từ chối. Post-renderer giờ phải là plugin. ||| Charts can be installed by digest from an OCI registry; a mismatch is refused. Post-renderers must now be plugins.
+```bash
+helm lint ./shop && helm template shop ./shop -f prod.yaml | kubeconform -strict -summary
+helm upgrade --install shop ./shop -f prod.yaml --rollback-on-failure --timeout 5m
+helm history shop && helm rollback shop 7
+```
+! Để mật khẩu trong `values.yaml` rồi đẩy lên Git. Helm còn lưu cả bộ giá trị trong một Secret của cụm. Dùng kho bí mật bên ngoài và chỉ ghi tên tham chiếu vào values. ||| Putting passwords in `values.yaml` and pushing it to Git. Helm also stores the whole set of values in a Secret in the cluster. Use an external secret store and keep only references in the values.
+? `values.yaml` có `env: [A, B]`, tệp `-f` có `env: [C]`. Kết quả? ||| `values.yaml` has `env: [A, B]` and the `-f` file has `env: [C]`. The result?
++ `[C]` ||| `[C]`
+~ `[A, B, C]` ||| `[A, B, C]`
+~ Lỗi trùng khoá ||| A duplicate key error
+? `helm template` dùng để làm gì? ||| What is `helm template` for?
++ In YAML cuối cùng ra để xem và kiểm tra mà không chạm vào cụm ||| Printing the final YAML so you can read and check it without touching the cluster
+~ Tạo chart mới ||| Creating a new chart
+~ Cài chart vào cụm ||| Installing the chart
+> do_yaml do_k8s do_gitops
+
+# do_gitops | GitOps: Git là nguồn sự thật | GitOps: Git is the source of truth | opengitops argocd_doc flux_doc | 
+. Ở kiểu đẩy (push), pipeline cầm khoá của cụm và chạy `kubectl apply`. Ở kiểu GitOps, một tác nhân **trong cụm** kéo cấu hình từ Git về và liên tục đưa cụm về đúng như vậy. Pipeline không cần khoá của cụm nữa. ||| In push style, the pipeline holds the cluster's keys and runs `kubectl apply`. In GitOps, an agent **inside the cluster** pulls configuration from Git and keeps the cluster matching it. The pipeline no longer needs the cluster's keys.
+| Bốn nguyên tắc OpenGitOps | Nghĩa là ||| Four OpenGitOps principles | Meaning
+| Khai báo | mô tả kết quả muốn có, không mô tả các bước ||| Declarative | describe the result, not the steps
+| Có phiên bản, không sửa lại | mỗi trạng thái là một commit, quay lui là `git revert` ||| Versioned and immutable | each state is a commit, going back is `git revert`
+| Được kéo về tự động | tác nhân tự lấy, không đợi ai đẩy ||| Pulled automatically | agents fetch it, nobody pushes
+| Điều hoà liên tục | lệch là bị phát hiện và sửa ||| Continuously reconciled | drift is found and corrected
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: shop, namespace: argocd}
+spec:
+  project: default
+  source:
+    repoURL: https://git.example.com/platform/deploy.git
+    targetRevision: main
+    path: apps/shop/prod
+  destination: {server: https://kubernetes.default.svc, namespace: shop}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+```
+| Cờ | Tắt | Bật ||| Flag | Off | On
+| `prune` | xoá khỏi Git thì đối tượng thành đồ mồ côi trong cụm | bị xoá khỏi cụm ||| `prune` | removed from Git, the object stays as an orphan | it is deleted from the cluster
+| `selfHeal` | sửa tay chỉ bị báo là lệch | bị đưa về như Git ||| `selfHeal` | a manual edit is only reported as drift | it is put back as in Git
+```py chay
+def sync(git, cluster, last_applied, prune, self_heal):
+    actions = []
+    for name in sorted(git.keys() | cluster.keys()):
+        if name not in cluster: actions.append(f"create {name}")
+        elif name not in git: actions.append(f"delete {name}" if prune and name in last_applied else f"ignore {name}" if name not in last_applied else f"orphan {name}")
+        elif git[name] != cluster[name]:
+            by_hand = last_applied.get(name) == git[name]          # Git did not move, the cluster did
+            actions.append(f"{'update' if self_heal or not by_hand else 'report drift'} {name}: {cluster[name]} -> {git[name]}")
+    return actions
+git     = {"api": "1.5", "web": "2.0", "queue": "1.0"}
+last    = {"api": "1.4", "web": "2.0", "cron": "0.9"}
+cluster = {"api": "1.4", "web": "2.0-hotfix", "cron": "0.9", "debug-pod": "x"}
+for flags in ({"prune": False, "self_heal": False}, {"prune": True, "self_heal": True}):
+    print(flags); [print("  ", a) for a in sync(git, cluster, last, **flags)]
+```
+```ra
+{'prune': False, 'self_heal': False}
+   update api: 1.4 -> 1.5
+   orphan cron
+   ignore debug-pod
+   create queue
+   report drift web: 2.0-hotfix -> 2.0
+{'prune': True, 'self_heal': True}
+   update api: 1.4 -> 1.5
+   delete cron
+   ignore debug-pod
+   create queue
+   update web: 2.0-hotfix -> 2.0
+```
+## Chia kho ||| Splitting repositories
+- Để mã ứng dụng và cấu hình triển khai ở **hai kho**. CI của kho ứng dụng dựng image rồi mở pull request sửa digest ở kho cấu hình. Nếu chung một kho, mỗi lần bot sửa digest lại kích hoạt CI lần nữa. ||| Keep application code and deployment configuration in **two repositories**. The app's CI builds the image and opens a pull request that changes the digest in the configuration repository. In a single repository, each digest change by the bot triggers CI again.
+- Mỗi môi trường một thư mục, không phải một nhánh. Nhánh dài hạn cho từng môi trường trôi khỏi nhau và gộp rất khổ. ||| One folder per environment, not one branch. Long-lived environment branches drift apart and are painful to merge.
+- Bí mật không để trần trong Git: lưu bản mã hoá (SOPS) hoặc chỉ tham chiếu tới kho bí mật. ||| Secrets never sit in Git in the clear: store them encrypted (SOPS) or keep only a reference to a secret store.
+! Bật `selfHeal` rồi để HPA quản số bản trong khi Git cũng ghi `replicas`. Hai bên giằng co không dứt. Bỏ `replicas` khỏi Git khi đã dùng HPA. ||| Turning on `selfHeal` while an HPA controls the replicas and Git also sets `replicas`. The two fight forever. Remove `replicas` from Git once an HPA is in place.
+? Sự cố lúc nửa đêm, bản mới hỏng. Quay lui theo GitOps là gì? ||| A midnight incident, the new version is broken. What is a GitOps rollback?
++ `git revert` commit đổi phiên bản, để tác nhân tự đồng bộ ||| `git revert` the version change and let the agent sync
+~ `kubectl edit` số phiên bản ||| `kubectl edit` the version
+~ Xoá tác nhân GitOps ||| Delete the GitOps agent
+? Kiểu kéo an toàn hơn kiểu đẩy ở điểm nào? ||| How is pull safer than push?
++ Khoá của cụm không phải đưa ra ngoài cho hệ thống CI ||| The cluster's credentials never leave it for the CI system
+~ Git được mã hoá ||| Git is encrypted
+~ Không cần duyệt pull request ||| Pull requests need no review
+> do_cicd do_helm do_iac git_doi_tuong

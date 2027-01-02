@@ -1,0 +1,202 @@
+# sc_owasp | Chặng 6: OWASP Top 10:2025 đọc bằng mắt kỹ sư | Stage 6: the OWASP Top 10:2025 for engineers | owasp25 owasp25_a03 owasp25_a10 sc_asvs | 
+. OWASP Top 10 là danh sách mười **nhóm** rủi ro của ứng dụng web, dùng để bắt đầu câu chuyện, không phải danh sách kiểm tra cho đủ. Bản 2025 có hai nhóm mới so với 2021: chuỗi cung ứng phần mềm và xử lý sai tình huống bất thường. SSRF được gộp vào A01. ||| The OWASP Top 10 lists ten **groups** of web application risk; it starts the conversation and is not a complete checklist. The 2025 edition has two new groups compared with 2021: the software supply chain and mishandled exceptional conditions. SSRF is now part of A01.
+| Nhóm | Ví dụ | Cách chặn chính | Bài ||| Group | Example | Main defence | Lesson
+| A01 Kiểm soát truy cập hỏng | đổi số hoá đơn trên URL | kiểm tra quyền trên máy chủ cho từng đối tượng | sc_truy_cap ||| A01 Broken Access Control | changing the invoice number in the URL | check rights on the server for each object | sc_truy_cap
+| A02 Cấu hình sai | trang quản trị mở, báo lỗi chi tiết | cấu hình bằng mã, soát độ lệch | sc_cung_hoa ||| A02 Security Misconfiguration | open admin page, detailed errors | configuration as code, drift checks | sc_cung_hoa
+| A03 Chuỗi cung ứng | gói thư viện bị chiếm | SBOM, lockfile, khoan cập nhật bản vừa ra | hm_goi ||| A03 Software Supply Chain Failures | a hijacked package | SBOM, lockfiles, a pause before brand-new releases | hm_goi
+| A04 Mật mã sai | mật khẩu băm nhanh, khoá trong mã | thuật toán chuẩn, kho khoá | hk_bam ||| A04 Cryptographic Failures | fast password hashes, keys in code | standard algorithms, a key store | hk_bam
+| A05 Tiêm mã | SQL, lệnh, XSS | tham số hoá, mã hoá đầu ra | hk_sql ||| A05 Injection | SQL, commands, XSS | parameters, output encoding | hk_sql
+| A06 Thiết kế không an toàn | quên mật khẩu bằng câu hỏi bí mật | mô hình hoá mối đe doạ | sc_mo_hinh ||| A06 Insecure Design | password reset by secret question | threat modelling | sc_mo_hinh
+| A07 Xác thực hỏng | cho thử mật khẩu vô hạn | passkey, giới hạn tốc độ | hm_passkey ||| A07 Authentication Failures | unlimited password guesses | passkeys, rate limits | hm_passkey
+| A08 Toàn vẹn phần mềm, dữ liệu | cập nhật không kiểm chữ ký | ký và xác minh | hk_toan_ven ||| A08 Software or Data Integrity Failures | updates without signature checks | sign and verify | hk_toan_ven
+| A09 Ghi log và cảnh báo hỏng | bị dò mật khẩu cả tuần không ai biết | log có ngữ cảnh, cảnh báo, kịch bản xử lý | sc_siem ||| A09 Security Logging and Alerting Failures | a week of password guessing unnoticed | logs with context, alerts, playbooks | sc_siem
+| A10 Xử lý sai tình huống bất thường | lỗi cơ sở dữ liệu nên bỏ qua kiểm tra quyền | đóng khi lỗi, hoàn tác cả giao dịch | hm_loi ||| A10 Mishandling of Exceptional Conditions | a database error skips the permission check | fail closed, roll back the whole transaction | hm_loi
+## A10 trong vài dòng mã ||| A10 in a few lines
+```py chay
+class Store:
+    def __init__(self): self.stock, self.money, self.fail = 1, 100, None
+    def step(self, name): 
+        if name == self.fail: raise TimeoutError(name)
+def buy_open(s):                                        # each step is done and forgotten
+    try: s.money -= 60; s.step("charge"); s.stock -= 1; s.step("ship")
+    except TimeoutError: pass
+    return s.money, s.stock
+def buy_closed(s):                                      # all or nothing, and somebody hears about it
+    before = (s.money, s.stock)
+    try: s.money -= 60; s.step("charge"); s.stock -= 1; s.step("ship")
+    except TimeoutError as e: s.money, s.stock = before; print("  rolled back and alerted:", e)
+    return s.money, s.stock
+for fail in (None, "charge", "ship"):
+    a, b = Store(), Store(); a.fail = b.fail = fail
+    print(f"fail at {fail}: careless {buy_open(a)}", flush=True); print("  careful", buy_closed(b))
+```
+```ra
+fail at None: careless (40, 0)
+  careful (40, 0)
+fail at charge: careless (40, 1)
+  rolled back and alerted: charge
+  careful (100, 1)
+fail at ship: careless (40, 0)
+  rolled back and alerted: ship
+  careful (100, 1)
+```
+. Khi bước trừ tiền bị quá giờ, bản cẩu thả mất 60 mà hàng vẫn còn. Kẻ tấn công cố tình gây ra đúng lỗi đó: gửi trùng, ngắt giữa chừng, làm đầy đĩa. ||| When the charge step times out, the careless version has lost 60 while the stock remains. Attackers provoke exactly such faults on purpose: duplicate requests, cut connections, full disks.
+## Từ nhận thức tới yêu cầu kiểm được ||| From awareness to testable requirements
+. Top 10 quá rộng để nghiệm thu. Dùng **ASVS 5.0** (30/5/2025): mỗi dòng là một yêu cầu kiểm được, chia ba mức. Chọn mức 1 cho mọi ứng dụng, mức 2 khi có dữ liệu nhạy cảm, và biến từng dòng thành test hoặc mục trong phiếu duyệt. ||| The Top 10 is too broad for acceptance. Use **ASVS 5.0** (30 May 2025): each line is a testable requirement, in three levels. Take level 1 for every application, level 2 when it holds sensitive data, and turn the lines into tests or review items.
+! Nói "ứng dụng đã đạt OWASP Top 10". Không có chứng nhận nào như vậy, và trình quét không tìm ra phần lớn lỗi của A01 hay A06. ||| Saying "the app passes the OWASP Top 10". There is no such certification, and scanners miss most A01 and A06 faults.
+? Nhóm nào mới trong bản 2025? ||| Which group is new in 2025?
++ Xử lý sai tình huống bất thường ||| Mishandling of Exceptional Conditions
+~ Tiêm mã ||| Injection
+~ Xác thực hỏng ||| Authentication Failures
+? Muốn một danh sách yêu cầu để nghiệm thu thì dùng gì? ||| Which document gives requirements you can accept against?
++ ASVS ||| ASVS
+~ OWASP Top 10 ||| The OWASP Top 10
+~ CVSS ||| CVSS
+> hk_sql hk_xss hm_loi va_sql sc_truy_cap
+
+# sc_truy_cap | Kiểm soát truy cập: rủi ro số một, và cách kiểm bằng ma trận | Access control: the top risk, tested with a matrix | owasp25_a01 sc_asvs | 
+. Ứng dụng biết bạn là ai (xác thực) nhưng quên hỏi bạn có được xem **đúng bản ghi này** không (phân quyền). Lỗi này không làm gì sập, không hiện trong log lỗi, và trình quét khó thấy vì phản hồi hoàn toàn hợp lệ. ||| The application knows who you are (authentication) but forgets to ask whether you may see **this very record** (authorisation). Nothing crashes, nothing appears in the error log, and scanners struggle because the response looks perfectly valid.
+| Kiểu hỏng | Ví dụ ||| Failure | Example
+| ngang: cùng vai trò, dữ liệu người khác | `GET /invoices/1002` của khách hàng khác ||| horizontal: same role, someone else's data | `GET /invoices/1002` of another customer
+| dọc: làm việc của vai trò cao hơn | người thường gọi `POST /admin/users` ||| vertical: a higher role's action | an ordinary user calls `POST /admin/users`
+| theo trường: gửi thừa trường | `{"name": "An", "role": "admin"}` ||| field level: an extra field | `{"name": "An", "role": "admin"}`
+| theo trạng thái: bỏ qua bước | gọi "giao hàng" khi chưa thanh toán ||| state: skipping a step | calling "ship" before payment
+## Một cửa, mặc định từ chối ||| One gate, deny by default
+```py chay
+INVOICES = {1: {"owner": "an", "team": "red"}, 2: {"owner": "binh", "team": "blue"}}
+ROLE = {"an": ("user", "red"), "binh": ("user", "blue"), "mai": ("manager", "red"), "root": ("admin", "-"), None: ("guest", "-")}
+def can(user, action, inv):                              # every route asks this one function
+    role, team = ROLE.get(user, ("guest", "-"))
+    if role == "admin": return action == "read"            # admins read, they do not pay
+    if user is not None and inv["owner"] == user: return action in ("read", "pay")
+    if role == "manager" and inv["team"] == team: return action == "read"
+    return False
+EXPECT = {("an", "read", 1): 1, ("an", "pay", 1): 1, ("mai", "read", 1): 1, ("root", "read", 1): 1, ("root", "read", 2): 1, ("binh", "read", 2): 1, ("binh", "pay", 2): 1}
+bad = [(u, a, i) for u in ROLE for a in ("read", "pay", "delete") for i in INVOICES if can(u, a, INVOICES[i]) != bool(EXPECT.get((u, a, i), 0))]
+print("checked", len(ROLE) * 3 * len(INVOICES), "cells, wrong:", bad)
+def can_forgot(user, action, inv): return user is not None and action in ("read", "pay")      # logged in = allowed
+print("the forgetful version:", sum(can_forgot(u, a, INVOICES[i]) and not EXPECT.get((u, a, i), 0) for u in ROLE for a in ("read", "pay", "delete") for i in INVOICES), "holes")
+```
+```ra
+checked 30 cells, wrong: []
+the forgetful version: 9 holes
+```
+. Ma trận này là test rẻ nhất cho A01: liệt kê mọi vai trò × hành động × loại đối tượng, ghi ô nào được phép, **mọi ô còn lại phải bị từ chối**. Thêm một đường dẫn mới mà quên kiểm tra thì test đỏ. ||| This matrix is the cheapest test for A01: list every role × action × kind of object, mark the allowed cells, and **every other cell must be refused**. Add a route and forget the check, and the test turns red.
+- Lọc ngay trong truy vấn: `WHERE id = ? AND owner_id = ?`. Không tìm thấy và không có quyền cùng trả 404 để không lộ bản ghi có tồn tại. ||| Filter inside the query: `WHERE id = ? AND owner_id = ?`. Return 404 both for missing and for forbidden so the existence of a record is not revealed.
+- Chỉ nhận các trường trong danh sách cho phép; không đổ thẳng JSON vào đối tượng. ||| Accept only fields on an allow list; never pour JSON straight into the object.
+- Mã định danh ngẫu nhiên (UUID) làm khó đoán, không thay cho kiểm tra quyền. ||| Random identifiers (UUIDs) are hard to guess; they do not replace the check.
+- Máy chủ gọi URL do người dùng đưa vào cũng thuộc nhóm này: xem bài SSRF. ||| A server that fetches a user-supplied URL belongs here as well: see the SSRF lesson.
+! Ẩn nút "Xoá" trên giao diện rồi coi như xong. Ai cũng gửi được yêu cầu mà không cần giao diện. ||| Hiding the "Delete" button and calling it done. Anyone can send the request without the interface.
+? Người dùng đổi số trong URL và thấy đơn của người khác. Sửa ở đâu? ||| A user changes a number in the URL and sees another person's order. Where is the fix?
++ Trên máy chủ: kiểm tra chủ sở hữu ở mỗi lần đọc ||| On the server: check the owner on every read
+~ Đổi số thành UUID ||| Replace the number with a UUID
+~ Mã hoá URL bằng JavaScript ||| Encrypt the URL in JavaScript
+? Vì sao ma trận phải có cả ô "không được"? ||| Why must the matrix include the "not allowed" cells?
++ Lỗi truy cập là một ô đáng ra bị từ chối mà lại được phép ||| An access fault is a cell that should be refused but is allowed
+~ Để bảng đẹp hơn ||| To make the table prettier
+~ Vì test cần nhiều dòng ||| Because tests need many lines
+> va_hoa_don ctf_hoa_don ce_ssrf hm_oauth sc_owasp
+
+# sc_kiem_thu | Chặng 7: một cuộc kiểm thử xâm nhập có hợp đồng | Stage 7: a penetration test under contract | sc_nist115 sc_wstg sc_attack | 
+. Kiểm thử xâm nhập là **dự án có giấy phép, phạm vi, lịch và báo cáo**. Phần kỹ thuật chỉ là một đoạn ở giữa. NIST SP 800-115 mô tả bốn pha: lập kế hoạch, khám phá, tấn công, báo cáo; kiểm tra lại là bước nên ghi thêm vào hợp đồng. ||| A penetration test is **a project with permission, a scope, a schedule and a report**. The technical part is only the middle. NIST SP 800-115 describes four phases: planning, discovery, attack, reporting; a retest is worth adding to the contract.
+| Pha | Làm gì | Đầu ra ||| Phase | Work | Output
+| 1. Lập kế hoạch | văn bản cho phép, phạm vi, giờ làm, người liên lạc khẩn, việc bị cấm | quy tắc làm việc đã ký ||| 1. Planning | permission, scope, hours, emergency contact, forbidden actions | signed rules of engagement
+| 2. Khám phá | liệt kê máy, cổng, phiên bản, chức năng | bản đồ bề mặt tấn công ||| 2. Discovery | list hosts, ports, versions, features | a map of the attack surface
+| 3. Kiểm chứng | chứng minh lỗ hổng bằng bước nhỏ nhất, không phá | bằng chứng và cách tái hiện ||| 3. Attack | prove a hole with the smallest step, without damage | evidence and steps to reproduce
+| 4. Báo cáo | mức độ, tác động, cách sửa | báo cáo và buổi trình bày ||| 4. Reporting | severity, impact, remedy | the report and a walkthrough
+| 5. Kiểm tra lại | thử lại sau khi sửa | xác nhận từng lỗi đã đóng ||| 5. Retest | try again after the fix | each finding confirmed closed
+## Phạm vi phải do máy thi hành ||| Let a machine enforce the scope
+```py chay
+from datetime import datetime
+from ipaddress import ip_address, ip_network
+SCOPE = {"allow": ["10.20.0.0/16"], "deny": ["10.20.5.0/24"], "from": "2027-01-11 20:00", "to": "2027-01-15 06:00", "hours": (20, 6), "never": {"flood", "delete", "phish"}}
+def allowed(target, action, when):
+    t = datetime.fromisoformat(when); ip = ip_address(target)
+    if not datetime.fromisoformat(SCOPE["from"]) <= t <= datetime.fromisoformat(SCOPE["to"]): return "NO: outside the contract dates"
+    start, end = SCOPE["hours"]
+    if not (t.hour >= start or t.hour < end): return "NO: outside the agreed hours"
+    if action in SCOPE["never"]: return f"NO: {action} is forbidden by the contract"
+    if any(ip in ip_network(n) for n in SCOPE["deny"]): return "NO: explicitly excluded"
+    return "yes" if any(ip in ip_network(n) for n in SCOPE["allow"]) else "NO: not in scope"
+for row in (("10.20.1.9", "scan", "2027-01-12 21:30"), ("10.20.5.7", "scan", "2027-01-12 21:30"), ("10.21.0.1", "scan", "2027-01-12 21:30"), ("10.20.1.9", "scan", "2027-01-12 14:00"), ("10.20.1.9", "flood", "2027-01-13 02:00")):
+    print(f"{row[0]:10} {row[1]:5} {row[2]}  {allowed(*row)}")
+```
+```ra
+10.20.1.9  scan  2027-01-12 21:30  yes
+10.20.5.7  scan  2027-01-12 21:30  NO: explicitly excluded
+10.21.0.1  scan  2027-01-12 21:30  NO: not in scope
+10.20.1.9  scan  2027-01-12 14:00  NO: outside the agreed hours
+10.20.1.9  flood 2027-01-13 02:00  NO: flood is forbidden by the contract
+```
+. Kiểm tra phạm vi **trong công cụ**, không phải trong đầu: tên miền có thể trỏ sang máy của nhà cung cấp khác, và lúc ba giờ sáng ai cũng gõ nhầm được. ||| Check the scope **in the tool**, not in your head: a domain may point at another provider's machine, and at three in the morning anyone can mistype.
+## Làm việc không gây hại ||| Work without doing harm
+- Chứng minh bằng bước nhỏ nhất: đọc phiên bản cơ sở dữ liệu là đủ chứng minh SQL injection, không cần tải bảng khách hàng. ||| Prove with the smallest step: reading the database version is enough to show SQL injection; do not download the customer table.
+- Ghi mọi lệnh kèm giờ. Khi có sự cố trùng lúc, nhật ký này cho biết có phải do bạn không. ||| Log every command with the time. If something breaks at the same moment, this log shows whether it was you.
+- Thấy dấu vết kẻ tấn công thật, hoặc lỗ hổng nghiêm trọng đang phơi ra: dừng và gọi người liên lạc ngay, đừng đợi báo cáo. ||| On signs of a real intruder, or a critical hole that is exposed right now: stop and call the contact at once; do not wait for the report.
+- Xoá tài khoản, tệp và quyền đã tạo; liệt kê chúng trong báo cáo. ||| Remove the accounts, files and rights you created, and list them in the report.
+. **WSTG** của OWASP cho danh sách phép thử web theo chủ đề; **ATT&CK** mô tả hành vi kẻ tấn công thật để dựng kịch bản diễn tập cùng đội phòng thủ (purple team). ||| OWASP's **WSTG** lists web tests by topic; **ATT&CK** describes real attackers' behaviour, useful for exercises run together with the defenders (purple teaming).
+! Nộp thẳng kết quả của trình quét. Một trang "có thể có lỗ hổng" chưa kiểm chứng làm đội phát triển mất niềm tin vào cả báo cáo. ||| Handing over raw scanner output. Pages of unverified "possible vulnerability" destroy the developers' trust in the whole report.
+? Trong phạm vi có `app.example.com`, nhưng nó trỏ tới IP của nhà cung cấp khác. Làm gì? ||| `app.example.com` is in scope but resolves to another provider's IP. What now?
++ Dừng và hỏi: chủ hệ thống đó chưa cho phép ||| Stop and ask: the owner of that system has not agreed
+~ Cứ thử, vì tên miền nằm trong phạm vi ||| Go on, the name is in scope
+~ Thử nhẹ thôi ||| Test it gently
+? Bằng chứng nào đủ cho một lỗi SQL injection? ||| Which evidence is enough for an SQL injection?
++ Đọc được phiên bản của cơ sở dữ liệu ||| Reading the database version
+~ Tải toàn bộ bảng người dùng ||| Downloading the whole user table
+~ Xoá một bảng thử ||| Dropping a test table
+> hk_ke_hoach hk_quet_cong ce_chuoi ctf_tim_hang sc_uu_tien
+
+# sc_uu_tien | Viết phát hiện, chấm điểm và chọn thứ tự vá | Writing findings, scoring, and choosing what to patch first | sc_cvss4 sc_epss sc_kev sc_bod | 
+. Một tổ chức luôn có nhiều lỗ hổng hơn sức vá. Điểm CVSS chỉ nói lỗ hổng **nặng** tới đâu về lý thuyết. Muốn chọn thứ tự, cần thêm ba câu: có đang bị khai thác không, máy có phơi ra Internet không, kẻ tấn công có tự động hoá được không. ||| Every organisation has more vulnerabilities than capacity to patch. A CVSS score only says how **severe** a hole is in theory. To choose an order you need three more answers: is it being exploited, is the machine exposed to the Internet, can an attacker automate it.
+| Nguồn | Cho biết | Không cho biết ||| Source | Tells you | Does not tell you
+| CVSS 4.0 | độ nặng 0–10 (từ 9,0 là nghiêm trọng) | có ai đang dùng nó không ||| CVSS 4.0 | severity 0–10 (critical from 9.0) | whether anyone uses it
+| EPSS | xác suất bị khai thác trong 30 ngày tới | hậu quả với riêng bạn ||| EPSS | the probability of exploitation in the next 30 days | the effect on you
+| KEV của CISA | đã có bằng chứng bị khai thác | những lỗ hổng chưa ai thấy bị dùng ||| CISA's KEV | there is evidence of exploitation | holes nobody has seen used yet
+| Danh mục tài sản của bạn | máy nào phơi ra ngoài, giữ dữ liệu gì | – ||| Your asset list | which machine is exposed and what it holds | –
+## Một quy tắc quyết định có thật ||| A real decision rule
+. Ngày 10/6/2026 CISA ra chỉ thị **BOD 26-04** cho các cơ quan liên bang Mỹ, thay cho BOD 19-02 và 22-01. Nó quyết định bằng bốn câu hỏi thay vì một ngưỡng CVSS. Bạn không bị ràng buộc bởi nó, nhưng có thể chép cách nghĩ. ||| On 10 June 2026 CISA issued **BOD 26-04** for US federal agencies, replacing BOD 19-02 and 22-01. It decides with four questions instead of a CVSS threshold. You are not bound by it, but you can borrow the reasoning.
+| Phơi ra ngoài | Trong KEV | Tự động hoá được | Chiếm toàn quyền | Chiếm một phần ||| Exposed | In KEV | Automatable | Total control | Partial control
+| có | có | có | 3 ngày và điều tra | 3 ngày ||| yes | yes | yes | 3 days and forensic triage | 3 days
+| có | có | không | 3 ngày và điều tra | 14 ngày ||| yes | yes | no | 3 days and forensic triage | 14 days
+| có | không | có | 3 ngày | 14 ngày ||| yes | no | yes | 3 days | 14 days
+| có | không | không | 14 ngày | 60 ngày ||| yes | no | no | 14 days | 60 days
+| không | có | có | 3 ngày và điều tra | 14 ngày ||| no | yes | yes | 3 days and forensic triage | 14 days
+| không | có | không | 14 ngày | 14 ngày ||| no | yes | no | 14 days | 14 days
+| không | không | có | 60 ngày | 60 ngày ||| no | no | yes | 60 days | 60 days
+| không | không | không | lần nâng cấp tới | lần nâng cấp tới ||| no | no | no | next upgrade | next upgrade
+. "Và điều tra" nghĩa là vá xong vẫn phải kiểm tra máy đã bị vào chưa: bản vá đóng cửa, không đuổi người đã ở trong nhà. ||| "Forensic triage" means checking whether the machine was already breached: a patch closes the door, it does not evict someone inside.
+```py chay
+def days(exposed, kev, auto, total):
+    table = {(1, 1, 1): ("3*", "3"), (1, 1, 0): ("3*", "14"), (1, 0, 1): ("3", "14"), (1, 0, 0): ("14", "60"),
+             (0, 1, 1): ("3*", "14"), (0, 1, 0): ("14", "14"), (0, 0, 1): ("60", "60"), (0, 0, 0): ("upgrade", "upgrade")}
+    return table[exposed, kev, auto][0 if total else 1]
+findings = [("lab printer", 9.8, 0, 0, 0, 1), ("VPN gateway", 8.1, 1, 1, 1, 1), ("intranet wiki", 9.1, 0, 0, 1, 1), ("web shop", 7.2, 1, 1, 0, 0)]
+print("by CVSS  :", [f[0] for f in sorted(findings, key=lambda f: -f[1])])
+order = ["3*", "3", "14", "60", "upgrade"]
+print("by risk  :", [(f[0], days(*f[2:])) for f in sorted(findings, key=lambda f: order.index(days(*f[2:])))])
+```
+```ra
+by CVSS  : ['lab printer', 'intranet wiki', 'VPN gateway', 'web shop']
+by risk  : [('VPN gateway', '3*'), ('web shop', '14'), ('intranet wiki', '60'), ('lab printer', 'upgrade')]
+```
+. Xếp theo CVSS thì máy in trong phòng thí nghiệm đứng đầu và cổng VPN đang bị tấn công đứng thứ ba. ||| By CVSS the lab printer comes first and the VPN gateway under attack comes third.
+## Một phát hiện viết tốt ||| A well-written finding
+```txt
+F-03  Any customer can read other customers' invoices                        HIGH
+Where     GET /api/invoices/{id}   (production build 2027.1.2)
+Evidence  Logged in as test user A, requested invoice 1002 of test user B: 200 and the full body.
+Impact    About 40,000 invoices with names and addresses are readable by any registered user.
+Cause     The handler checks the session but not the owner.
+Fix       Add owner_id to the query; return 404 when nothing matches. Add the access matrix test.
+Retest    Repeat with users A and B: expect 404.
+```
+! Viết "nguy cơ cao, nên khắc phục sớm". Người đọc cần biết: ai làm được gì, ảnh hưởng bao nhiêu, sửa dòng nào, và kiểm tra lại thế nào. ||| Writing "high risk, should be fixed soon". The reader needs to know: who can do what, how much is affected, which line to fix, and how to retest.
+? CVSS 9,8 trên máy nội bộ, không trong KEV, không tự động hoá được; CVSS 7,5 trên cổng VPN, trong KEV. Vá cái nào trước? ||| CVSS 9.8 on an internal machine, not in KEV, not automatable; CVSS 7.5 on the VPN gateway, in KEV. Which first?
++ Cổng VPN ||| The VPN gateway
+~ Máy có 9,8 ||| The 9.8 machine
+~ Cái nào vá dễ hơn ||| Whichever is easier
+? Lỗ hổng trong KEV vừa được vá trên máy phơi ra Internet. Còn việc gì? ||| A KEV hole on an exposed machine has just been patched. What is left?
++ Kiểm tra xem máy đã bị xâm nhập trước khi vá chưa ||| Check whether the machine was breached before the patch
+~ Không còn gì ||| Nothing
+~ Chờ bản vá kế tiếp ||| Wait for the next patch
+> ce_cvss an_cvss sc_cung_hoa sc_ung_pho

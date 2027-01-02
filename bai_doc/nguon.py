@@ -528,4 +528,138 @@ opensta_docs | OpenSTA static timing verifier | https://github.com/The-OpenROAD-
 openroad_docs | OpenROAD documentation | https://openroad.readthedocs.io/en/latest/
 ngspice_manual | ngspice documentation and manual | https://ngspice.sourceforge.io/docs.html
 sky130_pdk | SkyWater SKY130 open PDK | https://skywater-pdk.readthedocs.io/en/main/
+k8s_rel | Kubernetes: Releases and support | https://kubernetes.io/releases/
+opengitops | OpenGitOps principles | https://opengitops.dev/
+systemd_svc | systemd.service manual | https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html
+systemd_exec | systemd.exec manual | https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
+journalctl_doc | journalctl manual | https://man7.org/linux/man-pages/man1/journalctl.1.html
+cgroup7 | Linux kernel: Control Group v2 | https://docs.kernel.org/admin-guide/cgroup-v2.html
+sc2086 | ShellCheck SC2086: quote to prevent splitting | https://www.shellcheck.net/wiki/SC2086
+rfc1918 | RFC 1918: Address allocation for private internets | https://www.rfc-editor.org/rfc/rfc1918
+rfc4632 | RFC 4632: Classless Inter-domain Routing | https://www.rfc-editor.org/rfc/rfc4632
+rfc1034 | RFC 1034: Domain names, concepts and facilities | https://www.rfc-editor.org/rfc/rfc1034
+ss_man | ss manual | https://man7.org/linux/man-pages/man8/ss.8.html
+tcp7 | tcp(7): TCP protocol on Linux | https://man7.org/linux/man-pages/man7/tcp.7.html
+openssh_rel | OpenSSH release notes | https://www.openssh.com/releasenotes.html
+openssh_pq | OpenSSH: post-quantum cryptography | https://www.openssh.com/pq.html
+sshd_config | sshd_config manual | https://man.openbsd.org/sshd_config
+ssh_config | ssh_config manual | https://man.openbsd.org/ssh_config
+tbd | Trunk Based Development | https://trunkbaseddevelopment.com/
+semver | Semantic Versioning 2.0.0 | https://semver.org/
+conv_commits | Conventional Commits 1.0.0 | https://www.conventionalcommits.org/en/v1.0.0/
+gha_sec | GitHub Actions: Secure use reference | https://docs.github.com/en/actions/reference/security/secure-use
+gha_oidc | GitHub Actions: OpenID Connect | https://docs.github.com/en/actions/concepts/security/openid-connect
+gha_syntax | GitHub Actions: Workflow syntax | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+slsa12 | SLSA specification 1.2 | https://slsa.dev/spec/v1.2/
+owasp_cicd | OWASP Top 10 CI/CD Security Risks | https://owasp.org/www-project-top-10-ci-cd-security-risks/
+yaml12 | YAML 1.2.2 specification | https://yaml.org/spec/1.2.2/
+pyyaml | PyYAML documentation | https://pyyaml.org/wiki/PyYAMLDocumentation
+ansible_play | Ansible playbooks | https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_intro.html
+ansible_prec | Ansible: Using variables and their precedence | https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_variables.html
+ansible_check | Ansible: Check mode and diff mode | https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html
+tf_state | Terraform: State | https://developer.hashicorp.com/terraform/language/state
+tf_plan | Terraform: the plan command | https://developer.hashicorp.com/terraform/cli/commands/plan
+tofu_enc | OpenTofu: State and plan encryption | https://opentofu.org/docs/language/state/encryption/
+k8s_deploy | Kubernetes: Deployments | https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+sre_canary | Google SRE workbook: Canarying releases | https://sre.google/workbook/canarying-releases/
+dora_metrics | DORA: software delivery performance metrics, the five | https://dora.dev/guides/dora-metrics/
+expand_contract | Martin Fowler: Parallel change | https://martinfowler.com/bliki/ParallelChange.html
+ns7 | namespaces(7): Linux namespaces | https://man7.org/linux/man-pages/man7/namespaces.7.html
+oci_specs | Open Container Initiative specifications | https://opencontainers.org/
+docker_bp | Docker: Building best practices | https://docs.docker.com/build/building/best-practices/
+k8s_comp | Kubernetes components | https://kubernetes.io/docs/concepts/overview/components/
+k8s_debug | Kubernetes: Debug applications | https://kubernetes.io/docs/tasks/debug/debug-application/
+k8s_res | Kubernetes: Resource management for Pods and containers | https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+k8s_qos | Kubernetes: Pod Quality of Service classes | https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/
+k8s_probe | Kubernetes: Liveness, readiness and startup probes | https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/
+k8s_hpa | Kubernetes: Horizontal Pod Autoscaling | https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+k8s_pdb | Kubernetes: Disruptions | https://kubernetes.io/docs/concepts/workloads/pods/disruptions/
+k8s_svc | Kubernetes: Service | https://kubernetes.io/docs/concepts/services-networking/service/
+k8s_gw | Kubernetes: Gateway API | https://kubernetes.io/docs/concepts/services-networking/gateway/
+k8s_ing | Kubernetes: Ingress NGINX retirement | https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/
+k8s_np | Kubernetes: Network Policies | https://kubernetes.io/docs/concepts/services-networking/network-policies/
+k8s_pss | Kubernetes: Pod Security Standards | https://kubernetes.io/docs/concepts/security/pod-security-standards/
+helm4 | Helm 4 overview | https://helm.sh/docs/overview/
+helm_values | Helm: Values files | https://helm.sh/docs/chart_template_guide/values_files/
+helm_charts | Helm: Charts | https://helm.sh/docs/topics/charts/
+kustomize | Kubernetes: Kustomize | https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/
+argocd_doc | Argo CD documentation | https://argo-cd.readthedocs.io/en/stable/
+flux_doc | Flux documentation | https://fluxcd.io/flux/
+nginx_lb | nginx: HTTP load balancing | https://nginx.org/en/docs/http/load_balancing.html
+nginx_up | nginx: the upstream module | https://nginx.org/en/docs/http/ngx_http_upstream_module.html
+rfc5424 | RFC 5424: The syslog protocol | https://www.rfc-editor.org/rfc/rfc5424
+otel_log | OpenTelemetry: Logs data model | https://opentelemetry.io/docs/specs/otel/logs/data-model/
+otel_signals | OpenTelemetry: Signals | https://opentelemetry.io/docs/concepts/signals/
+prom_fn | Prometheus: Query functions | https://prometheus.io/docs/prometheus/latest/querying/functions/
+prom_hist | Prometheus: Histograms and summaries | https://prometheus.io/docs/practices/histograms/
+prom_alert | Prometheus: Alerting practices | https://prometheus.io/docs/practices/alerting/
+sre_monitoring | Google SRE: Monitoring distributed systems | https://sre.google/sre-book/monitoring-distributed-systems/
+sre_alerting | Google SRE workbook: Alerting on SLOs | https://sre.google/workbook/alerting-on-slos/
+sre_postmortem | Google SRE: Postmortem culture | https://sre.google/sre-book/postmortem-culture/
+nft_wiki | nftables wiki | https://wiki.nftables.org/
+nft_man | nft manual | https://www.netfilter.org/projects/nftables/manpage.html
+aws_share | AWS: Shared responsibility model | https://aws.amazon.com/compliance/shared-responsibility-model/
+iam_eval | AWS IAM: Policy evaluation logic | https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
+iam_bp | AWS IAM: Security best practices | https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html
+aws_sg | AWS VPC: Security groups and network ACLs | https://docs.aws.amazon.com/vpc/latest/userguide/infrastructure-security.html
+aws_imds | AWS EC2: Instance metadata service | https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html
+claude_hooks | Claude Code: Hooks reference | https://code.claude.com/docs/en/hooks
+codex_sandbox | OpenAI Codex: Sandboxing | https://learn.chatgpt.com/docs/sandboxing
+git_worktree | Git: git-worktree manual | https://git-scm.com/docs/git-worktree
+ha_automode | Anthropic: Claude Code auto mode (25 Mar 2026) | https://www.anthropic.com/engineering/claude-code-auto-mode
+ha_bockeler | Böckeler: Harness engineering for coding agent users (2 Apr 2026) | https://martinfowler.com/articles/harness-engineering.html
+ha_ccompiler | Anthropic: Building a C compiler with a team of parallel Claudes | https://www.anthropic.com/engineering/building-c-compiler
+ha_design | Anthropic: Harness design for long-running application development (24 Mar 2026) | https://www.anthropic.com/engineering/harness-design-long-running-apps
+ha_hashimoto | Hashimoto: My AI Adoption Journey (5 Feb 2026) | https://mitchellh.com/writing/my-ai-adoption-journey
+ha_jain | Jain: Are Harnesses Worth the Cost? (13 Oct 2026) | https://martinfowler.com/articles/are-harnesses-worth-the-cost.html
+ha_long | Anthropic: Effective harnesses for long-running agents (26 Nov 2025) | https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+ha_managed | Anthropic: Scaling Managed Agents (8 Apr 2026) | https://www.anthropic.com/engineering/managed-agents
+ha_marmelab | Marmelab: The state of AI harness engineering (24 Sep 2026) | https://marmelab.com/blog/2026/09/24/the-state-of-ai-harness-engineering-2026.html
+ha_openai | OpenAI: Harness engineering (11 Feb 2026) | https://openai.com/index/harness-engineering/
+ha_sandbox | Claude Code: Sandboxing | https://code.claude.com/docs/en/sandboxing
+ha_tools | Anthropic: Writing effective tools for agents | https://www.anthropic.com/engineering/writing-tools-for-agents
+gh_events | GitHub Actions: Events that trigger workflows | https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
+gh_lock | GitHub Actions: Workflow dependency lockfiles | https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles
+gh_push | GitHub: Push protection | https://docs.github.com/en/code-security/concepts/secret-security/push-protection
+owasp25 | OWASP Top 10:2025 | https://top10.owasp.org/2025/
+owasp25_a01 | OWASP A01:2025 Broken Access Control | https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/
+owasp25_a02 | OWASP A02:2025 Security Misconfiguration | https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/
+owasp25_a03 | OWASP A03:2025 Software Supply Chain Failures | https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/
+owasp25_a09 | OWASP A09:2025 Security Logging and Alerting Failures | https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/
+owasp25_a10 | OWASP A10:2025 Mishandling of Exceptional Conditions | https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/
+py_hmac | Python: hmac | https://docs.python.org/3/library/hmac.html
+py_pickle | Python: pickle | https://docs.python.org/3/library/pickle.html
+py_sec | Python: Security considerations | https://docs.python.org/3/library/security_warnings.html
+py_secrets | Python: secrets | https://docs.python.org/3/library/secrets.html
+sc_argon | OWASP: Password Storage Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+sc_asvs | OWASP ASVS 5.0 | https://asvs.owasp.org/
+sc_attack | MITRE ATT&CK: Updates | https://attack.mitre.org/resources/updates/
+sc_auditd | Linux manual: auditctl(8) | https://man7.org/linux/man-pages/man8/auditctl.8.html
+sc_bod | CISA BOD 26-04: Prioritizing Security Updates Based on Risk (10 Jun 2026) | https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+sc_cacao | OASIS: CACAO Security Playbooks 2.0 | https://docs.oasis-open.org/cacao/security-playbooks/v2.0/security-playbooks-v2.0.html
+sc_cis | CIS Critical Security Controls | https://www.cisecurity.org/controls/cis-controls-list
+sc_csf | NIST Cybersecurity Framework 2.0 | https://www.nist.gov/cyberframework
+sc_csp | OWASP: Content Security Policy Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html
+sc_cvss4 | FIRST: CVSS 4.0 specification | https://www.first.org/cvss/v4.0/specification-document
+sc_epss | FIRST: Exploit Prediction Scoring System | https://www.first.org/epss/
+sc_ir61 | NIST SP 800-61 Rev. 3: Incident Response Recommendations (Apr 2025) | https://csrc.nist.gov/pubs/sp/800/61/r3/final
+sc_kev | CISA: Known Exploited Vulnerabilities Catalog | https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+sc_landlock | Linux kernel: Landlock, unprivileged access control | https://docs.kernel.org/userspace-api/landlock.html
+sc_log92 | NIST SP 800-92 Rev. 1 (draft): Log Management Planning Guide | https://csrc.nist.gov/pubs/sp/800/92/r1/ipd
+sc_logbest | CISA and partners: Best Practices for Event Logging and Threat Detection | https://www.cisa.gov/resources-tools/resources/best-practices-event-logging-and-threat-detection
+sc_nist115 | NIST SP 800-115: Technical Guide to Information Security Testing | https://csrc.nist.gov/pubs/sp/800/115/final
+sc_ocsf | Open Cybersecurity Schema Framework | https://schema.ocsf.io/
+sc_pyramid | Bianco: The Pyramid of Pain | https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html
+sc_ransom | CISA: #StopRansomware Guide | https://www.cisa.gov/stopransomware/ransomware-guide
+sc_rfc3227 | RFC 3227: Evidence Collection and Archiving | https://www.rfc-editor.org/rfc/rfc3227
+sc_seccomp | Linux kernel: Seccomp BPF | https://docs.kernel.org/userspace-api/seccomp_filter.html
+sc_sigma | Sigma: Rules | https://sigmahq.io/docs/basics/rules.html
+sc_sigma_cond | Sigma: Conditions | https://sigmahq.io/docs/basics/conditions.html
+sc_sigma_corr | Sigma: Correlations | https://sigmahq.io/docs/meta/correlations.html
+sc_tls | Mozilla: Server Side TLS | https://wiki.mozilla.org/Security/Server_Side_TLS
+sc_tm | Threat Modeling Manifesto | https://www.threatmodelingmanifesto.org/
+sc_tm_cs | OWASP: Threat Modeling Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html
+sc_waf | AWS Well-Architected: Security pillar | https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/welcome.html
+sc_wstg | OWASP: Web Security Testing Guide | https://owasp.org/www-project-web-security-testing-guide/
+sc_zt | NIST SP 800-207: Zero Trust Architecture | https://csrc.nist.gov/pubs/sp/800/207/final
 """.strip().splitlines())}

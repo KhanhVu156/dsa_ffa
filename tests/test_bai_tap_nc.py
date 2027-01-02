@@ -25,7 +25,7 @@ from thuat_toan.bai_tap_tt import BAI_THEO_BAI_HOC
 
 NC = [k for k in BAI_TAP if k.split("_")[0] in ("cn", "cp", "an", "mc")]
 MC = [k for k in NC if "c" in BAI_TAP[k]]
-LM = [k for k in BAI_TAP if k.startswith("lm_")]      # kỹ sư AI: lời giải Rust ở test_bai_tap_rust.py là cách tính độc lập
+LM = [k for k in BAI_TAP if k.startswith(("lm_", "dv_", "sv_"))]      # kỹ sư AI, DevOps, kỹ sư an ninh mạng: lời giải Rust ở test_bai_tap_rust.py là cách tính độc lập
 _VIET = re.compile("[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]", re.I)
 
 

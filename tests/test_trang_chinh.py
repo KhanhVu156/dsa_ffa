@@ -51,7 +51,7 @@ def test_chuyen_bai_truoc_sau(client):
     truoc = [k for k in BAI_DOC if k.startswith(("cb_", "ru_"))]
     assert truoc[-1] in lay(bai[0]) and f"algo={bai[1]}" in lay(bai[0])                  # bài Python đầu tiên nối sau phần "con số 0" và phần Rust
     assert "←" not in client.get(f"/bai/{truoc[0]}").get_data(as_text=True)
-    assert "→" not in lay(bai[-1]) and f"algo={bai[-2]}" in lay(bai[-1])
+    assert "→" in lay(bai[-1]) and f"algo={bai[-2]}" in lay(bai[-1])
 
 
 def test_moi_o_chon_deu_dung_dropdown_tu_ve():

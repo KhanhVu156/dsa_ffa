@@ -1,0 +1,265 @@
+# ha_la_gi | Harness engineering là gì? | What is harness engineering? | ha_hashimoto ha_openai ha_bockeler ha_jain | 
+. Một **tác tử = mô hình + harness**. Harness là mọi thứ quanh mô hình: lời chỉ dẫn, công cụ, vòng lặp, quyền hạn, sandbox, bộ nhớ, các phép kiểm tra. Bạn không sửa được trọng số của mô hình, nhưng sửa được toàn bộ phần còn lại. ||| An **agent = model + harness**. The harness is everything around the model: instructions, tools, the loop, permissions, the sandbox, memory and checks. You cannot change the model's weights, but you can change all the rest.
+. Mitchell Hashimoto gọi tên việc này trong một bài viết ngày 5/2/2026: mỗi lần tác tử mắc lỗi, hãy bỏ công làm một giải pháp để nó không mắc lại lỗi đó. Vài ngày sau, OpenAI kể lại một sản phẩm nội bộ chừng một triệu dòng mã mà con người không gõ dòng nào; công việc của kỹ sư chuyển thành thiết kế môi trường và vòng phản hồi. ||| Mitchell Hashimoto named the practice in a post on 5 February 2026: each time an agent makes a mistake, engineer a solution so that it never makes that mistake again. Days later OpenAI described an internal product of about a million lines with no hand-written code; the engineers' work had become designing environments and feedback loops.
+| Lớp | Câu hỏi | Ví dụ ||| Layer | Question | Example
+| Prompt engineering | nói với mô hình thế nào? | mục tiêu, ràng buộc, tiêu chí xong ||| Prompt engineering | how do I say it? | goal, constraints, definition of done
+| Context engineering | mô hình đang nhìn thấy gì? | chọn tệp, tóm tắt, tìm đúng lúc cần ||| Context engineering | what does the model see? | choosing files, summaries, just-in-time search
+| Harness engineering | hệ thống quanh nó làm gì khi nó đúng, khi nó sai? | hook, linter, sandbox, bộ chấm, nhật ký phiên ||| Harness engineering | what does the system do when it is right, and when it is wrong? | hooks, linters, sandboxes, graders, session logs
+## Hướng dẫn và cảm biến ||| Guides and sensors
+. Birgitta Böckeler chia các bộ phận điều khiển theo hai trục. **Hướng dẫn** (guide) tác động trước khi tác tử làm, **cảm biến** (sensor) đo sau khi nó làm. Mỗi loại có thể do **máy tính toán** (nhanh, lần nào cũng như nhau) hoặc do **mô hình suy luận** (chậm, tốn tiền, không chắc chắn). ||| Birgitta Böckeler sorts the controls along two axes. **Guides** act before the agent does something; **sensors** measure afterwards. Either can be **computational** (fast, the same every time) or **inferential** (done by a model: slow, costly, uncertain).
+| | Máy tính toán | Mô hình suy luận ||| | Computational | Inferential
+| Hướng dẫn | khung dự án sinh sẵn, công cụ sửa mã tự động | AGENTS.md, skill ||| Guides | project templates, code mods | AGENTS.md, skills
+| Cảm biến | kiểu, linter, test, luật kiến trúc | tác tử duyệt mã, LLM làm giám khảo ||| Sensors | types, linters, tests, architecture rules | a review agent, an LLM judge
+. Chỉ có cảm biến thì tác tử lặp lại cùng một lỗi rồi sửa, mãi như vậy. Chỉ có hướng dẫn thì không ai biết lời dặn có được nghe theo không. Cần cả hai. ||| With sensors alone the agent keeps making and fixing the same mistake. With guides alone nobody knows whether the instructions are followed. You need both.
+```py chay
+import random
+def run(model, guide, sensor, tries=4, tasks=4000, seed=1):       # toy numbers, to show the shape of the effect
+    r, done, calls, shipped_bugs = random.Random(seed), 0, 0, 0
+    for _ in range(tasks):
+        for attempt in range(tries if sensor else 1):
+            calls += 1
+            good = r.random() < min(0.99, model + 0.15 * guide + 0.1 * attempt)
+            if good: done += 1; break
+            if not sensor: shipped_bugs += 1                       # nobody noticed
+    return f"right {done / tasks:4.0%}  silent bugs {shipped_bugs / tasks:4.0%}  calls per task {calls / tasks:.2f}"
+for guide, sensor in ((0, 0), (1, 0), (0, 1), (1, 1)): print(f"guide={guide} sensor={sensor}  {run(0.6, guide, sensor)}")
+```
+```ra
+guide=0 sensor=0  right  60%  silent bugs  40%  calls per task 1.00
+guide=1 sensor=0  right  75%  silent bugs  25%  calls per task 1.00
+guide=0 sensor=1  right 100%  silent bugs   0%  calls per task 1.54
+guide=1 sensor=1  right 100%  silent bugs   0%  calls per task 1.30
+```
+## Harness có phải lúc nào cũng lãi? ||| Does a harness always pay?
+. Không. Naresh Jain (10/2026) cho hai mô hình làm cùng một dịch vụ, mỗi cách 10 lần, chấm bằng 178 test giấu kín: ||| No. Naresh Jain (October 2026) had two models build the same service, 10 runs per setup, graded by 178 hidden tests:
+| Mô hình | Không harness | Có harness | Giá mỗi lần ||| Model | Without harness | With harness | Cost per run
+| GPT-6 Sol (mạnh) | 10/10 | 10/10 | 0,406 rồi 2,679 đô la ||| GPT-6 Sol (strong) | 10/10 | 10/10 | $0.406, then $2.679
+| GPT-6 Luna (rẻ) | 3/10 | 10/10 | 0,273 đô la khi có harness ||| GPT-6 Luna (cheap) | 3/10 | 10/10 | $0.273 with the harness
+. Với mô hình mạnh, harness chạy suốt chỉ làm tốn thêm; một phép kiểm tra độc lập ở cuối là đủ. Với mô hình rẻ, harness biến kết quả thất thường thành đáng tin. Đó là một thí nghiệm nhỏ trên một bài toán có đặc tả rất rõ, nên hãy đo lại trên việc của bạn. ||| For the strong model, running the harness throughout only added cost; one independent check at the end was enough. For the cheap model, it turned erratic results into dependable ones. It is a small experiment on one very well specified task, so measure again on your own work.
+! Chép nguyên bộ luật, skill và tác tử con của người khác về. Mỗi dòng trong harness nên trả lời được "lỗi nào đã xảy ra khiến ta cần nó?". ||| Copying someone else's rules, skills and sub-agents wholesale. Every line of a harness should answer "which failure made us need this?".
+? Linter có thông báo lỗi chỉ cách sửa thuộc loại nào? ||| What kind of control is a linter whose message says how to fix the problem?
++ Cảm biến, do máy tính toán ||| A sensor, computational
+~ Hướng dẫn, do mô hình suy luận ||| A guide, inferential
+~ Không thuộc harness ||| Not part of a harness
+? Tác tử lần thứ ba dùng sai lệnh test của dự án. Theo tinh thần harness engineering, bạn làm gì? ||| For the third time the agent uses the wrong test command. In the spirit of harness engineering, what do you do?
++ Ghi lệnh đúng vào AGENTS.md hoặc viết một công cụ để nó không thể nhầm ||| Put the right command in AGENTS.md or write a tool that makes the mistake impossible
+~ Nhắc lại trong khung chat ||| Remind it again in the chat
+~ Đổi sang mô hình khác ngay ||| Switch models at once
+> ai_tac_tu pe_tep_luat ai_ngu_canh ha_vong_lap
+
+# ha_vong_lap | Vòng lặp, nhật ký phiên và sống sót sau sự cố | The loop, the session log and surviving a crash | ha_managed agents_guide swe_agent | 
+. Lõi của mọi harness là một vòng lặp vài chục dòng: gửi ngữ cảnh cho mô hình, nhận lời gọi công cụ, chạy, ghi kết quả, lặp lại. Phần khó là những gì xảy ra khi có thứ hỏng giữa chừng. ||| The core of every harness is a loop of a few dozen lines: send the context to the model, receive a tool call, run it, record the result, repeat. The hard part is what happens when something breaks halfway.
+## Ba phần tách rời ||| Three separate parts
+. Anthropic kể rằng lúc đầu họ để tất cả trong một container. Container chết là mất phiên, và mã do mô hình viết nằm chung chỗ với khoá truy cập. Họ tách ra ba phần, mỗi phần hỏng hoặc thay được mà không kéo theo phần khác. ||| Anthropic reports that at first everything lived in one container. When it died the session was lost, and code written by the model sat next to credentials. They split it into three parts, each able to fail or be replaced without the others.
+| Phần | Là gì | Khi hỏng ||| Part | What it is | When it fails
+| Phiên (session) | nhật ký chỉ ghi thêm, chứa mọi sự kiện | phải nằm ở kho bền vững ||| Session | an append-only log of every event | must live in durable storage
+| Harness | vòng lặp gọi mô hình và chuyển lời gọi công cụ | dựng bản mới, đọc lại nhật ký, chạy tiếp ||| Harness | the loop that calls the model and routes tool calls | start a new one, read the log, continue
+| Sandbox | nơi chạy lệnh và sửa tệp | thành một lỗi công cụ; mô hình quyết định có thử lại không ||| Sandbox | where commands run and files change | becomes a tool error; the model decides whether to retry
+```py chay
+import json
+LOG = []                                                   # stands for a durable store outside the harness
+def emit(kind, **data): LOG.append(json.dumps({"kind": kind, **data}))
+def model(events):                                         # scripted model: decides only from the log
+    done = [e for e in events if e["kind"] == "result"]
+    return [("read", "app.py"), ("edit", "app.py"), ("test", "-q"), ("finish", "")][len(done)]
+def sandbox(tool, arg): return {"read": "port = 80800", "edit": "saved", "test": "3 passed"}[tool]
+
+def harness(crash_after=None):
+    while True:
+        events = [json.loads(line) for line in LOG]
+        asked = {e["id"] for e in events if e["kind"] == "call"}; answered = {e["id"] for e in events if e["kind"] == "result"}
+        if open_calls := asked - answered:                 # the last harness died between the call and the result
+            i = open_calls.pop(); emit("result", id=i, text="error: interrupted, state unknown, check before retrying"); print("  recovered call", i); continue
+        tool, arg = model(events)
+        if tool == "finish": return "finished"
+        i = len(asked) + 1; emit("call", id=i, tool=tool, arg=arg)
+        if i == crash_after: return "CRASH"
+        emit("result", id=i, text=sandbox(tool, arg)); print(" ", i, tool, "->", sandbox(tool, arg))
+print(harness(crash_after=2)); print(harness()); print(len(LOG), "events in the log")
+```
+```ra
+  1 read -> port = 80800
+CRASH
+  recovered call 2
+  3 test -> 3 passed
+finished
+6 events in the log
+```
+. Ghi lời gọi **trước khi** chạy, ghi kết quả **sau khi** chạy. Nhờ vậy, lời gọi không có kết quả cho biết chính xác chỗ dở dang. Đừng tự chạy lại một lệnh không biết đã xong hay chưa: gửi email hai lần khác với đọc tệp hai lần. ||| Record the call **before** running it and the result **after**. A call without a result then marks exactly where things stopped. Do not blindly rerun a command whose outcome is unknown: sending an email twice is not like reading a file twice.
+## Phanh ||| Brakes
+- Trần số bước, trần token, trần tiền, trần thời gian. Chạm trần thì dừng và báo rõ đang dở việc gì. ||| Limits on steps, tokens, money and time. On hitting one, stop and say exactly what is unfinished.
+- Cùng lời gọi, cùng kết quả, nhiều lần: dừng hoặc đổi cách. ||| The same call with the same result, again and again: stop or change approach.
+- Mô hình nói "xong" chỉ là một đề nghị. Harness chạy phép kiểm tra rồi mới chấp nhận; trượt thì trả lại lý do và cho làm tiếp. ||| "Done" from the model is only a proposal. The harness runs the check before accepting; on failure it returns the reason and lets the work continue.
+! Giữ trạng thái của phiên trong bộ nhớ của tiến trình. Một lần triển khai lại harness là mất việc của mọi người đang chạy. ||| Keeping session state in the process's memory. One redeploy of the harness loses everyone's running work.
+? Harness chết sau khi ghi lời gọi "chuyển tiền" và trước khi ghi kết quả. Bản mới nên làm gì? ||| The harness dies after recording a "transfer money" call and before recording its result. What should the new one do?
++ Kiểm tra xem tiền đã chuyển chưa rồi mới quyết định ||| Check whether the money moved before deciding
+~ Gọi lại ngay ||| Call it again at once
+~ Bỏ qua, coi như xong ||| Skip it and assume it worked
+? Vì sao để sandbox tách khỏi harness? ||| Why keep the sandbox apart from the harness?
++ Sandbox hỏng chỉ thành một lỗi công cụ, và mã lạ không chạm được vào khoá ||| A dead sandbox is only a tool error, and untrusted code cannot reach the credentials
+~ Để chạy nhanh hơn ||| To run faster
+~ Vì mô hình không đọc được tệp ||| Because models cannot read files
+> ai_tac_tu ai_cong_cu ha_quyen pv_tin_nhan
+
+# ha_cong_cu | Công cụ cho tác tử: giao diện, đầu ra, lỗi | Tools for agents: interface, output, errors | ha_tools swe_agent | 
+. Nghiên cứu SWE-agent (2024) cho thấy cùng một mô hình giải được nhiều việc hơn hẳn khi công cụ được thiết kế riêng cho nó. Người dùng giao diện đồ hoạ, trình soạn thảo; tác tử cũng cần giao diện của mình. ||| The SWE-agent study (2024) showed that the same model solves far more tasks when its tools are designed for it. People use graphical interfaces and editors; agents need an interface of their own.
+| Nguyên tắc | Kém | Tốt ||| Principle | Poor | Good
+| Một công cụ cho một việc trọn vẹn | `list_users`, `list_events`, `create_event` | `schedule_event` tự tìm giờ trống ||| One tool for one whole job | `list_users`, `list_events`, `create_event` | `schedule_event` finds a free slot itself
+| Trả về thứ dùng được | mã định danh dài vô nghĩa | tên, và mã chỉ khi bước sau cần ||| Return usable things | long opaque identifiers | names, and ids only if the next step needs them
+| Đầu ra có trần | in cả 5000 dòng log | 50 dòng, kèm cách xem tiếp ||| Bounded output | all 5000 log lines | 50 lines and how to see more
+| Lỗi chỉ đường | `Error 400` | `date must be YYYY-MM-DD, got 3/1` ||| Errors that guide | `Error 400` | `date must be YYYY-MM-DD, got 3/1`
+| Tên không lẫn | hai công cụ `search` | `jira_search`, `docs_search` ||| Distinct names | two tools called `search` | `jira_search`, `docs_search`
+```py chay
+LOG = [f"{i:04d} ok request served in {i % 90} ms" for i in range(1, 3001)]
+LOG[1499] = "1500 ERROR pool exhausted: 20 of 20 connections in use"; LOG[2200] = "2201 ERROR pool exhausted: 20 of 20 connections in use"
+tokens = lambda text: len(text) // 4                        # rough rule of thumb for English
+def read_log(): return "\n".join(LOG)
+def search_log(pattern, limit=5, context=1, cursor=0):
+    """Lines containing pattern, with context. Returns at most `limit` hits and says how to get more."""
+    hits = [i for i, line in enumerate(LOG) if pattern in line]
+    if not hits: return f"0 hits for {pattern!r} in {len(LOG)} lines. Matching is case-sensitive; levels are ok, ERROR."
+    page = hits[cursor:cursor + limit]
+    body = "\n--\n".join("\n".join(LOG[max(0, i - context):i + context + 1]) for i in page)
+    more = f"\n[{len(hits) - cursor - limit} more, call again with cursor={cursor + limit}]" if cursor + limit < len(hits) else ""
+    return f"{len(hits)} hits\n{body}{more}"
+print("read_log  :", tokens(read_log()), "tokens"); print("search_log:", tokens(search_log("ERROR")), "tokens")
+print(search_log("error")); print(search_log("ERROR", limit=1))
+```
+```ra
+read_log  : 23926 tokens
+search_log: 61 tokens
+0 hits for 'error' in 3000 lines. Matching is case-sensitive; levels are ok, ERROR.
+2 hits
+1499 ok request served in 59 ms
+1500 ERROR pool exhausted: 20 of 20 connections in use
+1501 ok request served in 61 ms
+[1 more, call again with cursor=1]
+```
+. Để ý dòng "0 hits": công cụ nói luôn vì sao có thể không thấy gì. Một kết quả rỗng không lời giải thích khiến tác tử kết luận sai rằng "không có lỗi nào". ||| Look at the "0 hits" line: the tool says why nothing may have matched. An unexplained empty result makes the agent conclude, wrongly, that "there are no errors".
+## Thiết kế bằng đo đạc ||| Design by measuring
+- Cho tác tử làm vài chục việc thật, đọc lại từng phiên. Gọi thừa nhiều lần là dấu hiệu nên gộp công cụ hoặc đổi cách phân trang; tham số sai nhiều là mô tả chưa rõ. ||| Let the agent do a few dozen real tasks and read the sessions. Many redundant calls suggest merging tools or changing pagination; many invalid parameters mean the description is unclear.
+- Ít công cụ hơn thường tốt hơn: mỗi mô tả chiếm ngữ cảnh ở mọi bước, và công cụ giống nhau làm mô hình phân vân. ||| Fewer tools are often better: every description occupies context at every step, and similar tools make the model hesitate.
+- Lệnh có sẵn như `git`, `grep`, `pytest` là công cụ mô hình đã quen. Chỉ viết công cụ mới khi lệnh có sẵn cho đầu ra quá dài hoặc dễ dùng sai. ||| Existing commands such as `git`, `grep` and `pytest` are tools the model already knows. Write a new one only when the existing command is too verbose or easy to misuse.
+! Bọc nguyên từng đường dẫn của API thành một công cụ. API viết cho lập trình viên gọi trong vòng lặp; tác tử phải trả tiền cho từng chữ nó đọc. ||| Wrapping every API endpoint as a tool. APIs are made for programs that loop; an agent pays for every word it reads.
+? Công cụ trả 40.000 dòng và tác tử làm sai. Sửa gì trước? ||| A tool returns 40,000 lines and the agent goes wrong. What do you fix first?
++ Giới hạn đầu ra, kèm bộ lọc và cách xem tiếp ||| Cap the output, add a filter and a way to see more
+~ Đổi mô hình có cửa sổ ngữ cảnh lớn hơn ||| Use a model with a larger context window
+~ Dặn tác tử đọc kỹ ||| Tell the agent to read carefully
+? Thông báo lỗi nào giúp tác tử tự sửa? ||| Which error message lets the agent correct itself?
++ `unknown field "nmae"; did you mean "name"? fields: id, name, email` ||| `unknown field "nmae"; did you mean "name"? fields: id, name, email`
+~ `Something went wrong` ||| `Something went wrong`
+~ `HTTP 400` ||| `HTTP 400`
+> ai_cong_cu ai_mcp ai_tac_tu_ma ha_ban_do
+
+# ha_ban_do | Kho mã là bản đồ: AGENTS.md ngắn, tài liệu có kiểm tra | The repository as a map: a short AGENTS.md and checked docs | ha_openai agents_md claude_code_memory | 
+. Với tác tử, thứ không đọc được trong lúc chạy coi như không tồn tại. Quyết định trong chat, quy ước trong đầu người cũ, tài liệu trên ổ chung: nó không biết. Việc của bạn là đưa chúng vào kho mã, ở chỗ tìm được. ||| To an agent, anything it cannot read while running does not exist. Decisions in chat, conventions in a veteran's head, documents on a shared drive: it does not know them. Your job is to bring them into the repository, where they can be found.
+## Một tấm bản đồ, không phải cuốn bách khoa ||| A map, not an encyclopedia
+. Nhóm của OpenAI đã thử một tệp AGENTS.md khổng lồ và thất bại theo bốn cách: nó chiếm chỗ của việc đang làm; cái gì cũng quan trọng nên không gì quan trọng; nó cũ đi rất nhanh; và không máy nào kiểm tra được. Họ chuyển sang một tệp khoảng 100 dòng chỉ trỏ tới thư mục `docs/`. ||| OpenAI's team tried one huge AGENTS.md and it failed in four ways: it crowded out the task; when everything is important nothing is; it went stale quickly; and no machine could check it. They moved to about 100 lines that only point into a `docs/` folder.
+```txt
+AGENTS.md                 about 100 lines: commands, rules that are always true, links
+ARCHITECTURE.md           domains, layers, which may depend on which
+docs/
+  design/index.md         decisions, each with a status: draft, accepted, replaced
+  plans/active/           plan, progress log and decision log of work in flight
+  plans/completed/
+  references/             condensed docs of the libraries in use
+packages/billing/AGENTS.md   extra rules, read only when working in this folder
+```
+- **Mở dần** (progressive disclosure): luôn nạp phần nhỏ ổn định, còn lại chỉ đọc khi cần. Với nhiều tệp AGENTS.md, tệp gần nơi đang sửa nhất được ưu tiên. ||| **Progressive disclosure**: always load a small stable part and read the rest on demand. With several AGENTS.md files, the one closest to the edited code takes precedence.
+- **Kế hoạch là tệp trong kho**, có nhật ký tiến độ và quyết định. Phiên sau, người sau, tác tử sau đều đọc được. ||| **Plans are files in the repository** with a progress and decision log. The next session, person or agent can read them.
+- **Luật nào máy kiểm tra được thì bỏ khỏi văn bản**, đưa vào linter. Văn bản chỉ giữ điều máy không kiểm được. ||| **Rules a machine can check leave the text** and go into a linter. The text keeps only what a machine cannot check.
+## Tài liệu cũng cần CI ||| Documentation needs CI too
+```py chay
+import re
+REPO = {"AGENTS.md": "Run `make test`. Layers: [architecture](ARCHITECTURE.md). Plans: [index](docs/plans.md)",
+        "ARCHITECTURE.md": "See [billing](docs/billing.md)", "docs/billing.md": "Entry point: `billing/api.py`", "docs/old-cache.md": "Uses redis",
+        "billing/api.py": "", "Makefile": "test:\n\tpytest -q\n"}
+def check(repo, limit=100):
+    out, seen, todo = [], set(), ["AGENTS.md"]
+    while todo:
+        page = todo.pop()
+        if page in seen: continue
+        seen.add(page)
+        for target in re.findall(r"\]\(([^)]+)\)", repo[page]): todo.append(target) if target in repo else out.append(f"{page}: dead link {target}")
+        for path in re.findall(r"`([\w/]+\.py)`", repo[page]):
+            if path not in repo: out.append(f"{page}: names missing file {path}")
+    targets = re.findall(r"^(\w+):", repo["Makefile"], re.M)
+    out += [f"AGENTS.md: unknown command make {c}" for c in re.findall(r"`make (\w+)`", repo["AGENTS.md"]) if c not in targets]
+    out += [f"{p}: nobody links here, an agent will not find it" for p in repo if p.endswith(".md") and p not in seen]
+    return out + ([f"AGENTS.md has over {limit} lines"] if repo["AGENTS.md"].count("\n") >= limit else [])
+print("\n".join(check(REPO)))
+```
+```ra
+AGENTS.md: dead link docs/plans.md
+docs/old-cache.md: nobody links here, an agent will not find it
+```
+! Nhờ tác tử viết AGENTS.md bằng cách tóm tắt kho mã rồi để yên. Nó sẽ ghi những điều tự nhìn là thấy. Nội dung đáng giá là những chỗ tác tử đã từng làm sai. ||| Having an agent write AGENTS.md by summarising the repository and leaving it there. It records what anyone can see. The valuable content is where agents have gone wrong before.
+? AGENTS.md dài 900 dòng. Nên làm gì? ||| AGENTS.md has 900 lines. What should you do?
++ Giữ phần luôn cần, chuyển phần còn lại vào `docs/` và trỏ tới ||| Keep what is always needed, move the rest to `docs/` and link to it
+~ Viết HOA những dòng quan trọng ||| Write the important lines in CAPITALS
+~ Nhân đôi để mô hình nhớ ||| Repeat it so the model remembers
+? "Hàm trong `repo/` không được gọi `ui/`" nên đặt ở đâu? ||| Where should "functions in `repo/` must not call `ui/`" live?
++ Trong một luật linter, và CI chạy nó ||| In a lint rule that CI runs
+~ Chỉ trong AGENTS.md ||| Only in AGENTS.md
+~ Trong tin nhắn cho cả nhóm ||| In a message to the team
+> pe_tep_luat ai_ngu_canh ha_cam_bien
+
+# ha_cam_bien | Cảm biến: hook, linter có lời chỉ cách sửa, luật kiến trúc | Sensors: hooks, linters that explain the fix, architecture rules | ha_bockeler ha_openai claude_hooks ha_marmelab | 
+. Cảm biến tốt phải nhanh, chắc chắn và **nói được phải làm gì tiếp**. Thông báo lỗi chính là một câu prompt được gửi đúng lúc tác tử cần nhất. ||| A good sensor is fast, certain and **says what to do next**. An error message is a prompt delivered at the moment the agent needs it most.
+```txt
+BAD   layering violation in billing/repo.py
+
+GOOD  billing/repo.py:12 imports billing.ui. Code in "repo" may import only: types, config.
+      Move the formatting into billing/ui/format.py and pass plain data from repo.
+      Why: docs/architecture.md#layers
+```
+## Đặt cảm biến ở đâu ||| Where to place sensors
+| Lúc | Loại | Ví dụ ||| When | Kind | Example
+| ngay sau mỗi lần sửa tệp, dưới một giây | máy tính toán | định dạng, kiểu, linter trên tệp đó ||| right after each edit, under a second | computational | formatting, types, linter on that file
+| trước khi tác tử được dừng | máy tính toán | bộ test nhanh, kiểm tra kiến trúc ||| before the agent may stop | computational | fast tests, architecture checks
+| trước khi gộp | cả hai | toàn bộ test, tác tử duyệt mã ||| before merging | both | the full test suite, a review agent
+| theo lịch, ngoài từng thay đổi | cả hai | mã chết, tài liệu cũ, phụ thuộc có lỗ hổng ||| on a schedule, outside any change | both | dead code, stale docs, vulnerable dependencies
+. Nhiều trợ lý viết mã cho gắn **hook**: lệnh của bạn chạy ở một thời điểm cố định. Trong Claude Code, `PreToolUse` chạy trước công cụ và chặn được nó, `PostToolUse` chạy sau, `Stop` chạy khi tác tử định dừng. Lệnh thoát với mã 2 thì nội dung trên stderr được đưa lại cho mô hình. ||| Many coding assistants accept **hooks**: your command runs at a fixed moment. In Claude Code, `PreToolUse` runs before a tool and can block it, `PostToolUse` runs after, `Stop` runs when the agent wants to finish. If the command exits with code 2, its stderr goes back to the model.
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "./tools/check-file.sh"}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "./tools/fast-tests.sh"}]}
+    ]
+  }
+}
+```
+```py chay
+import ast
+LAYERS = ["types", "config", "repo", "service", "ui"]                 # may import only from the left
+SRC = {"billing/repo.py": "from billing.types import Invoice\nfrom billing.ui import format_money\n",
+       "billing/service.py": "from billing.repo import load\n", "billing/ui.py": "import os\nfrom billing.service import total\n"}
+def violations(files):
+    for path, code in files.items():
+        mine = path.split("/")[1].removesuffix(".py")
+        for node in ast.walk(ast.parse(code)):
+            if not isinstance(node, ast.ImportFrom) or not node.module.startswith("billing."): continue
+            theirs = node.module.split(".")[1]
+            if LAYERS.index(theirs) >= LAYERS.index(mine):
+                yield (f"{path}:{node.lineno} imports {theirs}. \"{mine}\" may import only: {', '.join(LAYERS[:LAYERS.index(mine)])}. "
+                       f"Move {node.names[0].name} to the {mine} layer or call it from {theirs}.")
+print("\n".join(violations(SRC)) or "clean")
+```
+```ra
+billing/repo.py:2 imports ui. "repo" may import only: types, config. Move format_money to the repo layer or call it from ui.
+```
+## Thử cả hai chiều ||| Test both directions
+. Cảm biến cũng là phần mềm, nên cũng có lỗi. Mỗi luật cần hai test: một trường hợp **phải** chặn và một trường hợp **không được** chặn. Chỉ thử vế đầu thì siết luật lúc nào cũng "an toàn", và harness dần chặn cả việc đúng. Khảo sát 246 kho mã của Marmelab (9/2026) cho thấy khoảng 60% harness không có test lẫn eval nào. ||| A sensor is software, so it has bugs too. Each rule needs two tests: a case it **must** block and a case it **must not**. Test only the first and tightening always looks "safe", until the harness blocks correct work as well. Marmelab's survey of 246 repositories (September 2026) found that about 60% of harnesses have neither a test nor an eval.
+! Hook chạy cả bộ test 6 phút sau mỗi lần sửa. Tác tử ngồi chờ, bạn trả tiền, rồi có người tắt hook. Cảm biến chậm phải dời sang phải, về phía CI. ||| A hook that runs the 6-minute suite after every edit. The agent waits, you pay, and someone turns the hook off. Slow sensors belong further right, in CI.
+? Vì sao thông báo của linter nên kèm cách sửa? ||| Why should a lint message include the fix?
++ Vì nó đi thẳng vào ngữ cảnh và tác tử làm theo ngay ||| It goes straight into the context and the agent acts on it
+~ Để log dài hơn ||| To make the log longer
+~ Vì linter không thể tự sửa ||| Because linters can never fix anything
+? Luật mới chặn đúng lỗi cần chặn. Còn thiếu test nào? ||| A new rule blocks the bad case. Which test is missing?
++ Một trường hợp hợp lệ mà luật phải cho qua ||| A valid case that the rule must let through
+~ Một trường hợp xấu y hệt ||| The same bad case again
+~ Không thiếu gì ||| None
+> pv_kiem_thu do_cicd ha_ban_do ha_danh_gia

@@ -2531,4 +2531,7 @@ from . import bai_tap_nc  # noqa: E402  bài tập nhập môn, khoa học máy 
 from . import bai_tap_nhung  # noqa: E402  bài tập lập trình nhúng, có thêm lời giải C
 from . import bai_tap_ai  # noqa: E402  bài tập kỹ sư AI
 from . import bai_tap_prompt  # noqa: E402  bài tập prompt engineering
+from . import bai_tap_devops  # noqa: E402  bài tập DevOps
+from . import bai_tap_harness  # noqa: E402  bài tập harness engineering
+from . import bai_tap_an_ninh  # noqa: E402  bài tập kỹ sư an ninh mạng
 from . import bai_tap_rust  # noqa: E402  bài tập Rust; cũng nạp lời giải Rust cho các bài khác

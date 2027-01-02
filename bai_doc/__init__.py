@@ -109,6 +109,11 @@ NHOM_DOC = {
         ("Cây, đồ thị và chủ đề nâng cao", "Trees, graphs and advanced topics", "pv_nang_cao.txt"),
         ("Hệ thống, mạng và thiết kế lớn", "Systems, networks and large-scale design", "pv_he_thong.txt"),
         ("Đi phỏng vấn và đi làm", "Interviewing and working", "pv_phong_van.txt")))],
+    "devops": [("DevOps từ nền móng tới vận hành", "DevOps from foundations to operations", _chuong(
+        ("DevOps: nền móng Linux, Bash, mạng, SSH", "DevOps: Linux, Bash, networking and SSH foundations", "do_nen.txt"),
+        ("DevOps: từ Git tới triển khai", "DevOps: from Git to deployment", "do_giao_hang.txt"),
+        ("DevOps: container và Kubernetes", "DevOps: containers and Kubernetes", "do_k8s.txt"),
+        ("DevOps: vận hành, giám sát, bảo mật", "DevOps: operations, monitoring, security", "do_van_hanh.txt")))],
     "nhung": [
         ("Nền tảng cho người làm nhúng", "Embedded foundations", _chuong(
             ("Bắt đầu với hệ thống nhúng", "Getting started with embedded systems", "nh_bat_dau.txt"),
@@ -151,6 +156,13 @@ NHOM_DOC = {
             ("Tối ưu độ trễ, năng lượng và kích thước", "Optimizing latency, energy and size", "ml_toi_uu.txt"),
             ("Học máy trên thiết bị phổ thông", "Machine learning on commodity devices", "ml_ly_thuyet.txt"))),
     ],
+    "an-ninh": [
+        ("Kỹ sư an ninh mạng: 12 chặng", "Cybersecurity engineer: 12 stages", _chuong(
+            ("Nền tảng: Linux, mạng, Python, GitHub, hệ điều hành", "Foundations: Linux, networks, Python, GitHub, operating systems", "sc_nen.txt"),
+            ("Bảo mật web và kiểm thử xâm nhập", "Web security and penetration testing", "sc_web.txt"),
+            ("SIEM, ứng phó sự cố và tự động hoá", "SIEM, incident response and automation", "sc_giam_sat.txt"),
+            ("Đám mây và bảo mật production", "Cloud and production security", "sc_san_xuat.txt"))),
+    ],
     "ky-su-ai": [
         ("Hiểu mô hình ngôn ngữ lớn", "Understanding large language models", _chuong(
             ("Transformer, token và cửa sổ ngữ cảnh", "Transformers, tokens and context windows", "ai_nen_tang.txt"),
@@ -162,6 +174,9 @@ NHOM_DOC = {
             ("Nền tảng prompt engineering", "Prompt engineering foundations", "pe_nen.txt"),
             ("Prompt cho lập trình viên", "Prompting for programmers", "pe_coder.txt"),
             ("Prompt cho người thiết kế vi mạch", "Prompting for chip designers", "pe_vi_mach.txt"))),
+        ("Harness engineering", "Harness engineering", _chuong(
+            ("Vòng lặp, công cụ, bản đồ và cảm biến", "The loop, tools, the map and sensors", "ha_nen.txt"),
+            ("Quyền hạn, việc dài, đánh giá và đo đạc", "Permissions, long work, judging and measuring", "ha_nang_cao.txt"))),
         ("Huấn luyện và nén mô hình", "Training and compressing models", _chuong(
             ("Tinh chỉnh, căn chỉnh và lượng tử hoá", "Fine-tuning, alignment and quantization", "ai_huan_luyen.txt"))),
         ("Đưa vào vận hành", "Going to production", _chuong(

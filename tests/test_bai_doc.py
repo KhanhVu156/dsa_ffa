@@ -42,7 +42,7 @@ def test_moi_muc_cua_nguon_deu_co_bai_day():
     assert not {f"ciu:{m}" for m in CIU} - PHU and not {f"emb:{m}" for m in EMB} - PHU
     assert not {ten: k for ten, k in CIU_BAI_CU.items() if k not in MUC}
     ai = [k for k in BAI_DOC if k.startswith("ai_")]                                 # 30 chủ đề kỹ sư AI, bài mở đầu và dự án cuối
-    assert not [k for k in BAI_DOC if k.startswith("pe_") and not BAI_THEO_BAI_HOC.get(k)]     # bài prompt engineering nào cũng có bài tập
+    assert not [k for k in BAI_DOC if k.startswith(("pe_", "do_", "ha_", "sc_")) and not BAI_THEO_BAI_HOC.get(k)]     # bài prompt, DevOps, harness, an ninh mạng nào cũng có bài tập
     assert {f"ai:{i}" for i in range(32)} <= PHU and len(ai) == 32 and not [k for k in ai if not BAI_THEO_BAI_HOC.get(k)]
     assert not [c for c in TINYML if not any(p == c or p.startswith(c + ".") for p in PHU)]
 

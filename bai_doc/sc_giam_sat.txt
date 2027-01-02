@@ -1,0 +1,313 @@
+# sc_siem | Chặng 8: SIEM, từ log thô tới sự kiện tìm được | Stage 8: SIEM, from raw logs to searchable events | sc_logbest sc_ocsf sc_log92 owasp25_a09 | 
+. SIEM gom log từ mọi nơi về một chỗ, đưa về cùng dạng, rồi cho tìm kiếm và chạy luật phát hiện. Phần tốn công không phải là phần mềm, mà là **có đúng log, đúng giờ, đúng trường**. ||| A SIEM collects logs from everywhere, brings them to one shape, then lets you search and run detection rules. The hard part is not the software but having **the right logs, the right time and the right fields**.
+## Gom gì trước ||| What to collect first
+| Nguồn | Trả lời | Thiếu thì sao ||| Source | Answers | Without it
+| đăng nhập (nhà cung cấp danh tính, VPN) | ai, từ đâu, lúc nào | không biết tài khoản nào bị chiếm ||| sign-ins (identity provider, VPN) | who, from where, when | you cannot tell which account was taken
+| tiến trình trên máy (EDR, auditd) | chương trình nào gọi chương trình nào | không thấy mã độc chạy ||| processes on hosts (EDR, auditd) | which program started which | malware runs unseen
+| DNS và proxy | máy gọi ra đâu | không thấy kênh điều khiển ||| DNS and proxy | where machines call | the control channel stays hidden
+| nhật ký quản trị đám mây | ai đổi cấu hình | không biết ai mở kho dữ liệu ||| cloud audit logs | who changed the configuration | nobody knows who opened the bucket
+| ứng dụng | bị từ chối quyền, lỗi kiểm tra đầu vào | tấn công web vô hình ||| applications | refused access, failed input validation | web attacks are invisible
+. Thu thập có chủ đích: mỗi loại log cần gắn với một câu hỏi điều tra hoặc một luật. Log không ai hỏi tới chỉ tốn tiền lưu. ||| Collect on purpose: tie each kind of log to an investigation question or a rule. Logs nobody asks about only cost storage.
+## Chuẩn hoá: cùng nghĩa thì cùng tên ||| Normalising: same meaning, same name
+```py chay
+import json, re
+from datetime import datetime, timedelta, timezone
+def ssh(line):
+    m = re.match(r"(\S+) (\S+) sshd\[\d+\]: (Failed|Accepted) \w+ for (?:invalid user )?(\S+) from (\S+)", line)
+    return m and {"time": m[1], "host": m[2], "action": "login", "outcome": "failure" if m[3] == "Failed" else "success", "user": m[4], "src_ip": m[5]}
+def cloud(line):
+    if not line.startswith("{"): return None
+    e = json.loads(line)
+    return {"time": e["eventTime"], "host": "cloud", "action": "login", "outcome": e["result"].lower(), "user": e["who"].split("@")[0], "src_ip": e["ip"]}
+def parse(line):
+    event = ssh(line) or cloud(line)
+    if event: event["time"] = datetime.fromisoformat(event["time"]).astimezone(timezone.utc).strftime("%H:%M:%S")
+    return event
+RAW = ["2027-01-10T09:00:05+07:00 web1 sshd[81]: Failed password for invalid user admin from 203.0.113.9",
+       '{"eventTime": "2027-01-10T02:00:09Z", "result": "Success", "who": "lan@example.com", "ip": "203.0.113.9"}',
+       "2027-01-10T09:00:01+07:00 web1 sshd[80]: Failed password for lan from 203.0.113.9", "garbage line"]
+events = [e for e in map(parse, RAW) if e]
+for e in sorted(events, key=lambda e: e["time"]): print(e["time"], e["host"], e["outcome"], e["user"], e["src_ip"])
+print("unparsed:", len(RAW) - len(events), "of", len(RAW))
+```
+```ra
+02:00:01 web1 failure lan 203.0.113.9
+02:00:05 web1 failure admin 203.0.113.9
+02:00:09 cloud success lan 203.0.113.9
+unparsed: 1 of 4
+```
+. Hai nguồn, hai múi giờ, và chỉ sau khi chuẩn hoá mới thấy cùng một IP thất bại hai lần rồi vào được tài khoản `lan` trên đám mây. Các lược đồ chung như OCSF cho sẵn tên trường. Luôn **đếm dòng không đọc được**: định dạng đổi sau một bản cập nhật là luật im lặng ngừng chạy. ||| Two sources, two time zones; only after normalising do you see one IP fail twice and then get into `lan`'s cloud account. Shared schemas such as OCSF supply the field names. Always **count unparsed lines**: one update changes a format and a rule silently stops working.
+## Giữ bao lâu, ai được xoá ||| How long to keep, who may delete
+- Giữ log dễ tìm ít nhất vài tháng, log lạnh lâu hơn: nhiều vụ chỉ được phát hiện sau nhiều tuần. ||| Keep logs searchable for some months and cold for longer: many intrusions are noticed only weeks later.
+- Đồng bộ giờ bằng NTP, lưu UTC kèm múi giờ. ||| Synchronise clocks with NTP and store UTC with the offset.
+- Người quản trị hệ thống không được xoá log của chính mình; kho log chỉ cho ghi thêm. ||| Administrators must not be able to delete their own logs; the log store is append-only.
+- Giám sát cả nguồn log: máy im lặng bất thường là một cảnh báo. ||| Monitor the sources too: a machine that goes quiet is itself an alert.
+! Ghi cả mật khẩu, token hay dữ liệu cá nhân vào log. Kho log có nhiều người đọc hơn cơ sở dữ liệu. ||| Writing passwords, tokens or personal data into logs. More people can read the log store than the database.
+? Một luật phát hiện đột nhiên không báo gì trong hai tuần. Kiểm tra gì trước? ||| A detection rule has been silent for two weeks. What do you check first?
++ Nguồn log còn gửi về và còn đọc được không ||| Whether the source still sends logs that still parse
+~ Kẻ tấn công đã bỏ cuộc ||| The attackers gave up
+~ Tăng mức nghiêm trọng của luật ||| Raise the rule's severity
+? Vì sao đổi mọi thời gian về UTC? ||| Why convert every time to UTC?
++ Để xếp đúng thứ tự sự kiện từ nhiều nguồn ||| To order events from different sources correctly
+~ Để tiết kiệm chỗ ||| To save space
+~ Vì luật pháp yêu cầu ||| Because the law demands it
+> do_log hk_nhat_ky ctf_nhat_ky sc_luat
+
+# sc_luat | Luật phát hiện: Sigma, ATT&CK và bài toán báo nhầm | Detection rules: Sigma, ATT&CK and the false-alarm problem | sc_sigma sc_sigma_cond sc_attack sc_pyramid | 
+. Luật phát hiện là mã: viết, test, duyệt, đánh phiên bản, và xoá khi không còn ích gì. **Sigma** là định dạng chung viết bằng YAML; công cụ chuyển nó thành câu truy vấn cho từng loại SIEM. ||| A detection rule is code: written, tested, reviewed, versioned, and deleted when no longer useful. **Sigma** is a shared YAML format that tools translate into queries for each SIEM.
+```yaml
+title: Shell Started By Web Server
+id: 3f0c7c1e-5d0b-4f7e-9a53-2f1f3f6f9a10
+status: experimental
+description: A web server process starts an interactive shell, which normal requests never do.
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection:
+    ParentImage|endswith: ["/nginx", "/apache2", "/php-fpm"]
+    Image|endswith: ["/sh", "/bash", "/dash"]
+  filter_backup:
+    CommandLine|contains: "/opt/backup/run.sh"
+  condition: selection and not filter_backup
+falsepositives:
+  - Old applications that call shell scripts
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.004
+```
+. Trong một khối, các trường nối bằng AND, các giá trị của một danh sách nối bằng OR. `|endswith`, `|contains`, `|all` là bộ đổi cách so; `condition` ghép các khối. ||| Inside a block, fields are joined by AND and the values of a list by OR. `|endswith`, `|contains` and `|all` change how values are compared; `condition` combines the blocks.
+```py chay
+def match(block, event):
+    def one(key, want):
+        field, *mods = key.split("|"); have = str(event.get(field, "")).lower()
+        test = {"endswith": have.endswith, "startswith": have.startswith, "contains": have.__contains__}.get(mods[0] if mods else "", have.__eq__)
+        return (all if "all" in mods else any)(test(str(w).lower()) for w in (want if isinstance(want, list) else [want]))
+    return all(one(k, w) for k, w in block.items())
+selection = {"ParentImage|endswith": ["/nginx", "/php-fpm"], "Image|endswith": ["/sh", "/bash"]}; backup = {"CommandLine|contains": "/opt/backup/run.sh"}
+rule = lambda e: match(selection, e) and not match(backup, e)
+TESTS = [("must fire", 1, {"ParentImage": "/usr/sbin/nginx", "Image": "/bin/sh", "CommandLine": "sh -c id"}), ("backup job", 0, {"ParentImage": "/usr/sbin/php-fpm", "Image": "/bin/bash", "CommandLine": "bash /opt/backup/run.sh"}),
+         ("admin login", 0, {"ParentImage": "/usr/sbin/sshd", "Image": "/bin/bash", "CommandLine": "-bash"}), ("renamed path", 1, {"ParentImage": "/opt/NGINX", "Image": "/usr/bin/bash", "CommandLine": "bash -i"})]
+for name, want, event in TESTS: print("ok " if rule(event) == want else "BAD", name)
+
+events, attacks = 1_000_000, 10                           # per day
+for fp in (0.01, 0.0001): hits = attacks * 0.9; noise = (events - attacks) * fp; print(f"false positive rate {fp:.2%}: {hits + noise:,.0f} alerts a day, {hits / (hits + noise):.1%} real")
+```
+```ra
+ok  must fire
+ok  backup job
+ok  admin login
+ok  renamed path
+false positive rate 1.00%: 10,009 alerts a day, 0.1% real
+false positive rate 0.01%: 109 alerts a day, 8.3% real
+```
+. Hai dòng cuối là lý do đội trực kiệt sức. Một luật "chính xác 99%" trên một triệu sự kiện mỗi ngày sinh ra mười nghìn cảnh báo, trong đó chưa tới một phần nghìn là thật. Tấn công hiếm tới mức tỷ lệ báo nhầm phải cực thấp. ||| The last two lines explain analyst burnout. A rule that is "99% accurate" on a million events a day makes ten thousand alerts, fewer than one in a thousand of them real. Attacks are so rare that the false-positive rate must be tiny.
+## ATT&CK: bản đồ hành vi ||| ATT&CK: a map of behaviour
+. MITRE ATT&CK xếp hành vi thật của kẻ tấn công thành chiến thuật (vì sao) và kỹ thuật (bằng cách nào). Gắn mã kỹ thuật vào luật để thấy chỗ trống. Từ bản v19 (tháng 4/2026), chiến thuật "Defense Evasion" được tách thành **Stealth** (TA0005) và **Defense Impairment** (TA0112), nên có 15 chiến thuật doanh nghiệp; bản v20 (tháng 10/2026) thêm các kỹ thuật như tiêm prompt trực tiếp và gián tiếp. Luật gắn nhãn cũ cần được soát lại. ||| MITRE ATT&CK sorts real attacker behaviour into tactics (why) and techniques (how). Tag rules with technique numbers to see the gaps. Since v19 (April 2026) the tactic "Defense Evasion" is split into **Stealth** (TA0005) and **Defense Impairment** (TA0112), making 15 enterprise tactics; v20 (October 2026) added techniques such as direct and indirect prompt injection. Rules with old tags need a review.
+. "Kim tự tháp nỗi đau" của David Bianco: chặn một mã băm hay địa chỉ IP thì kẻ tấn công đổi trong vài phút; phát hiện được **cách họ làm** thì họ phải học lại. Hãy ưu tiên luật theo hành vi. ||| David Bianco's "pyramid of pain": block a file hash or an IP address and the attacker changes it in minutes; detect **how they work** and they must relearn their trade. Prefer rules about behaviour.
+! Đo đội phát hiện bằng số luật hoặc số ô ATT&CK đã tô màu. Một trăm luật chưa test cho cảm giác an toàn giả. ||| Measuring detection by the number of rules or coloured ATT&CK cells. A hundred untested rules give a false sense of safety.
+? Một triệu sự kiện, 10 cái xấu, tỷ lệ báo nhầm 1%. Cảnh báo phần lớn là gì? ||| A million events, 10 of them bad, a 1% false-positive rate. What are most alerts?
++ Báo nhầm ||| False alarms
+~ Tấn công thật ||| Real attacks
+~ Nửa này nửa kia ||| Half and half
+? Luật nào khiến kẻ tấn công khó chịu nhất? ||| Which rule hurts an attacker most?
++ Máy chủ web mở shell ||| A web server starting a shell
+~ Một mã băm SHA-256 cụ thể ||| One specific SHA-256 hash
+~ Một địa chỉ IP trong danh sách đen ||| One IP address on a blocklist
+> ce_yara hk_beacon ce_chuoi sc_tuong_quan
+
+# sc_tuong_quan | Ghép tín hiệu: dò mật khẩu, rải mật khẩu, chuỗi sự kiện | Joining signals: brute force, password spraying, sequences | sc_sigma_corr sc_attack | 
+. Một lần đăng nhập sai là chuyện thường. Mười lần sai rồi một lần đúng là câu chuyện khác. Tương quan là đếm và xếp thứ tự sự kiện **theo nhóm, trong một khoảng thời gian**. ||| One failed login is ordinary. Ten failures and then a success is another story. Correlation counts and orders events **per group, within a span of time**.
+| Kiểu trong Sigma | Đếm gì | Bắt được ||| Sigma type | Counts | Catches
+| `event_count` | số sự kiện mỗi nhóm | dò một tài khoản bằng nhiều mật khẩu ||| `event_count` | events per group | many passwords against one account
+| `value_count` | số giá trị khác nhau của một trường | rải một mật khẩu lên nhiều tài khoản ||| `value_count` | distinct values of a field | one password sprayed over many accounts
+| `temporal` | nhiều loại sự kiện cùng xảy ra | đăng nhập lạ kèm tắt log ||| `temporal` | several event types together | an odd login together with logging turned off
+| `temporal_ordered` | như trên, đúng thứ tự | sai nhiều lần, rồi đúng, rồi tạo khoá ||| `temporal_ordered` | the same, in order | failures, then success, then a new key
+```py chay
+from collections import defaultdict
+E = [(t, "203.0.113.9", u, "fail") for t, u in enumerate(["an", "binh", "chi", "dung", "giang", "hoa"])]
+E += [(20 + t, "198.51.100.4", "root", "fail") for t in range(6)] + [(27, "198.51.100.4", "root", "ok")] + [(t * 50, "10.0.0.8", "mai", "fail") for t in range(4)]
+def windows(events, span, key):                            # the newest `span` seconds for each group
+    recent = defaultdict(list)
+    for e in sorted(events):
+        box = recent[key(e)]; box.append(e)
+        while box[0][0] <= e[0] - span: box.pop(0)
+        yield key(e), box
+def first(events, span, key, test, seen=None):
+    seen = set()
+    for k, box in windows(events, span, key):
+        if k not in seen and test(box): seen.add(k); yield k, box[-1][0]
+fails = [e for e in E if e[3] == "fail"]
+print("brute force :", list(first(fails, 60, lambda e: (e[1], e[2]), lambda b: len(b) >= 5)))
+print("spraying    :", list(first(fails, 60, lambda e: e[1], lambda b: len({e[2] for e in b}) >= 5)))
+print("then success:", list(first(E, 60, lambda e: (e[1], e[2]), lambda b: b[-1][3] == "ok" and sum(e[3] == "fail" for e in b) >= 5)))
+```
+```ra
+brute force : [(('198.51.100.4', 'root'), 24)]
+spraying    : [('203.0.113.9', 4)]
+then success: [(('198.51.100.4', 'root'), 27)]
+```
+. Rải mật khẩu qua mặt luật "năm lần sai trên một tài khoản" vì mỗi tài khoản chỉ sai một lần. Phải nhóm theo **nguồn** và đếm tài khoản khác nhau. Kẻ tấn công đổi IP liên tục thì nhóm theo mạng, theo trình duyệt, hoặc đếm trên toàn hệ thống. ||| Spraying slips past "five failures on one account" because each account fails once. Group by **source** and count distinct accounts. If the attacker rotates addresses, group by network or browser, or count across the whole system.
+## Chọn ngưỡng và cửa sổ ||| Choosing thresholds and windows
+- Lấy số từ dữ liệu của bạn: vẽ phân bố số lần sai mỗi giờ của người dùng bình thường, đặt ngưỡng trên hẳn đuôi đó. ||| Take the number from your own data: plot normal users' failures per hour and set the threshold well above that tail.
+- Cửa sổ cố định (chia theo từng 5 phút) bỏ sót đợt tấn công nằm vắt qua ranh giới. Cửa sổ trượt thì không. ||| Fixed windows (every 5 minutes) miss an attack that straddles a boundary. Sliding windows do not.
+- Gộp các cảnh báo cùng người, cùng máy thành một vụ. Người trực cần một câu chuyện, không phải 40 dòng. ||| Merge alerts about the same user or host into one case. The analyst needs one story, not 40 lines.
+- Thêm **mồi nhử**: tài khoản hoặc khoá không ai dùng. Ai chạm vào gần như chắc chắn là xấu. ||| Add **honeytokens**: an account or key nobody uses. Anyone who touches it is almost certainly up to no good.
+! Khoá tài khoản tự động sau vài lần sai mà không nghĩ tới hậu quả: kẻ xấu khoá được cả công ty chỉ bằng cách gõ sai. Ưu tiên làm chậm, đòi thêm yếu tố, chặn theo nguồn. ||| Locking accounts automatically after a few failures without thinking: an attacker can lock out the whole company by typing wrong passwords. Prefer slowing down, asking for another factor, blocking by source.
+? 200 tài khoản mỗi tài khoản sai đúng một lần, cùng một IP, trong 3 phút. Kiểu gì? ||| 200 accounts each fail exactly once from one IP within 3 minutes. What is it?
++ Rải mật khẩu; đếm số tài khoản khác nhau theo nguồn ||| Password spraying; count distinct accounts per source
+~ Người dùng quên mật khẩu ||| Users forgetting passwords
+~ Dò mật khẩu một tài khoản ||| Brute force on one account
+? Vì sao mồi nhử ít báo nhầm? ||| Why do honeytokens give few false alarms?
++ Không ai có lý do chính đáng để dùng chúng ||| Nobody has a legitimate reason to use them
+~ Chúng được mã hoá ||| They are encrypted
+~ Chúng chỉ chạy ban đêm ||| They only run at night
+> hk_nhat_ky an_do_mk hk_beacon sc_ung_pho
+
+# sc_ung_pho | Chặng 10: ứng phó sự cố theo NIST SP 800-61r3 | Stage 10: incident response after NIST SP 800-61r3 | sc_ir61 sc_csf sc_ransom | 
+. Tháng 4/2025 NIST thay bản hướng dẫn cũ từ 2012. Bản mới không còn coi ứng phó là bốn pha tách riêng; nó gắn vào sáu chức năng của CSF 2.0 và nhấn mạnh **rút kinh nghiệm ngay trong lúc xử lý**, không đợi tới cuối. ||| In April 2025 NIST replaced its 2012 guide. The new one no longer treats response as four separate phases; it ties it to the six CSF 2.0 functions and stresses **learning while you respond**, not only at the end.
+| Pha theo bản cũ | Nay thuộc chức năng ||| Old phase | Now under
+| Chuẩn bị | Govern, Identify, Protect ||| Preparation | Govern, Identify, Protect
+| Phát hiện và phân tích | Detect, và phần Cải tiến của Identify ||| Detection and analysis | Detect, plus Improvement in Identify
+| Ngăn chặn, loại bỏ, phục hồi | Respond, Recover, và Cải tiến ||| Containment, eradication, recovery | Respond, Recover, plus Improvement
+| Sau sự cố | Cải tiến (Identify) ||| Post-incident | Improvement (Identify)
+## Giờ đầu tiên ||| The first hour
+- **Chỉ định một người chỉ huy.** Người này quyết định và giao việc, không gõ lệnh. Một người khác ghi dòng thời gian. ||| **Name one incident lead.** They decide and delegate; they do not type commands. Someone else keeps the timeline.
+- **Xác nhận và phân loại.** Có thật không? Ảnh hưởng dữ liệu gì, bao nhiêu máy, còn đang diễn ra không? ||| **Confirm and classify.** Is it real? Which data, how many machines, is it still going on?
+- **Dùng kênh liên lạc khác.** Nếu email bị chiếm thì bàn kế hoạch trên email là báo cho đối phương. ||| **Use another channel.** If email is compromised, planning by email tells the intruder.
+- **Giữ bằng chứng trước khi dọn.** Chụp bộ nhớ, ảnh đĩa, log; khởi động lại là mất. ||| **Keep evidence before cleaning.** Capture memory, disk images and logs; a reboot loses them.
+- **Chặn có tính toán.** Cách ly máy khỏi mạng, thu hồi phiên và khoá, chặn đường ra. ||| **Contain deliberately.** Isolate machines, revoke sessions and keys, block the way out.
+```py chay
+STEPS = [("isolate host", 2, 9, True), ("revoke all sessions of the user", 1, 8, False), ("block the C2 address", 1, 4, False), ("power off the server", 8, 7, True), ("rotate the leaked API key", 3, 9, False)]
+def plan(asset_critical, still_active, evidence_saved):
+    rows = []
+    for name, business_cost, effect, touches_machine in STEPS:
+        cost = business_cost * (2 if asset_critical and touches_machine else 1)
+        note = "save memory first" if name.startswith("power off") and not evidence_saved else ""
+        rows.append((effect * (2 if still_active else 1) - cost - (20 if note else 0), name, note))
+    return sorted(rows, reverse=True)
+for score, name, note in plan(asset_critical=True, still_active=True, evidence_saved=False): print(f"{score:4}  {name}", f"({note})" if note else "")
+```
+```ra
+  15  rotate the leaked API key 
+  15  revoke all sessions of the user 
+  14  isolate host 
+   7  block the C2 address 
+ -22  power off the server (save memory first)
+```
+. Con số chỉ để tập nghĩ: việc nào cắt được kẻ tấn công nhiều nhất với giá ít nhất thì làm trước. Tắt máy thường là lựa chọn tệ: mất bộ nhớ, mất dịch vụ, và chưa chắc đuổi được ai. ||| The numbers only train the thinking: do first what hurts the attacker most at the lowest cost. Powering off is usually a poor choice: you lose memory and service and may not evict anyone.
+## Loại bỏ rồi mới phục hồi ||| Eradicate, then recover
+. Tìm **mọi** lối vào trước khi đuổi: tài khoản mới tạo, khoá SSH thêm vào, tác vụ định kỳ, token OAuth. Đuổi một cửa mà chừa cửa khác thì họ quay lại và cẩn thận hơn. Sau đó dựng lại từ ảnh sạch, đổi mọi bí mật mà máy đó từng thấy, theo dõi sát vài tuần. ||| Find **every** way in before evicting: new accounts, added SSH keys, scheduled tasks, OAuth tokens. Close one door and miss another and they return, more careful. Then rebuild from a clean image, change every secret that machine ever saw, and watch closely for weeks.
+. Nhiều nơi có hạn báo cáo theo luật khi lộ dữ liệu cá nhân, có khi chỉ 72 giờ. Hỏi bộ phận pháp lý **lúc soạn kế hoạch**, không phải lúc ba giờ sáng. ||| Many places set legal deadlines for reporting leaked personal data, sometimes only 72 hours. Ask legal **while writing the plan**, not at three in the morning.
+! Chưa từng diễn tập. Một buổi 60 phút quanh bàn với kịch bản "máy kế toán bị mã hoá" sẽ lộ ra rằng số điện thoại trong kế hoạch đã cũ. ||| Never rehearsing. Sixty minutes around a table with "the accounting server is encrypted" reveals that the phone numbers in the plan are out of date.
+? Việc nào không nên làm ngay khi nghi máy bị chiếm? ||| Which step should not come first on a suspected machine?
++ Khởi động lại máy ||| Reboot it
+~ Cách ly khỏi mạng ||| Isolate it from the network
+~ Ghi lại giờ và triệu chứng ||| Note the time and symptoms
+? Người chỉ huy sự cố làm gì? ||| What does the incident lead do?
++ Quyết định và giao việc ||| Decides and delegates
+~ Tự tay sửa máy ||| Fixes the machine personally
+~ Viết mã vá ||| Writes the patch
+> do_su_co hk_phap_y sc_bang_chung sc_tu_dong
+
+# sc_bang_chung | Bằng chứng, dòng thời gian và mã độc tống tiền | Evidence, timelines and ransomware | sc_rfc3227 sc_ransom sc_ir61 | 
+. Điều tra trả lời bốn câu: vào bằng đường nào, làm gì, lấy gì, còn ở đó không. Câu trả lời chỉ đáng tin khi bằng chứng được lấy đúng thứ tự và chứng minh được là chưa ai sửa. ||| An investigation answers four questions: how they got in, what they did, what they took, whether they are still there. The answers are only as good as evidence taken in the right order and shown to be unaltered.
+## Thứ dễ mất lấy trước ||| Most fleeting first
+. RFC 3227 xếp theo độ dễ mất: thanh ghi và bộ đệm; bảng định tuyến, ARP, bảng tiến trình, **bộ nhớ**; tệp tạm; **đĩa**; log ở máy khác; sơ đồ mạng; bản lưu trữ. ||| RFC 3227 orders by volatility: registers and cache; routing and ARP tables, process table, **memory**; temporary files; **disk**; logs on other machines; network topology; archives.
+- Làm việc trên **bản sao**. Tính SHA-256 ngay khi lấy, ghi ai giữ, lúc nào, chuyển cho ai (chuỗi lưu giữ). ||| Work on **copies**. Compute SHA-256 at capture time and record who held it, when, and who received it (chain of custody).
+- Trên đám mây: chụp ảnh ổ đĩa và bộ nhớ nếu được, rồi cách ly bằng security group; đừng xoá máy. ||| In the cloud: snapshot the disk, and memory if possible, then isolate with a security group; do not delete the machine.
+```py chay
+import hashlib
+from datetime import datetime, timedelta
+chain, prev = [], "0" * 64
+for entry in ("09:10 An captured memory.img sha256=ab12", "09:55 An handed memory.img to Binh", "13:20 Binh opened a copy"):
+    prev = hashlib.sha256((prev + entry).encode()).hexdigest(); chain.append((entry, prev))
+def intact(chain):
+    p = "0" * 64
+    for i, (entry, h) in enumerate(chain):
+        p = hashlib.sha256((p + entry).encode()).hexdigest()
+        if p != h: return f"altered at entry {i + 1}"
+    return "intact"
+print(intact(chain)); chain[1] = ("09:55 An handed memory.img to Chi", chain[1][1]); print(intact(chain))
+
+skew = {"web": 0, "laptop": -185, "vpn": 40}               # seconds each clock is off, measured against NTP
+raw = [("web", "02:14:09", "new admin key added"), ("laptop", "02:03:31", "macro started powershell"), ("vpn", "02:12:55", "login lan from 203.0.113.9"), ("laptop", "02:05:02", "browser passwords read")]
+for t, src, what in sorted((datetime.strptime(t, "%H:%M:%S") - timedelta(seconds=skew[s]), s, w) for s, t, w in raw): print(t.strftime("%H:%M:%S"), f"{src:6}", what)
+```
+```ra
+intact
+altered at entry 2
+02:06:36 laptop macro started powershell
+02:08:07 laptop browser passwords read
+02:12:15 vpn    login lan from 203.0.113.9
+02:14:09 web    new admin key added
+```
+. Đồng hồ máy xách tay chậm hơn ba phút. Chỉnh xong, câu chuyện hiện ra: macro, đọc mật khẩu đã lưu, đăng nhập VPN bằng tài khoản `lan`, thêm khoá quản trị. ||| The laptop's clock was three minutes slow. Once corrected the story appears: a macro, saved passwords read, a VPN login as `lan`, an admin key added.
+## Mã độc tống tiền ||| Ransomware
+. Hướng dẫn #StopRansomware của CISA: xác định máy bị ảnh hưởng và **cách ly ngay**; nếu nhiều máy thì ngắt ở mức switch; chỉ tắt máy khi không ngắt được mạng, vì tắt làm mất bằng chứng trong bộ nhớ. Ưu tiên khôi phục hệ thống thiết yếu, từ bản sao lưu ngoại tuyến, vào một mạng sạch. ||| CISA's #StopRansomware guide: find the affected machines and **isolate them at once**; if there are many, cut them off at the switch; power off only if you cannot disconnect, because that destroys evidence in memory. Restore essential systems first, from offline backups, into a clean network.
+- Kẻ tấn công thường sao chép dữ liệu ra trước khi mã hoá. Có bản sao lưu vẫn phải xử lý chuyện lộ dữ liệu. ||| Attackers usually copy the data out before encrypting. Good backups do not remove the data-leak problem.
+- Dấu hiệu sớm: xoá bản chụp ổ đĩa, tắt phần mềm bảo vệ, hàng nghìn tệp đổi tên trong vài phút. ||| Early signs: deleted volume snapshots, disabled protection software, thousands of files renamed within minutes.
+! Mở tệp nghi ngờ ngay trên máy đang điều tra, hoặc tải nó lên dịch vụ quét công khai. Việc đầu làm hỏng bằng chứng, việc sau có thể làm lộ dữ liệu và báo cho kẻ tấn công. ||| Opening a suspicious file on the machine under investigation, or uploading it to a public scanning service. The first spoils evidence; the second may leak data and tip off the attacker.
+? Lấy gì trước: ảnh đĩa hay ảnh bộ nhớ? ||| Which first: the disk image or the memory image?
++ Bộ nhớ, vì nó mất khi tắt máy ||| Memory, since it vanishes at power-off
+~ Đĩa, vì nó lớn hơn ||| The disk, since it is larger
+~ Cái nào cũng được ||| Either
+? Sao lưu đầy đủ. Vì sao vụ tống tiền vẫn chưa xong? ||| You have complete backups. Why is a ransomware case still not over?
++ Dữ liệu có thể đã bị sao chép ra ngoài ||| The data may already have been copied out
+~ Bản sao lưu luôn hỏng ||| Backups are always corrupt
+~ Phải trả tiền mới khôi phục được ||| You must pay before restoring
+> hk_phap_y hk_toan_ven an_merkle sc_sao_luu
+
+# sc_tu_dong | Chặng 11: tự động hoá an ninh có phanh | Stage 11: security automation with brakes | sc_cacao sc_logbest sc_ir61 | 
+. SOAR nối các công cụ bằng **kịch bản** (playbook): nhận cảnh báo, làm giàu thông tin, quyết định, hành động, ghi lại. Máy làm tốt phần lặp lại; con người giữ quyết định khó đảo ngược. Chuẩn CACAO 2.0 của OASIS mô tả kịch bản dưới dạng JSON để chia sẻ giữa các công cụ. ||| SOAR connects tools through **playbooks**: take an alert, enrich it, decide, act, record. Machines are good at the repetitive part; people keep the decisions that are hard to undo. OASIS's CACAO 2.0 standard describes playbooks as JSON to share between tools.
+| Hành động | Đảo ngược được? | Nên ||| Action | Reversible? | Recommended
+| tra IP, tuổi tên miền, chủ tài khoản | không đổi gì | tự động hoàn toàn ||| look up an IP, domain age, account owner | changes nothing | fully automatic
+| chặn một IP trong 1 giờ | tự hết hạn | tự động, trừ danh sách không được chặn ||| block one IP for an hour | expires by itself | automatic, except a never-block list
+| thu hồi phiên của một người | phiền nhỏ | tự động khi bằng chứng mạnh ||| revoke one person's sessions | small nuisance | automatic with strong evidence
+| cách ly máy chủ thanh toán | tốn kém | cần người duyệt ||| isolate the payment server | expensive | needs approval
+| xoá hộp thư, xoá máy | không | không bao giờ tự động ||| delete a mailbox or a machine | no | never automatic
+```py chay
+class Playbook:
+    NEVER = {"10.0.0.1", "192.0.2.53"}                      # gateway, DNS: blocking these is our own outage
+    def __init__(self, limit=3): self.limit, self.done, self.blocked, self.log = limit, set(), {}, []
+    def handle(self, alert, now):
+        if alert["id"] in self.done: return "skip: already handled"                              # alerts are delivered more than once
+        self.done.add(alert["id"])
+        score = 50 * alert["bad_reputation"] + 30 * (alert["failures"] >= 20) + 30 * alert["then_success"]
+        ip = alert["ip"]
+        if score < 50: out = f"close as noise (score {score})"
+        elif ip in self.NEVER: out = "ask a person: protected address"
+        elif sum(t > now - 600 for t in self.blocked.values()) >= self.limit: out = "ask a person: too many blocks in 10 minutes"
+        else: self.blocked[ip] = now; out = f"block {ip} for 1 h (score {score})" + (" and page on-call" if alert["then_success"] else "")
+        self.log.append((now, alert["id"], out)); return out
+p = Playbook(); base = {"bad_reputation": 1, "failures": 30, "then_success": 0}
+for now, a in enumerate([{**base, "id": 1, "ip": "203.0.113.9"}, {**base, "id": 1, "ip": "203.0.113.9"}, {**base, "id": 2, "ip": "192.0.2.53"}, {"id": 3, "ip": "198.51.100.7", "bad_reputation": 0, "failures": 4, "then_success": 0},
+                         {**base, "id": 4, "ip": "198.51.100.8", "then_success": 1}, {**base, "id": 5, "ip": "198.51.100.9"}, {**base, "id": 6, "ip": "198.51.100.10"}]): print(a["id"], p.handle(a, now))
+```
+```ra
+1 block 203.0.113.9 for 1 h (score 80)
+1 skip: already handled
+2 ask a person: protected address
+3 close as noise (score 0)
+4 block 198.51.100.8 for 1 h (score 110) and page on-call
+5 block 198.51.100.9 for 1 h (score 80)
+6 ask a person: too many blocks in 10 minutes
+```
+## Bốn cái phanh ||| Four brakes
+- **Không lặp**: xử lý lại cùng một cảnh báo không gây thêm tác dụng. ||| **Idempotent**: handling the same alert again has no further effect.
+- **Giới hạn nhịp**: quá nhiều hành động trong thời gian ngắn thì dừng và gọi người. Luật sai không được phép khoá cả công ty. ||| **Rate limit**: too many actions in a short time stop and call a person. A bad rule must not lock out the company.
+- **Danh sách không được chạm**: cổng mạng, DNS, tài khoản khẩn cấp, máy của chính hệ thống. ||| **A never-touch list**: gateway, DNS, emergency accounts, the system's own machines.
+- **Tự hết hạn và đường lùi**: mỗi hành động có lệnh đảo ngược đã thử. ||| **Expiry and a way back**: each action has a tested undo.
+. Chạy chế độ chỉ ghi ("tôi sẽ chặn…") vài tuần, so với quyết định của người, rồi mới cho làm thật. Khoá của SOAR có quyền trên nhiều hệ thống nên phải được bảo vệ kỹ hơn bất kỳ tài khoản nào. ||| Run in record-only mode ("I would block…") for a few weeks, compare with people's decisions, then let it act. SOAR credentials reach many systems, so guard them more closely than any other account.
+. Dùng mô hình ngôn ngữ để tóm tắt vụ việc hay gợi ý truy vấn thì có ích. Nhưng log chứa chữ do kẻ tấn công viết: coi đầu ra của mô hình là gợi ý, và không cho nó quyền hành động trực tiếp. ||| Language models help to summarise cases or suggest queries. But logs contain text written by attackers: treat the model's output as a suggestion and give it no direct power to act.
+! Tự động hoá một quy trình chưa ai viết ra giấy. Kết quả là làm sai nhanh hơn. ||| Automating a process nobody has written down. You get mistakes, faster.
+? Vì sao có giới hạn số lần chặn trong 10 phút? ||| Why limit the number of blocks in 10 minutes?
++ Để một luật sai không tự gây ra sự cố lớn ||| So that a bad rule cannot cause a large outage by itself
+~ Để tiết kiệm CPU ||| To save CPU
+~ Vì tường lửa chậm ||| Because firewalls are slow
+? Hành động nào nên luôn cần người duyệt? ||| Which action should always need a person?
++ Cách ly máy chủ thanh toán ||| Isolating the payment server
+~ Tra tuổi của tên miền ||| Looking up a domain's age
+~ Ghi vụ việc vào hệ thống ||| Recording the case
+> do_bash ha_quyen hm_tro_ly sc_ung_pho
