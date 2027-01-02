@@ -9,7 +9,8 @@
   <body>
     {% include "_dau_trang.html" %}
     <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ t(ten_mon) }}</h1>
+      {% from "_hinh8.html" import hinh8 %}
+      <h1 class="flex items-center gap-4 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">{{ hinh8(ma, 'size-14') }}{{ t(ten_mon) }}</h1>
       <p class="mt-3 max-w-[68ch] leading-relaxed text-slate-700 dark:text-slate-300">{{ t(mo_ta) }}</p>
 
       <section class="mt-10">
@@ -26,7 +27,7 @@
           {% for ten_chuong, dm in cac_chuong %}
           <details class="group"{% if dau and loop.first %} open{% endif %}>
             <summary class="flex cursor-pointer list-none items-baseline justify-between gap-3 py-3.5 font-semibold text-slate-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-200">
-              <span><span class="mr-2 inline-block text-slate-400 transition-transform group-open:rotate-90">›</span>{{ ten_ngan(ten_chuong) }}</span>
+              <span><span class="mr-2 inline-block text-slate-500 transition-transform dark:text-slate-400 group-open:rotate-90">›</span>{{ ten_ngan(ten_chuong) }}</span>
               <span class="text-sm font-normal whitespace-nowrap text-slate-500 dark:text-slate-400"><span data-bai="{{ dm|join(' ') }}">{{ dm|length }}</span> {{ t("bài") }}</span>
             </summary>
             <ul class="grid gap-x-8 pb-5 pl-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -64,7 +65,7 @@
           {% for ten_chuong, cac_bai in bai_tap_theo_chuong %}
           <details class="group"{% if loop.first %} open{% endif %}>
             <summary class="flex cursor-pointer list-none items-baseline justify-between gap-3 py-3.5 font-semibold text-slate-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-200">
-              <span><span class="mr-2 inline-block text-slate-400 transition-transform group-open:rotate-90">›</span>{{ t(ten_chuong) }}</span>
+              <span><span class="mr-2 inline-block text-slate-500 transition-transform dark:text-slate-400 group-open:rotate-90">›</span>{{ t(ten_chuong) }}</span>
               <span class="text-sm font-normal whitespace-nowrap text-slate-500 dark:text-slate-400"><span data-bai="{{ cac_bai|join(' ') }}">{{ cac_bai|length }}</span> {{ t("bài") }}</span>
             </summary>
             <ul class="grid gap-x-8 pb-5 pl-5 sm:grid-cols-2 lg:grid-cols-3">

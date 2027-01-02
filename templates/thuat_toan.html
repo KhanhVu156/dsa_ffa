@@ -19,7 +19,7 @@
           <div class="border-b border-slate-200 px-6 py-6 dark:border-slate-800">
             <div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
               <span class="chip">{{ t(ten_chuong) }}</span>
-              <span class="text-slate-400">›</span>
+              <span class="text-slate-500 dark:text-slate-400">›</span>
               <span class="font-medium text-slate-600 dark:text-slate-300">{{ t(algo[1]) }}</span>
             </div>
             <h1 class="text-3xl font-semibold tracking-tight text-balance text-slate-900 dark:text-white">{{ t(algo[0]) }}</h1>
@@ -178,11 +178,11 @@
           <div class="card flex min-h-0 flex-col p-6">
             <div class="mb-3 flex items-baseline justify-between">
               <h2 class="card-title mb-0">{{ t("Chi tiết") }}</h2>
-              <span class="text-xs text-slate-500">{{ ket_qua.so_dong }} {{ t("dòng") }}{% if ket_qua.so_dong > ket_qua.ket_qua|length %} · {{ t("hiển thị") }} {{ ket_qua.ket_qua|length }}{% endif %}</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400">{{ ket_qua.so_dong }} {{ t("dòng") }}{% if ket_qua.so_dong > ket_qua.ket_qua|length %} · {{ t("hiển thị") }} {{ ket_qua.ket_qua|length }}{% endif %}</span>
             </div>
             <ol class="max-h-96 flex-1 space-y-1 overflow-auto rounded-xl bg-slate-50 p-3 font-mono text-[13px] leading-relaxed dark:bg-slate-950/60">
               {% for dong in ket_qua.ket_qua %}
-              <li class="flex gap-3 rounded px-1 hover:bg-white dark:hover:bg-slate-900"><span class="w-8 shrink-0 text-right text-slate-400 select-none">{{ loop.index }}</span><span class="whitespace-pre-wrap break-words">{{ dong }}</span></li>
+              <li class="flex gap-3 rounded px-1 hover:bg-white dark:hover:bg-slate-900"><span class="w-8 shrink-0 text-right text-slate-500 select-none dark:text-slate-400">{{ loop.index }}</span><span class="whitespace-pre-wrap break-words">{{ dong }}</span></li>
               {% endfor %}
             </ol>
           </div>
@@ -202,7 +202,7 @@
               </tbody>
             </table>
           </div>
-          {% if ket_qua.bang.so_hang > ket_qua.bang.hang|length %}<p class="mt-2 text-xs text-slate-500">{{ t("Chỉ hiển thị") }} {{ ket_qua.bang.hang|length }}/{{ ket_qua.bang.so_hang }} {{ t("hàng") }}.</p>{% endif %}
+          {% if ket_qua.bang.so_hang > ket_qua.bang.hang|length %}<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ t("Chỉ hiển thị") }} {{ ket_qua.bang.hang|length }}/{{ ket_qua.bang.so_hang }} {{ t("hàng") }}.</p>{% endif %}
         </section>
         {% endif %}
 
@@ -259,7 +259,7 @@
             {% elif L.kieu == 'cay' %}
             <div class="inline-grid gap-x-1 gap-y-5" style="grid-template-columns: repeat({{ so_cot }}, minmax(2.75rem, 1fr));">
               {% for hang in L.o %}{% for v in hang %}
-                {% if v %}<div class="mx-auto flex size-11 items-center justify-center rounded-full border-2 border-brand-500 bg-brand-50 font-mono text-sm font-bold text-brand-800 dark:border-brand-400 dark:bg-brand-950 dark:text-brand-100">{{ v }}</div>
+                {% if v %}<div class="mx-auto flex size-11 items-center justify-center rounded-lg border-2 border-brand-500 bg-brand-50 font-mono text-sm font-bold text-brand-800 dark:border-brand-400 dark:bg-brand-950 dark:text-brand-100">{{ v }}</div>
                 {% else %}<div></div>{% endif %}
               {% endfor %}{% endfor %}
             </div>

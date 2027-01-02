@@ -1,0 +1,10 @@
+{# Hình 8×8 vẽ từ 8 byte, bit cao nằm bên trái. Mỗi môn: (8 byte, màu) #}
+{% set HINH8 = {
+  'it': ([0x00, 0x60, 0x30, 0x18, 0x30, 0x60, 0x0E, 0x00], '#4fdc8c'),
+  'an-ninh-mang': ([0x7E, 0xFF, 0xE7, 0xE7, 0xFF, 0x7E, 0x3C, 0x18], '#ff6b6b'),
+  'electrical-engineering': ([0x0E, 0x1C, 0x38, 0x7E, 0x0C, 0x18, 0x30, 0x20], '#ffc83d'),
+  'lap-trinh-nhung': ([0x24, 0x7E, 0xE7, 0x66, 0x66, 0xE7, 0x7E, 0x24], '#5cb8ff'),
+  'tinyml': ([0xC3, 0xC3, 0x24, 0x18, 0x18, 0x24, 0xC3, 0xC3], '#c79bff'),
+  'ky-su-ai': ([0x18, 0x7E, 0xFF, 0xDB, 0xDB, 0xFF, 0xC3, 0x7E], '#ff9ad5')} %}
+{% macro hinh8(ma, co) %}<span class="hinh8 {{ co }}" style="--mau: {{ HINH8[ma][1] }}" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="{% for b in HINH8[ma][0] %}{% set y = loop.index0 %}{% for x in range(8) %}{% if b // 2 ** (7 - x) % 2 %}M{{ x }} {{ y }}h1v1h-1z{% endif %}{% endfor %}{% endfor %}"/></svg></span>{% endmacro %}
+{% macro byte8(ma) %}{% for b in HINH8[ma][0] %}{{ '%02X' % b }}{% if not loop.last %} {% endif %}{% endfor %}{% endmacro %}

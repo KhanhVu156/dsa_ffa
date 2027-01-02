@@ -14,8 +14,8 @@
             <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[13px] font-semibold text-slate-900 select-none hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800/70">
               <span>{{ ten_ngan(ten) }}</span>
               <span class="flex items-center gap-2">
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400" data-bai="{{ dm|join(' ') }}">{{ dm|length }}</span>
-                <span class="text-slate-400 transition-transform group-open:rotate-90">›</span>
+                <span class="bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400" data-bai="{{ dm|join(' ') }}">{{ dm|length }}</span>
+                <span class="text-slate-500 transition-transform dark:text-slate-400 group-open:rotate-90">›</span>
               </span>
             </summary>
             {% set nn = namespace(nhom='') %}
